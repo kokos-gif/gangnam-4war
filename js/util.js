@@ -1,0 +1,220 @@
+/* ===================================================================
+ * 서울 점령전 — util.js (2/10): 거리/방위/조사(josa)/로그/툴팁/이펙트 + 지오코딩(Nominatim) + OSRM 라우팅
+ * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
+ * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
+ *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ * =================================================================== */
+'use strict';
+
+/* ==================== 유틸 ==================== */
+function haversine(a, b) { // [lng,lat] 두 점 사이 거리(m)
+  const R = 6371000, rad = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * rad, dLng = (b[0] - a[0]) * rad;
+  const s = Math.sin(dLat / 2) ** 2 +
+    Math.cos(a[1] * rad) * Math.cos(b[1] * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+function offsetPoint(p, distM, bearingDeg) { // p에서 dist(m)만큼 bearing 방향 점
+  const R = 6371000, rad = Math.PI / 180;
+  const br = bearingDeg * rad, lat1 = p[1] * rad, lng1 = p[0] * rad, d = distM / R;
+  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(br));
+  const lng2 = lng1 + Math.atan2(Math.sin(br) * Math.sin(d) * Math.cos(lat1),
+    Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
+  return [lng2 / rad, lat2 / rad];
+}
+function bearingBetween(a, b) {
+  const rad = Math.PI / 180;
+  const y = Math.sin((b[0] - a[0]) * rad) * Math.cos(b[1] * rad);
+  const x = Math.cos(a[1] * rad) * Math.sin(b[1] * rad) -
+    Math.sin(a[1] * rad) * Math.cos(b[1] * rad) * Math.cos((b[0] - a[0]) * rad);
+  return Math.atan2(y, x) / rad;
+}
+function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+/* 캐릭터 좌우반전 판정은 반드시 '화면 기준'으로 — 지도는 기본 bearing 27.75°로 돌아가 있어서
+ * 경도(동/서)만 비교하면 회전각만큼의 방향대에서 반대로 뒤집힌다(=캐릭터가 뒤돌아 걷던 버그).
+ * map.project로 화면 x를 비교하면 회전·기울임을 바꿔도 항상 보이는 대로 맞는다. */
+function screenXOf(pos) { return map.project(pos).x; }
+function facesLeft(from, to) { return screenXOf(to) < screenXOf(from); }
+/* 한글 조사 자동 선택 — '패잔병와(과)' 같은 표기를 없앤다 */
+function josa(word, withJong, noJong) {
+  const c = word.charCodeAt(word.length - 1);
+  const has = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
+  return has ? withJong : noJong;
+}
+// 지역 이름 축약 — '반포동'→'반포', '서초구'→'서초' ('OO성' 표기용)
+function guShort(gu) { return gu.replace(/[동구]$/, ''); }
+
+function log(msg, cls = 't-info') {
+  const el = document.getElementById('log');
+  const p = document.createElement('p');
+  p.className = cls;
+  p.textContent = msg;
+  el.appendChild(p);
+  while (el.children.length > 40) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+
+function fireArrow(from, to) { // 궁병 화살 투사체 (화면 좌표 기반 fx)
+  const p1 = map.project(from), p2 = map.project(to);
+  const d = document.createElement('div');
+  d.className = 'arrow-fx';
+  const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+  d.style.left = p1.x + 'px';
+  d.style.top = (p1.y - 26) + 'px'; // 활 높이에서 발사
+  d.style.transform = `rotate(${ang}deg)`;
+  document.getElementById('fx-layer').appendChild(d);
+  requestAnimationFrame(() => {
+    d.style.transform = `translate(${p2.x - p1.x}px, ${p2.y - p1.y}px) rotate(${ang}deg)`;
+  });
+  setTimeout(() => d.remove(), 420);
+}
+
+/* ---------- 거점 툴팁 (마우스 오버 설명) ---------- */
+let mapTip = null;
+/* 툴팁은 pointer-events를 켜야 해서 마커가 지도 클릭을 가로챈다 →
+ * 자체 클릭 기능이 없는 마커는 movePos(마커 위치)를 넘겨 클릭을 이동 명령으로 전달.
+ * 자체 클릭이 있는 마커(무역지점·상단·나루터)는 movePos 생략. */
+function addTip(el, textFn, movePos) {
+  el.style.pointerEvents = 'auto';
+  if (movePos) {
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const p = typeof movePos === 'function' ? movePos() : movePos;
+      if (p) commandMove(p.slice());
+    });
+  }
+  el.addEventListener('mouseenter', () => {
+    if (!mapTip) {
+      mapTip = document.createElement('div');
+      mapTip.id = 'map-tip';
+      document.body.appendChild(mapTip);
+    }
+    mapTip.textContent = typeof textFn === 'function' ? textFn() : textFn;
+    mapTip.style.display = 'block';
+  });
+  el.addEventListener('mousemove', (e) => {
+    if (!mapTip) return;
+    const x = Math.min(e.clientX + 14, window.innerWidth - 260);
+    mapTip.style.left = x + 'px';
+    mapTip.style.top = (e.clientY + 16) + 'px';
+  });
+  el.addEventListener('mouseleave', () => { if (mapTip) mapTip.style.display = 'none'; });
+}
+
+function floatText(pos, text, good = false) {
+  const px = map.project(pos);
+  const d = document.createElement('div');
+  d.className = 'float-text' + (good ? ' good' : '');
+  d.style.left = (px.x - 10) + 'px';
+  d.style.top = (px.y - 50) + 'px';
+  d.textContent = text;
+  document.getElementById('fx-layer').appendChild(d);
+  setTimeout(() => d.remove(), 1000);
+}
+
+/* ==================== 지오코딩 ==================== */
+/* [카카오 API 연동 지점] — 발급키를 넣고 아래 주석을 해제하면
+ * geocodeDong의 Nominatim 폴백보다 먼저 사용됨. 지도 렌더링은 MapLibre 유지
+ * (카카오 지도로 바꾸면 3D 기울임 불가 — 헌법 참조). 교체 범위는 이 함수 하나뿐.
+const KAKAO_REST_KEY = '여기에_REST_API_키';
+async function geocodeKakao(q) {
+  const r = await fetch(
+    `https://dapi.kakao.com/v2/local/search/keyword.json?query=${encodeURIComponent(q)}&size=1`,
+    { headers: { Authorization: 'KakaoAK ' + KAKAO_REST_KEY } });
+  const j = await r.json();
+  if (j.documents && j.documents.length) {
+    return { pos: [+j.documents[0].x, +j.documents[0].y], name: q };
+  }
+  return null;
+}
+*/
+/* Nominatim 사용정책(초당 1건) 준수 — 연타·동시 호출을 1.1초 간격으로 직렬화 */
+let nominatimNext = 0;
+async function nominatimThrottle() {
+  const now = Date.now();
+  const wait = Math.max(0, nominatimNext - now);
+  nominatimNext = Math.max(now, nominatimNext) + 1100; // 슬롯 선점 → 동시 호출도 순차 대기
+  if (wait) await new Promise(r => setTimeout(r, wait));
+}
+
+async function geocodeDong(q) {
+  q = q.trim().replace(/\s+/g, '');
+  if (!q) return null;
+  // 1) 서울 동 로컬 테이블
+  const key = Object.keys(DONG_COORDS).find(k => k === q || k === q + '동' || k.replace('동', '') === q);
+  if (key) return { pos: DONG_COORDS[key].slice(), name: key };
+  // 2) 경기·인천 지원군 시 테이블
+  const cityKey = Object.keys(SUPPORT_CENTERS).find(k =>
+    k === q || k === q + '시' || k === q + '군' || k.replace(/[시군]$/, '') === q);
+  if (cityKey) return { pos: SUPPORT_CENTERS[cityKey].slice(), name: cityKey };
+  // (카카오 키 연동 시: if (typeof geocodeKakao === 'function') { const k = await geocodeKakao(q); if (k) return k; })
+  // 3) Nominatim 폴백: 서울 우선 → 전국 (원군 지역 대응)
+  for (const prefix of ['서울 ', '']) {
+    try {
+      await nominatimThrottle(); // 사용정책(초당 1건) — Enter 연타 시 IP 차단 방지
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(prefix + q)}&format=json&limit=1&countrycodes=kr`,
+        { headers: { 'Accept-Language': 'ko' } });
+      const j = await r.json();
+      if (j.length) {
+        const pos = [+j[0].lon, +j[0].lat];
+        // '서울 평택' 같은 오매칭 방지: 서울 프리픽스 결과가 서울 밖이면 전국 검색으로
+        if (prefix === '서울 ' && !guAt(pos)) continue;
+        return { pos, name: q };
+      }
+    } catch (e) { /* 네트워크 실패 → 다음 */ }
+  }
+  return null;
+}
+
+/* ==================== 도로 라우팅 (OSRM) ==================== */
+/* 라우팅 동시요청 제한 — 대규모 AI 투입 시 공개 서버 요청 폭주 방지 (헌법 3조) */
+let routeInflight = 0;
+const ROUTE_MAX_INFLIGHT = 4;
+
+async function fetchRoute(from, to) {
+  // 대기 폭주 시 즉시 직선 폴백 (스트레스 상황에서 무한 대기 방지)
+  if (routeInflight >= ROUTE_MAX_INFLIGHT * 6) {
+    return { coords: [from, to], distance: haversine(from, to) };
+  }
+  while (routeInflight >= ROUTE_MAX_INFLIGHT) await new Promise(r => setTimeout(r, 120));
+  routeInflight++;
+  try {
+    return await fetchRouteRaw(from, to);
+  } finally {
+    routeInflight--;
+  }
+}
+async function fetchRouteRaw(from, to) {
+  // 1) 보행자 라우팅 (병사는 걸어서 이동) → 2) OSRM 차량 → 3) 직선 폴백
+  const urls = [
+    `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${from[0]},${from[1]};${to[0]},${to[1]}?overview=full&geometries=geojson`,
+    `https://router.project-osrm.org/route/v1/driving/${from[0]},${from[1]};${to[0]},${to[1]}?overview=full&geometries=geojson`,
+  ];
+  for (const url of urls) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(5000) }); // 5초 안에 응답 없으면 폴백
+      const j = await r.json();
+      if (j.routes && j.routes.length) {
+        return { coords: j.routes[0].geometry.coordinates, distance: j.routes[0].distance };
+      }
+    } catch (e) { /* 다음 폴백 */ }
+  }
+  return { coords: [from, to], distance: haversine(from, to) };
+}
+function buildPath(coords) { // 누적거리 계산
+  const cum = [0];
+  for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + haversine(coords[i - 1], coords[i]));
+  return { coords, cum, total: cum[cum.length - 1] };
+}
+function pointAlong(path, dist) { // 경로 위 dist(m) 지점 보간
+  const { coords, cum, total } = path;
+  if (dist >= total) return coords[coords.length - 1];
+  let i = 1;
+  while (cum[i] < dist) i++;
+  const seg = cum[i] - cum[i - 1] || 1;
+  const t = (dist - cum[i - 1]) / seg;
+  return [
+    coords[i - 1][0] + (coords[i][0] - coords[i - 1][0]) * t,
+    coords[i - 1][1] + (coords[i][1] - coords[i - 1][1]) * t,
+  ];
+}

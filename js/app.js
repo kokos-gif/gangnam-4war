@@ -1,0 +1,294 @@
+/* ===================================================================
+ * 서울 점령전 — app.js (10/10): 채팅(WebSocket)·지도 초기화(initMap)·UI 초기화(initUI)·부트스트랩
+ * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
+ * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
+ *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ * =================================================================== */
+'use strict';
+
+/* ==================== 채팅 (WebSocket) ==================== */
+let chatWs = null;
+let chatNick = '무명 병사';
+function initChat() {
+  if (location.protocol === 'file:') {
+    document.getElementById('chat-status').textContent = '오프라인 (서버 실행 필요)';
+    return;
+  }
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  try {
+    chatWs = new WebSocket(`${proto}//${location.host}/chat`);
+  } catch (e) { return; }
+  const status = document.getElementById('chat-status');
+  const msgs = document.getElementById('chat-msgs');
+  function addMsg(html, cls) {
+    const p = document.createElement('p');
+    if (cls) p.className = cls;
+    p.append(...html);
+    msgs.appendChild(p);
+    while (msgs.children.length > 60) msgs.removeChild(msgs.firstChild);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+  function renderChat(m) {
+    if (m.type === 'system') { const s = document.createElement('span'); s.textContent = m.text; addMsg([s], 'sys'); return; }
+    const nick = document.createElement('span');
+    nick.className = 'nick';
+    nick.textContent = m.nick + ': ';
+    if (m.kingdom && KINGDOMS[m.kingdom]) nick.style.color = KINGDOMS[m.kingdom].color;
+    const txt = document.createElement('span');
+    txt.textContent = m.text; // textContent 사용 → XSS 방지
+    addMsg([nick, txt]);
+  }
+  chatWs.addEventListener('open', () => { status.textContent = '접속됨'; });
+  chatWs.addEventListener('close', () => { status.textContent = '연결 끊김'; });
+  chatWs.addEventListener('error', () => { status.textContent = '오프라인'; });
+  chatWs.addEventListener('message', (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.type === 'history') m.messages.forEach(renderChat);
+    else renderChat(m);
+  });
+  document.getElementById('chat-input').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const text = e.target.value.trim();
+    if (!text || !chatWs || chatWs.readyState !== 1) return;
+    chatWs.send(JSON.stringify({ type: 'chat', nick: chatNick, kingdom: playerKingdom, text }));
+    e.target.value = '';
+  });
+}
+
+/* ==================== 초기화 ==================== */
+function initMap() {
+  map = new maplibregl.Map({
+    container: 'map',
+    style: 'https://tiles.openfreemap.org/styles/liberty', // 무료, API 키 불필요
+    center: [127.0450, 37.5070], // 강남 3구 중심 (역삼·대치 사이)
+    zoom: 12.9,
+    pitch: 45,      // 3D 기울이기
+    bearing: -10,
+    attributionControl: { compact: true },
+  });
+  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+  // 줌에 따라 마커 축소/확대
+  function updateUnitScale() {
+    const z = map.getZoom();
+    // 유닛(캐릭터·라벨): 줌아웃 시 축소(하한 0.35), 평상시(z14.5~16)는 1.0 고정.
+    // 줌16부터는 확대 — 건물 스프라이트(--bs)는 z15부터 2.6배까지 커지는데 유닛만 1.0에
+    // 묶여 있어, 골목이 보일 만큼 확대하면 캐릭터가 상대적으로 개미만 해지던 문제 해결.
+    const us = z >= 16
+      ? Math.min(2.4, Math.pow(2, (z - 16) * 0.55))   // z17≈1.46 · z18≈2.14 · 이후 2.4 상한
+      : Math.min(1, Math.max(0.35, Math.pow(2, z - 14.5)));
+    // 건물·거점 아이콘+라벨 스케일(--bs). 줌15=1.0.
+    // 줌인(>15): 계속 확대(최대 2.6배 — 땅에 박힌 느낌), 기존과 동일하게 이어짐.
+    // 줌아웃(<15): 완만히 축소(z14≈0.71·z13≈0.5, 기존의 약 2배)해 도시 전경에서도 잘 보이게.
+    //             단 극단 줌아웃은 0.4로 하한(전국 전경에서 완전 도배 방지).
+    const bs = z >= 15
+      ? Math.min(2.6, Math.pow(2, (z - 15) * 0.6))
+      : Math.max(0.4, Math.pow(2, (z - 15) * 0.5));
+    // 지방성·지방군영 전용 스케일 --bsv: 줌인은 --bs와 동일, 줌아웃은 더 가파르게 축소(하한도 낮춤)
+    // → 경기·인천 33개 도시×2건물이 전국 줌아웃에서 화면을 덜 채우게 (서울 성보다 작은 격)
+    const bsv = z >= 15
+      ? Math.min(2.6, Math.pow(2, (z - 15) * 0.6))
+      : Math.max(0.35, Math.pow(2, (z - 15) * 0.6)); // 줌아웃 축소를 --bs보다 살짝만 강하게(과축소 완화)
+    document.documentElement.style.setProperty('--us', us.toFixed(3));
+    document.documentElement.style.setProperty('--bs', bs.toFixed(3));
+    document.documentElement.style.setProperty('--bsv', bsv.toFixed(3));
+    document.body.classList.toggle('far-zoom', z < 12); // 시야가 넓으면 이름표/게이지 숨김
+  }
+  map.on('zoom', updateUnitScale);
+  updateUnitScale();
+  map.on('load', async () => {
+    map.addSource('player-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({
+      id: 'player-route-line', type: 'line', source: 'player-route',
+      paint: { 'line-color': '#2f5fb3', 'line-width': 4, 'line-dasharray': [1.5, 1.5], 'line-opacity': .8 },
+    });
+    await loadKingdomLayers();
+    initFerry(); // 나룻배 + 나루터
+    initCaravan(); // 떠돌이 상단 (2호선)
+    initSupportFlags(); // 지원군 시청 진영 깃발
+    initUpmyun(); // 읍·면 행정복지센터 (upmyun.png)
+    initSubBuildings(); // 전통시장 + 무기창고(병종 변경)
+    // 3D 건물 반투명화 — 건물 뒤 유닛이 공중에 뜬 것처럼 보이는 착시 방지
+    for (const l of map.getStyle().layers) {
+      if (l.type === 'fill-extrusion') {
+        map.setPaintProperty(l.id, 'fill-extrusion-opacity', 0.45);
+      }
+    }
+  });
+  map.on('click', ev => {
+    if (document.getElementById('hud').classList.contains('hidden')) return;
+    commandMove([ev.lngLat.lng, ev.lngLat.lat]);
+  });
+  // 우클릭(드래그 회전 아님) → 부대 정보창
+  let rcDown = null;
+  const cont = map.getContainer();
+  cont.addEventListener('mousedown', ev => { if (ev.button === 2) rcDown = [ev.clientX, ev.clientY]; });
+  cont.addEventListener('contextmenu', ev => {
+    ev.preventDefault();
+    if (rcDown && Math.hypot(ev.clientX - rcDown[0], ev.clientY - rcDown[1]) < 6
+        && !document.getElementById('hud').classList.contains('hidden')) {
+      toggleInfoPop(ev.clientX, ev.clientY);
+    }
+    rcDown = null;
+  });
+}
+
+function initUI() {
+  const input = document.getElementById('addr-input');
+  const err = document.getElementById('addr-error');
+  // 주둔지 분류: 강남 3구=국민(동 소속 그대로) / 그 외 전국=객장(용병, 1회 지정 후 고정)
+  // (시즌0: 경기·인천 지원군 시스템 비활성 — SUPPORT_GEO 빈 데이터라 supportAt은 항상 null)
+  function classifyJoin(g) {
+    if (guAt(g.pos)) return null; // 강남 3구 본토 — 동 소속 그대로
+    const sup = supportAt(g.pos);
+    if (sup) return { kingdom: sup.kingdom, role: '지원군', label: `${sup.city} 지원군` };
+    const aux = localStorage.getItem('auxKingdom');
+    if (aux && KINGDOMS[aux]) return { kingdom: aux, role: '객장', label: `${g.name} 객장` };
+    return 'need-aux'; // 객장 소속 미지정 → 선택 UI
+  }
+  let pendingAux = null; // 원군 국가 선택 대기 중인 지오코딩 결과
+  let pendingSupport = null; // 지원군 확인 대기 { g, join } — 예: 김포 → 서울역 집결 안내
+  function proceed(g, join) {
+    const isChange = !document.getElementById('hud').classList.contains('hidden') || player;
+    if (isChange) {
+      addressChangeUsed = true;
+      const btn = document.getElementById('change-addr-btn');
+      btn.disabled = true;
+      btn.textContent = '변경 완료';
+    }
+    try { localStorage.setItem('lastAddr', JSON.stringify(g)); } catch (e) {} // 재시작용 저장
+    startGame(g.name, g.pos, !!isChange && player && player.state !== 'dead', join);
+  }
+  async function submit() {
+    err.textContent = '';
+    pendingAux = null; pendingSupport = null;
+    document.getElementById('aux-pick').classList.add('hidden');
+    document.getElementById('support-pick').classList.add('hidden');
+    const g = await geocodeDong(input.value);
+    if (!g) { err.textContent = '지역을 찾을 수 없습니다. 예: 반포동, 대치동, 잠실동 (강남 밖 지역도 입력 가능 — 객장 참전)'; return; }
+    const join = classifyJoin(g);
+    if (join === 'need-aux') {
+      pendingAux = g;
+      document.getElementById('aux-pick').classList.remove('hidden');
+      err.textContent = `${g.name}? 강남 밖이시군요 — 객장(客將·용병)으로 모십니다. 성을 고르세요 (서버 종료까지 고정!)`;
+      return;
+    }
+    // 지원군(경기·인천): 바로 순간이동하지 않고 소속·집결지 안내 창을 먼저 보여줌
+    if (join && join.role === '지원군') {
+      pendingSupport = { g, join };
+      const K = KINGDOMS[join.kingdom];
+      const st = STATIONS[join.kingdom];
+      const eun = (g.name.charCodeAt(g.name.length - 1) - 0xAC00) % 28 > 0 ? '은' : '는'; // 받침 유무로 은/는
+      document.getElementById('support-desc').textContent =
+        `${g.name}${eun} ${K.label} 지원군 지역입니다. 참전하면 ${K.label.split(' ')[0]} 소속(변경 불가)이 되어 ${st.name} 역참에서 집결·출정합니다.`;
+      const btn = document.getElementById('support-go');
+      btn.style.background = K.color;
+      btn.textContent = `🐎 ${g.name} → ${st.name} 역참으로 출정`;
+      document.getElementById('support-pick').classList.remove('hidden');
+      return;
+    }
+    proceed(g, join);
+  }
+  document.getElementById('support-go').addEventListener('click', () => {
+    if (!pendingSupport) return;
+    document.getElementById('support-pick').classList.add('hidden');
+    proceed(pendingSupport.g, pendingSupport.join);
+    pendingSupport = null;
+  });
+  document.querySelectorAll('.aux-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      if (!pendingAux) return;
+      const k = b.dataset.k;
+      try { localStorage.setItem('auxKingdom', k); } catch (e) {}
+      document.getElementById('aux-pick').classList.add('hidden');
+      err.textContent = '';
+      proceed(pendingAux, { kingdom: k, role: '객장', label: `${pendingAux.name} 객장` });
+      pendingAux = null;
+    });
+  });
+  document.getElementById('start-btn').addEventListener('click', submit);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+
+  document.getElementById('change-addr-btn').addEventListener('click', () => {
+    if (addressChangeUsed) return;
+    document.getElementById('start-overlay').classList.remove('hidden');
+    document.querySelector('#start-overlay .desc').textContent = '새 주둔지를 입력하세요 (⚠ 변경은 딱 1회!)';
+    input.value = ''; input.focus();
+  });
+
+  document.querySelectorAll('.speed-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      // 수동 배속 변경이 인삼 부스트보다 우선 — 효과는 즉시 종료(남은 시간 소멸)
+      if (ginsengUntil) { ginsengUntil = 0; log('🌿 인삼 효과 해제 (배속을 직접 변경)', 't-info'); }
+      setSpeed(+b.dataset.s);
+      updateHUD();
+    });
+  });
+
+  document.getElementById('promote-btn').addEventListener('click', () => {
+    const nr = nextRank();
+    if (!nr || wins < nr.need) return;
+    const oldRank = player.rank;
+    player.rankIdx++;
+    player.maxTroops = nr.troops;
+    player.baseMax = nr.troops;      // 버프 기준선도 갱신
+    player.buffUntil = 0;            // 승급 시 병참 버프 초기화
+    player.troops = nr.troops;       // 신병 충원 — 부상/영구손실 리셋
+    player.injured = 0; player.permaLost = 0; player.healTimer = 0;
+    if (nr.elite) {
+      player.elite = true;
+      player.rank = `특임대·${TYPES[player.type].eliteName}`;
+      log(`⭐⭐ 특임대 전직! ${TYPES[player.type].name} → ${TYPES[player.type].eliteName} (병력 200명, 공방 ×1.25)`, 't-win');
+      log(`🐎 이제 ${STABLE_POS[playerKingdom] ? guShort(STABLE_POS[playerKingdom].gu) + '성' : '수도'} 기마훈련소에서 기병 전직 가능!`, 't-info');
+    } else {
+      player.rank = nr.name;
+      log(`⭐ ${nr.name} 승급! 병력 ${nr.troops}명 — ${player.retreatThreshold}명 남으면 강제 퇴각`, 't-win');
+    }
+    player.renderChar();
+    player.renderGauge();
+    updateHUD();
+    updatePromoteBtn();
+    chatNick = chatNick.replace(oldRank, player.rank);
+  });
+
+  document.getElementById('retreat-btn').addEventListener('click', manualRetreat);
+  document.getElementById('ginseng-btn').addEventListener('click', useGinseng);
+  document.getElementById('q-red').addEventListener('click', () => useTimedItem('red'));
+  document.getElementById('q-jerky').addEventListener('click', () => useTimedItem('jerky'));
+  document.getElementById('info-close').addEventListener('click', () => {
+    document.getElementById('info-pop').classList.add('hidden');
+  });
+  document.getElementById('shop-close').addEventListener('click', () => {
+    document.getElementById('shop').classList.add('hidden');
+  });
+  document.getElementById('armory-close').addEventListener('click', () => {
+    document.getElementById('armory').classList.add('hidden');
+  });
+
+  document.getElementById('tilt-btn').addEventListener('click', () => {
+    map.easeTo({ pitch: map.getPitch() > 5 ? 0 : 55, duration: 700 });
+  });
+
+  // 재시작: 이전 주둔지에서 자동 재출정 (동 이름 다시 입력 불필요)
+  document.getElementById('restart-btn').addEventListener('click', () => {
+    try { localStorage.setItem('autoResume', '1'); } catch (e) {}
+    location.reload();
+  });
+
+  // 이전 주둔지 복원: 입력창 미리 채우기 + 재시작 플래그면 즉시 출정
+  try {
+    const savedRaw = localStorage.getItem('lastAddr');
+    if (savedRaw) {
+      const g = JSON.parse(savedRaw);
+      input.value = g.name;
+      if (localStorage.getItem('autoResume') === '1') {
+        localStorage.removeItem('autoResume');
+        const j = classifyJoin(g);
+        if (j !== 'need-aux') startGame(g.name, g.pos, false, j);
+      }
+    }
+  } catch (e) { /* 저장 데이터 손상 시 무시 */ }
+}
+
+initMap();
+initUI();
+initChat();

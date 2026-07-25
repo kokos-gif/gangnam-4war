@@ -1,0 +1,333 @@
+/* ===================================================================
+ * 서울 점령전 — data.js (1/10): 튜닝(TUNE)·진영/구청/거점 좌표 테이블·병종/계급 상수·전역 상태
+ * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
+ * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
+ *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ * =================================================================== */
+'use strict';
+
+
+/* ==================== 튜닝 설정 (관리자 패널: /admin.html) ====================
+ * 밸런스 수치의 단일 출처는 tune_defaults.js(TUNE_DEFAULTS, index.html에서 먼저 로드).
+ * admin.html이 그 기본값을 localStorage('mapgo_tune') 오버라이드로 덮어쓰고,
+ * 게임은 로드 시 1회 읽는다(값 변경 후 새로고침해야 반영).
+ * ⚠ 클라이언트 값 — 콘솔로도 조작 가능. 정식 밸런스 잠금은 서버 권위(로드맵1) 이후. */
+function loadTune() {
+  let over = {};
+  try { over = JSON.parse(localStorage.getItem('mapgo_tune') || '{}') || {}; } catch (e) {}
+  const t = Object.assign({}, TUNE_DEFAULTS);
+  for (const k in over) if (k in TUNE_DEFAULTS && typeof over[k] === 'number' && isFinite(over[k])) t[k] = over[k];
+  return t;
+}
+const TUNE = loadTune();
+
+/* ---------- 상수 (밸런스 수치는 위 TUNE에서 주입) ---------- */
+const BASE_SPEED = TUNE.BASE_SPEED;  // 1분에 1km = 16.67 m/s (게임 기준 속도)
+const ENGAGE_RANGE = TUNE.ENGAGE_RANGE;
+const ARCHER_RANGE = TUNE.ARCHER_RANGE; // 궁병 리치 +1 → 교전 거리 2배
+const DUEL_INTERVAL = TUNE.DUEL_INTERVAL; // 게임시간 기준 결투 간격(초)
+const DUEL_DAMAGE = TUNE.DUEL_DAMAGE;   // 결투 1회 사상자
+const FRONTLINE_RADIUS = 1000;       // 전선 급행 판정 반경(m)
+const FRONTLINE_LINGER = 90;         // 전투 종료 후 전선 유지(게임초)
+const HUNT_RANGE = TUNE.HUNT_RANGE;  // 적 AI가 플레이어를 추격하는 거리(m)
+
+/* ---------- 강남 4국 진영 — 반포·압구정·잠실·대치 (시즌0 데모) ----------
+ * 영토 단위 = 법정동 37개 (gangnam_dong.js SEOUL_GU — 변수명은 엔진 호환용).
+ * jin(대치)은 4번째 진영 — 스프라이트 시트가 3열이라 파랑(wei) 열 재사용 + CSS hue-rotate.
+ * ⚠ 아파트 실명(상표) 게임 내 표기 금지 — 지역명만 (프로젝트 헌법). */
+const KINGDOMS = {
+  wei: {
+    label: '반포 (盤)', color: '#3b82f6', capital: '반포동',
+    slogan: '한강은 원래 우리 앞마당',
+    gus: ['반포동', '잠원동', '서초동', '방배동', '양재동', '우면동', '원지동', '염곡동', '내곡동', '신원동'],
+  },
+  wu: {
+    label: '압구정 (狎)', color: '#ef4444', capital: '압구정동',
+    slogan: '원조에게 도전하지 마라',
+    gus: ['압구정동', '신사동', '논현동', '청담동', '삼성동'], // 좁은 시작 영토 + 높은 승점 = 모두가 노리는 왕좌
+  },
+  shu: {
+    label: '잠실 (蠶)', color: '#22c55e', capital: '잠실동',
+    slogan: '하늘에 제일 가까운 동네',
+    gus: ['잠실동', '신천동', '풍납동', '송파동', '석촌동', '삼전동', '방이동', '오금동', '가락동', '문정동', '장지동', '거여동', '마천동'],
+  },
+  jin: {
+    label: '대치 (峙)', color: '#a855f7', capital: '대치동',
+    slogan: '대치에서 반포 학원버스 타고 가는도중에 경쟁자는 책장이 몇장이 넘어갈까?',
+    gus: ['대치동', '역삼동', '도곡동', '개포동', '일원동', '수서동', '세곡동', '자곡동', '율현동'],
+  },
+  neutral: { label: '중립지대', color: '#94a3b8', capital: null, gus: [] }, // 시즌0: 중립 없음
+};
+const CAPITAL_POS = {
+  '반포동': DONG_CENTER['반포동'].slice(), '압구정동': DONG_CENTER['압구정동'].slice(),
+  '잠실동': DONG_CENTER['잠실동'].slice(), '대치동': DONG_CENTER['대치동'].slice(),
+};
+
+/* ---------- 동 거점 위치 (점령 거점) — 동 면적가중 중심 (gangnam_dong.js) ---------- */
+const GU_OFFICE = Object.fromEntries(Object.entries(DONG_CENTER).map(([n, p]) => [n, p.slice()]));
+/* ---------- 동별 승점 (★) — 4국 시작 총점 16★ 동일 (승패는 동 수가 아니라 점수로) ----------
+ * 압구정은 5개 동뿐이라 동당 승점을 높게 — "작지만 비싸다" (밸런스 겸 밈) */
+const GU_POINTS = {
+  // 반포 (10동 = 16★)
+  '반포동': 3, '서초동': 2, '잠원동': 2, '방배동': 2, '양재동': 2,
+  '우면동': 1, '원지동': 1, '염곡동': 1, '내곡동': 1, '신원동': 1,
+  // 압구정 (5동 = 16★)
+  '압구정동': 6, '청담동': 4, '삼성동': 3, '신사동': 2, '논현동': 1,
+  // 잠실 (13동 = 16★)
+  '잠실동': 3, '방이동': 2, '신천동': 1, '풍납동': 1, '송파동': 1, '석촌동': 1, '삼전동': 1,
+  '오금동': 1, '가락동': 1, '문정동': 1, '장지동': 1, '거여동': 1, '마천동': 1,
+  // 대치 (9동 = 16★)
+  '대치동': 3, '역삼동': 3, '도곡동': 3, '개포동': 2,
+  '일원동': 1, '수서동': 1, '세곡동': 1, '자곡동': 1, '율현동': 1,
+};
+
+/* ---------- 역참 (객장·원군 집결지) — 강남 3구 밖 참전자는 여기서 시작 ---------- */
+const STATIONS = {
+  wei: { name: '고속터미널',     pos: [127.00405, 37.50375] },
+  wu:  { name: '압구정로데오역', pos: [127.0403, 37.5273] },
+  shu: { name: '잠실역',         pos: [127.0973, 37.5127] },
+  jin: { name: '대치역',         pos: [127.0637, 37.4946] },
+};
+
+const OFFICE_RADIUS = TUNE.OFFICE_RADIUS;   // 구청 거점 반경(m) — 안에 있으면 영향력 3배
+const CAPTURE_RATE = TUNE.CAPTURE_RATE;   // 초당 영향력 상승 (가중치 1 기준, 게임초)
+const DECAY_RATE = 0.15;     // 공격 세력 없을 때 초당 감소
+
+const TYPES = {
+  inf:   { name: '보병', eliteName: '특임보병', mountName: '기병',   icon: '⚔️', beats: 'arc'   },
+  arc:   { name: '궁병', eliteName: '특임궁병', mountName: '마궁수', icon: '🏹', beats: 'spear', frail: true, range: ARCHER_RANGE },
+  spear: { name: '창병', eliteName: '특임창병', mountName: '마창병', icon: '🔱', beats: 'inf'   },
+};
+// 상성: 보병 > 궁병 > 창병 > 보병
+// 특임대(전직): 공격/방어 ×1.25. 기병(기마훈련소): 이동 5배속 + 공격 +30% (특임대만 가능)
+// [테스트] 궁병만 등장 — PNG 캐릭터 스프라이트 검증용. 테스트 완료 → false(창·검·활 3병종 복귀)
+const TEST_ARCHER_ONLY = false;
+
+/* ---------- 계급 체계: 백인대(100)로 시작, 처치할수록 승급 (단위 완만하게) ---------- */
+const RANKS = [
+  { name: '백인대', troops: 100, need: 0 },              // 시작 계급 (100명)
+  { name: '강화백인대', troops: 150, need: 5 },          // 150명
+  { name: '특임대', troops: 200, need: 10, elite: true }, // 200명, 특임보병/특임창병/특임궁병
+];
+/* ---------- 기병 (기마훈련소 전직) — 각 진영 주요거점(수도) 공원에만 설치 ---------- */
+const STABLE_RADIUS = 200;     // 기마훈련소 이용 반경(m)
+const STABLE_DWELL = 10;       // 전직 발동 주둔 시간(게임초)
+const MOUNT_ATK_BONUS = TUNE.MOUNT_ATK_BONUS; // 기병 공격력 (기본 +30%)
+const MOUNT_SPEED_MUL = TUNE.MOUNT_SPEED_MUL; // 이동 배수 — 전선급행 3배 → 5배, 일반 1 → 1.67배
+// 특임대(전직) 공/방 배수 — 공식이 공격×방어를 곱하므로 실효는 이 값의 제곱(1.25²≈1.56).
+// 기존 1.5는 실효 2.25배라 상성(가위바위보)을 무력화 → 1.25로 완화.
+const ELITE_MUL = TUNE.ELITE_MUL;
+// 진영별 기마훈련소(영토 내 공원) — 좌표 소속 동 폴리곤 검증 완료 (2026-07-25)
+const STABLE_POS = {
+  wei: { pos: [127.0113, 37.5103],   name: '반포한강공원', gu: '잠원동' },
+  wu:  { pos: [127.0353, 37.5241],   name: '도산공원', gu: '신사동' },
+  shu: { pos: [127.0980, 37.5065],   name: '석촌호수공원', gu: '석촌동' },
+  jin: { pos: [127.04636, 37.48946], name: '도곡근린공원', gu: '도곡동' },
+};
+
+const HEAL_INTERVAL = 10;   // 부상병 1명 회복 주기 (게임초)
+const PERMA_RATE = 0.2;     // 피해 중 영구 손실 비율 (나머지 80%는 부상병)
+
+/* ---------- 병참기지 (백화점/시장) — 10초 주둔 시 10분간 병력 +30% + 방어 +10% ---------- */
+// 병참기지 라벨은 'OO성 병참기지'(치료소와 동일 규칙). 아래는 실제 소재지(툴팁 표시용)
+const DEPOT_NAMES = {
+  // 진영당 1곳 — 소속 동 폴리곤 검증 완료 (백화점·몰 명칭은 상표 아님·툴팁 참고용)
+  '잠원동': '뉴코아아울렛 강남점',   // 반포
+  '압구정동': '현대백화점 압구정본점', // 압구정
+  '신천동': '롯데월드몰',             // 잠실
+  '대치동': '롯데백화점 강남점',       // 대치
+};
+const DEPOT_RADIUS = TUNE.DEPOT_RADIUS;    // 병참기지 주둔 판정 반경(m)
+const DEPOT_DWELL = TUNE.DEPOT_DWELL;      // 버프 발동 주둔 시간(게임초)
+const DEPOT_BUFF = TUNE.DEPOT_BUFF;        // 버프 지속(게임초)
+const DEPOT_MUL = TUNE.DEPOT_MUL;          // 병참 버프 병력 배수
+const DEPOT_DEF_BONUS = TUNE.DEPOT_DEF_BONUS; // 병참 버프 방어력
+const DEPOT_ICON = '📦';     // [아이콘 교체 지점] 병참기지 아이콘
+// 병참기지 실좌표 — 서울판 OSM 실측값 재활용, 소속 동 폴리곤 교차검증 (2026-07-25)
+const DEPOT_POS = {
+  '잠원동': [127.00727, 37.50962],   // 뉴코아 강남점 (반포)
+  '압구정동': [127.0276, 37.5270],   // 현대백 압구정본점 (압구정)
+  '신천동': [127.10253, 37.51254],   // 롯데월드몰 (잠실)
+  '대치동': [127.05327, 37.49694],   // 롯데백 강남점 (대치)
+};
+function depotName(gu) { return guShort(gu) + '성 병참기지'; }        // 예: 서대문성 병참기지
+function depotPlace(gu) { return DEPOT_NAMES[gu] || `${guShort(gu)}시장`; } // 툴팁용 실제 점포명
+function depotPos(gu) { return DEPOT_POS[gu] ? DEPOT_POS[gu].slice() : offsetPoint(GU_OFFICE[gu], 380, 135); }
+
+/* ---------- 랜덤 아이템 (2.5분마다 플레이어 주변 3개, 안 먹으면 3분 후 소멸) ---------- */
+// 보급품 2종: 동전(골드) · 봇짐(의약품 = 완전충원 + 공/방 +10%, 유니크 아이템 추후 확장)
+const ITEM_TYPES = {
+  coin: { name: '동전', icon: '🪙', desc: '3냥 획득' },       // [아이콘 교체 지점]
+  med:  { name: '봇짐', icon: '🎒', desc: '부상병 완전 충원 + 공/방 +10%' },
+};
+const MED_BUFF = TUNE.MED_BUFF;   // 봇짐 공/방 버프 지속(게임초)
+const COIN_GOLD = TUNE.COIN_GOLD;             // 동전 획득 시 소지금
+const ITEM_SPAWN_INTERVAL = TUNE.ITEM_SPAWN_INTERVAL; // 생성 주기(게임초)
+const ITEM_LIFETIME = TUNE.ITEM_LIFETIME;       // 소멸까지(게임초)
+const ITEM_PICKUP_RADIUS = TUNE.ITEM_PICKUP_RADIUS;  // 자동 획득 반경(m)
+const ITEM_COUNT = 3;            // 회당 생성 수 (각기 다른 구에 1개씩)
+const ITEM_SPAWN_MIN = 300;      // 플레이어 기준 생성 최소 반경(m) — 근처에 떠서 보이게
+const ITEM_SPAWN_MAX = 1600;     // 생성 최대 반경(m) — 대략 화면 안 (강남판: 좁은 맵이라 축소)
+// [PNG 교체 지점] 아이템 아이콘 — ITEM_PNG에 경로를 넣으면 자동으로 <img>(PNG) 사용,
+// 비어 있으면 이모지 폴백. 예: const ITEM_PNG = { coin: 'img/coin.png', ... }
+const ITEM_PNG = { coin: '', med: '' };
+function itemIconHTML(type) {
+  // 동전·봇짐은 coin_pack.png(좌=동전·우=봇짐) 크롭 사용, 그 외는 이모지/PNG 폴백
+  if (type === 'coin' || type === 'med') return `<div class="item-sprite is-${type}"></div>`;
+  const png = ITEM_PNG[type];
+  return png ? `<img class="item-icon" src="${png}" alt="${ITEM_TYPES[type].name}">`
+             : `<span class="item-icon">${ITEM_TYPES[type].icon}</span>`;
+}
+
+/* ---------- 훈련도감 — 각 구 구립운동장, 머물면 방어력 +30% ---------- */
+const TRAIN_RADIUS = 160;       // 훈련도감 판정 반경(m)
+const TRAIN_DEF_BONUS = TUNE.TRAIN_DEF_BONUS;   // 방어력 보너스
+const TRAIN_DWELL = TUNE.TRAIN_DWELL;         // 버프 발동 주둔 시간(게임초)
+const TRAIN_BUFF = TUNE.TRAIN_BUFF;         // 방어 버프 지속(게임초)
+/* 실제 운동장 좌표 — OSM Overpass(leisure=stadium|track|pitch|sports_centre) 실측 후
+ * 구 경계 판정. 선정 우선순위: 구립·공공 운동장 > 대학 운동장 > 고교 운동장, 넓을수록 우대
+ * (넓은 운동장일수록 지도에서 눈에 잘 띈다). { 좌표, 실제 시설명(툴팁용) } */
+const TRAIN_POS = {
+  // 진영당 1곳 — 소속 동 폴리곤 검증 완료
+  '서초동':   { pos: [127.01670, 37.49065], name: '서울교육대학교 운동장' },  // 반포
+  '압구정동': { pos: [127.0338, 37.5296],   name: '압구정 학교운동장' },      // 압구정
+  '잠실동':   { pos: [127.07360, 37.51512], name: '잠실종합운동장' },         // 잠실
+  '대치동':   { pos: [127.06821, 37.50318], name: '대치유수지체육공원' },     // 대치
+};
+function trainPos(gu) {
+  return TRAIN_POS[gu] ? TRAIN_POS[gu].pos.slice() : offsetPoint(GU_OFFICE[gu], 900, 315);
+}
+function trainPlace(gu) { return TRAIN_POS[gu] ? TRAIN_POS[gu].name : '구립운동장'; } // 툴팁용 실제 시설명
+
+/* ---------- 치료소 (각 구 종합병원) — 부상병 일괄치료 + 공/방 +10% ---------- */
+const CLINIC_RADIUS = 160;      // 치료소 판정 반경(m)
+const CLINIC_DWELL = 10;        // 버프 발동 주둔 시간(게임초)
+const CLINIC_BUFF = TUNE.CLINIC_BUFF;        // 공/방 버프 지속(게임초)
+const CLINIC_BONUS = TUNE.CLINIC_BONUS;      // 공격력·방어력 보너스
+// 각 구 상급종합병원(없으면 대표 종합병원) 실제 위치 { 좌표, 병원명(툴팁 참고용) }
+// 라벨은 병원명이 아니라 'OO성 치료소'로 표기
+/* 좌표 전량 OSM Overpass(amenity=hospital) 실측 → 구 경계 판정으로 교차검증 (2026-07-24).
+ * 상급종합병원이 있는 구는 그 병원, 없는 구는 실제 대표 종합병원을 사용한다. */
+const CLINIC_POS = {
+  // 실제 상급종합병원 3곳 — 소속 동 폴리곤 검증 완료. 압구정은 병원 없음(작은 영토의 대가)
+  '반포동': { pos: [127.00545, 37.50027], name: '가톨릭대 서울성모병원' }, // 반포
+  '일원동': { pos: [127.08629, 37.48861], name: '삼성서울병원' },          // 대치
+  '풍납동': { pos: [127.10961, 37.52648], name: '서울아산병원' },          // 잠실
+};
+function clinicPos(gu) { return CLINIC_POS[gu] ? CLINIC_POS[gu].pos.slice() : offsetPoint(GU_OFFICE[gu], 450, 135); }
+function clinicName(gu) { return guShort(gu) + '성 치료소'; } // 예: 동작성 치료소, 중구성 치료소
+function clinicHospital(gu) { return CLINIC_POS[gu] ? CLINIC_POS[gu].name : ''; } // 툴팁 참고용 병원명
+
+/* ---------- 구청 수비대 — 각 구청을 지키는 상비군 ---------- */
+const GARRISON_PER_GU = TUNE.GARRISON_PER_GU;   // 구청당 수비대 수
+const GARRISON_TROOPS = TUNE.GARRISON_TROOPS;   // 수비대 병력
+const GARRISON_RESPAWN = TUNE.GARRISON_RESPAWN; // 전멸 후 리스폰 대기(게임초)
+
+/* ---------- 무역상 (디아블로식 상점) — 각 구 최대 지하철역 ---------- */
+const TRADE_ICON = '🏪';         // [아이콘 교체 지점] 무역지점 아이콘
+const TRADE_RADIUS = TUNE.TRADE_RADIUS;        // 상점 이용 가능 반경(m) — 클수록 열기 쉬움
+// 상점 표기: '종로3가역' → '종로3가무역상' (라벨·툴팁·상점창 일괄)
+function tradeName(stName) { return stName.replace(/역$/, '') + '무역상'; }
+const START_GOLD = TUNE.START_GOLD;           // 시작 소지금(냥)
+const WEAPON_PLUS_ATK = TUNE.WEAPON_PLUS_ATK; // 강화무기 공격 배수
+const pctUp = (mul) => `+${Math.round((mul - 1) * 100)}%`; // 배수 → "+25%" 표기
+const TRADE_STATIONS = {
+  // 진영당 1곳 — 소속 동 폴리곤 검증 완료
+  '서초동': { name: '교대역',         pos: [127.0139, 37.4934] },   // 반포
+  '신사동': { name: '압구정로데오역', pos: [127.0403, 37.5273] },   // 압구정
+  '잠실동': { name: '잠실새내역',     pos: [127.08618, 37.51137] }, // 잠실
+  '역삼동': { name: '강남역',         pos: [127.0286, 37.4985] },   // 대치
+};
+const SHOP_ITEMS = [ // [아이콘 교체 지점] 상점 품목 (가격·효과는 TUNE)
+  { id: 'sword', type: 'inf',   name: '강화검', icon: '🗡️', desc: `보병 공격력 ${pctUp(TUNE.WEAPON_PLUS_ATK)}`, price: TUNE.SHOP_PRICE },
+  { id: 'spear', type: 'spear', name: '강화창', icon: '🔱', desc: `창병 공격력 ${pctUp(TUNE.WEAPON_PLUS_ATK)}`, price: TUNE.SHOP_PRICE },
+  { id: 'bow',   type: 'arc',   name: '강화활', icon: '🏹', desc: `궁병 공격력 ${pctUp(TUNE.WEAPON_PLUS_ATK)}`, price: TUNE.SHOP_PRICE },
+];
+
+/* ---------- 떠돌이 상단 — 2호선 순환선을 도는 이동식 상점 ---------- */
+const CARAVAN_RADIUS = 220;    // 상단 이용 반경(m) — 움직이므로 넉넉히
+const CARAVAN_SPEED_MUL = TUNE.CARAVAN_SPEED_MUL; // 기본 행군 대비 배수 (걸어서 따라잡히게)
+const CARAVAN_WAIT = 90;       // 유저가 클릭하면 기다려 주는 시간(게임초)
+const CARAVAN_WAIT_RANGE = TUNE.CARAVAN_WAIT_RANGE; // 이 거리 안에서 부른 경우에만 정차(m)
+const IRON_ATK = TUNE.IRON_ATK; // 철제 무기 공격 배수
+const IRON_ITEMS = [           // 철제 상급 무기 (강화템 상위호환, 가격·효과 TUNE)
+  { id: 'iron_sword', type: 'inf',   name: '철검', icon: '⚔️', desc: `보병 공격력 ${pctUp(IRON_ATK)}`, price: TUNE.IRON_PRICE },
+  { id: 'iron_spear', type: 'spear', name: '철창', icon: '🔱', desc: `창병 공격력 ${pctUp(IRON_ATK)}`, price: TUNE.IRON_PRICE },
+  { id: 'iron_bow',   type: 'arc',   name: '철활', icon: '🏹', desc: `궁병 공격력 ${pctUp(IRON_ATK)}`, price: TUNE.IRON_PRICE },
+];
+// 2호선 강남 통과 구간(잠실나루→방배)만 사용 — 왕복(팔린드롬) 배열이라
+// initCaravan의 순환 폐곡선 처리(끝점→첫점 연결)가 그대로 왕복 운행이 된다
+const LINE2_STATIONS = [
+  [127.1042, 37.5205], // 잠실나루
+  [127.0973, 37.5127], // 잠실
+  [127.0876, 37.5118], // 잠실새내
+  [127.0782, 37.5114], // 종합운동장
+  [127.0631, 37.5088], // 삼성
+  [127.0483, 37.5058], // 선릉
+  [127.0363, 37.5017], // 역삼
+  [127.0268, 37.5002], // 강남
+  [127.0159, 37.4942], // 교대
+  [127.0078, 37.4911], // 서초
+  [126.9971, 37.4817], // 방배 (반환점)
+  [127.0078, 37.4911], // 서초 (복편)
+  [127.0159, 37.4942], // 교대
+  [127.0268, 37.5002], // 강남
+  [127.0363, 37.5017], // 역삼
+  [127.0483, 37.5058], // 선릉
+  [127.0631, 37.5088], // 삼성
+  [127.0782, 37.5114], // 종합운동장
+  [127.0876, 37.5118], // 잠실새내
+  [127.0973, 37.5127], // 잠실
+];
+
+/* ---------- 나루터/나룻배 — 한강 수상 고속 이동 ---------- */
+const DOCK_ICON = '⚓';        // 나루터 (로그 표기용 — 마커는 naru.png 스프라이트)
+const FERRY_SPEED_MUL = TUNE.FERRY_SPEED_MUL;     // 나룻배 속도 = 기본 행군 대비 배수
+const FERRY_CAPACITY = 5;      // 탑승 정원 (멀티 대비)
+const DOCK_BOARD_RADIUS = 200; // 나루터 승선 대기 반경(m)
+const FERRY_DOCK_RADIUS = 90;  // 배가 나루터에 정박 판정(m)
+const FERRY_DWELL = TUNE.FERRY_DWELL;        // 각 나루터 정차 시간(게임초) — 이 사이에 승선/하선
+/* 나룻배 1척 — 강남 3구 앞 한강 구간(서래나루~잠실선착장)만 왕복 (시즌0) */
+const FERRY_ROUTES = [
+  { name: '한강 뱃길', short: '한강' },
+];
+/* 나루터 — 좌표는 OSM 한강 수면 폴리곤(natural=water)으로 검증된 물 위 지점 (서울판 재활용) */
+const FERRY_DOCKS = [
+  { name: '서래나루',   route: 0, pos: [126.99491, 37.51173], r: 270 }, // 세빛섬
+  { name: '압구정나루', route: 0, pos: [127.01651, 37.52668], r: 200 }, // 압구정 선착장
+  { name: '잠실선착장', route: 0, pos: [127.08195, 37.5187],  r: 440 }, // 이랜드크루즈 잠실선착장
+];
+/* 항로 폴리라인 — 서울판 남쪽 뱃길에서 서래나루~잠실선착장 구간 슬라이스(GANGNAM_LANE,
+ * gangnam_dong.js에서 정의). 전 지점이 한강 수면 폴리곤 안임은 서울판에서 검증 완료. */
+const FERRY_LANES = [GANGNAM_LANE];
+
+/* ---------- 동 좌표 테이블 (출정 입력용) — 강남 3구 37개 동 전부 = 동 중심 좌표 ---------- */
+const DONG_COORDS = DONG_CENTER;
+
+/* ---------- 전역 상태 ---------- */
+let map;
+let player = null;
+let playerKingdom = 'shu'; // 주둔지가 속한 진영 (출정 시 자동 결정)
+let enemies = [];
+let battles = [];        // {a, b, timer, marker}
+let frontlines = [];     // {pos, expire(게임초), marker}
+let items = [];          // {type, pos, gu, expire(게임초), marker}
+let itemSpawnCd = 15;    // 첫 아이템은 15초 뒤 (게임초)
+let gameTime = 0;        // 게임 누적 시간(초)
+let timescale = 1; // 기본 배속 ×1 (×20은 테스트용)
+/* 인삼(🌿): 복용하면 게임 배속을 GINSENG_TIMESCALE(1.5)로 올린다 — 실시간 GINSENG_DURATION초.
+ * 만료되면 복용 직전 배속으로 되돌린다. 배속 버튼을 직접 누르면 효과는 즉시 종료(수동 우선). */
+let ginsengUntil = 0;    // 부스트 만료 (실시간 ms — 배속이 바뀌어도 흔들리지 않게)
+let ginsengPrevSpeed = 1;
+/* 먹는 아이템 3종은 서로 완전히 다른 축을 올린다 — 겹쳐 먹으면 셋 다 동시에 적용된다.
+ *   🌿인삼  = 게임 배속 (세상 전체가 빨라짐)      → timescale
+ *   🫚홍삼  = 이동속도  (행군만 빨라짐)           → Squad.moveBoost
+ *   🥓육포  = 공격속도  (때리는 빈도만 빨라짐)     → Squad.atkSpeedMul
+ * 만료 시각은 전부 실시간 ms — 배속을 바꿔도 남은 시간이 흔들리지 않게. */
+let redUntil = 0;        // 홍삼(이동속도) 만료
+let jerkyUntil = 0;      // 육포(공격속도) 만료
+let addressChangeUsed = false;
+let wins = 0;
+let destMarker = null;
+let running = false;
+let lastTs = null;

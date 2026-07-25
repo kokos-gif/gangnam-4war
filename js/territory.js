@@ -1,0 +1,536 @@
+/* ===================================================================
+ * 서울 점령전 — territory.js (7/10): 삼국 영토 레이어·구 점령(tickCapture)·보급 아이템·구청 수비대
+ * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
+ * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
+ *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ * =================================================================== */
+'use strict';
+
+/* ==================== 삼국 영토 레이어 ==================== */
+function initialFaction(guName) {
+  for (const [key, k] of Object.entries(KINGDOMS)) if (k.gus.includes(guName)) return key;
+  return 'neutral';
+}
+const guOwner = {};  // 동적 소유권 (점령으로 변동)
+const guState = {};  // 구별 점령 상태 { owner, attacker, progress, marker, fillEl, labelEl }
+function guFaction(guName) {
+  return guOwner[guName] || initialFaction(guName);
+}
+function isCapitalGu(guName) {
+  return Object.values(KINGDOMS).some(k => k.capital === guName);
+}
+function resetGuOwnership() {
+  for (const f of SEOUL_GU.features) {
+    const n = f.properties.name;
+    guOwner[n] = initialFaction(n);
+    if (guState[n]) {
+      guState[n].owner = guOwner[n];
+      guState[n].attacker = null;
+      guState[n].progress = 0;
+      guState[n].frontlineAdded = false;
+    }
+  }
+  updateGuPaint();
+  updateLegend();
+}
+
+/* ---------- 영토 판정 (point-in-polygon) ---------- */
+function pointInRing(pt, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) &&
+        pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function guAt(pos) { // 좌표 → 구 이름 (서울 밖이면 null)
+  for (const f of SEOUL_GU.features) {
+    const g = f.geometry;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+    for (const poly of polys) {
+      if (pointInRing(pos, poly[0])) return f.properties.name;
+    }
+  }
+  return null;
+}
+function factionAt(pos) { // 좌표 → 진영 키 (서울 밖 = neutral 취급)
+  const gu = guAt(pos);
+  return gu ? guFaction(gu) : 'neutral';
+}
+/* 좌표 → 지원군 지역 (경기·인천) — 해당 없으면 null */
+function supportAt(pos) {
+  for (const f of SUPPORT_GEO.features) {
+    const g = f.geometry;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+    for (const poly of polys) {
+      if (pointInRing(pos, poly[0])) return { city: f.properties.city, kingdom: f.properties.kingdom };
+    }
+  }
+  return null;
+}
+/* (fortressSVG는 폐기·삭제됨 — 헌법 8조: 성곽은 PNG 스프라이트 SPR_SHEET.bldg 사용) */
+
+/* ---------- 건물/거점 스프라이트 (GPT 제작 3×3 시트들, 300px/칸) ----------
+ * 열: 0=고구려(高) / 1=백제(百) / 2=신라(新). 진영 소유 바뀌면 열만 옮겨 깃발색 전환.
+ * 시트별 행 구성:
+ *   bldg : 0=성(구청) / 1=병참기지 / 2=무역상
+ *   boat : 0=나룻배   / 1=치료소   / 2=훈련도감
+ *   item : 0=아이템(마차0·동전1·봇짐2, 진영무관) / 1=역참 / 2=기마훈련소 */
+const BLDG_DISP = 60;                              // 기준 칸 크기(px)
+// jin(대치)은 시트에 4번째 열이 없어 파랑(wei) 열을 재사용 — setSprite가 .spr-jin 클래스로
+// hue-rotate(파랑→보라)를 걸어 구분한다 (4열 시트 재제작 전 임시 대응)
+const BLDG_COL = { wei: 0, shu: 1, wu: 2, jin: 0 };
+const SPR_SHEET = {
+  bldg: 'img/png/Cas_dep_trade-900.png', // 한글 원본(삼국시대-지도아이콘-…)의 영문 사본 — 배포 호환(NFC/NFD·CDN)
+  boat: 'img/png/Boat_hosp_barr.png',
+  item: 'img/png/item_sta_runway.png',
+};
+// 시트·행·(열 또는 진영)을 받아 배경 이미지와 60px 기준 오프셋(CSS 변수)을 설정.
+// 각 마커는 자기 배율(성 2.5·나머지 1.5)로 calc해 최종 위치를 잡는다.
+function setSprite(el, sheet, row, colOrFaction) {
+  if (!el) return;
+  el.style.backgroundImage = `url('${SPR_SHEET[sheet]}')`;
+  const col = typeof colOrFaction === 'number' ? colOrFaction
+    : (BLDG_COL[colOrFaction] != null ? BLDG_COL[colOrFaction] : 0);
+  el.style.setProperty('--bx', `${-col * BLDG_DISP}px`);
+  el.style.setProperty('--by', `${-row * BLDG_DISP}px`);
+  el.classList.toggle('spr-jin', colOrFaction === 'jin'); // 대치: 파랑 시트 + 보라 색조
+}
+
+async function loadKingdomLayers() {
+  try {
+    if (map.getSource('gu')) return; // 중복 초기화 가드 (재호출 시 마커·소스 이중 생성 방지)
+    const geo = SEOUL_GU; // seoul_gu.js 전역 — file:// 로 열어도 작동
+    map.addSource('gu', { type: 'geojson', data: geo });
+
+    // 라벨(심볼) 레이어 아래에 깔아서 지명/도로 글자는 그대로 보이게
+    const firstSymbol = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
+    map.addLayer({
+      id: 'gu-fill', type: 'fill', source: 'gu',
+      paint: { 'fill-color': '#cccccc', 'fill-opacity': 0.2 },
+    }, firstSymbol);
+    map.addLayer({
+      id: 'gu-line', type: 'line', source: 'gu',
+      paint: { 'line-color': '#cccccc', 'line-width': 1.6, 'line-opacity': 0.85 },
+    }, firstSymbol);
+
+    // 경기·인천 지원군 지역 — 진영 색을 훨씬 옅게 (서울 본토와 구분)
+    map.addSource('support', { type: 'geojson', data: SUPPORT_GEO });
+    const supColor = ['match', ['get', 'kingdom'],
+      'wei', KINGDOMS.wei.color, 'shu', KINGDOMS.shu.color, 'wu', KINGDOMS.wu.color,
+      'jin', KINGDOMS.jin.color, '#cccccc'];
+    map.addLayer({
+      id: 'support-fill', type: 'fill', source: 'support',
+      paint: { 'fill-color': supColor, 'fill-opacity': 0.09 },
+    }, firstSymbol);
+    map.addLayer({
+      id: 'support-line', type: 'line', source: 'support',
+      paint: { 'line-color': supColor, 'line-width': 1, 'line-opacity': 0.35, 'line-dasharray': [2, 2] },
+    }, firstSymbol);
+
+    // 구별 점령 상태 + 구청 거점 마커 (각 구를 잘 보이게)
+    for (const f of geo.features) {
+      const name = f.properties.name;
+      const owner = guFaction(name);
+      const el = document.createElement('div');
+      el.className = 'gu-office' + (name === '용산구' ? ' neutral-gu' : '');
+      // 성곽은 전 구 공통 큰 PNG 스프라이트. 용산(중립)은 진영 칸이 없어 0열 사용 + CSS 회색 처리(neutral-gu)
+      const fortHTML = `<div class="bldg-sprite fort-sprite"></div>`;
+      el.innerHTML = `
+        <div class="gu-cap-bar"><div class="gu-cap-fill"></div></div>
+        ${fortHTML}
+        <span class="gu-office-label">${name === '용산구' ? '용산 중립' : guShort(name) + '성'}${'★'.repeat(GU_POINTS[name] || 0)}</span>`;
+      // 용산(중립)은 Boat_Bcasl-900.png의 성 부분을 CSS(.neutral-gu .fort-sprite)에서 크롭 → 시트 지정 생략
+      const fortEl = el.querySelector('.fort-sprite');
+      if (fortEl && name !== '용산구') setSprite(fortEl, 'bldg', 0, owner);
+      const officePos = GU_OFFICE[name] || CAPITAL_POS[name] || [126.98, 37.55];
+      const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+        .setLngLat(officePos).addTo(map);
+      guState[name] = {
+        owner, attacker: null, progress: 0, frontlineAdded: false,
+        marker, el, fortEl, fillEl: el.querySelector('.gu-cap-fill'), barEl: el.querySelector('.gu-cap-bar'),
+      };
+      addTip(el, () => {
+        const K = KINGDOMS[guFaction(name)];
+        const cap = isCapitalGu(name) ? ' · 주요거점' : '';
+        return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n2★ 이상 동은 수비대가 지킴 (1★ 동은 무방비 — 속도전)`;
+      }, officePos);
+      // 병참기지 마커 (백화점/몰) — 실좌표 있는 동에만 (동 37개 전부 깔면 도배)
+      if (DEPOT_POS[name]) {
+        const dep = document.createElement('div');
+        dep.className = 'depot-marker';
+        dep.innerHTML = `<div class="bldg-sprite dep-sprite"></div><span class="depot-label">${depotName(name)}</span>`;
+        guState[name].depEl = dep.querySelector('.dep-sprite');
+        setSprite(guState[name].depEl, 'bldg', 1, guFaction(name));
+        new maplibregl.Marker({ element: dep, anchor: 'bottom' }).setLngLat(depotPos(name)).addTo(map);
+        addTip(dep, `📦 ${depotName(name)} (${depotPlace(name)})\n10초 주둔 → 10분간 병력 +30% + 방어 +10% + 완전 충원`, depotPos(name));
+      }
+      // 훈련도감 마커 (운동장) — 실좌표 있는 동에만
+      if (TRAIN_POS[name]) {
+        const tc = document.createElement('div');
+        tc.className = 'train-marker';
+        tc.innerHTML = `<div class="bldg-sprite train-sprite"></div><span class="train-label">${guShort(name)} 훈련도감</span>`;
+        guState[name].trainEl = tc.querySelector('.train-sprite');
+        setSprite(guState[name].trainEl, 'boat', 2, guFaction(name));
+        new maplibregl.Marker({ element: tc, anchor: 'bottom' }).setLngLat(trainPos(name)).addTo(map);
+        addTip(tc, `🏟️ ${guShort(name)} 훈련도감 (${trainPlace(name)})\n10초 주둔 → 15분간 방어력 +30%`, trainPos(name));
+      }
+      // 치료소 마커 (종합병원) — 실좌표 있는 동에만
+      if (CLINIC_POS[name]) {
+        const cl = document.createElement('div');
+        cl.className = 'clinic-marker';
+        cl.innerHTML = `<div class="bldg-sprite clinic-sprite"></div><span class="clinic-label">${clinicName(name)}</span>`;
+        guState[name].clinicEl = cl.querySelector('.clinic-sprite');
+        setSprite(guState[name].clinicEl, 'boat', 1, guFaction(name));
+        new maplibregl.Marker({ element: cl, anchor: 'bottom' }).setLngLat(clinicPos(name)).addTo(map);
+        addTip(cl, `🏥 ${clinicName(name)} (${clinicHospital(name)})\n부상병 즉시 일괄치료 · 10초 주둔 → 공/방 +10% 10분`, clinicPos(name));
+      }
+      // 무역지점 마커 (각 구 최대 지하철역) — 클릭 시 상점
+      if (TRADE_STATIONS[name]) {
+        const ts = TRADE_STATIONS[name];
+        const tr = document.createElement('div');
+        tr.className = 'trade-marker';
+        // 용산(중립)은 진영 칸 없음 → 기존 이모지, 나머지는 PNG 스프라이트
+        const trHTML = name === '용산구' ? `<span class="trade-icon">${TRADE_ICON}</span>`
+          : `<div class="bldg-sprite tr-sprite"></div>`;
+        tr.innerHTML = `${trHTML}<span class="trade-label">${tradeName(ts.name)}</span>`;
+        if (guState[name]) { guState[name].trEl = tr.querySelector('.tr-sprite'); setSprite(guState[name].trEl, 'bldg', 2, guFaction(name)); }
+        // 반경 안이면 상점 열기, 멀면 💰 깃발 꽂고 무역상으로 행군 (도착 후 다시 클릭)
+        tr.addEventListener('click', ev => {
+          ev.stopPropagation();
+          if (!player) return;
+          if (haversine(player.pos, ts.pos) <= TRADE_RADIUS) { openShop(); return; }
+          commandMove(ts.pos.slice(), '💰');
+          log(`💰 ${tradeName(ts.name)}으로 이동 — 도착(150m 이내) 후 다시 클릭하면 상점`, 't-info');
+        });
+        new maplibregl.Marker({ element: tr, anchor: 'bottom' }).setLngLat(ts.pos).addTo(map);
+        addTip(tr, `🏪 ${tradeName(ts.name)} (${ts.name})\n클릭 → 멀면 이동, 가까우면 상점(강화무기 +25%)`);
+      }
+    }
+    resetGuOwnership();
+
+    // 수도 왕관 마커 + 중립지대 마커
+    for (const [key, k] of Object.entries(KINGDOMS)) {
+      if (!k.capital) continue;
+      const el = document.createElement('div');
+      el.className = 'capital-marker';
+      el.style.borderColor = k.color;
+      el.innerHTML = `<span class="crown">👑</span><span>${k.label} 주요거점 · ${k.capital}</span>`;
+      new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(CAPITAL_POS[k.capital]).addTo(map);
+      addTip(el, `👑 ${k.label} 주요거점 · ${k.capital}\n"${k.slogan}"\n함락되면 그 나라가 무너진다`, CAPITAL_POS[k.capital]);
+    }
+    // 기마훈련소 마커 (각 진영 수도 공원) — 특임대 전직 시 기병 (item 시트 행2, 진영별)
+    for (const [k, s] of Object.entries(STABLE_POS)) {
+      const el = document.createElement('div');
+      el.className = 'stable-marker';
+      el.innerHTML = `<div class="bldg-sprite stable-sprite"></div><span class="stable-label" style="border-color:${KINGDOMS[k].color}">${guShort(s.gu)}성 기마훈련소</span>`;
+      setSprite(el.querySelector('.stable-sprite'), 'item', 2, k);
+      new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(s.pos).addTo(map);
+      addTip(el, `🐎 ${guShort(s.gu)}성 기마훈련소 (${s.name})\n특임대(200명)가 10초 주둔 → 기병 전직\n기병: 이동 5배속 · 공격력 +30% (보병→기병/창병→마창병/궁병→마궁수)`, s.pos);
+    }
+    // (시즌0: 중립지대 없음 — 남산 마커 제거)
+
+    // 역참 마커 (객장·원군 집결지) — item 시트 행1, 진영별
+    for (const [k, st] of Object.entries(STATIONS)) {
+      const el = document.createElement('div');
+      el.className = 'station-marker';
+      el.innerHTML = `<div class="bldg-sprite station-sprite"></div><span class="station-label" style="border-color:${KINGDOMS[k].color}">${st.name} 역참</span>`;
+      setSprite(el.querySelector('.station-sprite'), 'item', 1, k);
+      new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(st.pos).addTo(map);
+      addTip(el, `🐎 ${st.name} 역참 (${KINGDOMS[k].label})\n강남 3구 밖 객장(용병)이 이곳에서 집결·출정`, st.pos);
+    }
+
+    document.getElementById('legend').classList.remove('hidden');
+  } catch (e) {
+    console.error('구 경계 로드 실패', e);
+  }
+}
+
+/* ---------- 소유권 → 지도 색 갱신 ---------- */
+function updateGuPaint() {
+  if (!map.getLayer('gu-fill')) return;
+  const colorExpr = ['match', ['get', 'name']];
+  const opacityExpr = ['match', ['get', 'name']];
+  for (const f of SEOUL_GU.features) {
+    const name = f.properties.name;
+    const k = KINGDOMS[guFaction(name)];
+    colorExpr.push(name, k.color);
+    opacityExpr.push(name, isCapitalGu(name) ? 0.5 : 0.22); // 수도는 색 진하게
+  }
+  colorExpr.push('#cccccc');
+  opacityExpr.push(0.15);
+  map.setPaintProperty('gu-fill', 'fill-color', colorExpr);
+  map.setPaintProperty('gu-fill', 'fill-opacity', opacityExpr);
+  map.setPaintProperty('gu-line', 'line-color', colorExpr);
+  // 구청 마커 테두리색 + 건물 스프라이트 깃발을 소유 국가에 맞춰 갱신
+  for (const [name, st] of Object.entries(guState)) {
+    const fac = guFaction(name);
+    st.el.style.setProperty('--oc', KINGDOMS[fac].color);
+    if (name === '용산구') continue;         // 중립은 진영 칸 없음 (SVG/이모지 유지)
+    setSprite(st.fortEl, 'bldg', 0, fac);
+    setSprite(st.depEl, 'bldg', 1, fac);
+    setSprite(st.trEl, 'bldg', 2, fac);
+    setSprite(st.clinicEl, 'boat', 1, fac);
+    setSprite(st.trainEl, 'boat', 2, fac);
+  }
+}
+/* 서열 점수판 — 강남판 핵심 UI. 매 점령마다 승점순으로 재정렬, 1위는 👑.
+ * (서울판은 고정 순서 표시만 했음 — 서열 논쟁 게임이라 순위 정렬로 개편) */
+let legendPrevTop = null; // 1위 교체 감지 → 로그
+function updateLegend() {
+  const ks = ['wei', 'wu', 'shu', 'jin'];
+  const counts = {}, points = {};
+  for (const k of ks) { counts[k] = 0; points[k] = 0; }
+  for (const f of SEOUL_GU.features) {
+    const n = f.properties.name;
+    const k = guFaction(n);
+    if (!(k in counts)) continue;
+    counts[k]++;
+    points[k] += GU_POINTS[n] || 0;
+  }
+  const box = document.getElementById('legend-rows');
+  if (!box) return;
+  const order = ks.slice().sort((a, b) => (points[b] - points[a]) || (counts[b] - counts[a]));
+  box.innerHTML = '';
+  order.forEach((k, i) => {
+    const K = KINGDOMS[k];
+    const row = document.createElement('div');
+    row.className = 'legend-row' + (i === 0 ? ' top-rank' : '');
+    row.innerHTML = `<span class="swatch" style="background:${K.color}"></span>`
+      + `<span>${i === 0 ? '👑' : (i + 1) + '위'} ${K.label}</span>`
+      + `<b style="margin-left:auto">${counts[k]}동 · ${points[k]}★</b>`;
+    box.appendChild(row);
+  });
+  // 1위 교체 알림 — "강남 대장" 서열이 바뀌는 순간
+  if (legendPrevTop && legendPrevTop !== order[0]) {
+    log(`👑 서열 변동! ${KINGDOMS[order[0]].label.split(' ')[0]}이(가) 강남 대장에 올랐습니다 (${points[order[0]]}★)`, 't-win');
+  }
+  legendPrevTop = order[0];
+}
+
+/* ==================== 구 점령 (거점+영향력) ==================== */
+let guScanCd = 0;
+function tickCapture(gdt, dt) {
+  if (!Object.keys(guState).length) return;
+  const squads = [player, ...enemies].filter(s => s && !['dead', 'retreat', 'ferry'].includes(s.state)); // 승선 중 점령 기여 불가
+  // 부대 위치 → 소속 구 (0.5초마다 갱신 — 폴리곤 판정 비용 절약)
+  guScanCd -= dt;
+  if (guScanCd <= 0) {
+    guScanCd = 0.5;
+    for (const s of squads) s.guName = guAt(s.pos);
+  }
+  // 구별 국가 가중치 집계 (구청 400m 이내는 ×3)
+  const presence = {};
+  for (const s of squads) {
+    if (!s.guName || !guState[s.guName]) continue;
+    const k = s.faction === 'player' ? playerKingdom : s.kingdom;
+    if (!k || k === 'neutral') continue;
+    // 적은 아군 영토에 들어올 수 없다 → 통과 중이라도 아군 구 점령 기여 불가 (헌법 4조)
+    if (s.faction === 'enemy' && guFaction(s.guName) === playerKingdom) continue;
+    const office = GU_OFFICE[s.guName];
+    const w = office && haversine(s.pos, office) < OFFICE_RADIUS ? 3 : 1;
+    (presence[s.guName] = presence[s.guName] || {})[k] = (presence[s.guName][k] || 0) + w;
+  }
+  for (const [name, st] of Object.entries(guState)) {
+    if (name === '용산구') continue; // 중립지대는 점령 불가
+    const pres = presence[name] || {};
+    let atkK = null, atkW = 0;
+    for (const [k, w] of Object.entries(pres)) {
+      if (k !== st.owner && w > atkW) { atkK = k; atkW = w; }
+    }
+    const defW = pres[st.owner] || 0;
+    if (atkK && atkW > defW) {
+      if (st.attacker !== atkK) { st.attacker = atkK; }
+      st.progress += (atkW - defW) * CAPTURE_RATE * gdt;
+      if (!st.frontlineAdded && st.progress > 3) {
+        st.frontlineAdded = true;
+        addFrontline(GU_OFFICE[name]); // 점령전 발발 → 전선 생성 (전선 급행 ×3 적용)
+        log(`⚔️ ${KINGDOMS[atkK].label.split(' ')[0]}군이 ${name} 점령을 시도합니다!`, 't-battle');
+      }
+      if (st.progress >= 100) captureGu(name, atkK);
+    } else {
+      st.progress = Math.max(0, st.progress - DECAY_RATE * gdt);
+      if (st.progress === 0) { st.attacker = null; st.frontlineAdded = false; }
+    }
+    // 게이지 표시
+    if (st.progress > 1) {
+      st.barEl.classList.add('contested');
+      st.fillEl.style.width = Math.min(100, st.progress) + '%';
+      st.fillEl.style.background = st.attacker ? KINGDOMS[st.attacker].color : '#888';
+    } else {
+      st.barEl.classList.remove('contested');
+    }
+  }
+}
+function captureGu(name, k) {
+  const st = guState[name];
+  const prev = st.owner;
+  st.owner = k; guOwner[name] = k;
+  st.progress = 0; st.attacker = null; st.frontlineAdded = false;
+  updateGuPaint();
+  updateLegend();
+  // 수비대 교체: 기존 해산 → 새 소유국 수비대 (아군 점령 시엔 수비대 없음)
+  removeGarrison(name);
+  if (k !== playerKingdom) spawnGarrison(name);
+  const kn = KINGDOMS[k].label.split(' ')[0];
+  const pn = KINGDOMS[prev] ? KINGDOMS[prev].label.split(' ')[0] : '?';
+  if (isCapitalGu(name)) {
+    log(`🔥🔥 주요거점 함락!! ${kn}군이 ${pn}의 주요거점 ${name}를 점령했습니다!!`, 't-win');
+  } else {
+    log(`🚩 ${kn}군이 ${name}를 점령! (${pn} → ${kn})`, k === playerKingdom ? 't-win' : 't-battle');
+  }
+  floatText(GU_OFFICE[name], name + ' 점령!', k === playerKingdom);
+}
+
+/* ==================== 랜덤 아이템 ==================== */
+/* 한강 물 위 판정 — 별도 수면 폴리곤 없이 FERRY_LANES(강 중심선 ±220m 항로)까지의
+ * 점-선분 거리로 근사. 350m 이내면 강물로 보고 아이템 스폰 제외 (걸어서 못 닿는 낭비 방지).
+ * 강변 육지 일부가 같이 걸러질 수 있으나 안전 쪽 오차라 허용. 지천(중랑천 등)은 미커버. */
+function nearHanRiver(pos) {
+  const rad = Math.PI / 180, mLat = 111320, mLng = Math.cos(pos[1] * rad) * 111320;
+  for (const lane of FERRY_LANES) {
+    for (let i = 1; i < lane.length; i++) {
+      const ax = (lane[i - 1][0] - pos[0]) * mLng, ay = (lane[i - 1][1] - pos[1]) * mLat;
+      const bx = (lane[i][0] - pos[0]) * mLng, by = (lane[i][1] - pos[1]) * mLat;
+      const dx = bx - ax, dy = by - ay;
+      const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+      const px = ax + dx * t, py = ay + dy * t;
+      if (px * px + py * py < 350 * 350) return true;
+    }
+  }
+  return false;
+}
+function spawnItems() {
+  const types = Object.keys(ITEM_TYPES);
+  // 플레이어 주변(300~2200m 링)에 생성 → 화면에 보이고 걸어서 닿는다.
+  // (기존엔 서울 25구 중 랜덤 3구라 대부분 화면 밖 = "안 보임"의 원인)
+  const base = (player && player.state !== 'dead') ? player.pos : GU_OFFICE['역삼동'];
+  const placed = [];
+  let tries = 0;
+  while (placed.length < ITEM_COUNT && tries < 120) {
+    tries++;
+    const pos = offsetPoint(base, ITEM_SPAWN_MIN + Math.random() * (ITEM_SPAWN_MAX - ITEM_SPAWN_MIN), Math.random() * 360);
+    const gu = guAt(pos);
+    if (!gu || gu === '용산구' || nearHanRiver(pos)) continue;     // 서울 안 + 점령 가능 구 + 강물 제외
+    if (placed.some(p => haversine(p.pos, pos) < 250)) continue;   // 서로 250m 이상 이격
+    placed.push({ pos, gu });
+  }
+  // 플레이어가 서울 구석/밖이라 근처에 못 채우면 임의 구로 보충 (안전장치)
+  while (placed.length < ITEM_COUNT) {
+    const gu = rand(Object.keys(GU_OFFICE).filter(n => n !== '용산구'));
+    placed.push({ pos: offsetPoint(GU_OFFICE[gu], 150 + Math.random() * 400, Math.random() * 360), gu });
+  }
+  for (const { pos, gu } of placed) {
+    const type = rand(types);
+    const it = ITEM_TYPES[type];
+    const el = document.createElement('div');
+    el.className = 'item-marker';
+    // 애니메이션(둥실)은 내부 래퍼에만 — 마커 루트 transform은 maplibre 소유 (헌법 1조)
+    el.innerHTML = `<div class="item-inner">${itemIconHTML(type)}</div>`;
+    const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(pos).addTo(map);
+    const item = { type, pos, gu, expire: gameTime + ITEM_LIFETIME, marker };
+    // 클릭: 이미 근처면 즉시 습득, 멀면 그 아이템으로 행군 (자동 습득은 130m)
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (!player || player.state === 'dead') return;
+      if (haversine(player.pos, item.pos) < ITEM_PICKUP_RADIUS) pickupItem(item);
+      // 깃발에 아이템 아이콘만 쓰면 "봇짐이 2개"로 보임 → 🚩 접두로 목적지 깃발임을 구분
+      else { commandMove(item.pos.slice(), '🚩' + it.icon); log(`${it.icon} ${it.name}(으)로 이동 — 가까이 가면 자동 획득`, 't-info'); }
+    });
+    addTip(el, `${it.icon} ${it.name} (보급 물자)\n${it.desc} · 클릭하면 이동/획득 · 3분 내 소멸`); // 클릭은 위 전용 핸들러
+    items.push(item);
+  }
+  log(`✨ 보급 물자 출현! 근처 ${placed.map(p => guShort(p.gu)).filter((v, i, a) => a.indexOf(v) === i).join('·')} 일대에 등장 (3분 내 — 클릭 시 이동)`, 't-info');
+}
+function removeItem(it) { it.marker.remove(); items = items.filter(x => x !== it); }
+function pickupItem(it) {
+  const t = ITEM_TYPES[it.type];
+  floatText(it.pos, `${t.icon} ${t.name}!`, true);
+  if (it.type === 'coin') {
+    const got = addGold(COIN_GOLD);
+    log(`🪙 동전 획득! +${got}냥 (총 ${player.gold}냥)`, 't-win');
+  } else if (it.type === 'med') {
+    // 봇짐 = 의약품: 부상병 완전 충원 + 공/방 +10% (clinicUntil 재활용)
+    const heal = Math.floor(player.injured);
+    player.troops = Math.min(player.maxTroops, player.troops + heal);
+    player.injured = 0; player.renderGauge();
+    player.clinicUntil = gameTime + MED_BUFF;
+    player.ginseng = Math.min(TUNE.GINSENG_MAX, (player.ginseng || 0) + 1); // 봇짐에 인삼 1개 동봉 (최대 GINSENG_MAX)
+    log(`🎒 봇짐 획득! 부상병 ${heal}명 충원 + 공/방 +10% + 🌿인삼 1개 (총 ${player.ginseng}/${TUNE.GINSENG_MAX})`, 't-win');
+    updateHUD();
+  }
+  removeItem(it);
+}
+function tickItems(gdt, dt) {
+  // 생성 주기
+  itemSpawnCd -= gdt;
+  if (itemSpawnCd <= 0) { itemSpawnCd = ITEM_SPAWN_INTERVAL; spawnItems(); }
+  // 소멸 + 획득 판정
+  for (const it of items.slice()) {
+    if (gameTime > it.expire) { removeItem(it); continue; }
+    if (player && !['dead', 'retreat', 'ferry'].includes(player.state) // 승선 중 획득 불가
+        && haversine(player.pos, it.pos) < ITEM_PICKUP_RADIUS) {
+      pickupItem(it);
+    }
+  }
+}
+function clearItems() { items.forEach(it => it.marker.remove()); items = []; itemSpawnCd = 15; }
+
+/* ==================== 구청 수비대 ==================== */
+const garrisonRespawn = {}; // gu → 리스폰 예정 시각(gameTime)
+function garrisonSquadsOf(gu) {
+  return enemies.filter(e => e.garrison === gu && e.state !== 'dead');
+}
+function spawnGarrison(gu) {
+  const owner = guFaction(gu);
+  if (owner === playerKingdom || owner === 'neutral' || gu === '용산구') return;
+  // 1★ 동은 무방비 (37개 동 전부 3부대씩 깔면 111부대 — 성능·속도전 둘 다 망침)
+  if ((GU_POINTS[gu] || 0) < 2) return;
+  const types = TEST_ARCHER_ONLY ? ['arc', 'arc', 'arc'] : ['inf', 'arc', 'spear'].sort(() => Math.random() - 0.5);
+  // 커진 성 스프라이트·주변 거점과 겹치지 않게 240~340m 링에 넓게 분산 배치.
+  // 병참·치료소·훈련도감 방향은 피해서(각 후보각 중 거점과 가장 먼 각 선택) 자리 잡는다.
+  const base = Math.random() * 360;
+  const avoid = [depotPos(gu), clinicPos(gu), trainPos(gu)]
+    .map(p => bearingBetween(GU_OFFICE[gu], p));
+  for (let i = 0; i < GARRISON_PER_GU; i++) {
+    let bestAng = base + i * (360 / GARRISON_PER_GU), bestGap = -1;
+    for (let t = 0; t < 6; t++) {                       // 후보각 6개 중 거점에서 가장 먼 각
+      const cand = base + i * (360 / GARRISON_PER_GU) + (t * 12 - 30);
+      const gap = Math.min(...avoid.map(a => angleDiff(cand, a)));
+      if (gap > bestGap) { bestGap = gap; bestAng = cand; }
+    }
+    const dist = 240 + Math.random() * 100;
+    const pos = offsetPoint(GU_OFFICE[gu], dist, bestAng);
+    const e = new Squad('enemy', types[i % types.length], pos, `${guShort(gu)} 수비대 ${i + 1}`, GARRISON_TROOPS, owner);
+    e.garrison = gu;
+    enemies.push(e);
+  }
+}
+function spawnAllGarrisons() {
+  for (const gu of Object.keys(GU_OFFICE)) spawnGarrison(gu);
+}
+function removeGarrison(gu) { // 점령 등으로 수비대 해산 (조용히 제거)
+  for (const e of garrisonSquadsOf(gu)) {
+    endBattlesOf(e);
+    e.state = 'dead';
+    e.el.style.transition = 'opacity .8s'; e.el.style.opacity = '0';
+    const m = e.marker, s = e.shadowMarker;
+    setTimeout(() => { m.remove(); s.remove(); }, 900);
+  }
+  delete garrisonRespawn[gu];
+}
+function tickGarrison() { // 전멸한 수비대는 30분(게임) 후 리스폰
+  for (const gu of Object.keys(GU_OFFICE)) {
+    const owner = guFaction(gu);
+    if (owner === playerKingdom || gu === '용산구') continue;
+    if (garrisonSquadsOf(gu).length > 0) { delete garrisonRespawn[gu]; continue; }
+    if (!garrisonRespawn[gu]) {
+      garrisonRespawn[gu] = gameTime + GARRISON_RESPAWN;
+    } else if (gameTime >= garrisonRespawn[gu]) {
+      delete garrisonRespawn[gu];
+      spawnGarrison(gu);
+      log(`🛡 ${gu} 수비대가 재편성되었습니다 (${GARRISON_PER_GU}개 부대)`, 't-info');
+    }
+  }
+}

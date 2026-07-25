@@ -1,0 +1,763 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+/* 캐릭터 걷기 상하 흔들림 폭(px) — PNG 3병종 공통. 아트가 아니라 여기서 조절한다 (0 = 흔들림 없음) */
+:root { --char-bob: 3px; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
+#map { position: absolute; inset: 0; }
+#fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 500; overflow: hidden; }
+.hidden { display: none !important; }
+
+/* ===== 시작 화면 / 게임오버 ===== */
+#start-overlay, #gameover-overlay {
+  position: absolute; inset: 0; z-index: 1000;
+  background: rgba(15, 20, 35, 0.82); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+}
+.start-box {
+  background: #fff; border-radius: 18px; padding: 36px 44px; text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,.45); max-width: 480px; width: 92%;
+}
+.start-box h1 { font-size: 30px; margin-bottom: 6px; color: #1e2a45; }
+.subtitle { color: #7a8499; font-size: 14px; margin-bottom: 18px; }
+.desc { font-size: 15px; color: #333; margin-bottom: 10px; font-weight: 600; }
+.input-row { display: flex; gap: 8px; }
+.input-row input {
+  flex: 1; padding: 12px 14px; font-size: 16px; border: 2px solid #cdd5e4;
+  border-radius: 10px; outline: none;
+}
+.input-row input:focus { border-color: #4a7fd6; }
+.input-row button, #restart-btn {
+  padding: 12px 20px; font-size: 16px; font-weight: 700; color: #fff;
+  background: linear-gradient(135deg, #4a7fd6, #2f5fb3); border: none;
+  border-radius: 10px; cursor: pointer;
+}
+.input-row button:hover, #restart-btn:hover { filter: brightness(1.1); }
+.error { color: #d64a4a; font-size: 13px; min-height: 18px; margin-top: 8px; }
+#aux-pick { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
+#aux-pick.hidden { display: none; }
+/* 지원군(경기·인천) 집결 안내 창 — 예: 김포 → 서울역 역참 */
+#support-pick { margin-top: 10px; }
+#support-pick.hidden { display: none; }
+#support-pick .desc { margin-bottom: 8px; }
+#support-pick .aux-btn { width: 100%; padding: 12px 16px; }
+.aux-btn {
+  padding: 10px 16px; font-size: 14px; font-weight: 800; color: #fff;
+  border: none; border-radius: 10px; cursor: pointer;
+}
+.aux-btn:hover { filter: brightness(1.12); }
+.hint { color: #97a0b3; font-size: 12px; margin-top: 14px; line-height: 1.7; }
+
+/* ===== HUD ===== */
+#hud {
+  position: absolute; top: 12px; left: 12px; z-index: 600;
+  background: rgba(255,255,255,.94); border-radius: 14px; padding: 14px 16px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.18); min-width: 250px; font-size: 14px;
+}
+.hud-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; flex-wrap: wrap; }
+.rank-row { font-size: 16px; font-weight: 700; color: #1e2a45; }
+.hud-gauge { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.gauge.big { width: 150px; height: 14px; }
+.mini-btn {
+  padding: 4px 10px; font-size: 12px; border: 1px solid #cdd5e4; background: #f4f7fc;
+  border-radius: 7px; cursor: pointer; color: #333;
+}
+.mini-btn:hover { background: #e6edf8; }
+.mini-btn:disabled { opacity: .45; cursor: default; }
+.mini-btn.gold { background: linear-gradient(135deg, #f5c33b, #e09b1a); color: #fff; border: none; font-weight: 700; }
+.speed-btn.active { background: #4a7fd6; color: #fff; border-color: #4a7fd6; }
+/* 먹는 아이템 단축창 — 효과가 걸려 있는 칸은 초록으로 켜진다 */
+.quick-row { gap: 6px; }
+.quick-btn { font-weight: 700; }
+.quick-btn.on { background: linear-gradient(135deg, #4fc98a, #24a06a); color: #fff; border-color: #24a06a; }
+.quick-btn.on:disabled { opacity: .75; }
+.tiny { font-size: 11px; color: #97a0b3; }
+.help { margin-bottom: 0; }
+#front-badge {
+  margin-top: 6px; background: linear-gradient(135deg, #ff5a3c, #d62b2b); color: #fff;
+  font-weight: 700; font-size: 13px; padding: 5px 10px; border-radius: 8px;
+  text-align: center; animation: pulse 1s infinite;
+}
+
+/* ===== 시점 버튼 ===== */
+#view-btns { position: absolute; top: 12px; right: 52px; z-index: 600; }
+.view-btn {
+  padding: 8px 14px; font-size: 13px; font-weight: 700; border: none; border-radius: 8px;
+  background: rgba(255,255,255,.94); box-shadow: 0 3px 10px rgba(0,0,0,.2); cursor: pointer;
+}
+
+/* ===== 로그 ===== */
+#log {
+  position: absolute; bottom: 14px; left: 12px; z-index: 600; width: 320px;
+  max-height: 160px; overflow-y: auto; font-size: 12px;
+  background: rgba(20, 26, 40, .78); color: #dfe6f2; border-radius: 10px; padding: 8px 12px;
+}
+#log p { margin: 3px 0; line-height: 1.45; }
+#log .t-battle { color: #ffb3a1; }
+#log .t-win { color: #9be69b; font-weight: 700; }
+#log .t-info { color: #a9c4ef; }
+
+/* ===== 채팅 ===== */
+#chat {
+  position: absolute; bottom: 14px; left: 344px; z-index: 600; width: 280px;
+  background: rgba(20, 26, 40, .82); border-radius: 10px; overflow: hidden;
+  font-size: 12px; color: #dfe6f2; display: flex; flex-direction: column;
+}
+#chat-head { padding: 6px 10px; font-weight: 700; background: rgba(255,255,255,.08); }
+#chat-status { font-weight: 400; font-size: 11px; color: #97a0b3; float: right; }
+#chat-msgs { max-height: 130px; min-height: 60px; overflow-y: auto; padding: 6px 10px; }
+#chat-msgs p { margin: 2px 0; line-height: 1.4; word-break: break-all; }
+#chat-msgs .sys { color: #8a93a8; font-style: italic; }
+#chat-msgs .nick { font-weight: 700; }
+#chat-input-row { padding: 6px; }
+#chat-input {
+  width: 100%; padding: 6px 8px; font-size: 12px; border: none; border-radius: 6px;
+  background: rgba(255,255,255,.12); color: #fff; outline: none;
+}
+#chat-input::placeholder { color: #8a93a8; }
+
+/* ===== 삼국 범례 / 수도 마커 ===== */
+#legend {
+  position: absolute; bottom: 14px; right: 12px; z-index: 600;
+  background: rgba(255,255,255,.94); border-radius: 10px; padding: 10px 14px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.18); font-size: 12.5px;
+}
+.legend-row { display: flex; align-items: center; gap: 7px; margin: 3px 0; color: #333; }
+.legend-row.top-rank { font-weight: 800; } /* 현 강남 대장 (승점 1위) 강조 */
+.swatch { width: 14px; height: 14px; border-radius: 4px; display: inline-block; opacity: .75; }
+.capital-marker {
+  display: flex; align-items: center; gap: 4px;
+  background: rgba(255,255,255,.95); border: 2px solid #888; border-radius: 20px;
+  padding: 3px 10px; font-size: 12px; font-weight: 800; color: #1e2a45;
+  box-shadow: 0 3px 10px rgba(0,0,0,.25); white-space: nowrap;
+}
+.capital-marker .crown { font-size: 14px; }
+.capital-marker.neutral { border-style: dashed; color: #556; font-weight: 600; }
+.station-marker { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.station-label {
+  background: rgba(30, 36, 52, .92); border: 2px solid #888; border-radius: 12px;
+  padding: 1px 8px; font-size: 11px; font-weight: 800; color: #fff;
+  box-shadow: 0 3px 10px rgba(0,0,0,.3); white-space: nowrap;
+}
+
+/* ===== 구청 거점 마커 (성곽) ===== */
+.gu-office {
+  --oc: #94a3b8;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+}
+.gu-office .fortress { filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
+.gu-office-label {
+  background: rgba(255,255,255,.95); border: 2.5px solid var(--oc); border-radius: 12px;
+  padding: 2px 10px; font-size: 13px; font-weight: 900; color: #1e2a45;
+  box-shadow: 0 3px 8px rgba(0,0,0,.3); white-space: nowrap;
+}
+.gu-office.neutral-gu .gu-office-label { border-style: dashed; opacity: .85; }
+.gu-office.neutral-gu .fortress { opacity: .65; }
+.gu-cap-bar {
+  display: none; width: 54px; height: 7px; border-radius: 3px; overflow: hidden;
+  background: rgba(30,30,30,.55); border: 1px solid rgba(0,0,0,.4);
+}
+.gu-cap-bar.contested { display: block; }
+.gu-cap-fill { height: 100%; width: 0; transition: width .2s; }
+
+/* ===== 건물 PNG 스프라이트 (3×3 시트에서 칸 선택) =====
+ * 기준 칸 60px. background-position은 60px 단위(JS setBldg)라 칸 크기를 바꿀 땐
+ * background-size도 같은 배율로 키워야 정렬이 유지된다. */
+.bldg-sprite {
+  width: 60px; height: 60px;
+  background-image: url('img/png/Cas_dep_trade-900.png'); /* 한글 원본의 영문 사본 — 색 편집 시 이 파일로 다시 복사할 것 */
+  background-size: 180px 180px;      /* 3칸 × 60px */
+  background-repeat: no-repeat;
+  background-position: var(--bx, 0) var(--by, 0);
+  /* 줌 연동 스케일(--bs): 줌인하면 커지고 줌아웃하면 축소 → 땅에 박힌 느낌 + 넓은 시야 정리 */
+  transform: scale(var(--bs, 1));
+  transform-origin: bottom center;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.5));
+}
+/* 나머지 거점 아이콘도 동일 줌 스케일(--bs) 일괄 적용 (마커 루트 아닌 내부 아이콘에만 — 헌법 1조) */
+.train-icon, .clinic-icon, .stable-icon, .dock-icon, .trade-icon,
+.support-flag .sflag, .capital-marker .crown {
+  display: inline-block; transform: scale(var(--bs, 1)); transform-origin: bottom center;
+}
+.caravan-icon, .ferry-icon {
+  display: inline-block; transform: scale(var(--bs, 1)); transform-origin: center bottom;
+}
+/* 거점 글씨(라벨)도 아이콘과 동일 줌 스케일 → 줌아웃 시 함께 작아져 겹침 감소.
+ * 아이콘은 bottom-center로 위로, 라벨은 top-center로 아래로 자라 서로 붙어 있게 한다. */
+.gu-office-label, .depot-label, .train-label, .clinic-label, .trade-label,
+.caravan-label, .dock-label, .stable-label, .ferry-label, .sflag-label, .station-label,
+.market-label, .armory-label {
+  transform: scale(var(--bs, 1)); transform-origin: top center;
+}
+/* 지방성·군영·읍면 라벨은 건물과 같은 --bsv(줌아웃 더 축소) 사용 */
+.vill-label, .barr-label, .upmyun-label { transform: scale(var(--bsv, 1)); transform-origin: top center; }
+/* 유니크 빌딩(성·기마훈련소) 2.5배: 150px 칸, 시트 450px */
+.gu-office .fort-sprite, .stable-marker .stable-sprite {
+  width: 150px; height: 150px;
+  background-size: 450px 450px;
+  background-position: calc(var(--bx, 0) * 2.5) calc(var(--by, 0) * 2.5);
+}
+/* 용산(중립) 성 = Boat_Bcasl-900.png의 오른쪽 '성' 부분만 크롭(성 bbox 323,40~589,272 → 267×233).
+ * 진영 깃발 없는 중립 한국식 성 → 특정 진영 소유 오해 없음. 다른 구 성과 비슷한 150px 급 */
+.neutral-gu .fort-sprite {
+  width: 150px; height: 131px;
+  background-image: url('img/png/Boat_Bcasl-900.png');
+  background-size: 346px 167px;
+  background-position: -181px -22px;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.5));
+}
+/* 무역·치료소·훈련도감·역참 1.5배: 90px 칸, 시트 270px */
+.tr-sprite, .clinic-sprite, .train-sprite,
+.station-sprite {
+  width: 90px; height: 90px;
+  background-size: 270px 270px;
+  background-position: calc(var(--bx, 0) * 1.5) calc(var(--by, 0) * 1.5);
+}
+/* 병참기지(특수건물) — 다른 거점의 1.5배(90→135px): 135px 칸, 시트 405px */
+.dep-sprite {
+  width: 135px; height: 135px;
+  background-size: 405px 405px;
+  background-position: calc(var(--bx, 0) * 2.25) calc(var(--by, 0) * 2.25);
+}
+/* 나룻배 = Boat_Bcasl-900.png(615×297)의 왼쪽 '배' 부분만 크롭(배 bbox 31,56~283,254 → 253×199).
+ * 진영무관 공통 아이콘. --bs 줌 스케일은 .bldg-sprite에서 상속 */
+.ferry-sprite {
+  width: 92px; height: 72px;
+  background-image: url('img/png/Boat_Bcasl-900.png');
+  background-size: 224px 108px;
+  background-position: -11px -20px;
+}
+/* 진행 방향 반전(내부 스프라이트에만 — 헌법 1조). 배·마차 아트 기본=왼쪽 → 동쪽 갈 때 반전. --bs 유지 */
+.ferry-marker.sail-left .ferry-sprite,
+.caravan-marker.sail-left .caravan-sprite {
+  transform: scaleX(-1) scale(var(--bs, 1));
+  transform-origin: bottom center;
+}
+/* 떠돌이 상단만 3배(=기존 1.5배의 2배): 이동식이라 잘 안 보인다는 피드백 → 180px 칸, 시트 540px */
+.caravan-sprite {
+  width: 180px; height: 180px;
+  background-size: 540px 540px;
+  background-position: calc(var(--bx, 0) * 3) calc(var(--by, 0) * 3);
+}
+/* 지방성(vill.png 1000×346)·지방군영(vill_barr.png 1200×410) — 진영 시트(0=고구려·1=백제·2=신라).
+ * 소속 진영 칸을 크롭(지붕색이 진영색과 일치). 서울 성보다 작은 격 → 기준 크기 35% 축소(×0.65).
+ * 줌 스케일은 전용 --bsv(줌아웃 더 가파른 축소)를 쓴다 — .bldg-sprite의 --bs를 덮어씀 */
+.vill-sprite { background-image: url('img/png/vill.png'); transform: scale(var(--bsv, 1)); transform-origin: bottom center; }
+.barr-sprite { background-image: url('img/png/vill_barr.png'); transform: scale(var(--bsv, 1)); transform-origin: bottom center; }
+.vill-sprite.v0 { width: 70px; height: 63px; background-size: 229px 79px; background-position: -4px -7px; }
+.vill-sprite.v1 { width: 70px; height: 64px; background-size: 225px 78px; background-position: -77px -8px; }
+.vill-sprite.v2 { width: 70px; height: 63px; background-size: 223px 77px; background-position: -149px -8px; }
+.barr-sprite.b0 { width: 65px; height: 52px; background-size: 196px 67px; background-position: -2px -5px; }
+.barr-sprite.b1 { width: 65px; height: 57px; background-size: 210px 72px; background-position: -73px -7px; }
+.barr-sprite.b2 { width: 65px; height: 54px; background-size: 201px 69px; background-position: -134px -7px; }
+/* 읍·면 행정복지센터(upmyun.png 833×300, 3종 각 242px) — 열 0=백제·1=고구려·2=신라.
+ * 시·군 지방성보다 작게(52px). 줌 스케일은 지방건물과 같은 --bsv(줌아웃 강한 축소) */
+.upmyun-sprite { background-image: url('img/png/upmyun.png'); transform: scale(var(--bsv, 1)); transform-origin: bottom center; }
+.upmyun-sprite.u0 { width: 52px; height: 55px; background-size: 179px 64px; background-position: -5px -6px; }
+.upmyun-sprite.u1 { width: 52px; height: 55px; background-size: 179px 64px; background-position: -63px -6px; }
+.upmyun-sprite.u2 { width: 52px; height: 55px; background-size: 179px 64px; background-position: -121px -6px; }
+
+/* ===== 병참기지 (백화점/시장) ===== */
+.depot-marker {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  pointer-events: none;
+}
+.depot-icon { font-size: 19px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+.depot-label {
+  background: rgba(255, 246, 224, .95); border: 1.5px solid #d8a13a; border-radius: 9px;
+  padding: 0 6px; font-size: 10px; font-weight: 700; color: #7a4e12;
+  box-shadow: 0 2px 5px rgba(0,0,0,.2); white-space: nowrap;
+}
+
+/* ===== 거점 툴팁 ===== */
+#map-tip {
+  position: fixed; z-index: 1200; display: none; max-width: 250px;
+  background: rgba(18, 22, 34, .95); color: #eaf0fb;
+  border: 1px solid rgba(150,170,210,.4); border-radius: 8px;
+  padding: 7px 10px; font-size: 12px; line-height: 1.5; white-space: pre-line;
+  box-shadow: 0 6px 20px rgba(0,0,0,.4); pointer-events: none;
+}
+
+/* ===== 치료소 마커 ===== */
+.clinic-marker { display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: none; }
+.clinic-icon { font-size: 17px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+.clinic-label {
+  background: rgba(255, 255, 255, .95); border: 1.5px solid #e07a7a; border-radius: 9px;
+  padding: 0 6px; font-size: 10px; font-weight: 700; color: #b03434; white-space: nowrap;
+}
+
+/* ===== 떠돌이 상단 ===== */
+.caravan-marker { display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; }
+.caravan-icon { font-size: 22px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
+.caravan-label {
+  background: rgba(90, 60, 20, .95); border: 1.5px solid #e0b45c; border-radius: 9px;
+  padding: 0 7px; font-size: 10px; font-weight: 800; color: #ffe6a8; white-space: nowrap;
+}
+.caravan-marker:hover .caravan-label { background: rgba(120, 82, 30, .98); }
+/* 유저 호출로 대기 중인 상단 / 나루터 정차 중인 나룻배 — 눈에 띄게.
+ * 스프라이트 전환 후 .caravan-icon/.ferry-icon은 더 이상 없음 → 스프라이트에 글로우.
+ * (pulse는 transform이라 --bs 스케일을 덮어씀 → filter로만 강조) */
+.caravan-marker.waiting .caravan-label,
+.ferry-marker.docked .ferry-label { background: #1d7a3a; color: #fff; }
+.caravan-marker.waiting .caravan-sprite,
+.ferry-marker.docked .ferry-sprite {
+  filter: drop-shadow(0 0 10px rgba(46,229,106,.95)) drop-shadow(0 3px 5px rgba(0,0,0,.5));
+}
+
+/* ===== 지방성 / 지방군영 (지원군 도시) ===== */
+.vill-marker, .barr-marker, .upmyun-marker {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: none;
+}
+.vill-label, .barr-label, .upmyun-label {
+  background: rgba(255,255,255,.93); border: 2px solid #999; border-radius: 9px;
+  padding: 0 6px; font-size: 10px; font-weight: 800; color: #333;
+  box-shadow: 0 2px 5px rgba(0,0,0,.25); white-space: nowrap;
+}
+.barr-label { background: rgba(238,242,255,.93); color: #2a3a5a; }
+.upmyun-label { font-size: 9px; padding: 0 5px; border-radius: 7px; background: rgba(250,250,245,.92); }
+
+/* ===== 지원군 시청 깃발 ===== */
+.support-flag { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.support-flag .sflag { filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); animation: flagWave 2.5s ease-in-out infinite; }
+@keyframes flagWave { 0%,100% { transform: skewY(0deg); } 50% { transform: skewY(-3deg); } }
+.sflag-label {
+  background: rgba(255,255,255,.9); border: 1.5px solid #999; border-radius: 8px;
+  padding: 0 6px; font-size: 10px; font-weight: 700; color: #333; white-space: nowrap;
+}
+
+/* ===== 기마훈련소 마커 (수도 공원) ===== */
+.stable-marker { display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: none; }
+.stable-icon { font-size: 22px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
+.stable-label {
+  background: rgba(60, 40, 20, .95); border: 2px solid #999; border-radius: 9px;
+  padding: 1px 8px; font-size: 11px; font-weight: 800; color: #ffe0b0; white-space: nowrap;
+}
+/* 기병 유닛 강조 */
+.unit.mounted .name-tag { box-shadow: 0 0 0 2px rgba(255,200,80,.7); }
+
+/* ===== 훈련도감 마커 ===== */
+.train-marker {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: none;
+}
+.train-icon { font-size: 17px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+.train-label {
+  background: rgba(30, 40, 25, .92); border: 1.5px solid #8fbf6a; border-radius: 9px;
+  padding: 0 6px; font-size: 10px; font-weight: 700; color: #d3f0b8; white-space: nowrap;
+}
+
+/* ===== 무역지점 마커 ===== */
+.trade-marker {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer;
+}
+.trade-icon { font-size: 18px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+.trade-label {
+  background: rgba(40, 30, 18, .92); border: 1.5px solid #c9a45c; border-radius: 9px;
+  padding: 0 6px; font-size: 10px; font-weight: 700; color: #ffd98a;
+  box-shadow: 0 2px 5px rgba(0,0,0,.3); white-space: nowrap;
+}
+.trade-marker:hover .trade-label { background: rgba(70, 52, 28, .95); }
+
+/* ===== 로컬마켓 · 무기창고 (SUB BUILDING) ===== */
+.market-marker, .armory-marker {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer;
+}
+.market-sprite {
+  width: 56px; height: 56px; background: url('img/png/local_market.png') center/contain no-repeat;
+  transform: scale(var(--bs, 1)); transform-origin: bottom center; filter: drop-shadow(0 3px 4px rgba(0,0,0,.4));
+}
+.armory-sprite {
+  width: 64px; height: 64px; background-position: center; background-size: contain; background-repeat: no-repeat;
+  transform: scale(var(--bs, 1)); transform-origin: bottom center; filter: drop-shadow(0 3px 5px rgba(0,0,0,.5));
+}
+.armory-wei { background-image: url('img/png/armory_wei.png'); }
+.armory-shu { background-image: url('img/png/armory_shu.png'); }
+.armory-wu  { background-image: url('img/png/armory_wu.png'); }
+/* 대치(jin) — 4번째 진영 칸이 없어 파랑(wei) 소스 재사용 + 보라 색조 (4열 시트 재제작 전 임시) */
+.armory-jin { background-image: url('img/png/armory_wei.png'); filter: hue-rotate(55deg) saturate(1.15); }
+.spr-jin    { filter: hue-rotate(55deg) saturate(1.15); }
+.market-label, .armory-label {
+  background: rgba(255,255,255,.93); border: 1.5px solid #999; border-radius: 9px;
+  padding: 0 6px; font-size: 10px; font-weight: 700; color: #333; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,.25);
+}
+.market-label { background: rgba(255,248,230,.94); color: #7a4e12; border-color: #d8a13a; }
+
+/* ===== 무역상점 (디아블로풍) ===== */
+#shop, #armory {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  z-index: 900; width: 340px;
+  background: linear-gradient(180deg, #2b2018, #1a130d);
+  border: 2px solid #c9a45c; border-radius: 6px;
+  box-shadow: 0 0 40px rgba(0,0,0,.7), inset 0 0 30px rgba(0,0,0,.5);
+  color: #e8d5ae; font-size: 14px;
+}
+#shop-head, #armory-head {
+  display: flex; justify-content: space-between; padding: 10px 14px;
+  font-weight: 900; font-size: 16px; color: #ffd98a;
+  border-bottom: 1px solid #6b5433; letter-spacing: 1px;
+}
+#shop-close, #armory-close { cursor: pointer; opacity: .7; }
+#shop-close:hover, #armory-close:hover { opacity: 1; color: #fff; }
+#shop-sub { padding: 4px 14px 0; font-size: 11px; color: #a08a5f; }
+#shop-gold, #armory-goldrow { padding: 4px 14px 8px; font-weight: 700; color: #ffcf3a; }
+#shop-items, #armory-items { padding: 0 10px 12px; }
+.shop-item {
+  display: flex; align-items: center; gap: 10px; padding: 9px 8px; margin-top: 6px;
+  background: rgba(0,0,0,.35); border: 1px solid #4a3a22; border-radius: 4px;
+}
+.shop-item:hover { border-color: #c9a45c; background: rgba(60,45,25,.45); }
+.shop-item.dim { opacity: .45; }
+.shop-icon { font-size: 22px; }
+.shop-info { flex: 1; display: flex; flex-direction: column; }
+.shop-info small { color: #a08a5f; font-size: 11px; }
+.shop-buy {
+  padding: 5px 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+  background: linear-gradient(180deg, #8a6a2f, #6b4f1e); color: #ffe9b8;
+  border: 1px solid #c9a45c; border-radius: 4px; white-space: nowrap;
+}
+.shop-buy:hover:not([disabled]) { filter: brightness(1.25); }
+.shop-buy[disabled] { opacity: .5; cursor: default; }
+
+/* ===== 나룻배 / 나루터 ===== */
+.ferry-marker {
+  display: flex; flex-direction: column; align-items: center; pointer-events: none;
+}
+.ferry-icon { font-size: 24px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); animation: ferryRock 2.4s ease-in-out infinite; }
+.ferry-label {
+  background: rgba(18, 50, 92, .9); border: 1.5px solid #7db3e8; border-radius: 9px;
+  padding: 0 6px; font-size: 10px; font-weight: 700; color: #cfe6ff; white-space: nowrap;
+}
+@keyframes ferryRock { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.dock-marker {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer;
+}
+.dock-icon { font-size: 16px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+/* 나루터 아이콘 = naru.png(289×268) 단일 이미지. 줌 스케일 --bs 연동 */
+.dock-sprite {
+  /* 치료소(90px 칸)의 약 70% = 63px. 기존 36px은 강 옆에서 너무 작아 안 보였음 (289×268 비율 유지) */
+  width: 63px; height: 58px;
+  background: url('img/png/naru.png') center/contain no-repeat;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.4));
+  transform: scale(var(--bs, 1)); transform-origin: bottom center;
+}
+.dock-label {
+  background: rgba(230, 243, 255, .95); border: 1.5px solid #4a86c8; border-radius: 9px;
+  padding: 0 6px; font-size: 10px; font-weight: 700; color: #1c4f86; white-space: nowrap;
+}
+.dock-marker:hover .dock-label { background: #fff; }
+
+/* ===== 랜덤 아이템 ===== */
+/* 마커 루트(.item-marker)엔 transform 애니메이션 금지(헌법 1조 — CSS 애니메이션이
+ * maplibre의 위치 transform을 덮어써 마커가 지도 모서리로 붕괴). 시각효과는 .item-inner에만 */
+.item-marker { width: 34px; height: 34px; cursor: pointer; }
+.item-inner {
+  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle, rgba(255,240,180,.95), rgba(255,215,90,.55));
+  border: 2px solid #ffcf3a; border-radius: 50%;
+  box-shadow: 0 0 12px rgba(255,200,60,.9);
+  animation: itemBob 1.2s ease-in-out infinite;
+}
+.item-icon { font-size: 19px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+/* 동전·봇짐 아이콘 = coin_pack.png(556×275, 좌=동전 21~217·우=봇짐 278~531) 크롭 */
+.item-sprite { background-image: url('img/png/coin_pack.png'); background-repeat: no-repeat; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+.item-sprite.is-coin { width: 22px; height: 24px; background-size: 62px 31px; background-position: -2px -3px; }
+.item-sprite.is-med  { width: 30px; height: 24px; background-size: 67px 33px; background-position: -33px -5px; }
+@keyframes itemBob {
+  0%,100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.08); }
+}
+
+/* ===== 마커 레이어 순서 =====
+   건물·거점(1) < 아이템/전투 이펙트(20) < 캐릭터(30).
+   maplibre 마커는 DOM 순서대로 쌓여, 나중에 만든 건물이 먼저 만든 캐릭터를 덮었다. */
+.gu-office, .depot-marker, .train-marker, .clinic-marker, .trade-marker, .station-marker,
+.stable-marker, .caravan-marker, .ferry-marker, .dock-marker, .vill-marker, .barr-marker,
+.upmyun-marker, .market-marker, .armory-marker, .capital-marker { z-index: 1; }
+.item-marker, .battle-marker, .frontline-ring, .target-ring, .dest-flag { z-index: 20; }
+
+/* ===== 몹 (야수·도적) =====
+ * 지금은 임시 이모지. PNG가 준비되면 MOB_TYPES의 png만 채우면 .mob-png로 바뀐다.
+ * 스케일·반전·흔들림은 전부 내부 래퍼(.mob-inner/.mob-emoji)에만 — 헌법 1조 */
+.mob-marker {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  cursor: pointer; z-index: 15;              /* 건물(1)보다 위, 아군 캐릭터(30)보다 아래 */
+}
+.mob-inner { transform: scale(var(--us, 1)); transform-origin: 50% 100%; }
+.mob-marker.face-left .mob-inner { transform: scale(var(--us, 1)) scaleX(-1); }
+.mob-emoji {
+  display: inline-block; font-size: 21px; line-height: 1;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
+  animation: mobIdle 1.9s ease-in-out infinite;
+}
+.mob-png {
+  width: 38px; height: 38px; background: center bottom / contain no-repeat;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
+  animation: mobIdle 1.9s ease-in-out infinite;
+}
+@keyframes mobIdle { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.mob-label {
+  font-size: 9.5px; font-weight: 700; color: #fff; padding: 0 4px; border-radius: 5px;
+  background: rgba(60,45,30,.78); white-space: nowrap;
+  transform: scale(var(--us, 1)); transform-origin: top center;
+}
+.mob-marker.mob-bandit .mob-label { background: rgba(140,40,40,.82); }
+.mob-marker.aggro .mob-label { background: rgba(196,42,32,.92); }   /* 교전 중 = 붉은 이름표 */
+/* 우두머리 — 같은 종류의 강화 변종. 아이콘을 키우고 이름표를 금색으로
+ * (크기는 font-size로만 — transform은 mobIdle 애니메이션이 덮어써서 무효) */
+.mob-marker.mob-boss .mob-emoji { font-size: 27px; }
+.mob-marker.mob-boss .mob-png { width: 48px; height: 48px; }
+.mob-marker.mob-boss .mob-label {
+  background: rgba(120,80,10,.9); color: #ffe9a8; border: 1px solid rgba(255,214,110,.75);
+}
+.mob-marker.mob-boss .mob-hp > i { background: linear-gradient(#ffd166, #e07a1f); }
+/* 좀도둑 — 황금 보따리 느낌. 반짝이며 도망친다 */
+.mob-marker.mob-thief .mob-emoji { filter: drop-shadow(0 0 6px rgba(255,205,60,.95)); }
+.mob-marker.mob-thief .mob-label { background: rgba(150,110,10,.92); color: #fff0bd; }
+.mob-marker.mob-thief.aggro .mob-emoji { animation: thiefRun .32s ease-in-out infinite; }
+@keyframes thiefRun { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-3px) rotate(4deg); } }
+.mob-marker:hover .mob-emoji, .mob-marker:hover .mob-png { filter: drop-shadow(0 0 4px rgba(255,90,60,.95)); }
+.far-zoom .mob-marker .mob-label, .far-zoom .mob-marker .mob-hp { display: none; }
+/* 체력바 — 한 대라도 맞은 뒤에만 나온다 (평소 화면이 지저분해지지 않게) */
+.mob-hp {
+  display: none; width: 30px; height: 4px; overflow: hidden;
+  background: rgba(20,14,8,.72); border: 1px solid rgba(0,0,0,.4); border-radius: 3px;
+  transform: scale(var(--us, 1)); transform-origin: top center;
+}
+.mob-marker.hurt .mob-hp { display: block; }
+.mob-hp > i { display: block; height: 100%; background: linear-gradient(#ff8b6a, #d63a24); transition: width .18s linear; }
+/* 반격 모션 — flip(scaleX)은 .mob-inner가 쓰므로 애니메이션은 아이콘에만 걸어 transform 충돌을 피한다 */
+.mob-marker.striking .mob-emoji, .mob-marker.striking .mob-png { animation: mobStrike .3s ease-out; }
+@keyframes mobStrike {
+  0%   { transform: translateY(0) scale(1); }
+  35%  { transform: translateY(-4px) scale(1.2); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+/* ===== 지면 그림자 원반 (3D 접지감) ===== */
+.ground-disc {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,0,0,.38) 0%, rgba(0,0,0,.18) 45%, transparent 70%);
+  transform: scale(var(--us, 1)); /* 유닛과 같은 비율로 축소 */
+  margin: -18px; /* 래퍼 기준 중앙 정렬 */
+  position: absolute;
+}
+
+/* ===== 유닛 마커 ===== */
+/* 주의: position을 지정하면 maplibre의 absolute 배치를 덮어써서
+   마커가 문서 흐름에 쌓여 좌표가 누적으로 밀린다 (붕괴 원인) */
+/* 캐릭터는 항상 건물 스프라이트 위에 — 성·병참 등에 겹치면 캐릭터가 밑으로 파묻히던 문제.
+   z-index는 maplibre가 쓰는 position/transform과 무관하므로 헌법 1조에 저촉되지 않는다.
+   (건물 마커는 아래 .bldg-layer 규칙에서 낮은 값으로 고정) */
+.unit { cursor: default; z-index: 30; }
+.unit-inner {
+  width: 64px; display: flex; flex-direction: column; align-items: center;
+  transform: scale(var(--us, 1)); transform-origin: 50% 100%; /* 발 기준 축소 */
+}
+.far-zoom .unit .name-tag, .far-zoom .unit .gauge, .far-zoom .unit .troops-label { display: none; }
+.unit .gauge { width: 52px; height: 8px; margin-bottom: 2px; }
+.gauge {
+  background: rgba(30,30,30,.55); border: 1px solid rgba(0,0,0,.45);
+  border-radius: 4px; overflow: hidden;
+}
+.gauge-fill {
+  height: 100%; width: 100%;
+  background: linear-gradient(180deg, #ff6a5a, #d62b2b);
+  transition: width .3s;
+}
+.unit .troops-label {
+  font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8);
+  margin-bottom: 1px;
+}
+.unit .char-wrap { margin-bottom: -4px; } /* SVG 하단 여백 제거 — 발이 좌표점에 밀착 */
+/* 공격 모션: 발 고정 런지 (flip은 .char에 걸리므로 래퍼에 걸어 충돌 없음) */
+.unit .char-wrap.strike { animation: strike .35s ease-out; transform-origin: 50% 100%; }
+@keyframes strike {
+  0% { transform: scale(1); }
+  35% { transform: translateY(-2px) scale(1.22); }
+  100% { transform: scale(1); }
+}
+/* 궁병 화살 투사체 */
+.arrow-fx {
+  position: absolute; width: 20px; height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #8a5a28 30%, #dfe4ea);
+  transition: transform .32s linear; pointer-events: none; z-index: 505;
+}
+.arrow-fx::after {
+  content: ''; position: absolute; right: -5px; top: -2.5px;
+  border-left: 7px solid #dfe4ea; border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+}
+/* idle: 공중부양(bob) 대신 발 붙인 숨쉬기 — 둥둥 뜨는 느낌 제거 */
+.unit .char {
+  animation: breathe 2.4s ease-in-out infinite;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 4px 3px rgba(0,0,0,.35));
+}
+.unit.walking .char { animation: walk .45s ease-in-out infinite; }
+.unit.flip .char { animation: breatheFlip 2.4s ease-in-out infinite; }
+.unit.flip.walking .char { animation: walkFlip .45s ease-in-out infinite; }
+.unit.retreating { animation: blink .5s infinite; }
+/* ===== PNG 캐릭터 (고구려 3병종) =====
+ * 파일 규칙: img/png/ko/go_{bow|sword|spear}_{walk|atk}_{A|B}.png — 걷기·공격 각 2프레임.
+ * 프레임 전환은 background-image 교체(애니메이션). 기본 방향 = 오른쪽, 서진 시 .flip으로 반전.
+ * 원본 캔버스 높이가 212(궁·창걷기) / 230(검·창공격)으로 달라, 같은 축척(212→52px)을 유지하려고
+ * 230짜리는 56px로 키운다. 그러지 않으면 공격 모션에서 캐릭터가 작아 보인다. */
+.char-png {
+  width: 74px; height: 58px; margin-bottom: -3px;
+  background-repeat: no-repeat; background-position: center bottom; background-size: auto 52px;
+  filter: drop-shadow(0 4px 3px rgba(0,0,0,.35));
+}
+/* ---- 걷기 상하 흔들림 = '아트로 주지 말고 코드로 준다' ----
+ * 원칙: PNG는 **발끝을 항상 같은 높이에 맞추고**, 흔들림은 아래 pngBob 애니메이션이 만든다.
+ * 이유: 아트에 높낮이를 넣으면 병종마다 흔들림 폭이 제각각이 되고(창병 8px·보병 7px·궁병 1px였음)
+ *       작고 불규칙한 편차가 '부들부들 떠는' 느낌으로 보인다. 코드로 주면 전 병종이 같은 리듬이 되고
+ *       폭·속도를 --char-bob 하나로 조절할 수 있다(아트 재수출 불필요).
+ * 아래 background-position 값 = 각 프레임의 '발 아래 여백 × 표시축척' — 발끝을 바닥에 통일하는 보정.
+ *   (내려간 부분은 원래 투명 여백이라 잘려도 보이는 변화 없음)
+ *   축척: 212캔버스→52px(×0.245) · 230캔버스→56px(×0.243)
+ * ※ 아트를 발 맞춰 다시 뽑으면 이 값들은 전부 0에 수렴한다 — 그때는 0으로 두면 끝.
+ *   교체 시 재측정법은 STARTSESSION 참조 */
+.char-png.c-arc   { background-image: url('img/png/ko/go_bow_walk_A.png');   background-position: center calc(100% + 0.5px); }
+.char-png.c-inf   { background-image: url('img/png/ko/go_sword_walk_A.png'); background-size: auto 56px; background-position: center calc(100% + 4.9px); }
+.char-png.c-spear { background-image: url('img/png/ko/go_spear_walk_A.png'); background-position: center calc(100% + 0.5px); }
+.unit.flip .char-png { transform: scaleX(-1); }
+.unit.p-enemy .char-png { filter: drop-shadow(0 0 3px rgba(220,50,40,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+/* 걷기 = [프레임 교체] + [상하 흔들림 pngBob] 두 애니메이션을 겹쳐 돌린다.
+ * step-end: 두 프레임이 '툭' 바뀌게(보간하면 미끄러지듯 흔들려 오히려 지저분하다).
+ * 흔들림 폭은 :root의 --char-bob 하나로 전 병종 동시 조절. flip(서진)일 땐 scaleX(-1)을 유지해야
+ * 하므로 SVG 캐릭터의 walk/walkFlip과 같은 방식으로 키프레임을 한 벌 더 둔다. */
+.unit.walking .char-png.c-arc   { animation: pngWalkArc .5s step-end infinite, pngBob .5s step-end infinite; }
+.unit.walking .char-png.c-inf   { animation: pngWalkInf .5s step-end infinite, pngBob .5s step-end infinite; }
+.unit.walking .char-png.c-spear { animation: pngWalkSpear .5s step-end infinite, pngBob .5s step-end infinite; }
+.unit.flip.walking .char-png.c-arc   { animation: pngWalkArc .5s step-end infinite, pngBobFlip .5s step-end infinite; }
+.unit.flip.walking .char-png.c-inf   { animation: pngWalkInf .5s step-end infinite, pngBobFlip .5s step-end infinite; }
+.unit.flip.walking .char-png.c-spear { animation: pngWalkSpear .5s step-end infinite, pngBobFlip .5s step-end infinite; }
+@keyframes pngBob     { 0% { transform: translateY(0); }             50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); } }
+@keyframes pngBobFlip { 0% { transform: scaleX(-1) translateY(0); }  50% { transform: scaleX(-1) translateY(calc(-1 * var(--char-bob, 2px))); } }
+@keyframes pngWalkArc {
+  0%  { background-image: url('img/png/ko/go_bow_walk_A.png'); background-position: center calc(100% + 0.5px); }
+  50% { background-image: url('img/png/ko/go_bow_walk_B.png'); background-position: center calc(100% + 0.7px); }
+}
+@keyframes pngWalkInf {
+  0%  { background-image: url('img/png/ko/go_sword_walk_A.png'); background-position: center calc(100% + 4.9px); }
+  50% { background-image: url('img/png/ko/go_sword_walk_B.png'); background-position: center calc(100% + 1.0px); }
+}
+@keyframes pngWalkSpear {
+  /* 2026-07-25 아트 수정으로 A·B 발 위치가 일치(둘 다 원본 2px) — 보정값도 같다 */
+  0%  { background-image: url('img/png/ko/go_spear_walk_A.png'); background-position: center calc(100% + 0.5px); }
+  50% { background-image: url('img/png/ko/go_spear_walk_B.png'); background-position: center calc(100% + 0.5px); }
+}
+/* 공격 2프레임 (걷기보다 우선 — 뒤에 선언) */
+.unit .char-wrap.strike .char-png.c-arc   { animation: pngAtkArc .35s step-end; }
+.unit .char-wrap.strike .char-png.c-inf   { animation: pngAtkInf .35s step-end; }
+.unit .char-wrap.strike .char-png.c-spear { animation: pngAtkSpear .35s step-end; background-size: auto 56px; }
+@keyframes pngAtkArc {
+  0%  { background-image: url('img/png/ko/go_bow_atk_A.png'); background-position: center calc(100% + 0.7px); }
+  50% { background-image: url('img/png/ko/go_bow_atk_B.png'); background-position: center calc(100% + 0.7px); }
+}
+@keyframes pngAtkInf {
+  0%  { background-image: url('img/png/ko/go_sword_atk_A.png'); background-position: center calc(100% + 2.9px); }
+  50% { background-image: url('img/png/ko/go_sword_atk_B.png'); background-position: center calc(100% + 3.7px); }
+}
+@keyframes pngAtkSpear {
+  0%  { background-image: url('img/png/ko/go_spear_atk_A.png'); background-position: center calc(100% + 2.9px); }
+  50% { background-image: url('img/png/ko/go_spear_atk_B.png'); background-position: center calc(100% + 2.9px); }
+}
+.unit .name-tag {
+  margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.5); white-space: nowrap;
+}
+.unit.p-player .name-tag { background: rgba(47, 95, 179, .88); }
+.unit.p-enemy .name-tag { background: rgba(180, 40, 40, .88); }
+
+@keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes breathe { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.955); } }
+@keyframes breatheFlip { 0%,100% { transform: scaleX(-1) scaleY(1); } 50% { transform: scaleX(-1) scaleY(.955); } }
+@keyframes walk { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-2px) rotate(4deg); } }
+@keyframes walkFlip { 0%,100% { transform: scaleX(-1) translateY(0) rotate(-4deg); } 50% { transform: scaleX(-1) translateY(-2px) rotate(4deg); } }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+
+/* ===== 적 호버 타겟팅 ===== */
+.unit.enemy-unit { pointer-events: auto; }
+.unit.enemy-unit:hover {
+  cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><text y="20" font-size="18">%E2%9A%94%EF%B8%8F</text></svg>') 13 13, crosshair;
+}
+.unit.enemy-unit:hover .unit-inner::before {
+  content: '⚔️';
+  position: absolute; top: -22px; left: 50%; transform: translateX(-50%);
+  font-size: 18px; animation: pulse .6s infinite;
+  filter: drop-shadow(0 2px 3px rgba(0,0,0,.5));
+}
+.unit.enemy-unit:hover .char { filter: drop-shadow(0 0 6px rgba(255,80,60,.9)) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+.target-ring { width: 52px; height: 52px; } /* 루트는 무변형 — 회전은 내부(헌법 1조) */
+.target-ring .ring-inner {
+  width: 100%; height: 100%; border-radius: 50%;
+  border: 3px dashed rgba(255, 60, 40, .95);
+  animation: targetSpin 2.5s linear infinite;
+}
+@keyframes targetSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* ===== 우클릭 부대 정보창 ===== */
+#info-pop {
+  position: absolute; z-index: 800; width: 280px;
+  background: rgba(255,255,255,.97); border-radius: 12px; overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: 13px;
+}
+#info-head {
+  padding: 8px 12px; font-weight: 800; background: #1e2a45; color: #fff;
+  display: flex; justify-content: space-between;
+}
+#info-close { cursor: pointer; opacity: .8; }
+#info-close:hover { opacity: 1; }
+#info-body { padding: 10px 14px; color: #333; }
+#info-body p { margin: 5px 0; line-height: 1.5; }
+.elite-tag {
+  background: linear-gradient(135deg, #f5c33b, #e09b1a); color: #fff;
+  font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 6px;
+}
+
+/* ===== 인벤토리 (부대 정보창 하단 20칸) ===== */
+#inv-head {
+  padding: 6px 14px; font-size: 12px; font-weight: 800;
+  color: #2b3550; background: #eef1f7; border-top: 1px solid #d7dceb;
+  display: flex; justify-content: space-between; align-items: center;
+}
+#inv-count { font-weight: 700; color: #6b7591; font-size: 11px; }
+#inv-grid {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+  padding: 8px 12px; background: #f7f8fc;
+}
+.inv-slot {
+  position: relative; aspect-ratio: 1 / 1; border-radius: 6px;
+  background: #e6e9f2; border: 1px solid #d2d8e8;
+  display: flex; align-items: center; justify-content: center;
+}
+.inv-slot.filled { background: linear-gradient(160deg, #fffdf2, #f0e7cc); border-color: #c9b784; }
+.inv-slot.usable { cursor: pointer; }
+.inv-slot.usable:hover { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.3); }
+.inv-icon { font-size: 17px; line-height: 1; }
+.inv-count {
+  position: absolute; right: 1px; bottom: 0; font-size: 10px; font-weight: 800;
+  color: #fff; background: rgba(30,42,69,.85); border-radius: 5px; padding: 0 3px;
+}
+#inv-hint { padding: 0 14px 9px; font-size: 10.5px; color: #7c869e; line-height: 1.4; }
+
+/* ===== 전투/전선 이펙트 ===== */
+.battle-marker { font-size: 26px; } /* 루트 무변형(헌법 1조) */
+.battle-marker .battle-inner { display: inline-block; animation: clash .5s ease-in-out infinite; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+@keyframes clash { 0%,100% { transform: scale(1) rotate(-8deg); } 50% { transform: scale(1.25) rotate(8deg); } }
+.frontline-ring { width: 60px; height: 60px; } /* 루트 무변형(헌법 1조) */
+.frontline-ring .front-inner {
+  width: 100%; height: 100%; border-radius: 50%;
+  border: 3px solid rgba(255, 60, 40, .8); background: rgba(255, 80, 50, .15);
+  animation: ringPulse 1.4s ease-out infinite;
+}
+@keyframes ringPulse { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+.dest-flag { font-size: 22px; }
+.dest-flag .flag-inner { display: inline-block; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); animation: bob 1s infinite; }
+
+/* 데미지 플로팅 텍스트 */
+.float-text {
+  position: absolute; font-size: 15px; font-weight: 900; color: #ff4a3c;
+  text-shadow: 0 1px 3px rgba(0,0,0,.6); pointer-events: none;
+  animation: floatUp 1s ease-out forwards; z-index: 510;
+}
+.float-text.good { color: #6ee66e; }
+@keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-36px); opacity: 0; } }

@@ -1,0 +1,132 @@
+/* ===================================================================
+ * 강남 4국 대장전 - 정적 파일 + 채팅 WebSocket 서버 (서울판 포크 · 포트 8124)
+ * 실행: node server.js  →  http://localhost:8124  (서울판 8123과 동시 구동 가능)
+ * 외부 접속: 같은 공유기(LAN)면 http://<내PC IP>:8124
+ *           인터넷 공개는 공유기 포트포워딩(8124) 필요
+ * =================================================================== */
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+
+const PORT = 8124;
+const ROOT = __dirname;
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+};
+
+const server = http.createServer((req, res) => {
+  // 잘못된 인코딩(/%zz 등)은 URIError로 프로세스가 통째로 죽음 → 400으로 방어
+  let urlPath;
+  try { urlPath = decodeURIComponent(req.url.split('?')[0]); }
+  catch { res.writeHead(400); res.end(); return; }
+  if (urlPath === '/') urlPath = '/index.html';
+  // 숨김 파일(.git 등)·내부 폴더·서버 코드 노출 차단 (외부 공개 대비)
+  // ⚠ 비교는 반드시 소문자로 — Windows 파일시스템은 대소문자 무시라 '/SERVER.JS' 같은
+  //   표기 우회로 차단 목록이 뚫린다 (실제 감사에서 확인된 우회 경로)
+  const segs = urlPath.split(/[/\\]+/).filter(Boolean);
+  const seg0 = (segs[0] || '').toLowerCase();
+  if (segs.some(s => s.startsWith('.')) || ['bak', 'node_modules', 'server.js'].includes(seg0)) {
+    res.writeHead(403); res.end(); return;
+  }
+  // 개발용 페이지(관리자 패널·훈련장 테스트장)는 로컬(운영자)에서만 서빙 — 외부 공개 시 자동 숨김(404).
+  // 완전한 보호는 아님(같은 LAN/프록시 우회 가능) → 정식 잠금은 서버 권위+인증 이후.
+  const DEV_PAGES = ['admin.html', 'test.html'];
+  if (DEV_PAGES.includes(seg0)) {
+    const ip = req.socket.remoteAddress || '';
+    if (!(ip === '127.0.0.1' || ip === '::1' || ip.endsWith('127.0.0.1'))) { res.writeHead(404); res.end('Not Found'); return; }
+  }
+  const filePath = path.join(ROOT, path.normalize(urlPath).replace(/^([.][.][/\\])+/, ''));
+  if (!filePath.startsWith(ROOT + path.sep)) { res.writeHead(403); res.end(); return; }
+  // 게임에 필요한 확장자만 서빙 (문서·설정 등 그 외 파일 노출 방지)
+  if (!MIME[path.extname(filePath).toLowerCase()]) { res.writeHead(404); res.end('Not Found'); return; }
+  fs.readFile(filePath, (err, data) => {
+    if (err) { res.writeHead(404); res.end('Not Found'); return; }
+    // 캐시 방지: 파일 수정 후 브라우저가 옛 CSS/JS/이미지를 물고 있어 변경이 안 보이는 문제 예방.
+    // (개발/단일 서버용 — 매 로드 재검증. 정식 배포 시엔 버전 쿼리+장기캐시로 바꿀 것)
+    const ext = path.extname(filePath).toLowerCase();
+    const headers = {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'X-Content-Type-Options': 'nosniff', // MIME 스니핑 차단 (이미지로 위장한 스크립트 등)
+    };
+    // CSP: 게임이 실제 쓰는 외부 호스트만 허용 — 그 외 출처의 스크립트·접속을 브라우저가 차단.
+    // XSS가 뚫려도 외부 유출·외부 스크립트 로드를 2차 저지하는 안전망.
+    // (admin/test.html은 인라인 스크립트 구조 + 로컬 전용이라 제외)
+    if (ext === '.html' && !DEV_PAGES.includes(seg0)) {
+      headers['Content-Security-Policy'] = [
+        "default-src 'self'",
+        "script-src 'self' https://unpkg.com",
+        "style-src 'self' https://unpkg.com 'unsafe-inline'", // 마커 인라인 style 속성 허용
+        "img-src 'self' data: blob: https://tiles.openfreemap.org",
+        "connect-src 'self' ws: wss: https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://router.project-osrm.org",
+        "worker-src blob:", // maplibre 웹워커
+        "base-uri 'self'",
+        "frame-ancestors 'self'", // 외부 사이트 iframe 삽입(클릭재킹) 차단
+        "object-src 'none'",
+      ].join('; ');
+    }
+    res.writeHead(200, headers);
+    res.end(data);
+  });
+});
+
+/* ---------- 채팅 (전체 공유 1채널) ---------- */
+// maxPayload: ws 기본값은 100MiB — 악성 대용량 프레임을 서버가 통째로 버퍼링하게 됨 → 4KB로 제한
+const wss = new WebSocketServer({ server, path: '/chat', maxPayload: 4096 });
+const MAX_CLIENTS = 200; // 접속 폭주(소켓 고갈) 방어 — 초과분은 1013(busy)으로 즉시 종료
+const recent = []; // 최근 메시지 50개 보관 → 새 접속자에게 전달
+
+function broadcast(obj) {
+  const s = JSON.stringify(obj);
+  for (const c of wss.clients) if (c.readyState === 1) c.send(s);
+}
+
+wss.on('error', () => {}); // 서버 소켓 오류로 프로세스 전체가 죽는 것 방지
+wss.on('connection', (ws) => {
+  // 클라이언트 프로토콜 오류(ECONNRESET·불량 프레임 등)는 'error' 이벤트로 오는데,
+  // 리스너가 없으면 uncaught exception → 서버 전체 크래시. 반드시 흡수할 것.
+  ws.on('error', () => {});
+  if (wss.clients.size > MAX_CLIENTS) { ws.close(1013, 'busy'); return; }
+  ws.send(JSON.stringify({ type: 'history', messages: recent }));
+  broadcast({ type: 'system', text: `병사 입장 (현재 ${wss.clients.size}명 접속 중)` });
+
+  // 도배 방지: 소켓별 토큰 버킷 (초당 1건 충전, 최대 5건 버스트 — 초과분은 조용히 무시)
+  const bucket = { tokens: 5, last: Date.now() };
+  ws.on('message', (raw) => {
+    if (raw.length > 1000) return; // 비정상 대용량 페이로드 차단
+    const now = Date.now();
+    bucket.tokens = Math.min(5, bucket.tokens + (now - bucket.last) / 1000);
+    bucket.last = now;
+    if (bucket.tokens < 1) return;
+    bucket.tokens -= 1;
+    let m;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (m.type !== 'chat' || typeof m.text !== 'string') return;
+    const msg = {
+      type: 'chat',
+      nick: String(m.nick || '무명 병사').slice(0, 20),
+      kingdom: ['wei', 'shu', 'wu', 'jin'].includes(m.kingdom) ? m.kingdom : null, // jin=대치 (4국)
+      text: m.text.slice(0, 200),
+      ts: Date.now(),
+    };
+    recent.push(msg);
+    if (recent.length > 50) recent.shift();
+    broadcast(msg);
+  });
+
+  ws.on('close', () => {
+    broadcast({ type: 'system', text: `병사 퇴장 (현재 ${wss.clients.size}명 접속 중)` });
+  });
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`강남 4국 대장전 서버 가동: http://localhost:${PORT}`);
+  console.log('외부 접속: 같은 네트워크에서 http://<이 PC의 IP>:' + PORT);
+});

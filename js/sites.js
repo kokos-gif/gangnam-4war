@@ -1,0 +1,613 @@
+/* ===================================================================
+ * 서울 점령전 — sites.js (9/10): 상점·떠돌이 상단·지원군(지방성/군영/읍면)·전통시장/무기창고·나룻배
+ * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
+ * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
+ *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ * =================================================================== */
+'use strict';
+
+/* ==================== 상점 (고정 무역지점 + 떠돌이 상단) ==================== */
+function nearestTradeStation() {
+  if (!player) return null;
+  let best = null, bestD = Infinity;
+  for (const [gu, st] of Object.entries(TRADE_STATIONS)) {
+    const d = haversine(player.pos, st.pos);
+    if (d < bestD) { bestD = d; best = { gu, ...st, dist: d }; }
+  }
+  return best && best.dist <= TRADE_RADIUS ? best : null;
+}
+// 지금 열 수 있는 상점 종류 결정: 떠돌이 상단(철템) 우선, 없으면 고정 무역지점(강화템)
+function activeShop() {
+  if (player && nearestCaravanDist() < CARAVAN_RADIUS) {
+    return { kind: 'caravan', title: '떠돌이 상단', items: IRON_ITEMS };
+  }
+  const st = nearestTradeStation();
+  if (st) return { kind: 'trade', title: tradeName(st.name), items: SHOP_ITEMS };
+  return null;
+}
+function ownsBetter(shop) { // 이미 더 좋은(또는 같은) 무기 보유 여부
+  return shop.kind === 'caravan' ? player.ironWeapon : (player.weaponPlus || player.ironWeapon);
+}
+function renderShop() {
+  const shop = activeShop();
+  document.getElementById('gold-amt').textContent = player ? player.gold : 0;
+  document.getElementById('shop-sub').textContent = shop ? shop.title : '';
+  const box = document.getElementById('shop-items');
+  box.innerHTML = '';
+  if (!shop) return;
+  for (const it of shop.items) {
+    const mine = player && it.type === player.type;
+    const owned = player && mine && ownsBetter(shop);
+    const canBuy = player && mine && !owned && player.gold >= it.price;
+    const row = document.createElement('div');
+    row.className = 'shop-item' + (mine ? '' : ' dim');
+    row.innerHTML = `
+      <span class="shop-icon">${it.icon}</span>
+      <span class="shop-info"><b>${it.name}</b><small>${it.desc}</small></span>
+      <button class="shop-buy" data-id="${it.id}" data-kind="${shop.kind}" ${canBuy ? '' : 'disabled'}>
+        ${owned ? (shop.kind === 'trade' && player.ironWeapon ? '철제 보유중' : '보유중') : mine ? it.price + '냥' : '병종 불일치'}
+      </button>`;
+    box.appendChild(row);
+  }
+  box.querySelectorAll('.shop-buy:not([disabled])').forEach(b => {
+    b.addEventListener('click', () => buyItem(b.dataset.id, b.dataset.kind));
+  });
+}
+function buyItem(id, kind) {
+  const list = kind === 'caravan' ? IRON_ITEMS : SHOP_ITEMS;
+  const it = list.find(x => x.id === id);
+  if (!it || !player || player.gold < it.price || it.type !== player.type) return;
+  if (kind === 'caravan') {
+    if (player.ironWeapon) return;
+    player.gold -= it.price; player.ironWeapon = true; player.weaponPlus = false; // 상위호환으로 대체
+    log(`${it.icon} [${it.name}] 구매! 공격력 +45% (남은 돈 ${player.gold}냥)`, 't-win');
+  } else {
+    if (player.weaponPlus || player.ironWeapon) return;
+    player.gold -= it.price; player.weaponPlus = true;
+    log(`${it.icon} [${it.name}] 구매! 공격력 +25% (남은 돈 ${player.gold}냥)`, 't-win');
+  }
+  floatText(player.pos, `${it.icon} ${it.name}!`, true);
+  renderShop();
+  updateHUD();
+}
+function openShop() {
+  if (!activeShop()) { log(`${TRADE_ICON} 무역상(지하철역)이나 떠돌이 상단(🐫)에 가까이 가세요`, 't-info'); return; }
+  renderShop();
+  document.getElementById('shop').classList.remove('hidden');
+}
+
+/* ==================== 떠돌이 상단 (2호선 순환, 2대 반대편 운행) ==================== */
+const caravans = []; // { progress, marker, el }
+let caravanPath = null;
+function initCaravan() {
+  const loop = LINE2_STATIONS.concat([LINE2_STATIONS[0]]); // 순환 폐곡선
+  caravanPath = buildPath(loop);
+  // 2대: 순환선 정반대 지점에서 출발 (progress 0, 절반)
+  for (const startFrac of [0, 0.5]) {
+    const el = document.createElement('div');
+    el.className = 'caravan-marker';
+    // 떠돌이 상단 = item 시트 행0 열0(마차, 진영무관)
+    el.innerHTML = `<div class="bldg-sprite caravan-sprite"></div><span class="caravan-label">떠돌이 상단</span>`;
+    setSprite(el.querySelector('.caravan-sprite'), 'item', 0, 0);
+    const cv = { progress: caravanPath.total * startFrac, marker: null, el, waitUntil: 0 };
+    // 반경 안이면 상점, 멀면 💰 깃발 꽂고 행군 — 이때 상단은 CARAVAN_WAIT 동안 멈춰서 기다린다
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (!player) return;
+      if (nearestCaravanDist() < CARAVAN_RADIUS) { openShop(); return; }
+      const here = pointAlong(caravanPath, cv.progress).slice();
+      commandMove(here, '💰');
+      if (haversine(player.pos, here) < CARAVAN_WAIT_RANGE) {
+        cv.waitUntil = gameTime + CARAVAN_WAIT;
+        log(`💰 떠돌이 상단이 ${CARAVAN_WAIT}초간 기다립니다 — 도착 후 클릭하면 상점`, 't-win');
+      } else {
+        log(`💰 떠돌이 상단을 향해 이동 — ${CARAVAN_WAIT_RANGE}m 밖이라 상단은 계속 이동합니다`, 't-info');
+      }
+    });
+    cv.marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+      .setLngLat(pointAlong(caravanPath, cv.progress)).addTo(map);
+    addTip(el, `🐫 떠돌이 상단 (2호선 강남 구간 왕복)\n철검·철창·철활 15냥 — 공격력 +45%(강화템보다 강함)\n클릭 → 멀면 이동, 가까우면 상점`);
+    caravans.push(cv);
+  }
+}
+// 플레이어와 가장 가까운 상단까지 거리
+function nearestCaravanDist() {
+  if (!caravanPath || !player) return Infinity;
+  let best = Infinity;
+  for (const c of caravans) best = Math.min(best, haversine(player.pos, pointAlong(caravanPath, c.progress)));
+  return best;
+}
+function tickCaravan(gdt) {
+  if (!caravanPath) return;
+  for (const c of caravans) {
+    const waiting = gameTime < c.waitUntil;
+    if (!waiting) { // 유저가 부른 동안엔 제자리에서 대기
+      c.progress += BASE_SPEED * CARAVAN_SPEED_MUL * gdt; // 행군 절반 속도 — 추격 가능
+      if (c.progress >= caravanPath.total) c.progress -= caravanPath.total;
+      c.marker.setLngLat(pointAlong(caravanPath, c.progress));
+      // 진행 방향 반전: 마차 아트 기본=왼쪽 향함 → 동쪽으로 갈 때 좌우반전 (2호선 북/남 구간 대응)
+      const dd = 8;
+      const pa = pointAlong(caravanPath, Math.max(0, c.progress - dd));
+      const pb = pointAlong(caravanPath, Math.min(caravanPath.total, c.progress + dd));
+      c.el.classList.toggle('sail-left', (pb[0] - pa[0]) >= 0);
+    }
+    const lab = c.el.querySelector('.caravan-label');
+    if (lab) lab.textContent = waiting ? `상단 대기 ${Math.ceil(c.waitUntil - gameTime)}초` : '떠돌이 상단';
+    c.el.classList.toggle('waiting', waiting);
+  }
+  // 멀어지면 상점 자동 닫힘
+  if (!document.getElementById('shop').classList.contains('hidden') && !activeShop()) {
+    document.getElementById('shop').classList.add('hidden');
+  }
+}
+
+/* ==================== 지원군 지역 (경기·인천) ==================== */
+/* (supportFlagSVG는 폐기·삭제됨 — 깃발 대신 지방성 vill.png 스프라이트 사용) */
+// 경기·인천 시청/군청 실제 좌표 (지방성 위치 — bbox 중심 대신 청사에 세움)
+const CITY_HALL = {
+  '고양시': [126.8320, 37.6584], '파주시': [126.7799, 37.7601], '김포시': [126.7157, 37.6152],
+  '양주시': [127.0459, 37.7852], '동두천시': [127.0606, 37.9036], '연천군': [127.0748, 38.0965],
+  '의정부시': [127.0338, 37.7383], '포천시': [127.2003, 37.8949], '가평군': [127.5096, 37.8315],
+  '남양주시': [127.2165, 37.6360], '구리시': [127.1296, 37.5943], '하남시': [127.2149, 37.5393],
+  '양평군': [127.4875, 37.4917], '여주시': [127.6370, 37.2983],
+  '부천시': [126.7660, 37.5035], '광명시': [126.8665, 37.4787], '시흥시': [126.8031, 37.3800],
+  '안산시': [126.8309, 37.3219], '화성시': [126.8314, 37.1994], '평택시': [127.1128, 36.9921],
+  '강화군': [126.4880, 37.7469], '인천': [126.7052, 37.4563],
+  '성남시': [127.1266, 37.4200], '수원시': [127.0287, 37.2636], '과천시': [126.9877, 37.4292],
+  '안양시': [126.9568, 37.3943], '군포시': [126.9353, 37.3616], '의왕시': [126.9682, 37.3448],
+  '용인시': [127.1776, 37.2411], '오산시': [127.0775, 37.1499], '이천시': [127.4350, 37.2721],
+  '광주시': [127.2551, 37.4292], '안성시': [127.2798, 37.0080],
+};
+// 각 지방도시 경찰서 실좌표 (지방군영 위치) — OSM Nominatim 실측, 시청 25km 이내 교차검증
+const POLICE_POS = {
+  '양평군': [127.485, 37.48225], '가평군': [127.51505, 37.82548], '연천군': [127.07375, 38.0983],
+  '여주시': [127.63575, 37.29397], '포천시': [127.21821, 37.88765], '양주시': [127.05172, 37.77913],
+  '광주시': [127.2396, 37.40844], '화성시': [126.82195, 37.1913], '김포시': [126.68138, 37.63729],
+  '안성시': [127.25134, 36.99833], '이천시': [127.43475, 37.27348], '파주시': [126.7786, 37.75373],
+  '용인시': [127.19823, 37.23458], '하남시': [127.22448, 37.52318], '의왕시': [126.97385, 37.34518],
+  '군포시': [126.93609, 37.36051], '시흥시': [126.78789, 37.37623], '오산시': [127.08221, 37.15367],
+  '남양주시': [127.21603, 37.59058], '구리시': [127.12905, 37.58722], '과천시': [126.98998, 37.42932],
+  '고양시': [126.82958, 37.6283], '안산시': [126.82924, 37.3217], '동두천시': [127.04649, 37.91026],
+  '평택시': [127.091, 36.99475], '광명시': [126.86782, 37.47415], '부천시': [126.82452, 37.46848],
+  '안양시': [126.9528, 37.38984], '의정부시': [127.03398, 37.74343], '성남시': [127.12757, 37.44192],
+  '수원시': [127.03999, 37.26516], '강화군': [126.48691, 37.74724], '인천': [126.70739, 37.44196],
+};
+/* 읍·면 행정복지센터 (upmyun.png 배치) — 색=부모 시·군 진영. k: wei/shu/wu.
+ * upmyun.png 열: 0=백제·1=고구려·2=신라 (UPMYUN_COL). 좌표 OSM 지오코딩 + 폴리곤(supportAt) 검증 */
+const UPMYUN_COL = { shu: 0, wei: 1, wu: 2, jin: 1 }; // jin=파랑 열 재사용
+const UPMYUN = {}; // 시즌0: 읍·면 지원 시스템 비활성 (맵이 좁아 불필요 — 데이터만 비움)
+const upmyunCd = {}; // 읍·면명 → 재수령 가능 gameTime
+/* 부락 지원품 — 아군 읍·면에 도착해 클릭하면 금 + 인삼. 인삼은 GINSENG_MAX개까지만 보유 */
+function claimUpmyun(name, o) {
+  if (!player || player.state === 'dead') return;
+  if (o.k !== playerKingdom) { log(`🏘 ${name}은(는) ${KINGDOMS[o.k].label} 영토 — 아군 읍·면에서만 지원품을 받습니다`, 't-info'); return; }
+  if (haversine(player.pos, o.pos) > TUNE.UPMYUN_RADIUS) {
+    commandMove(o.pos.slice(), '🏘');
+    log(`🏘 ${name}으로 이동 — 도착 후 클릭하면 부락 지원품 수령`, 't-info');
+    return;
+  }
+  if (upmyunCd[name] && gameTime < upmyunCd[name]) {
+    log(`🏘 ${name} 부락은 이미 지원했습니다 — ${Math.ceil((upmyunCd[name] - gameTime) / 60)}분 뒤 재수령`, 't-info');
+    return;
+  }
+  upmyunCd[name] = gameTime + TUNE.UPMYUN_COOLDOWN;
+  const gold = addGold(TUNE.UPMYUN_GOLD);
+  const before = player.ginseng || 0;
+  player.ginseng = Math.min(TUNE.GINSENG_MAX, before + TUNE.UPMYUN_GINSENG);
+  const got = player.ginseng - before; // 최대치 초과분은 버려짐
+  floatText(player.pos, `🎁 부락 지원품 +${gold}냥`, true);
+  log(`🎁 ${name} 부락 지원품! +${gold}냥 · 🌿인삼 +${got}개 (보유 ${player.ginseng}/${TUNE.GINSENG_MAX})`
+    + (got < TUNE.UPMYUN_GINSENG ? ' — 인삼 최대치라 일부만 수령' : ''), 't-win');
+  updateHUD();
+}
+function initUpmyun() {
+  for (const [name, o] of Object.entries(UPMYUN)) {
+    const K = KINGDOMS[o.k]; if (!K) continue;
+    const el = document.createElement('div');
+    el.className = 'upmyun-marker';
+    el.innerHTML = `<div class="bldg-sprite upmyun-sprite u${UPMYUN_COL[o.k]}"></div><span class="upmyun-label" style="border-color:${K.color}">${name}</span>`;
+    el.addEventListener('click', ev => { ev.stopPropagation(); claimUpmyun(name, o); });
+    new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(o.pos).addTo(map);
+    addTip(el, `🏘 ${name} (${K.label} 영토 · 읍·면 행정복지센터)\n아군이면 클릭 → 부락 지원품 `
+      + `(${TUNE.UPMYUN_GOLD}냥 + 🌿인삼 ${TUNE.UPMYUN_GINSENG}개 · ${Math.round(TUNE.UPMYUN_COOLDOWN / 60)}분마다)`, o.pos);
+  }
+}
+const SUPPORT_MIN_SEP = 380; // 지방성(시청)과 지방군영(경찰서)이 이보다 가까우면 군영을 바깥으로 밀어 겹침 방지(m)
+/* 지방성·병영 런타임 상태 + 신규 시스템(방문 보상·특수아이템·도시 공격) */
+const supportSites = [];   // { city, kingdom, castlePos, barrPos }
+const villageCd = {};      // city → 지방성 재보상 가능 gameTime
+const barrackCd = {};      // city → 병영 재시도 가능 gameTime
+const cityAttackCd = {};   // city → 재공격 가능 실시간(ms)
+let specialNextAt = 0;     // 다음 특수아이템 소환 실시간(ms)
+let specialWindowUntil = 0;// 현재 특수아이템 획득 가능 마감 실시간(ms)
+let specialClaimed = false;// 이번 창에서 이미 획득했는지
+function initSupportFlags() {
+  const cityK = {};
+  for (const f of SUPPORT_GEO.features) cityK[f.properties.city] = f.properties.kingdom;
+  Object.keys(cityK).forEach((city) => {
+    const k = cityK[city];
+    if (!k || !KINGDOMS[k]) return;
+    const hallPos = CITY_HALL[city] || SUPPORT_CENTERS[city];
+    if (!hallPos) return;
+    const color = KINGDOMS[k].color;
+    const short = city.replace(/[시군]$/, ''); // 평택시 → 평택, 인천 → 인천
+    const vN = BLDG_COL[k];                      // 건물 3종 = 진영 시트(0=고구려 파랑·1=백제 초록·2=신라 빨강)
+
+    // 지방군영 위치(경찰서) — 시청과 너무 가까우면 바깥으로 밀어 겹침 방지
+    let barrPos = POLICE_POS[city] ? POLICE_POS[city].slice() : null;
+    if (barrPos) {
+      const d = haversine(hallPos, barrPos);
+      if (d < SUPPORT_MIN_SEP) {
+        const brg = d > 5 ? bearingBetween(hallPos, barrPos) : 45;
+        barrPos = offsetPoint(hallPos, SUPPORT_MIN_SEP, brg);
+      }
+    }
+    const site = { city, kingdom: k, castlePos: hallPos.slice(), barrPos };
+    supportSites.push(site);
+    // 아군/적군 판정은 출정 후에야 정해지므로(초기화는 출정 전) 클릭·툴팁 시점에 동적으로 한다.
+    const allyTip = (label, mineTxt, foeTxt) => () =>
+      site.kingdom === playerKingdom ? `🏯 ${label} · 아군\n${mineTxt}` : `⚔ ${label} · 적군\n${foeTxt}`;
+    const bindSite = (el, pos, kind, mineTxt) => {
+      el.addEventListener('click', ev => {
+        ev.stopPropagation();
+        // 아군: 성=클릭 수령(멀면 진군) · 군영=이동(도착하면 자동 보급) / 적군: 공격
+        if (site.kingdom !== playerKingdom) attackCity(site, kind);
+        else if (kind === '성') claimVillage(site);
+        else commandMove(pos.slice());
+      });
+      addTip(el, allyTip(`${kind === '성' ? short + '성' : short + '군영'} (${KINGDOMS[k].label})`, mineTxt,
+        `클릭 → 공격 (수비군 ${TUNE.CITY_HP}명 · 공격 후 ${TUNE.CITY_ATTACK_CD_HOURS}시간 재공격 불가)\n`
+        + `⚠ 세력권(${TUNE.VILLAGE_RADIUS}m) 안에서는 공/방 -${Math.round(TUNE.VILLAGE_DEBUFF * 100)}%`));
+    };
+
+    // 지방성 (vill.png 3종) — 시청/군청. 아군=방문 시 본군 지원(금), 적군=클릭 공격
+    const castle = document.createElement('div');
+    castle.className = 'vill-marker';
+    castle.innerHTML = `<div class="bldg-sprite vill-sprite v${vN}"></div><span class="vill-label" style="border-color:${color}">${short}성</span>`;
+    new maplibregl.Marker({ element: castle, anchor: 'bottom' }).setLngLat(hallPos).addTo(map);
+    bindSite(castle, hallPos, '성', `클릭 → 진군, 도착 후 클릭하면 지원 수령 — ${TUNE.VILLAGE_GOLD}냥 + 공/방 `
+      + `+${Math.round(TUNE.VILLAGE_BUFF_BONUS * 100)}% ${Math.round(villageBuffDuration(hallPos) / 60)}분 `
+      + `(서울에서 멀수록 김 · ${Math.round(TUNE.VILLAGE_COOLDOWN / 60)}분마다)`);
+
+    // 지방군영 (vill_barr.png 3종) — 경찰서. 아군=특수 물자, 적군=클릭 공격
+    if (barrPos) {
+      const barr = document.createElement('div');
+      barr.className = 'barr-marker';
+      barr.innerHTML = `<div class="bldg-sprite barr-sprite b${vN}"></div><span class="barr-label" style="border-color:${color}">${short}군영</span>`;
+      new maplibregl.Marker({ element: barr, anchor: 'bottom' }).setLngLat(barrPos).addTo(map);
+      bindSite(barr, barrPos, '군영', `방문하면 보급 — ${TUNE.BARRACK_GOLD}냥 + 🌿인삼 ${TUNE.BARRACK_GINSENG}개 `
+        + `(${Math.round(TUNE.VILLAGE_COOLDOWN / 60)}분마다) · 유니크 보급품은 ${TUNE.SPECIAL_SPAWN_HOURS}시간마다 소환(꽝 있음)`);
+    }
+  });
+}
+const cityDefenders = {}; // city → 성 수비군 Squad (전투로 함락). 성 체력 = 수비군 병력
+/* 적국 지방 도시 공격 (표현: '공격'). 성엔 수비군(CITY_HP명)이 지키며, 일반 전투로 깎는다.
+ * 1개 부대(100명)로는 벅차다(수비군이 5배). 철회·후퇴 자유(무료). 함락 시 쿨다운 */
+function attackCity(site, kind) {
+  if (!player || ['dead', 'retreat', 'ferry'].includes(player.state)) return;
+  const target = kind === '성' ? site.castlePos : site.barrPos;
+  if (!target) return;
+  const now = Date.now();
+  if (cityAttackCd[site.city] && now < cityAttackCd[site.city]) {
+    log(`⛔ ${site.city}은(는) 함락 후 방어 재정비 중 — ${Math.ceil((cityAttackCd[site.city] - now) / 60000)}분 뒤 재공격 가능`, 't-info');
+    return;
+  }
+  if (haversine(player.pos, target) > 1200) { // 멀면 진군 먼저
+    commandMove(target.slice(), '⚔');
+    log(`⚔ ${site.city} ${kind}으로 진군 — 도착(1.2km 이내) 후 다시 클릭하면 공격 개시`, 't-info');
+    return;
+  }
+  if (player.state === 'battle') { log('⚔️ 이미 교전 중입니다', 't-battle'); return; }
+  // 성 수비군 소환(없으면) — 성 체력 = CITY_HP. 성의 병종에 맞춰 방어
+  let d = cityDefenders[site.city];
+  if (!d || d.state === 'dead') {
+    // guShort는 서울 '구' 전용 — 지방 도시는 시/군 접미사를 떼서 '수원 수비군' 형태로
+    d = new Squad('enemy', 'inf', target.slice(), `${site.city.replace(/[시군]$/, '')} 수비군`, TUNE.CITY_HP, site.kingdom);
+    d.garrison = site.city;      // 이동 AI 없음 (고정 방어)
+    d.cityDefender = site.city;  // 성 수비군 표식 (함락 처리)
+    d.revealed = true; d.renderChar();
+    enemies.push(d);
+    cityDefenders[site.city] = d;
+    log(`⚔ ${site.city} ${kind} 공격 개시! 수비군 ${TUNE.CITY_HP}명 — 1개 부대로는 벅차다 (철회·후퇴 무료)`, 't-battle');
+  }
+  commandAttack(d); // 수비군 타겟팅 → 접근 시 자동 교전
+}
+/* 아군 지방성(금+거리비례 버프)·병영(금·인삼·유니크) 방문 보상 + 유니크 소환 창 (플레이어 전용) */
+function tickSupport() {
+  if (!player || ['dead', 'retreat', 'ferry', 'battle'].includes(player.state)) return;
+  const now = Date.now();
+  if (specialNextAt === 0) specialNextAt = now + TUNE.SPECIAL_SPAWN_HOURS * 3600 * 1000;
+  if (now >= specialNextAt) { // 특수 물자 소환 창 열기
+    specialWindowUntil = now + TUNE.SPECIAL_LIFE_HOURS * 3600 * 1000;
+    specialNextAt = now + TUNE.SPECIAL_SPAWN_HOURS * 3600 * 1000;
+    specialClaimed = false;
+    log('✨ 유니크 보급품이 지방 군영에 도착했습니다 — 아군 군영을 방문해 확인하세요', 't-win');
+  }
+  for (const s of supportSites) {
+    if (s.kingdom !== playerKingdom) {
+      // 적국 성 반경 진입 = 적진 압박. 공/방 -VILLAGE_DEBUFF 일괄(거리 무관), 머무는 동안 갱신
+      if (haversine(player.pos, s.castlePos) < TUNE.VILLAGE_RADIUS) {
+        const fresh = !player.villageDebuffOn;
+        player.villageDebuffUntil = gameTime + TUNE.VILLAGE_DEBUFF_DUR;
+        if (fresh) {
+          floatText(player.pos, `⚠ 적진! 공/방 -${Math.round(TUNE.VILLAGE_DEBUFF * 100)}%`, false);
+          log(`⚠ ${s.city}성(적국) 세력권 — 공/방 -${Math.round(TUNE.VILLAGE_DEBUFF * 100)}%`, 't-info');
+        }
+      }
+      continue; // 적 도시의 보상은 없음 (성·군영 모두 공격 대상)
+    }
+    // 아군 성 버프는 자동 수령이 아니라 '가서 클릭' — claimVillage는 성 마커 클릭에서 호출
+    if (s.barrPos && haversine(player.pos, s.barrPos) < TUNE.VILLAGE_RADIUS
+        && (!barrackCd[s.city] || gameTime > barrackCd[s.city])) {
+      barrackCd[s.city] = gameTime + TUNE.VILLAGE_COOLDOWN;
+      claimBarracks(s.city);
+    }
+  }
+}
+/* ---------- 아군 지방성: 거리 비례 버프 ----------
+ * 버프 종류는 모든 성이 동일(공/방 +VILLAGE_BUFF_BONUS). 지속만 서울에서 먼 성일수록 길다
+ * (근거리 10분 → 원거리 30분, 사이는 거리 비례). ※ 기본 셋팅 — 세부 수치는 추후 조정 */
+const SEOUL_CENTER = [126.9780, 37.5665]; // 서울시청 — 거리 기준점
+function villageBuffDuration(pos) {
+  const km = haversine(pos, SEOUL_CENTER) / 1000;
+  const span = Math.max(1, TUNE.VILLAGE_BUFF_FAR_KM - TUNE.VILLAGE_BUFF_NEAR_KM);
+  const t = Math.max(0, Math.min(1, (km - TUNE.VILLAGE_BUFF_NEAR_KM) / span));
+  return TUNE.VILLAGE_BUFF_MIN + t * (TUNE.VILLAGE_BUFF_MAX - TUNE.VILLAGE_BUFF_MIN);
+}
+/* 아군 성 클릭 → 멀면 진군, VILLAGE_RADIUS 안이면 수령 (자동 수령 아님) */
+function claimVillage(s) {
+  if (!player || player.state === 'dead') return;
+  if (s.kingdom !== playerKingdom) return; // 적국 성은 공격 대상 — 보상 없음
+  if (haversine(player.pos, s.castlePos) > TUNE.VILLAGE_RADIUS) {
+    commandMove(s.castlePos.slice(), '🏯');
+    log(`🏯 ${s.city}성으로 진군 — 도착 후 클릭하면 지원 수령`, 't-info');
+    return;
+  }
+  if (villageCd[s.city] && gameTime < villageCd[s.city]) {
+    log(`🏯 ${s.city}성은 이미 지원했습니다 — ${Math.ceil((villageCd[s.city] - gameTime) / 60)}분 뒤 재수령`, 't-info');
+    return;
+  }
+  villageCd[s.city] = gameTime + TUNE.VILLAGE_COOLDOWN;
+  const gold = addGold(TUNE.VILLAGE_GOLD);
+  const dur = villageBuffDuration(s.castlePos);
+  // 남은 버프보다 긴 경우에만 갱신 (먼 성의 긴 버프가 가까운 성 방문으로 깎이지 않게)
+  const until = gameTime + dur;
+  if (until > player.villageUntil) player.villageUntil = until;
+  const pct = Math.round(TUNE.VILLAGE_BUFF_BONUS * 100);
+  const min = Math.round(dur / 60);
+  floatText(player.pos, `🏯 ${s.city}성 지원 +${gold}냥`, true);
+  log(`🏯 ${s.city}성이 본군을 지원합니다 — +${gold}냥 · 공/방 +${pct}% ${min}분 (거리 비례)`, 't-win');
+  updateHUD();
+}
+/* ---------- 아군 지방군영: 보급 (금·인삼 + 유니크 아이템) ---------- */
+/* 유니크 아이템 = 추후 지정(무기 · 랜덤 요소). 여기에 등록만 하면 인벤토리에 자동 노출된다.
+ * 형식: { icon, name, desc, atk? } — atk를 넣으면 전투 반영은 별도 연결 필요 */
+const UNIQUE_ITEMS = []; // TODO(추후 지정): 유니크 무기 목록
+function claimBarracks(city) {
+  const gold = addGold(TUNE.BARRACK_GOLD);
+  const before = player.ginseng || 0;
+  player.ginseng = Math.min(TUNE.GINSENG_MAX, before + TUNE.BARRACK_GINSENG);
+  const gin = player.ginseng - before;
+  floatText(player.pos, `📦 ${city} 군영 보급 +${gold}냥`, true);
+  log(`📦 ${city} 군영 보급! +${gold}냥 · 🌿인삼 +${gin}개 (보유 ${player.ginseng}/${TUNE.GINSENG_MAX})`
+    + (gin < TUNE.BARRACK_GINSENG ? ' — 인삼 최대치라 일부만 수령' : ''), 't-win');
+  tryUniqueDrop(city);
+  updateHUD();
+}
+/* 유니크 보급품 시도 — 특수 물자 소환 창(SPECIAL_*)이 열려 있을 때만. 목록이 비면 안내만 */
+function tryUniqueDrop(city) {
+  if (Date.now() > specialWindowUntil || specialClaimed) return;
+  specialClaimed = true;
+  if (Math.random() * 100 < TUNE.SPECIAL_DUD_PCT) {
+    floatText(player.pos, '💥 꽝!', false);
+    log(`💥 ${city} 군영 유니크 보급품 — 꽝! (다음 소환 기회에)`, 't-info');
+    return;
+  }
+  if (!UNIQUE_ITEMS.length) { // 아직 아이템 미지정 — 자리만 잡아둔 상태
+    log(`✨ ${city} 군영에서 유니크 보급품 발견! — 아이템 목록은 추후 지정 (현재 미획득)`, 't-info');
+    return;
+  }
+  player.unique = rand(UNIQUE_ITEMS);
+  floatText(player.pos, `✨ ${player.unique.name}!`, true);
+  log(`✨ ${city} 군영에서 유니크 [${player.unique.name}] 획득!`, 't-win');
+  renderInventory();
+}
+
+/* ==================== 전통시장 · 무기창고 (SUB BUILDING) ==================== */
+/* 전통시장 — 각 구의 실제 전통시장 좌표 (OSM Overpass 실측, 용산=중립 제외).
+ * 이전에는 병참에서 420m 오프셋한 가짜 좌표라, 병참↔구청 간격이 좁은 구(노원 등)에서
+ * 시장이 구청 위에 정확히 겹쳐 찍혔다. 실좌표 전환으로 해소.
+ * 선정 기준: 구 경계 내부(seoul_gu 폴리곤 검증) + 기존 거점 전체와 최대 이격
+ *            (최소 388m·평균 1.1km 확보) + OSM amenity=marketplace 우선. */
+const MARKET_POS = {
+  // 3구 실좌표만 재활용 — 소속 동 폴리곤 검증 완료 (신사시장 실소재지=압구정동)
+  '압구정동': { pos: [127.02841, 37.53229], name: '신사시장' },
+  '방배동':   { pos: [126.98896, 37.49211], name: '이수중앙시장' },
+  '마천동':   { pos: [127.15039, 37.49805], name: '마천시장' },
+};
+// 무기창고: 진영당 1개 — 병종 변경(UNIT_CHANGE_COST냥). 진영별 이미지 (jin=파랑+색조)
+const ARMORY_POS = {
+  '반포동':   { pos: offsetPoint(DONG_CENTER['반포동'], 420, 200), k: 'wei' },
+  '압구정동': { pos: offsetPoint(DONG_CENTER['압구정동'], 420, 250), k: 'wu' },
+  '잠실동':   { pos: offsetPoint(DONG_CENTER['잠실동'], 420, 30), k: 'shu' },
+  '대치동':   { pos: [127.0668, 37.50972], k: 'jin' }, // 강남경찰서 실좌표 (대치동)
+};
+const MARKET_RADIUS = 150; // 전통시장/무기창고 이용 반경(m)
+function initSubBuildings() {
+  // 전통시장 — 각 구의 실제 시장 좌표(MARKET_POS). 아이템 판매는 추후 등록
+  for (const [gu, m] of Object.entries(MARKET_POS)) {
+    const pos = m.pos;
+    const el = document.createElement('div');
+    el.className = 'market-marker';
+    el.innerHTML = `<div class="market-sprite"></div><span class="market-label">${m.name}</span>`;
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (player && haversine(player.pos, pos) <= MARKET_RADIUS) log(`🏪 ${m.name} — 아이템 판매 준비 중(추후 등록)`, 't-info');
+      else commandMove(pos.slice(), '🏪');
+    });
+    new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(pos).addTo(map);
+    addTip(el, `🏪 ${m.name} (${guShort(gu)}성 전통시장)\n아이템 판매 — 추후 등록 예정`);
+  }
+  // 무기창고 — 주요거점 3구 경찰서. 병종 변경
+  for (const [gu, o] of Object.entries(ARMORY_POS)) {
+    const el = document.createElement('div');
+    el.className = 'armory-marker';
+    el.innerHTML = `<div class="armory-sprite armory-${o.k}"></div><span class="armory-label" style="border-color:${KINGDOMS[o.k].color}">${guShort(gu)} 무기창고</span>`;
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (!player) return;
+      if (haversine(player.pos, o.pos) <= MARKET_RADIUS) openArmory();
+      else { commandMove(o.pos.slice(), '🛠'); log(`🛠 ${guShort(gu)} 무기창고로 이동 — 도착 후 클릭하면 병종 변경`, 't-info'); }
+    });
+    new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(o.pos).addTo(map);
+    addTip(el, `🛠 ${guShort(gu)} 무기창고 (${KINGDOMS[o.k].label})\n병종 변경 — ${TUNE.UNIT_CHANGE_COST}냥 (보병/궁병/창병)`);
+  }
+}
+function openArmory() {
+  if (!player) return;
+  if (!Object.values(ARMORY_POS).some(o => haversine(player.pos, o.pos) <= MARKET_RADIUS)) { log('🛠 무기창고에 가까이 가세요', 't-info'); return; }
+  renderArmory();
+  document.getElementById('armory').classList.remove('hidden');
+}
+function renderArmory() {
+  document.getElementById('armory-gold').textContent = player ? player.gold : 0;
+  const box = document.getElementById('armory-items'); box.innerHTML = '';
+  for (const [t, info] of Object.entries(TYPES)) {
+    const cur = player && player.type === t;
+    const canBuy = player && !cur && player.gold >= TUNE.UNIT_CHANGE_COST && player.state !== 'battle';
+    const row = document.createElement('div');
+    row.className = 'shop-item' + (cur ? ' dim' : '');
+    row.innerHTML = `<span class="shop-icon">${info.icon}</span>
+      <span class="shop-info"><b>${info.name}</b><small>${cur ? '현재 병종' : '이 병종으로 변경'}</small></span>
+      <button class="shop-buy" data-t="${t}" ${canBuy ? '' : 'disabled'}>${cur ? '보유중' : TUNE.UNIT_CHANGE_COST + '냥'}</button>`;
+    box.appendChild(row);
+  }
+  box.querySelectorAll('.shop-buy:not([disabled])').forEach(b => b.addEventListener('click', () => changeUnitType(b.dataset.t)));
+}
+function changeUnitType(t) {
+  if (!player || player.type === t || !TYPES[t] || player.gold < TUNE.UNIT_CHANGE_COST || player.state === 'battle') return;
+  player.gold -= TUNE.UNIT_CHANGE_COST;
+  player.type = t;
+  player.renderChar(); player.renderGauge(); updateHUD();
+  floatText(player.pos, `🛠 ${TYPES[t].name} 전환!`, true);
+  log(`🛠 병종 변경 완료! → ${player.typeName} (−${TUNE.UNIT_CHANGE_COST}냥, 남은 ${player.gold}냥)`, 't-win');
+  renderArmory();
+}
+
+/* ==================== 나룻배 (한강 수상 이동) ==================== */
+/* 나룻배 2척 — 남쪽/북쪽 뱃길이 서로 겹치지 않는 항로를 각자 왕복하고,
+ * 각 나루터에서 FERRY_DWELL(현재 20게임초) 정차한다 (정차 중에 승·하선) */
+const ferries = [];
+function initFerry() {
+  FERRY_ROUTES.forEach((route, r) => {
+    const docks = FERRY_DOCKS.filter(d => d.route === r);
+    const f = {
+      route: r, name: route.name, short: route.short, docks,
+      path: buildPath(FERRY_LANES[r]), // 나루터 직선이 아니라 한강 유로를 따라간다
+      progress: 0, dir: 1, targetDock: null, dwellUntil: 0, atDock: -1,
+    };
+    const el = document.createElement('div');
+    el.className = 'ferry-marker';
+    // 나룻배 = 공통 단일 이미지(Boat_Bcasl-900.png, 진영무관). 시트 스프라이트 아님 → CSS .ferry-sprite에서 배경 지정
+    el.innerHTML = `<div class="bldg-sprite ferry-sprite"></div><span class="ferry-label">${route.short} 나룻배</span>`;
+    f.el = el;
+    f.labelEl = el.querySelector('.ferry-label');
+    f.marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(FERRY_LANES[r][0]).addTo(map);
+    addTip(el, `⛵ ${route.name} 나룻배 (정원 ${FERRY_CAPACITY})\n${route.short} 나루터 ${docks.length}곳을 왕복 · 각 나루 ${FERRY_DWELL}초 정차\n승선 시 ${FERRY_SPEED_MUL}배속 (남쪽·북쪽 뱃길 항로는 서로 다름)`);
+    ferries.push(f);
+
+    docks.forEach((d, i) => {
+      const dk = document.createElement('div');
+      dk.className = 'dock-marker';
+      dk.innerHTML = `<div class="dock-sprite"></div><span class="dock-label">${d.name}</span>`;
+      dk.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (!player) return;
+        if (player.state === 'ferry' && player.ferryRef === f) {
+          f.targetDock = i;
+          log(`⛵ ${d.name}에서 하선 예정`, 't-info');
+        } else if (player.state === 'ferry') {
+          log(`⛵ ${d.name}은(는) ${route.short} 항로 — 지금 탄 배는 다른 항로입니다`, 't-info');
+        } else {
+          commandMove(d.pos.slice()); // 나루터로 걸어가기
+          log(`${DOCK_ICON} ${d.name}로 이동 — ${route.short} 나룻배가 정차하면 자동 승선`, 't-info');
+        }
+      });
+      new maplibregl.Marker({ element: dk, anchor: 'bottom' }).setLngLat(d.pos).addTo(map);
+      addTip(dk, `⚓ ${d.name} (${route.name})\n클릭 → 이곳으로 이동(또는 같은 항로 승선 중이면 하선 지정)`);
+    });
+  });
+  // 북쪽 뱃길은 반대쪽 끝에서 출발 — 두 배가 항상 서로 다른 구간에 있도록
+  if (ferries[1]) { ferries[1].progress = ferries[1].path.total; ferries[1].dir = -1; }
+}
+function ferryPos(f) { return pointAlong(f.path, f.progress); }
+function dockNearFerry(f) {
+  const fp = ferryPos(f);
+  for (let i = 0; i < f.docks.length; i++) {
+    // 강변 선착장은 항로(강 중심)에서 멀어 개별 도달반경 r을 둔다(없으면 기본 90m)
+    if (haversine(fp, f.docks[i].pos) < (f.docks[i].r || FERRY_DOCK_RADIUS)) return i;
+  }
+  return -1;
+}
+function tickFerry(gdt) {
+  for (const f of ferries) tickOneFerry(f, gdt);
+}
+function tickOneFerry(f, gdt) {
+  if (!f.path) return;
+  const dockIdx = dockNearFerry(f);
+  // 나루터 진입 → 정차 시작 (같은 나루에서 중복 발동 방지)
+  if (dockIdx >= 0 && dockIdx !== f.atDock) {
+    f.atDock = dockIdx;
+    // 정차는 실시간 기준(ms) — 게임시간으로 두면 배속만큼 초가 빨리 깎여 안내 초와 체감이 어긋난다
+    f.dwellUntil = Date.now() + FERRY_DWELL * 1000;
+  } else if (dockIdx < 0) {
+    f.atDock = -1;
+  }
+  const dwelling = Date.now() < f.dwellUntil;
+  if (!dwelling) { // 정차 중이 아닐 때만 전진 (왕복 핑퐁)
+    f.progress += BASE_SPEED * FERRY_SPEED_MUL * gdt * f.dir;
+    if (f.progress >= f.path.total) { f.progress = f.path.total; f.dir = -1; }
+    if (f.progress <= 0) { f.progress = 0; f.dir = 1; }
+  }
+  const fp = ferryPos(f);
+  f.marker.setLngLat(fp);
+  // 진행 방향에 맞춰 배 좌우 반전 (아트 기본은 뱃머리=왼쪽/서쪽). 헌법 1조: 반전 transform은 내부 .ferry-sprite에만
+  const dd = 8;
+  const pa = pointAlong(f.path, Math.max(0, f.progress - dd));
+  const pb = pointAlong(f.path, Math.min(f.path.total, f.progress + dd));
+  const headEast = (pb[0] - pa[0]) * f.dir >= 0; // 진행방향 경도 증가 = 동쪽
+  f.el.classList.toggle('sail-left', headEast); // 배 아트 기본=왼쪽(뱃머리 좌) → 동쪽 갈 때 좌우반전
+  const riding = player && player.state === 'ferry' && player.ferryRef === f;
+  f.el.classList.toggle('docked', dwelling);
+  f.labelEl.textContent = dwelling
+    ? `${f.short} 정차 ${Math.ceil((f.dwellUntil - Date.now()) / 1000)}초`
+    : `${f.short} 나룻배 ${riding ? 1 : 0}/${FERRY_CAPACITY}`;
+
+  if (!player || player.state === 'dead') return;
+  if (riding) {
+    // 탑승 중: 배를 따라 이동
+    player.pos = fp.slice();
+    player.marker.setLngLat(fp);
+    player.shadowMarker.setLngLat(fp);
+    // 목적 나루터 도착 → 하선 (목적지 미지정 시 종점에서 자동 하선)
+    const atEnd = f.progress <= 0 || f.progress >= f.path.total;
+    if ((f.targetDock !== null && dockIdx === f.targetDock) || (f.targetDock === null && atEnd)) {
+      player.state = 'idle';
+      player.ferryRef = null;
+      f.targetDock = null;
+      player.ferryCd = gameTime + 45; // 하선 후 45게임초간 재승선 방지 (즉시 재탑승 루프 차단)
+      player.guName = guAt(player.pos);
+      log(`⛵ ${dockIdx >= 0 ? f.docks[dockIdx].name : '나루터'}에서 하선했습니다`, 't-win');
+    }
+  } else if (!player.ferryRef && dwelling && dockIdx >= 0
+             && ['idle', 'moving'].includes(player.state)
+             && (!player.ferryCd || gameTime > player.ferryCd)
+             && haversine(player.pos, f.docks[dockIdx].pos) < DOCK_BOARD_RADIUS) {
+    // 정차 중인 배 + 나루터 반경 안 대기 → 자동 승선
+    player.stop();
+    player.state = 'ferry';
+    player.ferryRef = f;
+    f.targetDock = null;
+    log(`⛵ [${f.docks[dockIdx].name}] ${f.name} 승선! 내릴 나루터(${f.short} 항로)를 클릭하세요`, 't-win');
+  }
+}

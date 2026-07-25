@@ -1,0 +1,274 @@
+/* ===================================================================
+ * 밸런스 수치 단일 출처 — game.js와 admin.html이 공유한다.
+ * game.js: 이 TUNE_DEFAULTS를 localStorage('mapgo_tune') 오버라이드로 덮어 TUNE 생성.
+ * admin.html: TUNE_GROUPS로 편집 UI를 그리고 오버라이드를 저장한다.
+ * 두 파일 다 클래식 <script>라 최상위 const가 서로 보인다.
+ * =================================================================== */
+const TUNE_DEFAULTS = {
+  // 전투
+  BASE_SPEED: 1000 / 60, ENGAGE_RANGE: 45, ARCHER_RANGE: 90,
+  DUEL_INTERVAL: 2, DUEL_DAMAGE: 2, HUNT_RANGE: 1500,
+  // 전직·기병
+  ELITE_MUL: 1.25, MOUNT_ATK_BONUS: 0.3, MOUNT_SPEED_MUL: 5 / 3,
+  // 무기(상점)
+  WEAPON_PLUS_ATK: 1.25, IRON_ATK: 1.45, SHOP_PRICE: 10, IRON_PRICE: 15, START_GOLD: 10,
+  // 병참기지
+  DEPOT_MUL: 1.3, DEPOT_DEF_BONUS: 0.1, DEPOT_BUFF: 600, DEPOT_DWELL: 10, DEPOT_RADIUS: 160,
+  // 훈련도감
+  TRAIN_DEF_BONUS: 0.30, TRAIN_BUFF: 900, TRAIN_DWELL: 10,
+  // 치료소
+  CLINIC_BONUS: 0.10, CLINIC_BUFF: 600,
+  // 보급 아이템
+  COIN_GOLD: 3, MED_BUFF: 600, // (COIN_MUL·COIN_BUFF 폐기 — 동전은 금만 준다)
+  ITEM_SPAWN_INTERVAL: 150, ITEM_LIFETIME: 180, ITEM_PICKUP_RADIUS: 130,
+  // 점령·수비대
+  CAPTURE_RATE: 0.09, OFFICE_RADIUS: 300, // 강남판: 동 단위(구보다 좁음) — 반경 축소·점령 가속
+  GARRISON_TROOPS: 100, GARRISON_PER_GU: 3, GARRISON_RESPAWN: 1800,
+  // 이동수단
+  FERRY_SPEED_MUL: 4, FERRY_DWELL: 20, CARAVAN_SPEED_MUL: 0.5, // FERRY_DWELL = 실시간 초(배속 무관)
+  // 적 배회 부대
+  ROAM_ENEMY_TROOPS: 100,
+  // 지방성/병영 보상 (신규)
+  VILLAGE_GOLD: 10, VILLAGE_RADIUS: 200, VILLAGE_COOLDOWN: 1800,
+  // 특수 아이템 (병영 보상 · 설계 예정)
+  SPECIAL_SPAWN_HOURS: 2, SPECIAL_LIFE_HOURS: 1, SPECIAL_DUD_PCT: 50,
+  // 적국 도시 공격 (신규) — 성 체력 = 수비군 병력(≈5부대). 1개 부대로는 못 이김
+  CITY_ATTACK_CD_HOURS: 3, CITY_HP: 500, // (CITY_DEF_MUL 폐기 — 수비군 병력 방식으로 대체됨)
+  // 무역상 이용 반경 · 후퇴 비용 · 인삼(봇짐 획득) (신규)
+  TRADE_RADIUS: 300,        // 무역상 상점 이용 반경(m) — 클수록 열기 쉬움
+  RETREAT_COST: 2,          // 임의 후퇴 시 소모 금(냥)
+  GINSENG_TIMESCALE: 1.5,   // 인삼 복용 시 배속 (기본 ×1 → ×1.5)
+  GINSENG_DURATION: 60,     // 인삼 1개당 지속(실시간 초)
+  GINSENG_STACK_MAX: 5,     // 누적 최대 개수 → 최대 지속 = DURATION × STACK_MAX (60×5=5분)
+  GINSENG_MAX: 30,          // 인삼 최대 보유 수
+  START_GINSENG: 10,        // 시작 시 지급 인삼
+  // 홍삼(🫚) — 이동속도만 올린다. 인삼(배속)·육포(공격속도)와 완전히 별개 계통
+  REDGINSENG_MOVE_MUL: 2,   // 홍삼 복용 시 이동속도 배수
+  REDGINSENG_DURATION: 60,  // 홍삼 1개당 지속(실시간 초)
+  REDGINSENG_STACK_MAX: 5,  // 누적 최대 개수 (60×5=5분)
+  REDGINSENG_MAX: 30,       // 최대 보유 수
+  START_REDGINSENG: 5,      // 시작 지급
+  // 육포(🥓) — 공격속도만 올린다 (때리는 빈도. 이동속도와 무관)
+  JERKY_ATK_SPEED: 1.5,     // 육포 복용 시 공격속도 배수
+  JERKY_DURATION: 60,       // 육포 1개당 지속(실시간 초)
+  JERKY_STACK_MAX: 5,       // 누적 최대 개수
+  JERKY_MAX: 30,            // 최대 보유 수
+  START_JERKY: 5,           // 시작 지급
+  UNIT_CHANGE_COST: 5,      // 무기창고 병종 변경 비용(냥)
+  GOLD_MAX: 3000,           // 금 최대 보유량(냥) — 초과분은 획득되지 않음
+  // 읍·면 부락 지원품 (신규) — 아군 읍·면 행정복지센터에 가서 클릭
+  UPMYUN_GOLD: 5,           // 부락 지원품: 금(냥)
+  UPMYUN_GINSENG: 3,        // 부락 지원품: 인삼 개수
+  UPMYUN_RADIUS: 200,       // 수령 판정 반경(m)
+  UPMYUN_COOLDOWN: 1800,    // 같은 읍·면 재수령 쿨다운(게임초)
+  // 지방군영 보급 (신규) — 아군 병영 방문 보상
+  BARRACK_GOLD: 20,         // 군영 보급: 금(냥)
+  BARRACK_GINSENG: 10,      // 군영 보급: 인삼 개수
+  // 지방성 버프 (신규) — 아군 성 방문. 버프 종류는 동일, 지속만 서울에서 먼 만큼 길어짐
+  VILLAGE_BUFF_BONUS: 0.15, // 공/방 보너스 (0.15 = +15%)
+  VILLAGE_BUFF_MIN: 600,    // 서울 근처 성 = 10분(게임초)
+  VILLAGE_BUFF_MAX: 1800,   // 최원거리 성 = 30분(게임초)
+  VILLAGE_BUFF_NEAR_KM: 15, // 이 거리 이하면 MIN 적용
+  VILLAGE_BUFF_FAR_KM: 60,  // 이 거리 이상이면 MAX 적용 (사이는 비례)
+  // 적국 성 디버프 — 거리 무관 일괄. 적진 압박(아군 성 버프의 반대)
+  VILLAGE_DEBUFF: 0.05,     // 공/방 감소율 (0.05 = -5%)
+  VILLAGE_DEBUFF_DUR: 600,  // 디버프 지속(게임초) — 적국 성 반경 진입 시 갱신
+  // 떠돌이 상단
+  CARAVAN_WAIT_RANGE: 500,  // 이 거리 안에서 부른 경우에만 상단이 정차(m)
+  // 몹 (신규) — 플레이어 주변을 배회하는 야수·도적. 클릭해서 사냥, 처치 시 드롭
+  MOB_BEAST_COUNT: 5,       // 유지할 야수(개·늑대) 수
+  MOB_BANDIT_COUNT: 2,      // 유지할 도적·패잔병 수 (바글거리지 않게 적게)
+  MOB_SPAWN_MIN: 200,       // 플레이어 기준 생성 최소 반경(m)
+  MOB_SPAWN_MAX: 700,       // 생성 최대 반경(m)
+  MOB_DESPAWN: 2000,        // 이 거리보다 멀어지면 사라지고 근처에 새로 생성(m)
+  MOB_WANDER: 120,          // 제자리 배회 반경(m)
+  MOB_SPEED_MUL: 0.22,      // 배회 이동 속도(기준 속도 대비) — 느긋하게
+  MOB_RESPAWN: 90,          // 처치 후 재등장까지(게임초)
+  MOB_HUNT_RADIUS: 60,      // 교전 개시 거리(m) — 이 안에 들면 서로 공방 시작
+  MOB_CHASE_SPEED_MUL: 0.8, // 교전 중 추격 속도(기준 속도 대비) — 배회보다 빠름
+  MOB_LEASH: 400,           // 제자리에서 이만큼 멀어지면 추격 포기하고 귀환(m)
+  MOB_DUEL_INTERVAL: 0.9,   // 몹 전투 공방 간격(게임초)
+  MOB_PLAYER_DMG: 4,        // 플레이어 1타가 몹 체력에 주는 피해 (공격 배수 적용 전)
+  MOB_HP_DOG: 10,           // 들개 체력 (=병사 10명분)
+  MOB_HP_WOLF: 20,          // 늑대 체력
+  MOB_HP_DESERTER: 25,      // 패잔병 체력
+  MOB_HP_BANDIT: 30,        // 도적 체력
+  BEAST_GOLD: 1,            // 야수 드롭: 금(냥)
+  BEAST_GINSENG: 1,         // 야수 드롭: 인삼(개)
+  BEAST_DMG: 1,             // 야수 반격 1타 피해(병력, 방어 배수 적용 전)
+  BANDIT_GOLD: 3,           // 도적·패잔병 드롭: 금(냥)
+  BANDIT_GINSENG: 1,        // 도적·패잔병 드롭: 인삼(개)
+  BANDIT_DMG: 2,            // 도적 반격 1타 피해(병력)
+  // 우두머리 몹 — 같은 종류의 강화 변종 (우두머리 들개/늑대, 패잔병/도적 우두머리)
+  MOB_BOSS_PCT: 0.22,       // 생성 시 우두머리로 나올 확률 (0.22 = 22%)
+  MOB_BOSS_HP_MUL: 1.5,     // 우두머리 체력 배수 (일괄 1.5배)
+  MOB_BOSS_DROP_MUL: 2,     // 우두머리 드롭 배수 — 체력만 늘면 잡을 이유가 없으므로
+  // 좀도둑 (황금고블린 계열) — 반격하지 않고 도망만 친다. 놓치면 사라짐
+  MOB_THIEF_COUNT: 1,       // 동시 등장 최대 수
+  MOB_THIEF_PCT: 0.06,      // 정원 보충 시도마다 이 확률로만 등장 → 빈도 매우 낮음
+  MOB_THIEF_RESPAWN: 900,   // 처치·도주 후 재등장 대기(게임초)
+  MOB_THIEF_SPEED_MUL: 0.95,// 도주 속도(기준 속도 대비) — 플레이어보다 살짝 느려 추격 가능
+  MOB_THIEF_ESCAPE: 30,     // 이만큼(게임초) 도망에 성공하면 사라진다
+  THIEF_GOLD: 20,           // 좀도둑 드롭: 금(냥)
+  THIEF_GINSENG: 1,         // 좀도둑 드롭: 인삼(개)
+  THIEF_DMG: 0,             // 반격 없음 (0=무손실)
+};
+
+/* 관리자 패널 그룹·라벨. [키, 한글라벨, 힌트?] */
+const TUNE_GROUPS = [
+  { title: '⚔ 전투', items: [
+    ['ENGAGE_RANGE', '교전 거리', 'm — 이 거리 안이면 전투 시작'],
+    ['ARCHER_RANGE', '궁병 사거리', 'm — 궁병 선제 리치'],
+    ['DUEL_INTERVAL', '결투 간격', '게임초 — 작을수록 전투 빠름'],
+    ['DUEL_DAMAGE', '결투 1회 사상자', '명'],
+    ['HUNT_RANGE', '적 추격 거리', 'm'],
+    ['BASE_SPEED', '기준 이동속도', 'm/s(내부값, 1분=1km≈16.67)'],
+  ]},
+  { title: '⭐ 전직·기병', items: [
+    ['ELITE_MUL', '특임대 공/방 배수', '×(공·방 각각)'],
+    ['MOUNT_ATK_BONUS', '기병 공격 보너스', '0.3 = +30%'],
+    ['MOUNT_SPEED_MUL', '기병 이동 배수', '×'],
+  ]},
+  { title: '🗡 무기·상점', items: [
+    ['WEAPON_PLUS_ATK', '강화무기 공격 배수', '1.25 = +25%'],
+    ['IRON_ATK', '철제무기 공격 배수', '1.45 = +45%'],
+    ['SHOP_PRICE', '강화무기 가격', '냥'],
+    ['IRON_PRICE', '철제무기 가격', '냥'],
+    ['START_GOLD', '시작 소지금', '냥'],
+  ]},
+  { title: '📦 병참기지', items: [
+    ['DEPOT_MUL', '병력 배수', '1.3 = +30%'],
+    ['DEPOT_DEF_BONUS', '방어 보너스', '0.1 = +10%'],
+    ['DEPOT_BUFF', '버프 지속', '게임초'],
+    ['DEPOT_DWELL', '발동 주둔시간', '게임초'],
+    ['DEPOT_RADIUS', '판정 반경', 'm'],
+  ]},
+  { title: '🏟 훈련도감', items: [
+    ['TRAIN_DEF_BONUS', '방어 보너스', '0.3 = +30%'],
+    ['TRAIN_BUFF', '버프 지속', '게임초'],
+    ['TRAIN_DWELL', '발동 주둔시간', '게임초'],
+  ]},
+  { title: '🏥 치료소', items: [
+    ['CLINIC_BONUS', '공/방 보너스', '0.1 = +10%'],
+    ['CLINIC_BUFF', '버프 지속', '게임초'],
+  ]},
+  { title: '🪙 보급 아이템', items: [
+    ['COIN_GOLD', '동전 획득 금', '냥'],
+    ['MED_BUFF', '봇짐 공/방 버프 지속', '게임초'],
+    ['ITEM_SPAWN_INTERVAL', '아이템 생성 주기', '게임초'],
+    ['ITEM_LIFETIME', '아이템 소멸', '게임초'],
+    ['ITEM_PICKUP_RADIUS', '자동 획득 반경', 'm'],
+  ]},
+  { title: '🚩 점령·수비대', items: [
+    ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준'],
+    ['OFFICE_RADIUS', '구청 영향 반경', 'm(안에서 ×3)'],
+    ['GARRISON_TROOPS', '수비대 병력', '명'],
+    ['GARRISON_PER_GU', '구청당 수비대 수', '부대'],
+    ['GARRISON_RESPAWN', '수비대 리스폰', '게임초'],
+  ]},
+  { title: '⛵ 이동수단', items: [
+    ['FERRY_SPEED_MUL', '나룻배 속도 배수', '×'],
+    ['FERRY_DWELL', '나루터 정차', '실시간 초 — 배속과 무관하게 실제 초로 감소'],
+    ['CARAVAN_SPEED_MUL', '상단 이동 배수', '×(0.5=절반)'],
+  ]},
+  { title: '🚨 적 부대', items: [
+    ['ROAM_ENEMY_TROOPS', '배회 적 병력', '명'],
+  ]},
+  { title: '🏯 지방성·병영 (신규)', items: [
+    ['VILLAGE_GOLD', '지방성 지원 금', '냥 — 아군 지방성 방문 보상'],
+    ['VILLAGE_RADIUS', '방문 판정 반경', 'm'],
+    ['VILLAGE_COOLDOWN', '재보상 쿨다운', '게임초'],
+  ]},
+  { title: '🎁 특수 아이템 (설계 예정)', items: [
+    ['SPECIAL_SPAWN_HOURS', '소환 주기', '실시간 시간'],
+    ['SPECIAL_LIFE_HOURS', '소환 후 소멸', '실시간 시간'],
+    ['SPECIAL_DUD_PCT', '꽝 확률', '% (0~100)'],
+  ]},
+  { title: '⚔ 적국 도시 공격 (신규)', items: [
+    ['CITY_HP', '성 수비군 병력(체력)', '명 — 클수록 함락 어려움(≈5부대)'],
+    ['CITY_ATTACK_CD_HOURS', '함락 후 재공격 불가', '실시간 시간'],
+  ]},
+  { title: '🌿 무역상·후퇴·인삼 (신규)', items: [
+    ['TRADE_RADIUS', '무역상 이용 반경', 'm — 클수록 상점 열기 쉬움'],
+    ['RETREAT_COST', '후퇴 비용', '냥 — 임의 후퇴 시 소모'],
+    ['GINSENG_TIMESCALE', '인삼 배속', '× — 복용 중 게임 배속(기본 1)'],
+    ['GINSENG_DURATION', '인삼 1개 지속', '실시간 초'],
+    ['GINSENG_STACK_MAX', '인삼 누적 최대', '개 — 60초×5=최대 5분'],
+    ['GINSENG_MAX', '인삼 최대 보유', '개'],
+    ['UNIT_CHANGE_COST', '무기창고 병종변경 비용', '냥'],
+    ['GOLD_MAX', '금 최대 보유', '냥 — 초과분 획득 안 됨'],
+  ]},
+  { title: '🏘 읍·면 부락 지원품 (신규)', items: [
+    ['UPMYUN_GOLD', '지원품 금', '냥 — 아군 읍·면 클릭 보상'],
+    ['UPMYUN_GINSENG', '지원품 인삼', '개'],
+    ['UPMYUN_RADIUS', '수령 판정 반경', 'm'],
+    ['UPMYUN_COOLDOWN', '재수령 쿨다운', '게임초'],
+  ]},
+  { title: '🏯 지방군영 보급 · 성 버프 (신규)', items: [
+    ['BARRACK_GOLD', '군영 보급 금', '냥 — 아군 병영 방문'],
+    ['BARRACK_GINSENG', '군영 보급 인삼', '개'],
+    ['VILLAGE_BUFF_BONUS', '성 버프 공/방', '0.15 = +15%'],
+    ['VILLAGE_BUFF_MIN', '성 버프 최소 지속', '게임초 — 서울 근처(600=10분)'],
+    ['VILLAGE_BUFF_MAX', '성 버프 최대 지속', '게임초 — 최원거리(1800=30분)'],
+    ['VILLAGE_BUFF_NEAR_KM', '근거리 기준', 'km 이하 = 최소 지속'],
+    ['VILLAGE_BUFF_FAR_KM', '원거리 기준', 'km 이상 = 최대 지속'],
+    ['VILLAGE_DEBUFF', '적국 성 디버프', '0.05 = 공/방 -5% (거리 무관 일괄)'],
+    ['VILLAGE_DEBUFF_DUR', '디버프 지속', '게임초'],
+  ]},
+  { title: '🐫 떠돌이 상단 · 시작 지급', items: [
+    ['CARAVAN_WAIT_RANGE', '상단 정차 요청 거리', 'm — 이 안에서 불러야 기다림'],
+    ['START_GINSENG', '시작 인삼', '개'],
+    ['START_REDGINSENG', '시작 홍삼', '개'],
+    ['START_JERKY', '시작 육포', '개'],
+  ]},
+  { title: '🫚 홍삼(이동속도) · 🥓 육포(공격속도)', items: [
+    ['REDGINSENG_MOVE_MUL', '홍삼 이동속도', '× — 배속이 아니라 행군 속도만'],
+    ['REDGINSENG_DURATION', '홍삼 1개 지속', '실시간 초'],
+    ['REDGINSENG_STACK_MAX', '홍삼 누적 최대', '개'],
+    ['REDGINSENG_MAX', '홍삼 최대 보유', '개'],
+    ['JERKY_ATK_SPEED', '육포 공격속도', '× — 때리는 빈도만'],
+    ['JERKY_DURATION', '육포 1개 지속', '실시간 초'],
+    ['JERKY_STACK_MAX', '육포 누적 최대', '개'],
+    ['JERKY_MAX', '육포 최대 보유', '개'],
+  ]},
+  { title: '🐺 몹 (신규)', items: [
+    ['MOB_BEAST_COUNT', '야수 수', '마리 — 개·늑대'],
+    ['MOB_BANDIT_COUNT', '도적 수', '명 — 도적·패잔병'],
+    ['MOB_SPAWN_MIN', '생성 최소 반경', 'm'],
+    ['MOB_SPAWN_MAX', '생성 최대 반경', 'm'],
+    ['MOB_DESPAWN', '소멸 거리', 'm — 멀어지면 근처에 재배치'],
+    ['MOB_WANDER', '배회 반경', 'm'],
+    ['MOB_SPEED_MUL', '배회 속도', '×(기준 속도 대비)'],
+    ['MOB_RESPAWN', '재등장', '게임초'],
+    ['MOB_HUNT_RADIUS', '교전 개시 거리', 'm — 궁병은 2배 리치'],
+    ['MOB_CHASE_SPEED_MUL', '추격 속도', '×(기준 속도 대비)'],
+    ['MOB_LEASH', '추격 포기 거리', 'm — 제자리 기준'],
+    ['MOB_DUEL_INTERVAL', '공방 간격', '게임초 — 작을수록 전투 빠름'],
+    ['MOB_PLAYER_DMG', '내 1타 피해', '몹 체력 (무기·버프 배수 적용)'],
+    ['MOB_HP_DOG', '들개 체력', '병사 명분'],
+    ['MOB_HP_WOLF', '늑대 체력', '병사 명분'],
+    ['MOB_HP_DESERTER', '패잔병 체력', '병사 명분'],
+    ['MOB_HP_BANDIT', '도적 체력', '병사 명분'],
+    ['BEAST_GOLD', '야수 드롭 금', '냥'],
+    ['BEAST_GINSENG', '야수 드롭 인삼', '개'],
+    ['BEAST_DMG', '야수 반격 피해', '명/1타 (0=무손실)'],
+    ['BANDIT_GOLD', '도적 드롭 금', '냥'],
+    ['BANDIT_GINSENG', '도적 드롭 인삼', '개'],
+    ['BANDIT_DMG', '도적 반격 피해', '명/1타 (0=무손실)'],
+  ]},
+  { title: '👑 우두머리 · 🦹 좀도둑 (신규)', items: [
+    ['MOB_BOSS_PCT', '우두머리 출현 확률', '0.22 = 22%'],
+    ['MOB_BOSS_HP_MUL', '우두머리 체력 배수', '× (1.5배)'],
+    ['MOB_BOSS_DROP_MUL', '우두머리 드롭 배수', '×'],
+    ['MOB_THIEF_COUNT', '좀도둑 동시 등장', '명'],
+    ['MOB_THIEF_PCT', '좀도둑 출현 확률', '0.06 = 매우 낮음'],
+    ['MOB_THIEF_RESPAWN', '좀도둑 재등장', '게임초'],
+    ['MOB_THIEF_SPEED_MUL', '좀도둑 도주 속도', '×(기준 속도 대비)'],
+    ['MOB_THIEF_ESCAPE', '좀도둑 도주 성공 시간', '게임초 — 넘기면 사라짐'],
+    ['THIEF_GOLD', '좀도둑 드롭 금', '냥'],
+    ['THIEF_GINSENG', '좀도둑 드롭 인삼', '개'],
+    ['THIEF_DMG', '좀도둑 반격 피해', '명/1타 (0=반격 없음)'],
+  ]},
+];
+
+if (typeof window !== 'undefined') { window.TUNE_DEFAULTS = TUNE_DEFAULTS; window.TUNE_GROUPS = TUNE_GROUPS; }

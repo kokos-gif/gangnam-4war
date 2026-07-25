@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>서울 점령전 — 훈련장 (캐릭터 테스트)</title>
+<!-- 게임과 똑같은 스타일을 그대로 사용한다. 캐릭터 스프라이트·애니메이션 규칙을 여기서 복제하면
+     테스트장과 실제 게임이 어긋나므로, 반드시 style.css 하나만 본다. -->
+<link href="style.css" rel="stylesheet">
+<style>
+  /* 이 페이지 전용 레이아웃 (게임 규칙은 건드리지 않는다) */
+  html, body { overflow: auto; background: #101728; color: #e8edf7; }
+  body { font-family: 'Segoe UI','Malgun Gothic',sans-serif; padding: 14px; }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  header h1 { font-size: 16px; }
+  header .sp { flex: 1; }
+  .btn { padding: 6px 12px; font-size: 12.5px; font-weight: 700; border: none; border-radius: 7px;
+    cursor: pointer; background: #2f3a5c; color: #dbe3f5; }
+  .btn:hover { filter: brightness(1.2); }
+  .btn.on { background: linear-gradient(135deg,#3b82f6,#2f5fb3); color: #fff; }
+  .btn.go { background: #1d7a3a; color: #fff; }
+
+  /* ===== 훈련장 마당 ===== */
+  #yard {
+    position: relative; height: 250px; border-radius: 12px; overflow: hidden;
+    background:
+      linear-gradient(#8fb96a 0 38%, #c8a879 38% 100%);   /* 잔디 → 흙마당 */
+    border: 3px solid #6b5638;
+    box-shadow: inset 0 -14px 24px rgba(0,0,0,.18);
+  }
+  /* 마당 흙결 */
+  #yard::after {
+    content: ''; position: absolute; left: 0; right: 0; top: 38%; bottom: 0;
+    background: repeating-linear-gradient(92deg, rgba(0,0,0,.05) 0 2px, transparent 2px 26px);
+  }
+  /* 뒤쪽 나무 울타리 */
+  .fence { position: absolute; top: 22%; left: 0; right: 0; height: 34px; }
+  .fence i {
+    position: absolute; top: 0; width: 9px; height: 34px; border-radius: 2px;
+    background: linear-gradient(#a3763f, #7d5729); box-shadow: 1px 0 0 rgba(0,0,0,.18);
+  }
+  .fence b { position: absolute; left: 0; right: 0; height: 6px; border-radius: 3px;
+    background: linear-gradient(#a3763f, #79552a); }
+  .fence b.r1 { top: 7px; } .fence b.r2 { top: 21px; }
+
+  .slot { position: absolute; bottom: 34px; }         /* 마당 바닥선 */
+  #charSlot { left: 120px; transition: left .25s linear; }
+  #dummySlot { left: 340px; }
+
+  /* ===== 허수아비 ===== */
+  .dummy { position: relative; width: 74px; height: 96px; cursor: pointer; }
+  .dummy .post { position: absolute; left: 33px; bottom: 0; width: 8px; height: 62px;
+    background: linear-gradient(#8a6534, #6d4f28); border-radius: 2px; }
+  .dummy .arms { position: absolute; left: 6px; top: 34px; width: 62px; height: 7px;
+    background: linear-gradient(#8a6534, #6d4f28); border-radius: 3px; }
+  .dummy .head { position: absolute; left: 21px; top: 6px; width: 32px; height: 32px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #e8cd85, #c2a15c);
+    border: 2px solid #9c7c3e; }
+  .dummy .head::before { content: '×  ×'; position: absolute; left: 4px; top: 8px; font-size: 11px;
+    font-weight: 900; color: #6b5220; letter-spacing: -1px; }
+  .dummy .body { position: absolute; left: 15px; top: 34px; width: 44px; height: 34px; border-radius: 8px;
+    background: linear-gradient(#d8c07d, #b99a52); border: 2px solid #9c7c3e; }
+  .dummy .straw { position: absolute; left: 10px; top: 62px; width: 54px; height: 14px;
+    background: repeating-linear-gradient(96deg, #d9c07a 0 3px, #c0a45c 3px 6px); border-radius: 0 0 6px 6px; }
+  .dummy.hit { animation: dummyShake .32s ease-out; }
+  @keyframes dummyShake {
+    0% { transform: translateX(0) rotate(0); }
+    30% { transform: translateX(6px) rotate(4deg); }
+    60% { transform: translateX(-4px) rotate(-3deg); }
+    100% { transform: translateX(0) rotate(0); }
+  }
+  .dummy-label { position: absolute; left: -18px; right: -18px; bottom: -22px; text-align: center;
+    font-size: 11px; font-weight: 700; color: #4a3719; white-space: nowrap; }
+  .spark { position: absolute; font-size: 20px; pointer-events: none;
+    animation: sparkUp .6s ease-out forwards; }
+  @keyframes sparkUp { 0% { opacity: 1; transform: translateY(0) scale(.8); }
+    100% { opacity: 0; transform: translateY(-26px) scale(1.25); } }
+
+  /* ===== 조작판 ===== */
+  .panel { display: grid; grid-template-columns: repeat(auto-fit,minmax(250px,1fr)); gap: 10px; margin-top: 10px; }
+  .card { background: #1a2138; border: 1px solid #2f3a5c; border-radius: 10px; padding: 10px 12px; }
+  .card h2 { font-size: 12px; color: #9fb0d4; margin-bottom: 7px; letter-spacing: .3px; }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .row:last-child { margin-bottom: 0; }
+  .row label { font-size: 12px; color: #b9c3db; min-width: 84px; }
+  input[type=range] { flex: 1; min-width: 110px; }
+  .val { font-size: 12px; font-weight: 800; color: #ffd98a; min-width: 42px; text-align: right; }
+  .note { margin-top: 10px; font-size: 11.5px; color: #8792ab; line-height: 1.6; }
+  .note code { background: #0f1424; padding: 1px 5px; border-radius: 4px; color: #9be6c0; }
+  .soon { opacity: .45; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🏹 훈련장 — 캐릭터 테스트장</h1>
+    <span class="sp"></span>
+    <button class="btn go" onclick="location.href='index.html'">게임 열기</button>
+  </header>
+
+  <div id="yard">
+    <div class="fence" id="fence"><b class="r1"></b><b class="r2"></b></div>
+    <div class="slot" id="charSlot"></div>
+    <div class="slot" id="dummySlot">
+      <div class="dummy" id="dummy" title="클릭하면 공격합니다">
+        <div class="post"></div><div class="straw"></div><div class="body"></div>
+        <div class="arms"></div><div class="head"></div>
+        <div class="dummy-label">허수아비 (클릭=공격)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="card">
+      <h2>병종</h2>
+      <div class="row" id="typeRow"></div>
+      <h2 style="margin-top:10px">동작</h2>
+      <div class="row" id="stateRow"></div>
+      <div class="row">
+        <button class="btn" id="flipBtn">방향 ← 반전</button>
+        <button class="btn" id="marchBtn">허수아비로 행군</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>수치 (실시간)</h2>
+      <div class="row">
+        <label>걷기 흔들림</label>
+        <input type="range" id="bob" min="0" max="8" step="0.5" value="3">
+        <span class="val" id="bobV">3px</span>
+      </div>
+      <div class="row">
+        <label>캐릭터 크기</label>
+        <input type="range" id="us" min="0.4" max="2.6" step="0.1" value="1.8">
+        <span class="val" id="usV">×1.8</span>
+      </div>
+      <div class="row">
+        <label>걷기 속도</label>
+        <input type="range" id="spd" min="0.2" max="1.2" step="0.05" value="0.5">
+        <span class="val" id="spdV">0.50s</span>
+      </div>
+      <div class="row soon">
+        <label>아이템</label>
+        <span style="font-size:12px">추후 추가 예정</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    이 페이지는 <code>style.css</code>를 게임과 <b>그대로 공유</b>합니다 — 여기서 보이는 모습이 실제 게임의 모습입니다.
+    수치를 바꿔 마음에 드는 값을 찾은 뒤, <code>--char-bob</code>은 style.css 상단
+    <code>:root</code>에 반영하면 됩니다. (이 화면의 조절은 저장되지 않는 임시값)
+  </div>
+</div>
+
+<script>
+  const TYPES = { inf: '보병 ⚔', arc: '궁병 🏹', spear: '창병 🔱' };
+  const STATES = { idle: '대기', walking: '걷기', strike: '공격' };
+  let type = 'inf', state = 'idle', flip = false, marching = false;
+
+  // 게임(game.js buildMarker)과 동일한 DOM 구조 — 구조가 다르면 CSS 규칙이 안 먹는다
+  const slot = document.getElementById('charSlot');
+  slot.innerHTML =
+    '<div class="unit p-player" id="unit">' +
+      '<div class="unit-inner">' +
+        '<div class="name-tag">아군 백인대</div>' +
+        '<div class="gauge"><div class="gauge-fill" style="width:100%"></div></div>' +
+        '<div class="troops-label">100명</div>' +
+        '<div class="char-wrap" id="charWrap"><div class="char-png c-inf" id="charPng"></div></div>' +
+      '</div>' +
+    '</div>';
+  const unit = document.getElementById('unit');
+  const charWrap = document.getElementById('charWrap');
+  const charPng = document.getElementById('charPng');
+
+  function render() {
+    charPng.className = 'char-png c-' + type;
+    unit.classList.toggle('walking', state === 'walking' || marching);
+    unit.classList.toggle('flip', flip);
+    for (const b of document.querySelectorAll('#typeRow .btn')) b.classList.toggle('on', b.dataset.t === type);
+    for (const b of document.querySelectorAll('#stateRow .btn')) b.classList.toggle('on', b.dataset.s === state);
+  }
+  function buildBtns(rowId, map, key, onPick) {
+    const row = document.getElementById(rowId);
+    for (const [k, label] of Object.entries(map)) {
+      const b = document.createElement('button');
+      b.className = 'btn'; b.textContent = label; b.dataset[key] = k;
+      b.addEventListener('click', () => onPick(k));
+      row.appendChild(b);
+    }
+  }
+  buildBtns('typeRow', TYPES, 't', k => { type = k; render(); });
+  buildBtns('stateRow', STATES, 's', k => {
+    if (k === 'strike') { state = 'idle'; render(); attack(); return; }
+    state = k; render();
+  });
+
+  // 공격: game.js와 동일하게 char-wrap에 strike 클래스를 잠깐 붙였다 뗀다
+  function attack() {
+    charWrap.classList.remove('strike');
+    void charWrap.offsetWidth;              // 리플로우 강제 → 연속 클릭에도 애니메이션 재시작
+    charWrap.classList.add('strike');
+    setTimeout(() => charWrap.classList.remove('strike'), 360);
+    const d = document.getElementById('dummy');
+    setTimeout(() => {
+      d.classList.remove('hit'); void d.offsetWidth; d.classList.add('hit');
+      const s = document.createElement('span');
+      s.className = 'spark'; s.textContent = '💥';
+      s.style.left = (10 + Math.random() * 30) + 'px';
+      s.style.top = (24 + Math.random() * 20) + 'px';
+      d.appendChild(s);
+      setTimeout(() => s.remove(), 600);
+    }, 120);
+  }
+  document.getElementById('dummy').addEventListener('click', attack);
+
+  document.getElementById('flipBtn').addEventListener('click', (e) => {
+    flip = !flip;
+    e.target.textContent = flip ? '방향 → 반전' : '방향 ← 반전';
+    render();
+  });
+
+  // 허수아비 앞까지 걸어갔다 돌아오기 (걷기 애니메이션을 이동과 함께 보기)
+  document.getElementById('marchBtn').addEventListener('click', (e) => {
+    marching = !marching;
+    e.target.classList.toggle('on', marching);
+    if (marching) {
+      let toDummy = true;
+      slot.style.transitionDuration = '2.4s';
+      const step = () => {
+        if (!marching) return;
+        slot.style.left = (toDummy ? 268 : 120) + 'px';
+        flip = !toDummy;
+        toDummy = !toDummy;
+        render();
+        marchTimer = setTimeout(step, 2500);
+      };
+      step();
+    } else {
+      clearTimeout(marchTimer);
+      slot.style.transitionDuration = '.25s';
+      slot.style.left = '120px';
+      render();
+    }
+  });
+  let marchTimer = null;
+
+  // 실시간 수치 — CSS 변수라 새로고침 없이 즉시 반영
+  const bind = (id, valId, fmt, apply) => {
+    const el = document.getElementById(id), v = document.getElementById(valId);
+    const upd = () => { v.textContent = fmt(el.value); apply(el.value); };
+    el.addEventListener('input', upd); upd();
+  };
+  bind('bob', 'bobV', x => x + 'px', x => document.documentElement.style.setProperty('--char-bob', x + 'px'));
+  bind('us', 'usV', x => '×' + (+x).toFixed(1), x => document.documentElement.style.setProperty('--us', x));
+  bind('spd', 'spdV', x => (+x).toFixed(2) + 's', x => {
+    // 걷기 프레임·흔들림 두 애니메이션의 주기를 함께 바꾼다
+    document.querySelectorAll('.char-png').forEach(el => { el.style.animationDuration = x + 's, ' + x + 's'; });
+  });
+
+  // 울타리 기둥 자동 배치
+  const fence = document.getElementById('fence');
+  for (let x = 0; x < 900; x += 46) {
+    const i = document.createElement('i'); i.style.left = x + 'px'; fence.appendChild(i);
+  }
+  render();
+</script>
+</body>
+</html>

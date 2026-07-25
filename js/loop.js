@@ -1,0 +1,183 @@
+/* ===================================================================
+ * 서울 점령전 — loop.js (6/10): 게임 루프(tick)·시작(startGame)·종료(gameOver)
+ * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
+ * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
+ *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ * =================================================================== */
+'use strict';
+
+/* ==================== 게임 루프 ==================== */
+let loopTimer = null;
+function tick() {
+  if (!running) return;
+  const t0 = performance.now();
+  const now = t0;
+  if (lastTs === null) lastTs = now;
+  const dt = Math.min((now - lastTs) / 1000, 0.25);
+  lastTs = now;
+  const gdt = dt * timescale;
+  gameTime += gdt;
+
+  if (player) {
+    player.tick(gdt);
+    player.tickHeal(gdt);
+    player.tickDepot(gdt);
+    player.tickTrain(gdt);
+    player.tickClinic(gdt);
+    player.tickStable(gdt);
+    if (player.retreatGrace > 0) player.retreatGrace -= gdt;
+  }
+  for (const e of enemies) e.tick(gdt);
+  // 죽은 부대 정리 — 마커 제거는 die/vanish의 setTimeout 클로저가 담당하므로 배열에서만 제거
+  // (방치 시 리스폰 누적으로 배열이 무한 증가 → 장기 세션 틱 비용·메모리 누수)
+  if (enemies.some(e => e.state === 'dead')) enemies = enemies.filter(e => e.state !== 'dead');
+  tickTargeting(dt);
+  tryStartBattles();
+  tickBattles(gdt);
+  tickFrontlines();
+  tickAI(dt);
+  tickCapture(gdt, dt);
+  tickItems(gdt, dt);
+  tickGarrison();
+  tickFerry(gdt);
+  tickCaravan(gdt);
+  tickSupport();
+  tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
+  tickGinseng();
+  tickTimedItems(); // 홍삼(이동속도)·육포(공격속도) 만료 처리
+  updateHUD();
+  perfAcc.tickMs += performance.now() - t0;
+  perfAcc.frames++;
+}
+function startLoop() {
+  // rAF는 탭이 백그라운드일 때 멈추므로 setInterval 사용
+  if (loopTimer) clearInterval(loopTimer);
+  loopTimer = setInterval(tick, 50);
+}
+
+/* ==================== 시작/종료 ==================== */
+let gameEpoch = 0; // 재시작 세대 — 이전 게임이 예약한 setTimeout 스폰 무효화용
+async function startGame(addrName, pos, keepStats, join) {
+  gameEpoch++;
+  // 지원군·원군은 소속 국가의 역참에서 집결 (원거리 행군 생략)
+  if (join && join.kingdom && STATIONS[join.kingdom]) {
+    pos = STATIONS[join.kingdom].pos.slice();
+  }
+  document.getElementById('start-overlay').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('view-btns').classList.remove('hidden');
+  document.getElementById('log').classList.remove('hidden');
+  document.getElementById('chat').classList.remove('hidden');
+  document.getElementById('hud-addr').textContent = addrName;
+
+  map.flyTo({ center: pos, zoom: 15, pitch: 50, duration: 2000 });
+
+  const keep = keepStats ? {
+    // maxT는 버프 전 기준(baseMax)으로 이관 — 병참 버프 중 주소 변경 시 +30%가 영구화되는 버그 방지
+    type: player.type, troops: Math.min(player.troops, player.baseMax), maxT: player.baseMax, rank: player.rank,
+    rankIdx: player.rankIdx, elite: player.elite, mounted: player.mounted, injured: player.injured, permaLost: player.permaLost,
+    gold: player.gold, weaponPlus: player.weaponPlus, ironWeapon: player.ironWeapon,
+    // 소모품도 소지금과 같은 규칙으로 이관 (예전엔 인삼 30개가 주소 변경으로 10개가 되는 모순)
+    ginseng: player.ginseng, redGinseng: player.redGinseng, jerky: player.jerky,
+  } : null;
+  if (player) { player.marker.remove(); player.shadowMarker.remove(); }
+  if (destMarker) { destMarker.remove(); destMarker = null; } // 이전 이동 깃발 잔재 제거
+  clearTargetRing();
+  if (!keepStats) { // 새 게임만 효과 초기화 — 주소 변경(이관)은 남은 효과가 그대로 이어진다
+    redUntil = 0; jerkyUntil = 0;
+    if (ginsengUntil) { ginsengUntil = 0; setSpeed(ginsengPrevSpeed); }
+  }
+  const startTroops = RANKS[0].troops; // 백인대 100명으로 시작
+  player = new Squad('player', keep ? keep.type : (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES))), pos, '아군 백인대', keep ? keep.maxT : startTroops);
+  player.rankIdx = keep ? keep.rankIdx : 0;
+  player.rank = keep ? keep.rank : RANKS[0].name;
+  player.elite = keep ? keep.elite : false;
+  player.mounted = keep ? keep.mounted : false;
+  player.troops = keep ? keep.troops : startTroops;
+  player.baseMax = player.maxTroops;
+  player.injured = keep ? keep.injured : 0;
+  player.permaLost = keep ? keep.permaLost : 0;
+  player.gold = keep ? keep.gold : START_GOLD;
+  player.weaponPlus = keep ? keep.weaponPlus : false;
+  player.ironWeapon = keep ? keep.ironWeapon : false;
+  if (keep) { player.ginseng = keep.ginseng; player.redGinseng = keep.redGinseng; player.jerky = keep.jerky; }
+  if (player.elite || player.mounted) player.renderChar();
+  player.renderGauge();
+  chatNick = `${addrName} ${player.rank}`;
+  updateHUD();
+  updatePromoteBtn();
+
+  // 주둔지가 속한 국가 결정: 지원군/원군은 강제 소속, 서울은 구 기준,
+  // 중립지대면 가장 가까운 수도의 국가
+  if (join && join.kingdom) {
+    playerKingdom = join.kingdom;
+  } else {
+    playerKingdom = factionAt(pos);
+    if (playerKingdom === 'neutral') {
+      playerKingdom = Object.entries(CAPITAL_POS)
+        .map(([gu, p]) => ({ k: guFaction(gu), d: haversine(pos, p) }))
+        .sort((a, b) => a.d - b.d)[0].k;
+    }
+  }
+  const pk = KINGDOMS[playerKingdom];
+  player.kingdom = playerKingdom;
+  player.el.querySelector('.name-tag').style.background = pk.color;
+
+  if (!keepStats) {
+    wins = 0;
+    document.getElementById('hud-wins').textContent = '0';
+    log(`🚩 ${addrName}에 주둔! 당신은 ${RANKS[0].name}, 병사 ${RANKS[0].troops}명을 이끕니다.`, 't-win');
+    if (join) {
+      log(`🤝 ${join.label}으로 참전! 소속: ${pk.label} — 소속 변경 불가${join.role === '객장' ? ' (서버 종료까지 고정)' : ''}`, 't-win');
+      log(`🐎 ${STATIONS[playerKingdom].name} 역참에서 집결 완료! 전선으로 진군하세요 (전선 급행 ×3)`, 't-info');
+    } else {
+      log(`🏯 소속: ${pk.label} (주요거점 ${guShort(pk.capital)}성) — 적은 우리 영토에 들어올 수 없습니다`, 't-win');
+    }
+    if (pk.slogan) log(`📣 "${pk.slogan}"`, 't-info');
+    log(`🎲 병종 배정: ${TYPES[player.type].name} ${TYPES[player.type].icon}`, 't-info');
+    log('🗺 지도를 클릭해 이동 명령을 내리세요. (실제 도로를 따라 행군)', 't-info');
+    for (const e of enemies) { e.marker.remove(); e.shadowMarker.remove(); }
+    enemies = [];
+    battles.forEach(b => b.marker.remove()); battles = [];
+    frontlines.forEach(f => f.marker.remove()); frontlines = [];
+    clearItems();
+    clearMobs(); // 몹은 tickMobs가 새 주둔지 주변에 자동 보충한다
+    Object.keys(garrisonRespawn).forEach(k => delete garrisonRespawn[k]);
+    resetGuOwnership(); // 새 게임 → 영토 초기화
+    spawnInitialEnemies();
+    spawnAllGarrisons(); // 구청 수비대 배치
+  } else {
+    log(`📍 주둔지 이동: ${addrName} (변경 기회 소진)`, 't-info');
+    // 주소 변경으로 소속국이 바뀐 경우 정리:
+    // 1) 같은 나라가 된 기존 '적' 부대·수비대는 전열에서 제거 (아군끼리 교전 방지)
+    const turned = enemies.filter(e => e.kingdom === playerKingdom && e.state !== 'dead');
+    for (const e of turned) {
+      endBattlesOf(e);
+      e.state = 'dead';
+      e.marker.remove(); e.shadowMarker.remove();
+    }
+    if (turned.length) {
+      enemies = enemies.filter(e => e.kingdom !== playerKingdom);
+      log(`🤝 소속 변경 — 아군이 된 ${turned.length}개 부대가 전열에서 물러납니다`, 't-info');
+    }
+    // 2) 이전 소속국 구청은 수비대가 없었음 → 적국이 된 구에 즉시 배치
+    //    (플레이어가 이미 격파해 리스폰 대기 중인 구는 그대로 대기)
+    for (const gu of Object.keys(GU_OFFICE)) {
+      if (gu !== '용산구' && guFaction(gu) !== playerKingdom && guFaction(gu) !== 'neutral'
+          && garrisonSquadsOf(gu).length === 0 && !garrisonRespawn[gu]) {
+        spawnGarrison(gu);
+      }
+    }
+  }
+
+  if (!running) { running = true; lastTs = null; startLoop(); }
+}
+
+function gameOver(title, desc) {
+  running = false;
+  setTimeout(() => {
+    document.getElementById('gameover-title').textContent = title;
+    document.getElementById('gameover-desc').textContent = desc;
+    document.getElementById('gameover-overlay').classList.remove('hidden');
+  }, 1500);
+}

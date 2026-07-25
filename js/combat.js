@@ -1,0 +1,445 @@
+/* ===================================================================
+ * 서울 점령전 — combat.js (4/10): 부대 전투(결투·상성·공격속도)·전선·타겟팅·임의후퇴·이동명령·적 AI·디버그
+ * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
+ * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
+ *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ * =================================================================== */
+'use strict';
+
+/* ==================== 전투 ==================== */
+function tryStartBattles() {
+  if (!player || ['dead', 'retreat', 'ferry'].includes(player.state)) return; // 승선 중엔 교전 없음
+  if (player.retreatGrace > 0) return; // 임의 후퇴 이탈 중 재교전 방지
+  for (const e of enemies) {
+    if (e.state === 'dead' || e.state === 'retreat') continue;
+    if (battles.some(b => b.a === e || b.b === e)) continue;
+    const dist = haversine(player.pos, e.pos);
+    const range = Math.max(player.engageRange, e.engageRange); // 궁병 리치 반영
+    if (dist <= range) startBattle(player, e);
+  }
+}
+function startBattle(a, b) {
+  a.stop(); b.stop();
+  a.state = 'battle'; b.state = 'battle';
+  b.reveal(); // 대면 → 적 병종 공개
+  const mid = [(a.pos[0] + b.pos[0]) / 2, (a.pos[1] + b.pos[1]) / 2];
+  const el = document.createElement('div');
+  el.className = 'battle-marker';
+  el.innerHTML = '<span class="battle-inner">⚔️</span>'; // 애니메이션은 내부에만 (헌법 1조)
+  const marker = new maplibregl.Marker({ element: el }).setLngLat(mid).addTo(map);
+  const battle = { a, b, timer: 0, marker };
+  battles.push(battle);
+  addFrontline(mid);
+  // 궁병 선제 사격 (리치 우위)
+  const archers = [a, b].filter(s => s.type === 'arc');
+  for (const ar of archers) {
+    const target = ar === a ? b : a;
+    log(`🏹 [${ar.name}] 궁병 선제 사격!`, 't-battle');
+    ar.strike(target.pos); // 발사 모션 + 화살
+    target.loseTroop(1);
+  }
+  const rel = relation(a.type, b.type);
+  log(`⚔️ 교전 개시! [${a.name}] ${TYPES[a.type].name} vs [${b.name}] ${TYPES[b.type].name} ${rel}`, 't-battle');
+}
+function relation(t1, t2) {
+  if (TYPES[t1].beats === t2) return '(아군 상성 우위!)';
+  if (TYPES[t2].beats === t1) return '(아군 상성 불리...)';
+  return '(동등)';
+}
+function inAnyBattle(sq) {
+  return battles.some(b => b.a === sq || b.b === sq);
+}
+function removeBattle(b) {
+  b.marker.remove();
+  battles = battles.filter(x => x !== b);
+  // 다른 전투가 남아있지 않은 쪽만 전투 해제 (다중 교전 시 상태 꼬임 방지)
+  for (const s of [b.a, b.b]) {
+    if (s.state === 'battle' && !inAnyBattle(s)) s.state = 'idle';
+  }
+}
+function endBattlesOf(sq) {
+  for (const b of battles.filter(x => x.a === sq || x.b === sq)) removeBattle(b);
+}
+function tickBattles(gdt) {
+  for (const b of battles.slice()) {
+    // 한쪽이라도 전투 상태가 아니면 유령 전투 → 정리 (영구 멈춤 방지)
+    if (b.a.state !== 'battle' || b.b.state !== 'battle') { removeBattle(b); continue; }
+    b.timer += gdt;
+    if (b.timer >= DUEL_INTERVAL) {
+      b.timer = 0;
+      duel(b.a, b.b);
+    }
+    // 공격속도(육포) — 정규 결투는 서로 주고받는 '한 합'이라 간격을 줄이면 양쪽이 같이 빨라진다.
+    // 그래서 버프 보유 측에만 '추가 타격'을 준다: 초과분(×1.5 → 0.5)만큼 일방적으로 더 때린다.
+    // ⚠ 직전 duel()이 한쪽을 죽였을 수 있다 — 죽은 부대를 또 때리면 die()가 이중 발동
+    //   (처치 카운트 2회·게임오버 2회)하므로 양쪽 모두 전투 상태일 때만.
+    for (const s of [b.a, b.b]) {
+      if (b.a.state !== 'battle' || b.b.state !== 'battle') break;
+      const extra = s.atkSpeedMul - 1;
+      if (extra <= 0) continue;
+      s.extraTimer = (s.extraTimer || 0) + gdt * extra;
+      if (s.extraTimer < DUEL_INTERVAL) continue;
+      s.extraTimer = 0;
+      const foe = s === b.a ? b.b : b.a;
+      s.strike(foe.pos);
+      if (Math.random() < winProb(s, foe)) foe.loseTroop(DUEL_DAMAGE);
+    }
+  }
+}
+function winProb(a, b) {
+  // 1) 병종 상성 기본 승률
+  let base = 0.5;
+  if (TYPES[a.type].beats === b.type) base = 0.72;
+  else if (TYPES[b.type].beats === a.type) base = 0.28;
+  // 2) 전투력 = 상성 × 공격력 × 방어력 (공격은 명중, 방어는 생존 → 둘 다 승산에 기여)
+  const sa = base * a.atkMul * a.defMul;
+  const sb = (1 - base) * b.atkMul * b.defMul;
+  return sa / (sa + sb);
+}
+function duel(a, b) {
+  // 맨 앞 병사 1명끼리 1:1 결투, 상성·공격력·방어력이 승률 결정
+  a.strike(b.pos); // 양측 공격 모션 (궁병은 화살 발사)
+  b.strike(a.pos);
+  const pa = winProb(a, b);
+  const loser = Math.random() < pa ? b : a;
+  loser.loseTroop(DUEL_DAMAGE);
+  // 궁병은 체력이 약함 → 패배 시 추가 사상 확률
+  if (loser.state !== 'dead' && TYPES[loser.type].frail && Math.random() < 0.35) {
+    log(`💔 [${loser.name}] 궁병은 체력이 약하다! 추가 피해`, 't-battle');
+    loser.loseTroop(DUEL_DAMAGE);
+  }
+}
+function nextRank() {
+  return player && player.rankIdx < RANKS.length - 1 ? RANKS[player.rankIdx + 1] : null;
+}
+function updatePromoteBtn() {
+  const btn = document.getElementById('promote-btn');
+  const nr = nextRank();
+  if (nr && wins >= nr.need) {
+    btn.disabled = false;
+    btn.textContent = nr.elite
+      ? `⭐ ${TYPES[player.type].eliteName} 전직 (병력 ${nr.troops}·공방 ×1.25)`
+      : `⭐ ${nr.name} 승급 (병력 ${nr.troops})`;
+    btn.classList.remove('hidden');
+  } else {
+    btn.classList.add('hidden');
+  }
+}
+function onEnemyGone(e) {
+  // 성 수비군 격파 = 성 함락 — 일반 처치 카운트/증원 대신 함락 보상 + 재공격 쿨다운
+  if (e.cityDefender) {
+    const city = e.cityDefender;
+    delete cityDefenders[city];
+    cityAttackCd[city] = Date.now() + TUNE.CITY_ATTACK_CD_HOURS * 3600 * 1000;
+    const loot = player ? addGold(Math.round(TUNE.VILLAGE_GOLD * 5)) : 0;
+    if (player) updateHUD();
+    floatText(player ? player.pos : e.pos, `🏆 ${city} 함락! +${loot}냥`, true);
+    log(`🏆 ${city} 함락! 수비군 전멸 — +${loot}냥 · ${TUNE.CITY_ATTACK_CD_HOURS}시간 재공격 불가`, 't-win');
+    return;
+  }
+  wins++;
+  document.getElementById('hud-wins').textContent = wins;
+  log(`🎉 적 부대 [${e.name}] 격파! (처치 ${wins}부대)`, 't-win');
+  floatText(player ? player.pos : e.pos, '승리!', true);
+  const nr = nextRank();
+  if (nr && wins >= nr.need) log(`⭐ ${nr.elite ? TYPES[player.type].eliteName + ' 전직' : nr.name + ' 승급'} 가능!`, 't-win');
+  updatePromoteBtn();
+  // 일정 시간 후 새 적 부대 증원 — 수비대 격파는 증원을 부르지 않음
+  // (수비대 45개를 사냥할 때마다 배회 부대가 폭증하는 문제 방지, 리스폰은 tickGarrison 담당)
+  // gameEpoch 가드: 주소변경 재시작 시 이전 게임의 예약 스폰이 새 게임에 유입되는 것 방지
+  if (!e.garrison) {
+    const ep = gameEpoch;
+    setTimeout(() => { if (ep === gameEpoch) spawnOneEnemy(); }, 8000);
+  }
+}
+
+/* ==================== 전선 ==================== */
+function addFrontline(pos) {
+  const el = document.createElement('div');
+  el.className = 'frontline-ring';
+  el.innerHTML = '<div class="front-inner"></div>'; // 펄스 애니메이션은 내부에만 (헌법 1조)
+  const marker = new maplibregl.Marker({ element: el }).setLngLat(pos).addTo(map);
+  frontlines.push({ pos: pos.slice(), expire: gameTime + FRONTLINE_LINGER, marker });
+}
+function tickFrontlines() {
+  frontlines = frontlines.filter(f => {
+    if (gameTime > f.expire) { f.marker.remove(); return false; }
+    return true;
+  });
+}
+function nearFrontline(pos) {
+  return frontlines.some(f => haversine(pos, f.pos) <= FRONTLINE_RADIUS);
+}
+function setFrontBadge(on) {
+  document.getElementById('front-badge').classList.toggle('hidden', !on);
+}
+
+/* ==================== 공격 타겟팅 (호버 + 좌클릭) ==================== */
+let targetRingMarker = null;
+function setTargetRing(enemy) {
+  clearTargetRing();
+  const el = document.createElement('div');
+  el.className = 'target-ring';
+  el.innerHTML = '<div class="ring-inner"></div>'; // 회전 애니메이션은 내부에만 (헌법 1조)
+  targetRingMarker = new maplibregl.Marker({ element: el }).setLngLat(enemy.pos).addTo(map);
+}
+function clearTargetRing() {
+  if (targetRingMarker) { targetRingMarker.remove(); targetRingMarker = null; }
+}
+async function commandAttack(enemy) {
+  if (!player || enemy.state === 'dead') return;
+  if (player.state === 'battle') { log('⚔️ 교전 중에는 새 목표를 지정할 수 없습니다!', 't-battle'); return; }
+  if (['dead', 'retreat', 'ferry'].includes(player.state)) return;
+  // 몹 추격과 부대 타겟팅이 동시에 걸리면 tickMobFight(2.5초)와 tickTargeting(5초)이
+  // 서로 다른 목적지로 번갈아 재경로를 잡는다 → 부대 타겟이 우선, 몹 추격은 해제
+  mobTarget = null;
+  player.attackTarget = enemy;
+  player.retargetCd = 0;
+  setTargetRing(enemy);
+  log(`🎯 [${enemy.name}] 공격 목표 지정! 접근합니다`, 't-battle');
+  const toFront = nearFrontline(enemy.pos);
+  setFrontBadge(toFront);
+  await player.moveTo(enemy.pos.slice(), (toFront ? 3 : 1) * player.moveMul);
+}
+function tickTargeting(dt) { // 타겟이 움직이면 주기적으로 재추적
+  if (!player || !player.attackTarget) return;
+  const t = player.attackTarget;
+  if (t.state === 'dead' || player.state === 'battle' || player.state === 'dead') {
+    player.attackTarget = null; clearTargetRing(); return;
+  }
+  if (targetRingMarker) {
+    targetRingMarker.setLngLat(t.pos);
+    // 타겟이 화면 밖이면 링 숨김 — 모서리에서 빙빙 도는 것처럼 보이는 혼동 방지
+    const px = map.project(t.pos);
+    const off = px.x < -40 || px.y < -40 || px.x > innerWidth + 40 || px.y > innerHeight + 40;
+    targetRingMarker.getElement().style.visibility = off ? 'hidden' : 'visible';
+  }
+  player.retargetCd = (player.retargetCd || 0) - dt;
+  if (player.retargetCd <= 0 && player.state === 'moving' && player.path) {
+    player.retargetCd = 5; // 실시간 5초마다 재경로 (라우팅 서버 보호)
+    const routeEnd = player.path.coords[player.path.coords.length - 1];
+    if (haversine(routeEnd, t.pos) > 150) player.moveTo(t.pos.slice(), player.speedMul);
+  }
+}
+
+/* ==================== 임의 후퇴 (퇴로가 뚫려있을 때) ==================== */
+function angleDiff(a, b) {
+  return Math.abs(((a - b + 540) % 360) - 180);
+}
+function manualRetreat() {
+  if (!player || player.state !== 'battle') { log('전투 중이 아닙니다 — 후퇴는 교전 중에만', 't-info'); return; }
+  const foes = enemies.filter(e => e.state !== 'dead');
+  if (!foes.length) return;
+  const nearest = foes.sort((a, b) => haversine(player.pos, a.pos) - haversine(player.pos, b.pos))[0];
+  const backBrg = bearingBetween(nearest.pos, player.pos); // 최근접 적의 반대 방향 = 후방
+  // 퇴로 체크: 후방 ±60° 부채꼴 800m 안에 다른 적이 있으면 막힘
+  const blocked = foes.some(e => {
+    const d = haversine(player.pos, e.pos);
+    return d < 800 && d > 10 && angleDiff(bearingBetween(player.pos, e.pos), backBrg) < 60;
+  });
+  if (blocked) { log('🚫 퇴로가 막혀 있습니다! 후퇴 불가', 't-battle'); return; }
+  // 성 수비군과의 공성전은 철회·후퇴 무료. 일반 전투만 RETREAT_COST 소모
+  const vsCity = battles.some(b => (b.a === player && b.b.cityDefender) || (b.b === player && b.a.cityDefender));
+  const cost = vsCity ? 0 : TUNE.RETREAT_COST;
+  if (player.gold < cost) { log(`💰 후퇴 비용 ${cost}냥이 부족합니다 (보유 ${player.gold}냥)`, 't-battle'); return; }
+  if (cost > 0) { player.gold -= cost; floatText(player.pos, `후퇴 -${cost}냥`); }
+  endBattlesOf(player);
+  player.state = 'idle';
+  player.attackTarget = null; clearTargetRing();
+  player.retreatGrace = 12; // 이탈하는 동안 재교전 방지 (게임초)
+  log('🏳 임의 후퇴! 후방으로 이탈합니다 (부대 유지)', 't-battle');
+  player.moveTo(offsetPoint(player.pos, 600, backBrg + (Math.random() * 20 - 10)), 1);
+}
+
+/* ==================== 플레이어 이동 명령 ==================== */
+function drawPlayerRoute(coords) {
+  const src = map.getSource('player-route');
+  if (!src) return;
+  src.setData(coords
+    ? { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } }
+    : { type: 'FeatureCollection', features: [] });
+}
+async function commandMove(dest, flagIcon = '🚩') { // flagIcon: 목적지 깃발 (상점 이동은 💰)
+  if (!player) return;
+  if (player.state === 'battle') { log('⚔️ 교전 중에는 이동할 수 없습니다!', 't-battle'); return; }
+  if (player.state === 'ferry') { log('⛵ 승선 중 — 내릴 나루터(⚓)를 클릭하세요', 't-info'); return; }
+  if (['dead', 'retreat'].includes(player.state)) return;
+  // 수동 이동 명령 = 진행 중이던 적 타겟팅 취소 (이동 중 tickTargeting이 타겟으로 자동 재경로 잡는 버그 방지)
+  if (player.attackTarget) { player.attackTarget = null; clearTargetRing(); setFrontBadge(false); log('🎯 타겟 해제 — 지정 위치로 이동합니다', 't-info'); }
+  // 몹 교전 해제 (몹 클릭으로 온 호출이면 huntMob이 곧바로 다시 지정한다).
+  // ⚠ aggro는 건드리지 않는다 — 추격 재경로도 이 함수를 거치므로 여기서 끄면
+  //   쫓기던 몹의 상태가 2.5초마다 깜빡여 도주/추격이 끊긴다. 포기 판정은 MOB_LEASH가 담당.
+  mobTarget = null;
+  // 말 아이템: 점령지(아군 영토) 안이면 즉시 이동
+  if (player.horseCharge) {
+    if (factionAt(dest) === playerKingdom) {
+      player.horseCharge = false;
+      player.stop();
+      if (destMarker) { destMarker.remove(); destMarker = null; }
+      player.pos = dest.slice();
+      player.marker.setLngLat(dest); player.shadowMarker.setLngLat(dest);
+      player.guName = guAt(dest);
+      floatText(dest, '🐎 순간이동!', true);
+      log('🐎 말을 타고 점령지로 즉시 이동했습니다!', 't-win');
+      return;
+    }
+    log('🐴 말은 우리 점령지 안으로만 즉시 이동할 수 있습니다 (지금은 일반 행군)', 't-info');
+  }
+  if (destMarker) destMarker.remove();
+  const el = document.createElement('div');
+  el.className = 'dest-flag';
+  el.innerHTML = `<span class="flag-inner">${flagIcon}</span>`; // bob은 내부에만 (헌법 1조)
+  destMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(dest).addTo(map);
+  // 목적지가 전선 부근이면 급행 (기병이면 추가 가속)
+  const toFront = nearFrontline(dest);
+  setFrontBadge(toFront);
+  const mounted = player.mounted;
+  log(toFront ? `🔥 전선으로 급행! 이동속도 ×${mounted ? 5 : 3}` : (mounted ? '🐎 기병 기동 — 실제 도로를 따라 질주' : '🧭 경로 탐색 중... 실제 도로를 따라 행군합니다'), toFront ? 't-battle' : 't-info');
+  await player.moveTo(dest, (toFront ? 3 : 1) * player.moveMul);
+}
+
+/* ==================== 적 AI ==================== */
+/* from→to 직선상에서 아군 영토에 들어가기 직전 지점 (전선 대치 지점) */
+function borderToward(from, to) {
+  if (factionAt(from) === playerKingdom) return from.slice();
+  let a = from.slice(), b = to.slice();
+  if (factionAt(b) !== playerKingdom) return b; // 목적지가 아군 땅이 아니면 그대로
+  for (let i = 0; i < 22; i++) {
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    if (factionAt(mid) !== playerKingdom) a = mid; else b = mid;
+  }
+  return a;
+}
+/* 적 이동 목적지 결정 시 아군 영토 진입 금지 */
+function safeEnemyDest(from, dest) {
+  return factionAt(dest) === playerKingdom ? borderToward(from, dest) : dest;
+}
+function tickAI(dt) { // 실제 시간 기준 — 배속을 올려도 라우팅 서버에 요청 폭주 방지
+  // 적응형 쿨다운: 부대 수에 비례해 개별 결정 주기를 늘려 총 요청량을 일정하게 유지
+  const alive = enemies.filter(x => x.state !== 'dead').length;
+  const cdScale = Math.max(1, alive / 12);
+  for (const e of enemies) {
+    if (e.garrison) continue; // 수비대는 자리를 지킨다 (이동 AI 없음)
+    if (['dead', 'retreat', 'battle'].includes(e.state)) continue;
+
+    // 원칙: 적은 아군 영토에 들어올 수 없다 + 서울 밖 이탈 금지 — 위반 시 자국 수도로 복귀
+    e.terrCd = (e.terrCd || 0) - dt;
+    if (e.terrCd <= 0) {
+      e.terrCd = 2;
+      if (factionAt(e.pos) === playerKingdom || !guAt(e.pos)) {
+        const cap = CAPITAL_POS[KINGDOMS[e.kingdom].capital];
+        e.stop();
+        e.moveTo(cap.slice(), 1);
+        e.aiCd = 8;
+        continue;
+      }
+    }
+
+    e.aiCd -= dt;
+    if (e.aiCd > 0) continue;
+    e.aiCd = (5 + Math.random() * 5) * cdScale;
+    const playerAlive = player && player.state !== 'dead' && player.state !== 'retreat';
+    const distP = playerAlive ? haversine(e.pos, player.pos) : Infinity;
+    if (distP < HUNT_RANGE) {
+      // 추격 — 단, 플레이어가 아군 영토 안이면 전선(경계)까지만 접근해 대치
+      e.moveTo(safeEnemyDest(e.pos, player.pos.slice()), 1);
+    } else if (e.state === 'idle' && Math.random() < 0.5) {
+      // 점령 진군: 자국 소유가 아닌 가장 가까운 구청으로 (플레이어 영토·중립 제외)
+      const targets = Object.keys(GU_OFFICE).filter(n =>
+        n !== '용산구' && guFaction(n) !== e.kingdom && guFaction(n) !== playerKingdom);
+      if (targets.length) {
+        targets.sort((a, b) => haversine(e.pos, GU_OFFICE[a]) - haversine(e.pos, GU_OFFICE[b]));
+        e.moveTo(GU_OFFICE[targets[0]].slice(), 1);
+      }
+    } else if (e.state === 'idle' || Math.random() < 0.3) {
+      // 배회 — 서울 안 && 아군 영토가 아닌 지점만 (서울 밖 랜덤워크 표류 방지)
+      for (let i = 0; i < 6; i++) {
+        const cand = offsetPoint(e.pos, 400 + Math.random() * 1000, Math.random() * 360);
+        if (guAt(cand) && factionAt(cand) !== playerKingdom) { e.moveTo(cand, 1); break; }
+      }
+    }
+  }
+}
+let enemyNo = 0;
+const enemyCounts = {}; // 국가별 부대 번호
+function enemyKingdoms() {
+  return Object.keys(KINGDOMS).filter(k => k !== playerKingdom && k !== 'neutral');
+}
+function spawnOneEnemy(type, kingdom, quiet) {
+  if (!player || player.state === 'dead') return;
+  const k = kingdom || rand(enemyKingdoms());
+  const K = KINGDOMS[k];
+  const cap = CAPITAL_POS[K.capital];
+  const t = type || (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES)));
+  // 배치: 절반은 수도 부근, 절반은 아군 영토와 맞닿은 전선 부근
+  // (플레이어가 서울 밖 지원군/원군이면 수도 부근만 — 서울 밖 추격 스폰 방지)
+  let pos;
+  if (!guAt(player.pos) || Math.random() < 0.5) {
+    pos = offsetPoint(cap, 300 + Math.random() * 700, Math.random() * 360); // 수도 주둔
+  } else {
+    const front = borderToward(cap, player.pos.slice()); // 수도→플레이어 방향 전선 지점
+    pos = offsetPoint(front, 100 + Math.random() * 400, Math.random() * 360);
+  }
+  if (factionAt(pos) === playerKingdom) pos = offsetPoint(cap, 300, Math.random() * 360); // 안전장치
+  enemyCounts[k] = (enemyCounts[k] || 0) + 1;
+  const shortName = K.label.split(' ')[0]; // '고구려' / '백제' / '신라'
+  const name = `${shortName}군 제${enemyCounts[k]}백인대`;
+  const e = new Squad('enemy', t, pos, name, TUNE.ROAM_ENEMY_TROOPS, k); // '백인대' 이름대로 기본 100명
+  enemies.push(e);
+  if (!quiet) log(`🚨 ${shortName} 부대 출현! [${name}] — 병종은 대면해야 알 수 있다`, 't-battle');
+  return e;
+}
+
+/* ---------- 스트레스 테스트 / 성능 측정 (콘솔 도구) ----------
+ * 로컬 개발에서만 노출 — 외부 배포 시 stressTest(10000) 같은 자해성 호출 차단 */
+const IS_LOCAL_DEV = ['localhost', '127.0.0.1', ''].includes(location.hostname); // ''=file://
+let perfAcc = { frames: 0, tickMs: 0, since: 0 };
+if (IS_LOCAL_DEV) {
+window.stressTest = function (n = 100) {
+  const ks = enemyKingdoms();
+  let made = 0;
+  for (let i = 0; i < n; i++) {
+    if (spawnOneEnemy(rand(Object.keys(TYPES)), ks[i % ks.length], true)) made++;
+  }
+  const alive = enemies.filter(e => e.state !== 'dead').length;
+  log(`🧪 스트레스 테스트: AI ${made}기 투입 (현재 총 ${alive}기 가동)`, 't-info');
+  perfAcc = { frames: 0, tickMs: 0, since: performance.now() };
+  return { spawned: made, alive };
+};
+window.perfStats = function () {
+  const now = performance.now();
+  const sec = (now - perfAcc.since) / 1000;
+  const s = {
+    가동부대: enemies.filter(e => e.state !== 'dead').length + 1,
+    평균틱ms: +(perfAcc.tickMs / Math.max(1, perfAcc.frames)).toFixed(2),
+    초당틱수: +(perfAcc.frames / Math.max(0.001, sec)).toFixed(1),
+    라우팅동시요청: routeInflight,
+    전투수: battles.length,
+    마커수: document.querySelectorAll('.maplibregl-marker').length,
+  };
+  perfAcc = { frames: 0, tickMs: 0, since: now };
+  return s;
+};
+/* 실측 검증용 상태 덤프 — 모듈 스코프 변수(timescale·버프·몹)를 콘솔에서 읽는 읽기 전용 창구.
+ * 배속/이동속도/공격속도가 실제로 적용됐는지 눈이 아니라 숫자로 확인할 때 쓴다. */
+window.dbgState = function () {
+  return {
+    timescale, gameTime: +gameTime.toFixed(1), routeInflight,
+    state: player ? player.state : null,
+    speedMul: player ? player.speedMul : null,
+    moveBoost: player ? player.moveBoost : null,
+    atkSpeedMul: player ? player.atkSpeedMul : null,
+    ginsengLeft: Math.max(0, Math.round((ginsengUntil - Date.now()) / 1000)),
+    redLeft: Math.round(timedRemainMs('red') / 1000),
+    jerkyLeft: Math.round(timedRemainMs('jerky') / 1000),
+    have: player ? { ginseng: player.ginseng, red: player.redGinseng, jerky: player.jerky } : null,
+    mobs: mobs.map(m => ({ n: m.name, boss: !!m.boss, hp: Math.max(0, Math.ceil(m.hp)), max: m.maxHp, aggro: m.aggro })),
+  };
+};
+} // IS_LOCAL_DEV
+function spawnInitialEnemies() {
+  // 처음엔 보병/궁병/창병 3종 생성 — 적국들에 분배 (병종은 숨김)
+  const types = TEST_ARCHER_ONLY ? ['arc', 'arc', 'arc'] : ['inf', 'arc', 'spear'].sort(() => Math.random() - 0.5);
+  const ks = enemyKingdoms();
+  types.forEach((t, i) => setTimeout(() => spawnOneEnemy(t, ks[i % ks.length]), i * 1500));
+}

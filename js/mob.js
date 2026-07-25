@@ -1,0 +1,283 @@
+/* ===================================================================
+ * 서울 점령전 — mob.js (8/10): 몹(야수·도적·우두머리·좀도둑) — 배회·추격·교전·드롭
+ * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
+ * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
+ *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ * =================================================================== */
+'use strict';
+
+/* ==================== 몹 (야수·도적) ====================
+ * 플레이어 주변을 느긋하게 배회하는 단일 개체. 부대(Squad) 전투와 별개로 '클릭 사냥'만 한다.
+ * ⚠ 이동은 직선 배회 — 절대 fetchRoute를 쓰지 말 것(헌법 3조: 공개 OSRM에 요청 폭주).
+ *   몹은 짧은 거리만 어슬렁대므로 도로 라우팅이 필요 없다.
+ * [아이콘 교체 지점] 지금은 이모지. PNG 준비되면 각 종류에 png: '경로'만 채우면
+ *   mobIconHTML()이 자동으로 <div class="mob-png">로 바꿔 그린다(코드 수정 불필요). */
+const MOB_TYPES = {
+  dog:      { name: '들개',   boss: '우두머리 들개', icon: '🐕', kind: 'beast',  hp: 'MOB_HP_DOG',      png: null },
+  wolf:     { name: '늑대',   boss: '우두머리 늑대', icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null },
+  bandit:   { name: '도적',   boss: '도적 우두머리', icon: '🥷', kind: 'bandit', hp: 'MOB_HP_BANDIT',   png: null },
+  deserter: { name: '패잔병', boss: '패잔병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null },
+  // 좀도둑 — 때리면 반격 대신 도망친다. 놓치면 사라짐(황금고블린 계열). 체력은 도적과 동일
+  thief:    { name: '좀도둑', icon: '🦹', kind: 'thief',  hp: 'MOB_HP_BANDIT',   png: null, noBoss: true },
+};
+const MOB_KIND = {
+  beast:  { gold: 'BEAST_GOLD',  ginseng: 'BEAST_GINSENG',  dmg: 'BEAST_DMG',  count: 'MOB_BEAST_COUNT' },
+  bandit: { gold: 'BANDIT_GOLD', ginseng: 'BANDIT_GINSENG', dmg: 'BANDIT_DMG', count: 'MOB_BANDIT_COUNT' },
+  thief:  { gold: 'THIEF_GOLD',  ginseng: 'THIEF_GINSENG',  dmg: 'THIEF_DMG',  count: 'MOB_THIEF_COUNT',
+            spawnPct: 'MOB_THIEF_PCT', respawn: 'MOB_THIEF_RESPAWN', flee: true },
+};
+let mobs = [];            // {type, kind, pos, home, target, marker, el, dead, hp, maxHp, aggro, boss}
+let mobRespawn = [];      // 처치 후 재등장 예정 시각(gameTime) 목록 — {kind, at}
+let mobTarget = null;     // 지금 교전(추격) 중인 몹 — 클릭으로 지정
+let mobChaseCd = 0;       // 추격 재경로 쿨다운(실시간 초) — 헌법 3조: 라우팅은 실시간 기준 제한
+let mobChaseTries = 0;    // 재경로 횟수 — 계속 놓치면 추격 포기(무한 라우팅 방지)
+
+function mobIconHTML(t) {
+  return t.png
+    ? `<div class="mob-png" style="background-image:url('${t.png}')"></div>`
+    : `<span class="mob-emoji">${t.icon}</span>`;
+}
+/* 내 공격이 닿는 거리 — 궁병은 리치 2배(헌법 5조: 궁병 선제사격).
+ * 몹의 반격은 항상 MOB_HUNT_RADIUS 안에서만 → 궁병은 몹이 붙기 전 몇 대 공짜로 때린다. */
+function mobEngageRange() {
+  return TUNE.MOB_HUNT_RADIUS * (player && player.type === 'arc' ? 2 : 1);
+}
+function spawnMob(kind) {
+  if (!player || player.state === 'dead') return null;
+  const pool = Object.entries(MOB_TYPES).filter(([, t]) => t.kind === kind);
+  const [key, t] = rand(pool);
+  // 플레이어 주변 링에 배치 — 서울(또는 지원군 지역) 땅 위, 강물 제외
+  let pos = null;
+  for (let i = 0; i < 40 && !pos; i++) {
+    const p = offsetPoint(player.pos, TUNE.MOB_SPAWN_MIN + Math.random() * (TUNE.MOB_SPAWN_MAX - TUNE.MOB_SPAWN_MIN), Math.random() * 360);
+    if (nearHanRiver(p)) continue;
+    if (mobs.some(m => haversine(m.pos, p) < 120)) continue; // 서로 뭉치지 않게
+    pos = p;
+  }
+  if (!pos) return null;
+
+  // 우두머리 변종 — 같은 종류인데 체력 MOB_BOSS_HP_MUL배, 드롭 MOB_BOSS_DROP_MUL배
+  const boss = !t.noBoss && Math.random() < TUNE.MOB_BOSS_PCT;
+  const name = boss ? t.boss : t.name;
+  const maxHp = Math.round(TUNE[t.hp] * (boss ? TUNE.MOB_BOSS_HP_MUL : 1));
+  const K = MOB_KIND[kind];
+
+  const el = document.createElement('div');
+  el.className = `mob-marker mob-${kind}` + (boss ? ' mob-boss' : '');
+  // 애니메이션·스케일은 반드시 내부 래퍼에만 (헌법 1조: 마커 루트 transform 금지)
+  el.innerHTML = `<div class="mob-inner">${mobIconHTML(t)}</div>`
+    + `<div class="mob-hp"><i></i></div><span class="mob-label">${boss ? '👑' : ''}${name}</span>`;
+  const mob = {
+    key, type: t, kind, name, boss, pos: pos.slice(), home: pos.slice(), target: null, el, dead: false,
+    hp: maxHp, maxHp, aggro: false, myTimer: 0, hisTimer: 0, fleeTimer: 0,
+  };
+  el.addEventListener('click', ev => { ev.stopPropagation(); huntMob(mob); });
+  mob.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(pos).addTo(map);
+  addTip(el, () => `${t.icon} ${name}  ❤ ${Math.max(0, Math.ceil(mob.hp))}/${mob.maxHp}\n`
+    + `클릭 → 공격 (${TUNE.MOB_HUNT_RADIUS}m 안에서 교전 · 멀면 자동 추격)\n`
+    + (K.flee ? `💨 반격하지 않고 도망칩니다 — ${TUNE.MOB_THIEF_ESCAPE}초 놓치면 사라짐\n`
+              : `⚠ 반격 ${TUNE[K.dmg]}명/타\n`)
+    + `드롭: ${mobDrop(mob, 'gold')}냥 · 🌿인삼 ${mobDrop(mob, 'ginseng')}개`
+    + (boss ? `\n👑 우두머리 — 체력 ×${TUNE.MOB_BOSS_HP_MUL} · 드롭 ×${TUNE.MOB_BOSS_DROP_MUL}` : ''));
+  mobs.push(mob);
+  return mob;
+}
+/* 드롭량 — 우두머리는 배수 적용 */
+function mobDrop(mob, what) {
+  const base = TUNE[MOB_KIND[mob.kind][what]];
+  return Math.round(base * (mob.boss ? TUNE.MOB_BOSS_DROP_MUL : 1));
+}
+function removeMob(mob) {
+  mob.dead = true;
+  mob.marker.remove();
+  mobs = mobs.filter(m => m !== mob);
+  if (mobTarget === mob) mobTarget = null;
+}
+function renderMobHp(mob) {
+  const bar = mob.el.querySelector('.mob-hp');
+  if (!bar) return;
+  mob.el.classList.toggle('hurt', mob.hp < mob.maxHp); // 무손상일 땐 체력바 숨김
+  bar.firstElementChild.style.width = Math.max(0, mob.hp / mob.maxHp * 100) + '%';
+}
+/* 몹 공격 모션 — flip은 .mob-inner가 쓰므로 애니메이션은 그 안쪽 아이콘에만 (충돌 방지) */
+function mobStrikeFx(mob) {
+  mob.el.classList.remove('striking');
+  void mob.el.offsetWidth;
+  mob.el.classList.add('striking');
+  setTimeout(() => mob.el && mob.el.classList.remove('striking'), 320);
+}
+function damageMob(mob, n) {
+  mob.hp -= n;
+  floatText(mob.pos, `-${n}`);
+  renderMobHp(mob);
+  if (mob.hp > 0) return false;
+  killMob(mob);
+  return true;
+}
+/* 처치 — 드롭 지급 + 재등장 예약 */
+function killMob(mob) {
+  const K = MOB_KIND[mob.kind];
+  const gold = addGold(mobDrop(mob, 'gold'));
+  const before = player.ginseng || 0;
+  player.ginseng = Math.min(TUNE.GINSENG_MAX, before + mobDrop(mob, 'ginseng'));
+  const gin = player.ginseng - before;
+  floatText(mob.pos, `${mob.type.icon} 처치! +${gold}냥`, true);
+  log(`${mob.boss ? '👑 ' : ''}${mob.type.icon} ${mob.name} 처치! +${gold}냥 · 🌿인삼 +${gin}개`, 't-win');
+  if (K.flee || mob.boss) mobLootDrop(mob);
+  removeMob(mob);
+  mobRespawn.push({ kind: mob.kind, at: gameTime + TUNE[K.respawn || 'MOB_RESPAWN'] });
+  renderInventory();
+  updateHUD();
+}
+/* [아이템 확장 지점] 좀도둑·우두머리 전리품 — UNIQUE_ITEMS에 등록만 하면 여기서 지급된다.
+ * 군영 '소환창' 계통(tryUniqueDrop)과는 일부러 분리 — 서로의 기회를 잡아먹지 않게. */
+function mobLootDrop(mob) {
+  if (!UNIQUE_ITEMS.length) { // 아직 아이템 미지정 — 자리만 잡아둔 상태
+    log(`✨ ${mob.name}${josa(mob.name, '이', '가')} 보따리를 떨어뜨렸다 — 아이템 목록은 추후 지정 (현재 미획득)`, 't-info');
+    return;
+  }
+  player.unique = rand(UNIQUE_ITEMS);
+  floatText(player.pos, `✨ ${player.unique.name}!`, true);
+  log(`✨ ${mob.name} 전리품 [${player.unique.name}] 획득!`, 't-win');
+  renderInventory();
+}
+/* 클릭 = 공격 명령. 멀면 자동 추격(도로 라우팅) → 사거리에 들면 tickMobFight가 공방을 시작한다.
+ * 부대 전투(battles)와는 별개 계통 — 몹은 Squad가 아니라 단일 개체다. */
+function huntMob(mob) {
+  if (!player || ['dead', 'ferry', 'retreat'].includes(player.state)) return;
+  if (player.state === 'battle') { log('⚔️ 교전 중에는 몹을 공격할 수 없습니다!', 't-battle'); return; }
+  // 부대 타겟팅 해제 — 남겨두면 근접 교전 중 tickTargeting이 적 부대 쪽으로 재경로를 잡는다
+  if (player.attackTarget) { player.attackTarget = null; clearTargetRing(); setFrontBadge(false); }
+  mob.myTimer = 0; mob.hisTimer = 0;
+  mobChaseTries = 0;
+  if (haversine(player.pos, mob.pos) > mobEngageRange()) {
+    mobChaseCd = 2.5;
+    commandMove(mob.pos.slice(), mob.type.icon); // 내부에서 mobTarget을 비운다 → 아래에서 다시 지정
+    log(`${mob.type.icon} ${mob.name}에게 진군 — 사거리에 들면 자동 교전`, 't-info');
+  } else {
+    log(`${mob.type.icon} ${mob.name}${josa(mob.name, '과', '와')} 교전!`, 't-battle');
+  }
+  mobTarget = mob;
+}
+function clearMobs() { mobs.slice().forEach(removeMob); mobs = []; mobRespawn = []; mobTarget = null; }
+
+/* 교전 처리 — 사거리 안이면 행군을 멈추고 서로 주고받는다 */
+function tickMobFight(gdt, dt) {
+  if (mobChaseCd > 0) mobChaseCd -= dt;
+  if (!mobTarget) return;
+  if (mobTarget.dead || ['dead', 'ferry', 'retreat', 'battle'].includes(player.state)) { mobTarget = null; return; }
+  const mob = mobTarget;
+  const d = haversine(player.pos, mob.pos);
+  if (d > mobEngageRange()) {
+    // 아직 접근 중. 몹이 어슬렁대며 옮겨갔고 내가 멈춰 있으면 경로를 다시 잡는다.
+    // ⚠ 라우팅 호출은 실시간 쿨다운으로만 — 게임시간 기준이면 배속 시 OSRM에 폭주 (헌법 3조)
+    if (player.state === 'idle' && mobChaseCd <= 0) {
+      if (++mobChaseTries > 8) { // 계속 놓치면 포기 — 무한 재경로로 OSRM을 두드리지 않게
+        log(`${mob.type.icon} ${mob.name}${josa(mob.name, '을', '를')} 놓쳤습니다`, 't-info');
+        mobTarget = null; return;
+      }
+      mobChaseCd = 2.5;
+      commandMove(mob.pos.slice(), mob.type.icon);
+      mobTarget = mob;
+    }
+    return;
+  }
+  if (player.state === 'moving') { // 사거리 진입 → 행군 중단하고 붙는다
+    player.stop();
+    if (destMarker) { destMarker.remove(); destMarker = null; }
+  }
+  mob.aggro = true;
+  /* 내 공격과 몹의 반격은 각자 타이머 — 이래야 '공격속도'(육포)가 내 쪽만 빨라지는
+   * 진짜 버프가 된다. 한 타이머로 주고받으면 간격을 줄여도 몹도 같이 빨라져 의미가 없다.
+   * (몹의 반격은 mobBite — 타겟 여부와 무관하게 aggro면 문다) */
+  mob.myTimer += gdt * player.atkSpeedMul;
+  if (mob.myTimer >= TUNE.MOB_DUEL_INTERVAL) {
+    mob.myTimer = 0;
+    player.strike(mob.pos); // 대상 쪽으로 몸을 돌리고 공격 모션 (궁병은 화살)
+    damageMob(mob, Math.max(1, Math.round(TUNE.MOB_PLAYER_DMG * player.atkMul)));
+  }
+}
+/* 몹의 물기 — 화난(aggro) 몹은 내가 딴 데를 보고 있어도 사거리 안이면 문다.
+ * (예전엔 mobTarget일 때만 반격 → 얻어맞고 쫓아온 늑대가 붙어서 구경만 하던 논리 공백)
+ * 좀도둑처럼 피해 0인 종류는 아예 안 때린다 (관리자 패널 '0=반격 없음') */
+function mobBite(mob, gdt) {
+  const raw = TUNE[MOB_KIND[mob.kind].dmg];
+  if (raw <= 0 || ['dead', 'ferry', 'retreat', 'battle'].includes(player.state)) return;
+  if (haversine(player.pos, mob.pos) > TUNE.MOB_HUNT_RADIUS) return;
+  mob.hisTimer += gdt;
+  if (mob.hisTimer >= TUNE.MOB_DUEL_INTERVAL) {
+    mob.hisTimer = 0;
+    mobStrikeFx(mob);
+    player.loseTroop(Math.max(1, Math.round(raw / player.defMul)));
+  }
+}
+
+function tickMobs(gdt, dt) {
+  if (!player || player.state === 'dead') return;
+  // 재등장 대기 처리
+  for (const r of mobRespawn.slice()) {
+    if (gameTime >= r.at) { mobRespawn = mobRespawn.filter(x => x !== r); spawnMob(r.kind); }
+  }
+  // 종류별 정원 유지 (멀어져 사라진 만큼 즉시 보충)
+  // spawnPct가 있는 종류(좀도둑)는 보충 시도마다 확률 판정 → 아주 드물게만 등장한다
+  for (const [kind, K] of Object.entries(MOB_KIND)) {
+    const alive = mobs.filter(m => m.kind === kind).length;
+    const pending = mobRespawn.filter(r => r.kind === kind).length;
+    if (alive + pending >= TUNE[K.count]) continue;
+    if (K.spawnPct && Math.random() >= TUNE[K.spawnPct]) continue;
+    spawnMob(kind);
+  }
+  // 이동: 평소엔 home 주변 배회, 얻어맞으면(aggro) 플레이어를 쫓는다.
+  // 단 좀도둑(flee)은 반대로 플레이어에게서 달아난다.
+  // ⚠ 전부 직선 이동 — 절대 fetchRoute 금지 (헌법 3조)
+  const wanderStep = BASE_SPEED * TUNE.MOB_SPEED_MUL * gdt;
+  const chaseStep = BASE_SPEED * TUNE.MOB_CHASE_SPEED_MUL * gdt;
+  const fleeStep = BASE_SPEED * TUNE.MOB_THIEF_SPEED_MUL * gdt;
+  for (const mob of mobs.slice()) {
+    const flees = !!MOB_KIND[mob.kind].flee;
+    const toPlayer = haversine(player.pos, mob.pos);
+    if (toPlayer > TUNE.MOB_DESPAWN) { removeMob(mob); continue; } // 너무 멀면 정리
+    // 도주 성공 판정 — 정해진 시간을 버티면 보따리째 사라진다 (놓친 것)
+    if (flees && mob.aggro) {
+      mob.fleeTimer += gdt;
+      if (mob.fleeTimer >= TUNE.MOB_THIEF_ESCAPE) {
+        floatText(mob.pos, '💨 도주!');
+        log(`💨 ${mob.name}${josa(mob.name, '이', '가')} 달아났습니다 — 다음 기회에`, 't-info');
+        removeMob(mob);
+        mobRespawn.push({ kind: mob.kind, at: gameTime + TUNE.MOB_THIEF_RESPAWN });
+        continue;
+      }
+    }
+    // 추격 이탈: 제자리에서 너무 멀어졌거나 상대가 사라지면 포기하고 귀환 (도망꾼은 해당 없음)
+    if (mob.aggro && !flees && (haversine(mob.home, mob.pos) > TUNE.MOB_LEASH || toPlayer > TUNE.MOB_LEASH)) {
+      mob.aggro = false; mob.target = mob.home.slice();
+      if (mobTarget === mob) mobTarget = null;
+    }
+    let step = wanderStep;
+    if (mob.aggro && flees) {
+      step = fleeStep;
+      // 플레이어 반대 방향으로 계속 달아난다 (강물로는 들어가지 않게 각도를 틀어본다)
+      const away = bearingBetween(player.pos, mob.pos);
+      let t = offsetPoint(mob.pos, 60, away);
+      for (let i = 0; nearHanRiver(t) && i < 8; i++) t = offsetPoint(mob.pos, 60, away + (i + 1) * 40);
+      mob.target = t;
+    } else if (mob.aggro) {
+      step = chaseStep;
+      mob.target = player.pos.slice();  // 붙어서 물어뜯는다
+    } else if (!mob.target || haversine(mob.pos, mob.target) < 6) {
+      mob.target = offsetPoint(mob.home, Math.random() * TUNE.MOB_WANDER, Math.random() * 360);
+      if (nearHanRiver(mob.target)) mob.target = mob.home.slice(); // 강물로 걸어들어가지 않게
+    }
+    const d = haversine(mob.pos, mob.target);
+    const brg = bearingBetween(mob.pos, mob.target);
+    // 추격 중엔 12m 앞에서 멈춘다 (캐릭터와 겹쳐 그려지지 않게)
+    if (!(mob.aggro && !flees && d < 12)) mob.pos = d <= step ? mob.target.slice() : offsetPoint(mob.pos, step, brg);
+    mob.marker.setLngLat(mob.pos);
+    // 바라보는 방향 — 교전 중엔 플레이어 쪽, 그 외엔 진행 방향 (도망꾼은 등을 보이며 달아난다)
+    const look = (mob.aggro && !flees) ? player.pos : mob.target;
+    if (mob.aggro || d > 1) mob.el.classList.toggle('face-left', facesLeft(mob.pos, look));
+    mob.el.classList.toggle('aggro', mob.aggro);
+    if (mob.aggro && !flees) mobBite(mob, gdt); // 화난 몹은 타겟 여부와 무관하게 사거리 안이면 문다
+  }
+  tickMobFight(gdt, dt);
+}

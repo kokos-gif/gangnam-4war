@@ -1,0 +1,438 @@
+/* ===================================================================
+ * 서울 점령전 — squad.js (3/10): 캐릭터 SVG/PNG + Squad 클래스(이동·회복·거점 버프·퇴각·사망)
+ * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
+ * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
+ *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ * =================================================================== */
+'use strict';
+
+/* ==================== 캐릭터 SVG (귀여운 3D 느낌 치비) ==================== */
+function charSVG(type, faction, hidden, mounted) {
+  const armor = faction === 'player' ? '#4a7fd6' : '#d64a4a';
+  const armorDark = faction === 'player' ? '#2f5fb3' : '#a93030';
+  if (hidden) {
+    // 미확인 적: 대면 전까지 병종 숨김
+    return `<svg class="char" width="44" height="50" viewBox="0 0 44 50">
+      <defs><radialGradient id="hg" cx="35%" cy="30%"><stop offset="0%" stop-color="#9aa2b0"/><stop offset="100%" stop-color="#5c6470"/></radialGradient></defs>
+      <path d="M8 30 Q8 8 22 8 Q36 8 36 30 L36 42 Q22 47 8 42 Z" fill="url(#hg)" stroke="#3c424d" stroke-width="1.5"/>
+      <ellipse cx="22" cy="26" rx="9" ry="8" fill="#2c313a"/>
+      <text x="22" y="31" text-anchor="middle" font-size="13" font-weight="900" fill="#ffd75e">?</text>
+    </svg>`;
+  }
+  // 보병·궁병·창병(기병 전직 전)은 PNG 스프라이트 사용 — 병종별 파일/프레임 전환은 CSS(.c-inf/.c-arc/.c-spear)가 처리
+  if (!mounted && ['inf', 'arc', 'spear'].includes(type)) return `<div class="char-png c-${type}"></div>`;
+  const uid = faction + '-' + type;
+  const defs = `<defs>
+    <radialGradient id="sk-${uid}" cx="35%" cy="30%"><stop offset="0%" stop-color="#ffe9cf"/><stop offset="100%" stop-color="#f5c99a"/></radialGradient>
+    <linearGradient id="am-${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${armor}"/><stop offset="100%" stop-color="${armorDark}"/></linearGradient>
+  </defs>`;
+  const shadow = ''; // 그림자는 지면 정렬 ground-disc 마커가 담당 (3D 접지감)
+  const body = `<rect x="14" y="27" width="16" height="15" rx="6" fill="url(#am-${uid})" stroke="${armorDark}" stroke-width="1"/>`;
+  const legs = `<rect x="16.5" y="40" width="4.5" height="6" rx="2" fill="#6b4a2f"/><rect x="23" y="40" width="4.5" height="6" rx="2" fill="#6b4a2f"/>`;
+  const head = `<circle cx="22" cy="16" r="11" fill="url(#sk-${uid})" stroke="#d9a86f" stroke-width=".8"/>`;
+  const helmet = `<path d="M11 15 Q11 4 22 4 Q33 4 33 15 L33 13 Q33 10 30 10 L14 10 Q11 10 11 13 Z" fill="url(#am-${uid})" stroke="${armorDark}" stroke-width="1"/>
+    <circle cx="22" cy="4.5" r="2" fill="#ffd75e"/>`;
+  const face = `<circle cx="18" cy="17" r="1.5" fill="#2c2c2c"/><circle cx="26" cy="17" r="1.5" fill="#2c2c2c"/>
+    <circle cx="15.5" cy="20" r="1.8" fill="rgba(255,120,120,.45)"/><circle cx="28.5" cy="20" r="1.8" fill="rgba(255,120,120,.45)"/>
+    <path d="M20 21.5 Q22 23 24 21.5" stroke="#2c2c2c" stroke-width="1" fill="none" stroke-linecap="round"/>`;
+  let weapon = '';
+  if (type === 'inf') { // 보병: 검 + 방패
+    weapon = `<g transform="rotate(20 36 30)"><rect x="35" y="14" width="2.6" height="16" rx="1.3" fill="#dfe4ea" stroke="#9aa2b0" stroke-width=".6"/>
+      <rect x="32.5" y="29" width="7.6" height="2.4" rx="1.2" fill="#c8942e"/><rect x="35.5" y="31" width="1.8" height="5" rx="0.9" fill="#8a5a28"/></g>
+      <circle cx="8" cy="33" r="5.5" fill="${armorDark}" stroke="#ffd75e" stroke-width="1.4"/><circle cx="8" cy="33" r="1.6" fill="#ffd75e"/>`;
+  } else if (type === 'arc') { // 궁병: 활
+    weapon = `<path d="M36 16 Q44 30 36 44" stroke="#8a5a28" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <line x1="36" y1="16" x2="36" y2="44" stroke="#e8e8e8" stroke-width="1"/>
+      <line x1="30" y1="30" x2="41" y2="30" stroke="#c8942e" stroke-width="1.6"/><path d="M41 30 L37.5 27.8 L37.5 32.2 Z" fill="#dfe4ea"/>`;
+  } else { // 창병: 장창
+    weapon = `<line x1="37" y1="46" x2="37" y2="8" stroke="#8a5a28" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M37 1 L33.5 9 L40.5 9 Z" fill="#dfe4ea" stroke="#9aa2b0" stroke-width=".6"/>
+      <rect x="35" y="9" width="4" height="2" fill="#c8942e"/>`;
+  }
+  // 기병: 말 위에 탄 모습 — 발밑에 말 실루엣을 깔고 다리를 가림
+  const horse = mounted ? `<g opacity="0.95">
+    <ellipse cx="22" cy="45" rx="15" ry="4" fill="rgba(0,0,0,.12)"/>
+    <path d="M7 44 Q6 34 12 33 L31 33 Q37 33 38 40 L38 45 L34 45 L33 40 L30 45 L26 45 L26 40 L18 40 L18 45 L14 45 L13 40 L11 45 Z" fill="#6b4a2f" stroke="#4a3320" stroke-width="1"/>
+    <path d="M5 36 Q3 33 5 30 Q8 32 9 35 Z" fill="#4a3320"/></g>` : '';
+  const legsOut = mounted ? '' : legs; // 기병은 다리 대신 말
+  return `<svg class="char" width="46" height="50" viewBox="0 0 44 50">${defs}${shadow}${horse}${weapon}${legsOut}${body}${head}${helmet}${face}</svg>`;
+}
+
+/* ==================== 부대(Squad) ==================== */
+class Squad {
+  constructor(faction, type, pos, name, troops, kingdom) {
+    this.faction = faction;          // 'player' | 'enemy'
+    this.kingdom = kingdom || null;  // 소속 국가 (wei/shu/wu)
+    this.type = type;                // inf | arc | spear
+    this.pos = pos.slice();
+    this.name = name;
+    this.maxTroops = troops;
+    this.troops = troops;
+    this.revealed = faction === 'player'; // 적 병종은 대면해야 공개
+    this.state = 'idle';             // idle | moving | battle | retreat | dead
+    this.path = null; this.progress = 0; this.speedMul = 1;
+    this.duelCd = 0; this.aiCd = Math.random() * 4;
+    this.injured = 0;                // 부상병 (10초당 1명 복귀, 구청에서 일괄 회복)
+    this.permaLost = 0;              // 영구 손실 (피해의 20%)
+    this.healTimer = 0;
+    this.elite = false;              // 특임대(전직) 여부
+    this.mounted = false;            // 기병 전직 여부 (기마훈련소)
+    this.stableDwell = 0;            // 기마훈련소 주둔 누적(게임초)
+    this.attackTarget = null;        // 좌클릭 타겟팅 대상
+    this.retreatGrace = 0;           // 임의 후퇴 직후 재교전 유예(게임초)
+    this.depotDwell = 0;             // 병참기지 주둔 누적(게임초)
+    this.depotGu = null;             // 현재 주둔 중인 병참기지 구
+    this.buffUntil = 0;              // 병력 배수 버프 만료 시각(gameTime)
+    this.buffMul = 1;                // 현재 버프 배수
+    this.horseCharge = false;        // 말 아이템: 점령지 내 즉시 이동 1회
+    this.gold = START_GOLD;          // 소지금(냥)
+    this.weaponPlus = false;         // 강화 무기 (공격력 +25%)
+    this.ironWeapon = false;         // 철제 무기 (공격력 +45%, 강화무기 상위호환)
+    this.trainUntil = 0;             // 훈련도감 방어 버프 만료(gameTime)
+    this.trainDwell = 0;             // 훈련도감 주둔 누적(게임초)
+    this.clinicUntil = 0;            // 치료소 공/방 버프 만료(gameTime)
+    this.clinicDwell = 0;            // 치료소 주둔 누적(게임초)
+    this.garrison = null;            // 수비대 소속 구 (null=일반 부대)
+    this.baseMax = troops;           // 버프 전 최대 병력 (버프 해제 시 복귀 기준)
+    this.ginseng = faction === 'player' ? TUNE.START_GINSENG : 0; // 인삼 (시작 지급 + 봇짐·지원품)
+    this.redGinseng = faction === 'player' ? TUNE.START_REDGINSENG : 0; // 홍삼 (이동속도)
+    this.jerky = faction === 'player' ? TUNE.START_JERKY : 0;           // 육포 (공격속도)
+    this.armor = null;               // 갑옷 (인벤토리 슬롯 — 아이템 추후 등록)
+    this.unique = null;              // 유니크 아이템 (군영 보급 — 추후 지정)
+    this.villageUntil = 0;           // 아군 지방성 버프 만료(gameTime) — 공/방 +VILLAGE_BUFF_BONUS
+    this.villageDebuffUntil = 0;     // 적국 지방성 디버프 만료(gameTime) — 공/방 -VILLAGE_DEBUFF
+    this.buildMarker();
+  }
+  get typeName() {
+    if (this.mounted) return TYPES[this.type].mountName;      // 기병/마창병/마궁수
+    return this.elite ? TYPES[this.type].eliteName : TYPES[this.type].name;
+  }
+  // 전투 배수 — 특임대 공/방 ×1.25, 기병 공격 +30%, 무기(철제 +45% > 강화 +25%), 훈련도감 방 +30%
+  get clinicOn() { return this.clinicUntil && gameTime < this.clinicUntil; }
+  get villageOn() { return this.villageUntil && gameTime < this.villageUntil; }              // 아군 성 버프
+  get villageDebuffOn() { return this.villageDebuffUntil && gameTime < this.villageDebuffUntil; } // 적국 성 디버프
+  get villageMul() { // 성 보정: 아군 +BONUS / 적국 -DEBUFF (둘 다 걸리면 곱해짐)
+    return (this.villageOn ? 1 + TUNE.VILLAGE_BUFF_BONUS : 1) * (this.villageDebuffOn ? 1 - TUNE.VILLAGE_DEBUFF : 1);
+  }
+  get atkMul() {
+    const weapon = this.ironWeapon ? IRON_ATK : (this.weaponPlus ? WEAPON_PLUS_ATK : 1);
+    return (this.elite ? ELITE_MUL : 1) * (this.mounted ? 1 + MOUNT_ATK_BONUS : 1)
+      * weapon * (this.clinicOn ? 1 + CLINIC_BONUS : 1) * this.villageMul;
+  }
+  get moveMul() { return this.mounted ? MOUNT_SPEED_MUL : 1; } // 기병 이동 배수 (경로 지시 시점에 고정)
+  /* 이동속도(홍삼) — 행군 도중 먹어도 즉시 반영되게 tick에서 매번 곱한다.
+   * 배속(인삼)과 다른 축: 배속은 세상 전체가 빨라지고, 이쪽은 내 행군만 빨라진다. */
+  get moveBoost() { return this.faction === 'player' && redUntil > Date.now() ? TUNE.REDGINSENG_MOVE_MUL : 1; }
+  /* 공격속도(육포) — 때리는 빈도만 올린다. 피해량(atkMul)과 무관 */
+  get atkSpeedMul() { return this.faction === 'player' && jerkyUntil > Date.now() ? TUNE.JERKY_ATK_SPEED : 1; }
+  get defMul() {
+    const trained = this.trainUntil && gameTime < this.trainUntil;
+    const depotOn = this.buffUntil && gameTime < this.buffUntil; // 병참 버프 = 방어 +10% 동반
+    return (this.elite ? ELITE_MUL : 1) * (trained ? 1 + TRAIN_DEF_BONUS : 1)
+      * (this.clinicOn ? 1 + CLINIC_BONUS : 1) * (depotOn ? 1 + DEPOT_DEF_BONUS : 1)
+      * this.villageMul;
+  }
+  get retreatThreshold() { return Math.ceil(this.maxTroops * 0.3); }
+  get engageRange() { return TYPES[this.type].range || ENGAGE_RANGE; }
+
+  buildMarker() {
+    const el = document.createElement('div');
+    el.className = `unit p-${this.faction}`;
+    // 발이 좌표점(그림자 원반)에 닿도록 캐릭터를 맨 아래에 — 이름표는 머리 위로
+    // unit-inner: maplibre가 마커 루트의 transform을 직접 제어하므로
+    // 줌 스케일(--us)은 내부 래퍼에 적용 (기준점: 발 = bottom center)
+    el.innerHTML = `
+      <div class="unit-inner">
+        <div class="name-tag"></div>
+        <div class="gauge"><div class="gauge-fill"></div></div>
+        <div class="troops-label"></div>
+        <div class="char-wrap"></div>
+      </div>`;
+    this.el = el;
+    this.renderChar();
+    this.renderGauge();
+    // 소속 국가 색으로 이름표 표시
+    if (this.kingdom && KINGDOMS[this.kingdom]) {
+      el.querySelector('.name-tag').style.background = KINGDOMS[this.kingdom].color;
+    }
+    // 적 부대: 호버 시 공격 마크(⚔) + 좌클릭으로 공격 타겟팅
+    if (this.faction === 'enemy') {
+      el.classList.add('enemy-unit');
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation(); // 지도 이동 클릭과 분리
+        commandAttack(this);
+      });
+    }
+    // 지면에 깔리는 그림자 원반 — pitchAlignment:'map'으로 3D 기울여도 땅에 밀착
+    // (스케일용 내부 래퍼: 마커 루트 transform은 maplibre 소유)
+    const discRoot = document.createElement('div');
+    discRoot.innerHTML = `<div class="ground-disc"></div>`;
+    this.shadowMarker = new maplibregl.Marker({
+      element: discRoot, pitchAlignment: 'map', rotationAlignment: 'map',
+    }).setLngLat(this.pos).addTo(map);
+    this.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+      .setLngLat(this.pos).addTo(map);
+  }
+  renderChar() {
+    this.el.querySelector('.char-wrap').innerHTML = charSVG(this.type, this.faction, !this.revealed, this.mounted);
+    const mount = this.mounted ? '🐎' : '';
+    const t = this.revealed ? `${mount}${TYPES[this.type].icon} ${this.typeName}` : '❓ 미확인';
+    this.el.querySelector('.name-tag').textContent = `${this.name} · ${t}`;
+    this.el.classList.toggle('mounted', this.mounted);
+  }
+  renderGauge() {
+    const pct = Math.max(0, this.troops / this.maxTroops * 100);
+    this.el.querySelector('.gauge-fill').style.width = pct + '%';
+    this.el.querySelector('.troops-label').textContent = `${Math.max(0, this.troops)}명`;
+  }
+  strike(targetPos) { // 공격 모션 (창·검 동일 런지, 궁병은 화살 발사 추가)
+    const w = this.el.querySelector('.char-wrap');
+    if (!w) return;
+    // 대상 방향으로 몸 돌리기
+    if (targetPos) this.el.classList.toggle('flip', facesLeft(this.pos, targetPos));
+    w.classList.remove('strike');
+    void w.offsetWidth; // 리플로우로 애니메이션 재시작
+    w.classList.add('strike');
+    // 공격 모션(~0.35s) 후 strike 제거 — PNG 캐릭터에서 공격 프레임 규칙이 걷기 프레임을 계속 덮어쓰는 것 방지
+    setTimeout(() => { if (w) w.classList.remove('strike'); }, 380);
+    if (this.type === 'arc' && targetPos) fireArrow(this.pos, targetPos);
+  }
+  reveal() {
+    if (!this.revealed) {
+      this.revealed = true;
+      this.renderChar();
+      log(`👁 적 부대 [${this.name}] 병종 확인: ${TYPES[this.type].name}!`, 't-battle');
+    }
+  }
+  async moveTo(dest, speedMul = 1) {
+    const seq = this.moveSeq = (this.moveSeq || 0) + 1;
+    const r = await fetchRoute(this.pos, dest);
+    // 경로 응답 대기 중 상황이 바뀌면(새 이동명령·전투 개시·승선·사망) 이 경로는 폐기.
+    // 늦게 도착한 경로가 전투를 유령으로 만들거나 승선 상태를 덮어쓰는 꼬임 방지.
+    if (seq !== this.moveSeq) return;
+    if (!['idle', 'moving', 'retreat'].includes(this.state)) return;
+    this.path = buildPath(r.coords);
+    this.progress = 0;
+    this.speedMul = speedMul;
+    this.state = this.state === 'retreat' ? 'retreat' : 'moving';
+    this.el.classList.add('walking');
+    if (this.faction === 'player') drawPlayerRoute(r.coords);
+  }
+  stop() {
+    this.path = null;
+    this.el.classList.remove('walking');
+    if (this.state === 'moving') this.state = 'idle';
+    if (this.faction === 'player') drawPlayerRoute(null);
+  }
+  tick(gdt) { // gdt: 게임시간 dt(초)
+    if (this.state === 'dead') return;
+    if (this.path && (this.state === 'moving' || this.state === 'retreat')) {
+      const prev = this.pos.slice();
+      // 인삼은 이동속도가 아니라 게임 배속(timescale)을 올린다 → gdt에 이미 반영돼 별도 배수 없음
+      this.progress += BASE_SPEED * gdt * this.speedMul * this.moveBoost * (this.state === 'retreat' ? 3 : 1);
+      this.pos = pointAlong(this.path, this.progress).slice();
+      this.marker.setLngLat(this.pos);
+      this.shadowMarker.setLngLat(this.pos);
+      // 진행 방향에 따라 좌우 반전 (화면 x 기준 — 지도 회전 시에도 보이는 대로 맞음)
+      const dxs = screenXOf(this.pos) - screenXOf(prev);
+      if (dxs < -0.02) this.el.classList.add('flip');
+      else if (dxs > 0.02) this.el.classList.remove('flip');
+      if (this.progress >= this.path.total) {
+        const wasRetreat = this.state === 'retreat';
+        this.stop();
+        if (wasRetreat) this.vanish('도주 완료');
+        else if (this.faction === 'player') {
+          if (destMarker) { destMarker.remove(); destMarker = null; }
+          setFrontBadge(false);
+        }
+      }
+    }
+  }
+  loseTroop(n = 1) {
+    this.troops -= n;
+    // 피해의 20%는 영구 손실, 80%는 부상병 (부상병은 시간/구청 회복 가능)
+    if (this.faction === 'player') {
+      this.permaLost += n * PERMA_RATE;
+      this.injured += n * (1 - PERMA_RATE);
+    }
+    this.renderGauge();
+    floatText(this.pos, `-${n}`);
+    if (this.troops <= 0) { this.die(); return; }
+    if (this.troops <= this.retreatThreshold && this.state !== 'retreat') this.startRetreat();
+  }
+  tickHeal(gdt) { // 플레이어 전용 회복 (전투 중 제외)
+    if (this.faction !== 'player' || ['dead', 'retreat', 'battle'].includes(this.state)) return;
+    if (this.injured < 1) return;
+    // 아군 소유 구청 근처 → 부상병 일괄 회복
+    const gu = this.guName || guAt(this.pos);
+    if (gu && guFaction(gu) === playerKingdom && GU_OFFICE[gu]
+        && haversine(this.pos, GU_OFFICE[gu]) < OFFICE_RADIUS) {
+      const heal = Math.floor(this.injured);
+      if (heal >= 1) {
+        this.troops += heal; this.injured -= heal;
+        this.renderGauge();
+        floatText(this.pos, `+${heal} 치료`, true);
+        log(`🏥 ${guShort(gu)}성에서 부상병 ${heal}명 일괄 회복!`, 't-win');
+      }
+      return;
+    }
+    // 야전 자연 회복: 10초당 1명
+    this.healTimer += gdt;
+    if (this.healTimer >= HEAL_INTERVAL) {
+      this.healTimer = 0;
+      this.injured -= 1; this.troops += 1;
+      this.renderGauge();
+      floatText(this.pos, '+1', true);
+    }
+  }
+  applyBuff(mul, duration, label) { // 병력 배수 버프 (병참·동전 공용, 최신 버프로 대체)
+    this.buffMul = mul;
+    this.maxTroops = Math.round(this.baseMax * mul);
+    this.troops = this.maxTroops;   // 완전 충원 (부상병도 합류)
+    this.injured = 0;
+    this.buffUntil = gameTime + duration;
+    this.renderGauge();
+    floatText(this.pos, label, true);
+  }
+  tickDepot(gdt) { // 병참기지 주둔 → 병력 2배 버프 (플레이어 전용)
+    if (this.faction !== 'player') return;
+    // 버프 만료 처리
+    if (this.buffUntil && gameTime > this.buffUntil) {
+      this.buffUntil = 0; this.buffMul = 1;
+      this.maxTroops = this.baseMax;
+      this.troops = Math.min(this.troops, this.maxTroops);
+      this.renderGauge();
+      log('⏳ 보급 효과 종료 — 병력 원상 복귀', 't-info');
+    }
+    if (['dead', 'retreat'].includes(this.state)) { this.depotDwell = 0; this.depotGu = null; return; }
+    const gu = this.guName || guAt(this.pos);
+    // DEPOT_POS에 실좌표가 있는 동만 — 폴백 좌표(동 중심 오프셋)로 유령 병참이 발동하면 안 됨
+    const atDepot = gu && DEPOT_POS[gu] && haversine(this.pos, depotPos(gu)) < DEPOT_RADIUS;
+    if (!atDepot) { this.depotDwell = 0; this.depotGu = null; return; }
+    if (this.depotGu !== gu) { this.depotGu = gu; this.depotDwell = 0; }
+    if (this.buffUntil) return; // 이미 버프 중이면 재발동 안 함
+    this.depotDwell += gdt;
+    if (this.depotDwell >= DEPOT_DWELL) {
+      this.depotDwell = 0;
+      this.applyBuff(DEPOT_MUL, DEPOT_BUFF, '병력+30% 방어+10%!');
+      log(`${DEPOT_ICON} [${depotName(gu)}] 보급 완료! 10분간 병력 +30%(${this.maxTroops}명) + 방어 +10%`, 't-win');
+    }
+  }
+  tickTrain(gdt) { // 훈련도감 10초 주둔 → 15분간 방어력 +30% (플레이어 전용)
+    if (this.faction !== 'player') return;
+    // 버프 만료 처리
+    if (this.trainUntil && gameTime > this.trainUntil) {
+      this.trainUntil = 0;
+      log('⏳ 훈련 효과 종료 — 방어력 원상 복귀', 't-info');
+    }
+    if (['dead', 'retreat'].includes(this.state)) { this.trainDwell = 0; return; }
+    // 동 경계에 걸쳐 있어도 잡히도록 실존 훈련도감(TRAIN_POS)만 전수 확인 — 폴백 유령 방지
+    let atCamp = null;
+    for (const gu of Object.keys(TRAIN_POS)) {
+      if (haversine(this.pos, trainPos(gu)) < TRAIN_RADIUS) { atCamp = gu; break; }
+    }
+    if (!atCamp) { this.trainDwell = 0; return; }
+    if (this.trainUntil) return; // 이미 방어 버프 중이면 재발동 안 함
+    this.trainDwell += gdt;
+    if (this.trainDwell >= TRAIN_DWELL) {
+      this.trainDwell = 0;
+      this.trainUntil = gameTime + TRAIN_BUFF;
+      floatText(this.pos, '방어 +30%!', true);
+      log(`🏟️ [${guShort(atCamp)} 훈련도감 · ${trainPlace(atCamp)}] 훈련 완료! 15분간 방어력 +30%`, 't-win');
+    }
+  }
+  tickClinic(gdt) { // 치료소(종합병원): 즉시 부상병 치료 + 10초 주둔 시 공/방 +10% (플레이어 전용)
+    if (this.faction !== 'player') return;
+    if (this.clinicUntil && gameTime > this.clinicUntil) {
+      this.clinicUntil = 0;
+      log('⏳ 치료소 효과 종료 — 공/방 원상 복귀', 't-info');
+    }
+    if (['dead', 'retreat'].includes(this.state)) { this.clinicDwell = 0; return; }
+    let atClinic = null;
+    for (const gu of Object.keys(CLINIC_POS)) { // 실존 치료소만 — 폴백 유령 방지
+      if (haversine(this.pos, clinicPos(gu)) < CLINIC_RADIUS) { atClinic = gu; break; }
+    }
+    if (!atClinic) { this.clinicDwell = 0; return; }
+    // 부상병은 도착 즉시 일괄 치료
+    if (this.injured >= 1) {
+      const heal = Math.floor(this.injured);
+      this.troops += heal; this.injured -= heal; this.renderGauge();
+      floatText(this.pos, `+${heal} 치료`, true);
+      log(`🏥 [${clinicName(atClinic)}] 부상병 ${heal}명 일괄 치료!`, 't-win');
+    }
+    if (this.clinicUntil) return; // 이미 버프 중이면 재발동 안 함
+    this.clinicDwell += gdt;
+    if (this.clinicDwell >= CLINIC_DWELL) {
+      this.clinicDwell = 0;
+      this.clinicUntil = gameTime + CLINIC_BUFF;
+      floatText(this.pos, '공/방 +10%!', true);
+      log(`🏥 [${clinicName(atClinic)}] 10분간 공격력·방어력 +10%`, 't-win');
+    }
+  }
+  tickStable(gdt) { // 기마훈련소: 특임대가 10초 주둔 → 기병 전직 (이동 5배·공격 +30%, 플레이어 전용)
+    if (this.faction !== 'player' || this.mounted) return;
+    if (['dead', 'retreat'].includes(this.state)) { this.stableDwell = 0; return; }
+    let atStable = null;
+    for (const s of Object.values(STABLE_POS)) {
+      if (haversine(this.pos, s.pos) < STABLE_RADIUS) { atStable = s; break; }
+    }
+    if (!atStable) { this.stableDwell = 0; return; }
+    if (!this.elite) { // 특임대 전에는 전직 불가 — 안내만 (도배 방지 쿨다운)
+      if (!this._stableWarn || gameTime > this._stableWarn) {
+        this._stableWarn = gameTime + 20;
+        log(`🐎 [${atStable.name} 기마훈련소] 기병 전직은 특임대(200명)부터 가능합니다`, 't-info');
+      }
+      this.stableDwell = 0; return;
+    }
+    this.stableDwell += gdt;
+    if (this.stableDwell >= STABLE_DWELL) {
+      this.stableDwell = 0;
+      this.mounted = true;
+      this.renderChar();
+      floatText(this.pos, `🐎 ${TYPES[this.type].mountName} 전직!`, true);
+      log(`🐎 [${atStable.name} 기마훈련소] 기병 전직 완료! ${TYPES[this.type].mountName} — 이동 5배속 · 공격력 +30%`, 't-win');
+      updateHUD();
+    }
+  }
+  startRetreat() {
+    endBattlesOf(this);
+    this.state = 'retreat';
+    this.el.classList.add('retreating');
+    log(`🏳 [${this.name}] 병력 30% 이하! 퇴각 → 도망!`, 't-battle');
+    // 가장 가까운 적 반대 방향으로 1.5km 도주
+    const foe = this.faction === 'player'
+      ? enemies.filter(e => e.state !== 'dead').sort((a, b) => haversine(this.pos, a.pos) - haversine(this.pos, b.pos))[0]
+      : player;
+    const brg = foe ? bearingBetween(foe.pos, this.pos) : Math.random() * 360;
+    let dest = offsetPoint(this.pos, 1500, brg + (Math.random() * 40 - 20));
+    // 적 부대는 도주 중에도 아군 영토 진입·서울 이탈 불가 → 여의치 않으면 자국 수도 방향
+    if (this.faction === 'enemy') {
+      dest = safeEnemyDest(this.pos, dest);
+      if (!guAt(dest)) dest = CAPITAL_POS[KINGDOMS[this.kingdom].capital].slice();
+    }
+    this.moveTo(dest, 1);
+    if (this.faction === 'player') {
+      drawPlayerRoute(null);
+      log('💨 아군 부대가 전장에서 이탈 중...', 't-battle');
+    }
+  }
+  vanish(reason) {
+    this.state = 'dead';
+    this.el.style.transition = 'opacity 1.2s';
+    this.el.style.opacity = '0';
+    setTimeout(() => { this.marker.remove(); this.shadowMarker.remove(); }, 1300);
+    log(`💨 [${this.name}] ${reason} — 부대 소멸`, 't-battle');
+    if (this.faction === 'player') gameOver('부대가 퇴각했습니다', '병력이 30% 이하로 떨어져 도망쳤습니다.');
+    else onEnemyGone(this);
+  }
+  die() {
+    endBattlesOf(this);
+    this.state = 'dead';
+    this.el.style.transition = 'opacity 1s';
+    this.el.style.opacity = '0';
+    setTimeout(() => { this.marker.remove(); this.shadowMarker.remove(); }, 1100);
+    log(`☠ [${this.name}] 전멸!`, 't-battle');
+    if (this.faction === 'player') gameOver('부대 전멸...', '모든 병사를 잃었습니다.');
+    else onEnemyGone(this);
+  }
+}
