@@ -20,6 +20,7 @@ function isCapitalGu(guName) {
   return Object.values(KINGDOMS).some(k => k.capital === guName);
 }
 function resetGuOwnership() {
+  legendPrevTop = null; // 재시작 시 이전 판의 1위 기억으로 가짜 '서열 변동' 로그가 찍히는 것 방지
   for (const f of SEOUL_GU.features) {
     const n = f.properties.name;
     guOwner[n] = initialFaction(n);
@@ -115,19 +116,22 @@ async function loadKingdomLayers() {
       paint: { 'line-color': '#cccccc', 'line-width': 1.6, 'line-opacity': 0.85 },
     }, firstSymbol);
 
-    // 경기·인천 지원군 지역 — 진영 색을 훨씬 옅게 (서울 본토와 구분)
-    map.addSource('support', { type: 'geojson', data: SUPPORT_GEO });
-    const supColor = ['match', ['get', 'kingdom'],
-      'wei', KINGDOMS.wei.color, 'shu', KINGDOMS.shu.color, 'wu', KINGDOMS.wu.color,
-      'jin', KINGDOMS.jin.color, '#cccccc'];
-    map.addLayer({
-      id: 'support-fill', type: 'fill', source: 'support',
-      paint: { 'fill-color': supColor, 'fill-opacity': 0.09 },
-    }, firstSymbol);
-    map.addLayer({
-      id: 'support-line', type: 'line', source: 'support',
-      paint: { 'line-color': supColor, 'line-width': 1, 'line-opacity': 0.35, 'line-dasharray': [2, 2] },
-    }, firstSymbol);
+    // 경기·인천 지원군 지역 — 시즌0은 빈 데이터(SUPPORT_GEO.features=[])라 레이어 생성 생략
+    // (부모 게임에서 지원군을 다시 켜면 이 가드가 자동으로 레이어를 되살린다)
+    if (SUPPORT_GEO.features.length) {
+      map.addSource('support', { type: 'geojson', data: SUPPORT_GEO });
+      const supColor = ['match', ['get', 'kingdom'],
+        'wei', KINGDOMS.wei.color, 'shu', KINGDOMS.shu.color, 'wu', KINGDOMS.wu.color,
+        'jin', KINGDOMS.jin.color, '#cccccc'];
+      map.addLayer({
+        id: 'support-fill', type: 'fill', source: 'support',
+        paint: { 'fill-color': supColor, 'fill-opacity': 0.09 },
+      }, firstSymbol);
+      map.addLayer({
+        id: 'support-line', type: 'line', source: 'support',
+        paint: { 'line-color': supColor, 'line-width': 1, 'line-opacity': 0.35, 'line-dasharray': [2, 2] },
+      }, firstSymbol);
+    }
 
     // 구별 점령 상태 + 구청 거점 마커 (각 구를 잘 보이게)
     for (const f of geo.features) {

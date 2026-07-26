@@ -306,7 +306,8 @@ class Squad {
     }
     if (['dead', 'retreat'].includes(this.state)) { this.depotDwell = 0; this.depotGu = null; return; }
     const gu = this.guName || guAt(this.pos);
-    // DEPOT_POS에 실좌표가 있는 동만 — 폴백 좌표(동 중심 오프셋)로 유령 병참이 발동하면 안 됨
+    // DEPOT_POS에 실좌표가 있는 구역만 — 테이블에 없는 구역에서 폴백 좌표(중심 오프셋)로
+    // 마커 없는 '유령 병참'이 발동하는 결함 방지 (강남판 감사에서 발견, 양판 공통 패치)
     const atDepot = gu && DEPOT_POS[gu] && haversine(this.pos, depotPos(gu)) < DEPOT_RADIUS;
     if (!atDepot) { this.depotDwell = 0; this.depotGu = null; return; }
     if (this.depotGu !== gu) { this.depotGu = gu; this.depotDwell = 0; }
@@ -326,9 +327,10 @@ class Squad {
       log('⏳ 훈련 효과 종료 — 방어력 원상 복귀', 't-info');
     }
     if (['dead', 'retreat'].includes(this.state)) { this.trainDwell = 0; return; }
-    // 동 경계에 걸쳐 있어도 잡히도록 실존 훈련도감(TRAIN_POS)만 전수 확인 — 폴백 유령 방지
+    // 경계에 걸쳐 있어도 잡히도록 실존 훈련도감(TRAIN_POS)만 전수 확인 — 폴백 유령 방지
     let atCamp = null;
     for (const gu of Object.keys(TRAIN_POS)) {
+      if (gu === '용산구') continue; // 중립 — 시설 좌표가 있어도 사용 불가
       if (haversine(this.pos, trainPos(gu)) < TRAIN_RADIUS) { atCamp = gu; break; }
     }
     if (!atCamp) { this.trainDwell = 0; return; }
@@ -350,6 +352,7 @@ class Squad {
     if (['dead', 'retreat'].includes(this.state)) { this.clinicDwell = 0; return; }
     let atClinic = null;
     for (const gu of Object.keys(CLINIC_POS)) { // 실존 치료소만 — 폴백 유령 방지
+      if (gu === '용산구') continue; // 중립 (현 데이터엔 없음 — 훈련도감과 규칙 통일)
       if (haversine(this.pos, clinicPos(gu)) < CLINIC_RADIUS) { atClinic = gu; break; }
     }
     if (!atClinic) { this.clinicDwell = 0; return; }
