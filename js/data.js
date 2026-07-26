@@ -75,6 +75,26 @@ const CAPITAL_POS = {
 /* ---------- 동 거점 위치 (점령 거점) — 동 면적가중 중심 (gangnam_dong.js) ---------- */
 const GU_OFFICE = Object.fromEntries(Object.entries(DONG_CENTER).map(([n, p]) => [n, p.slice()]));
 Object.assign(GU_OFFICE, Object.fromEntries(Object.entries(CAPITAL_OFFICE).map(([n, p]) => [n, p.slice()]))); // 수도 성 4개만 주민센터로
+
+/* ---------- 성(城) 내구도 — 지역 신고가 연동 (강남 전용 · 밸런스용 정적값, 라이브 API 아님) ----------
+ * ⚠ 헌법: 실명(상표)·실제 시세 단정 금지. 아래 '억' 수치는 밸런스 산정에만 쓰고 게임 UI엔
+ *   게임 숫자(내구도)만 노출한다 — 실아파트명·실거래가는 절대 표시하지 않는다.
+ * 기준: 전용 84㎡(국민평형) 최근 신고가(2026). 압구정 현대는 84㎡ 세대가 없어 최소 평형 대표가.
+ *   근사 출처(2026, 밸런스 갱신용): 반포 원베일리 84 60억 · 압구정 현대 최소평형 63억 ·
+ *   잠실 엘스 84 37억 · 대치 래대팰 84 40억. 시세 변동 시 REGION_PRICE_EOK만 갱신하면 된다.
+ * 공식: 내구도 = round(CASTLE_HP_AT_ANCHOR × 신고가억 / CASTLE_HP_ANCHOR_EOK)
+ *   → 30억 = 1000 내구도(백인대 기준 약 10명 상당), 나머지는 비율 스케일.
+ * ※ 현재는 값만 정의(적용 대기). HP 소모형 공성 메커닉 연동은 별도 단계. */
+const CASTLE_HP_ANCHOR_EOK = 30;    // 기준 신고가(억)
+const CASTLE_HP_AT_ANCHOR = 1000;   // 기준가에서의 내구도
+const REGION_PRICE_EOK = { wei: 60, wu: 63, shu: 37, jin: 40 }; // 진영 키: 반포·압구정·잠실·대치
+// 동 → 원소속 진영(지리 기준, 소유권 변동과 무관 — 성 내구도는 지역가로 고정)
+const DONG_REGION = {};
+for (const [k, K] of Object.entries(KINGDOMS)) for (const g of K.gus) DONG_REGION[g] = k;
+function castleHP(gu) {
+  const eok = REGION_PRICE_EOK[DONG_REGION[gu]];
+  return eok ? Math.round(CASTLE_HP_AT_ANCHOR * eok / CASTLE_HP_ANCHOR_EOK) : CASTLE_HP_AT_ANCHOR;
+}
 /* ---------- 동별 승점 (★) — 4국 시작 총점 16★ 동일 (승패는 동 수가 아니라 점수로) ----------
  * 압구정은 5개 동뿐이라 동당 승점을 높게 — "작지만 비싸다" (밸런스 겸 밈) */
 const GU_POINTS = {
