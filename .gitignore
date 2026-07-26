@@ -1,6 +1,8 @@
 node_modules/
 bak/
-tools/seoul_dong.json  # gen_dong.js 원본 캐시 (540KB) — 스크립트가 자동 다운로드
+# gen_dong.js 원본 캐시 (540KB) — 스크립트가 자동 다운로드하므로 버전관리 불필요
+# (gitignore는 줄 끝 인라인 주석을 지원하지 않는다 — 주석은 반드시 별도 줄에)
+tools/seoul_dong.json
 
 # 포토샵 원본 — 수십 MB짜리라 실수로 add되면 .git이 영구히 부풀어 오른다.
 # (실제로 오기본/촉기본 psd 4개가 한 번 staged돼 .git에 112MB 고아 객체로 남았음)
