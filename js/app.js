@@ -287,6 +287,74 @@ function initUI() {
       }
     }
   } catch (e) { /* 저장 데이터 손상 시 무시 */ }
+
+  /* ===================== 싱글게임 저장/불러오기 (강남 전용) =====================
+   * 캐릭터(병종·계급·병력)·골드·아이템(무기/갑옷/유니크/소모품)·전적(처치 수)을
+   * 브라우저 localStorage에 저장. 공유 0-diff 파일(hud/squad/combat/loop)은 건드리지 않고
+   * 여기(app.js·강남 전용)에만 얹는다. 로직은 loop.js의 주소변경 keep 객체 규칙을 따른다.
+   * ※ 동 소유권(영토)은 저장 대상 아님 — 불러오면 전장은 새로 시작, 캐릭터/재산/전적만 복원. */
+  const SAVE_KEY = 'gangnamSave_v1';
+  const readSave = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; } };
+  function saveSummary(s) {
+    const d = new Date(s.ts), p2 = n => String(n).padStart(2, '0');
+    return `💾 ${s.addr.name} · ${s.char.rank} · 💰${s.gold}냥 · 처치 ${s.wins}부대 · 저장 ${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  }
+  function refreshLoadBtn() {
+    const btn = document.getElementById('load-save-btn'), info = document.getElementById('save-info');
+    const s = readSave();
+    if (btn) btn.classList.toggle('hidden', !s);
+    if (info) info.textContent = s ? saveSummary(s) : '';
+  }
+  function saveGame() {
+    if (!player || player.state === 'dead') { log('저장할 게임이 없습니다 — 먼저 출정하세요', 't-info'); return; }
+    let addr = null; try { addr = JSON.parse(localStorage.getItem('lastAddr') || 'null'); } catch (e) {}
+    const s = {
+      v: 1, ts: Date.now(),
+      addr: addr && addr.pos ? { name: addr.name, pos: addr.pos } : { name: document.getElementById('hud-addr').textContent || '주둔지', pos: player.pos.slice() },
+      kingdom: playerKingdom, homeland: !!guAt(player.pos),
+      // 캐릭터 (loop.js keep 규칙: 병력·최대치는 버프 전 baseMax 기준으로 저장)
+      char: {
+        type: player.type, rankIdx: player.rankIdx, rank: player.rank, elite: player.elite, mounted: player.mounted,
+        baseMax: player.baseMax, troops: Math.min(Math.max(0, player.troops), player.baseMax), injured: player.injured, permaLost: player.permaLost,
+      },
+      // 골드 · 무기 · 아이템
+      gold: player.gold, weaponPlus: player.weaponPlus, ironWeapon: player.ironWeapon,
+      ginseng: player.ginseng, redGinseng: player.redGinseng, jerky: player.jerky,
+      armor: player.armor, unique: player.unique,
+      wins, // 전적
+    };
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { log('저장 실패 — 브라우저 저장공간 오류', 't-battle'); return; }
+    floatText(player.pos, '💾 저장!', true);
+    log('💾 저장 완료 — 캐릭터·골드·아이템·전적이 저장되었습니다', 't-win');
+    refreshLoadBtn();
+  }
+  function applySave(s) {
+    const c = s.char;
+    player.type = c.type; player.rankIdx = c.rankIdx; player.rank = c.rank;
+    player.elite = c.elite; player.mounted = c.mounted;
+    player.baseMax = c.baseMax; player.maxTroops = c.baseMax; player.troops = c.troops;
+    player.injured = c.injured || 0; player.permaLost = c.permaLost || 0;
+    player.gold = s.gold; player.weaponPlus = s.weaponPlus; player.ironWeapon = s.ironWeapon;
+    player.ginseng = s.ginseng; player.redGinseng = s.redGinseng; player.jerky = s.jerky;
+    player.armor = s.armor || null; player.unique = s.unique || null;
+    wins = s.wins || 0;
+    document.getElementById('hud-wins').textContent = wins;
+    player.renderChar(); player.renderGauge(); updateHUD(); updatePromoteBtn();
+    chatNick = `${s.addr.name} ${player.rank}`;
+  }
+  async function loadGame() {
+    const s = readSave();
+    if (!s) { log('저장된 게임이 없습니다', 't-info'); return; }
+    // 저장된 주둔지에서 새 전장 시작 → 저장된 캐릭터/재산/전적을 덮어씌운다
+    const join = s.homeland ? null : { kingdom: s.kingdom, role: '객장', label: `${s.addr.name} 객장` };
+    document.getElementById('start-overlay').classList.add('hidden');
+    await startGame(s.addr.name, s.addr.pos, false, join);
+    applySave(s);
+    log(`📂 불러오기 완료 — ${s.addr.name} · ${player.rank} · 💰${player.gold}냥 · 처치 ${wins}부대`, 't-win');
+  }
+  { const b = document.getElementById('save-btn'); if (b) b.addEventListener('click', saveGame); }
+  { const b = document.getElementById('load-save-btn'); if (b) b.addEventListener('click', loadGame); }
+  refreshLoadBtn();
 }
 
 initMap();
