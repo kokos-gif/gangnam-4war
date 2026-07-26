@@ -58,13 +58,23 @@ const KINGDOMS = {
   },
   neutral: { label: '중립지대', color: '#94a3b8', capital: null, gus: [] }, // 시즌0: 중립 없음
 };
+/* 4국 수도 성 = 실제 주민센터(행정복지센터) 위치. 나머지 33동은 면적가중 중심 유지.
+ * 좌표 OSM 실측(Overpass name~"주민센터") → 소속 법정동 폴리곤 내부 검증 완료 (2026-07-27).
+ * 각 수도의 여러 행정동 주민센터 중 동 중심에 가장 가까운 것을 채택(성이 있던 자리에서 최소 이동). */
+const CAPITAL_OFFICE = {
+  '반포동':   [126.99829, 37.50448], // 반포2동 주민센터
+  '압구정동': [127.03062, 37.53058], // 압구정동 주민센터
+  '잠실동':   [127.08856, 37.51193], // 잠실2동 주민센터
+  '대치동':   [127.06421, 37.50231], // 대치2동 주민센터
+};
 const CAPITAL_POS = {
-  '반포동': DONG_CENTER['반포동'].slice(), '압구정동': DONG_CENTER['압구정동'].slice(),
-  '잠실동': DONG_CENTER['잠실동'].slice(), '대치동': DONG_CENTER['대치동'].slice(),
+  '반포동': CAPITAL_OFFICE['반포동'].slice(), '압구정동': CAPITAL_OFFICE['압구정동'].slice(),
+  '잠실동': CAPITAL_OFFICE['잠실동'].slice(), '대치동': CAPITAL_OFFICE['대치동'].slice(),
 };
 
 /* ---------- 동 거점 위치 (점령 거점) — 동 면적가중 중심 (gangnam_dong.js) ---------- */
 const GU_OFFICE = Object.fromEntries(Object.entries(DONG_CENTER).map(([n, p]) => [n, p.slice()]));
+Object.assign(GU_OFFICE, Object.fromEntries(Object.entries(CAPITAL_OFFICE).map(([n, p]) => [n, p.slice()]))); // 수도 성 4개만 주민센터로
 /* ---------- 동별 승점 (★) — 4국 시작 총점 16★ 동일 (승패는 동 수가 아니라 점수로) ----------
  * 압구정은 5개 동뿐이라 동당 승점을 높게 — "작지만 비싸다" (밸런스 겸 밈) */
 const GU_POINTS = {
@@ -213,6 +223,7 @@ const CLINIC_POS = {
   '반포동': { pos: [127.00545, 37.50027], name: '가톨릭대 서울성모병원' }, // 반포
   '일원동': { pos: [127.08629, 37.48861], name: '삼성서울병원' },          // 대치
   '풍납동': { pos: [127.10961, 37.52648], name: '서울아산병원' },          // 잠실
+  '청담동': { pos: [127.04568, 37.52070], name: '청담병원' },              // 압구정 (진영 유일 병원 — 5개 동에 상급종합병원 부재, OSM amenity=hospital 실측)
 };
 function clinicPos(gu) { return CLINIC_POS[gu] ? CLINIC_POS[gu].pos.slice() : offsetPoint(GU_OFFICE[gu], 450, 135); }
 function clinicName(gu) { return guShort(gu) + '성 치료소'; } // 예: 동작성 치료소, 중구성 치료소
