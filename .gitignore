@@ -1,5 +1,6 @@
 node_modules/
 bak/
+tools/seoul_dong.json  # gen_dong.js 원본 캐시 (540KB) — 스크립트가 자동 다운로드
 
 # 포토샵 원본 — 수십 MB짜리라 실수로 add되면 .git이 영구히 부풀어 오른다.
 # (실제로 오기본/촉기본 psd 4개가 한 번 staged돼 .git에 112MB 고아 객체로 남았음)
