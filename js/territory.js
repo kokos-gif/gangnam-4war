@@ -144,7 +144,7 @@ async function loadKingdomLayers() {
       el.innerHTML = `
         <div class="gu-cap-bar"><div class="gu-cap-fill"></div></div>
         ${fortHTML}
-        <span class="gu-office-label">${name === '용산구' ? '용산 중립' : (name.includes('가') ? name.replace('동', '') : guShort(name)) + (isAlly(name) ? ' 동맹성' : '성')}${name === '용산구' ? '' : (isAlly(name) ? '½★' : '★'.repeat(GU_POINTS[name] || 0))}</span>`;
+        <span class="gu-office-label">${name === '용산구' ? '용산 중립' : dongShort(name) + (isAlly(name) ? ' 동맹성½★' : '성' + '★'.repeat(GU_POINTS[name] || 0))}</span>`;
       // 용산(중립)은 Boat_Bcasl-900.png의 성 부분을 CSS(.neutral-gu .fort-sprite)에서 크롭 → 시트 지정 생략
       const fortEl = el.querySelector('.fort-sprite');
       if (fortEl && name !== '용산구') setSprite(fortEl, 'bldg', 0, owner);
@@ -160,7 +160,8 @@ async function loadKingdomLayers() {
         const K = KINGDOMS[guFaction(name)];
         const cap = isCapitalGu(name) ? ' · 주요거점' : '';
         if (isAlly(name)) {
-          return `🏰 ${(name.includes('가') ? name.replace('동', '') : guShort(name))} 동맹성 (${K.label}${cap}) · ${dongPoints(name)}★ · 내구도 ${castleHP(name)}\n동맹성 — 모든 수치가 일반 성의 절반. 점령 거점(반경 ${OFFICE_RADIUS}m)이며 무방비(속도전)`;
+          const real = DONG_ALIAS[name] ? ` (${name})` : ''; // 별칭 쓰는 곳은 실제 법정동명 병기
+          return `🏰 ${dongShort(name)} 동맹성${real} (${K.label}${cap}) · ${dongPoints(name)}★ · 내구도 ${castleHP(name)}\n동맹성 — 모든 수치가 일반 성의 절반. 점령 거점(반경 ${OFFICE_RADIUS}m)이며 무방비(속도전)`;
         }
         return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★ · 내구도 ${castleHP(name)}\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n2★ 이상 동은 수비대가 지킴 (1★ 동은 무방비 — 속도전)`;
       }, officePos);
