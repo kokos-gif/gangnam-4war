@@ -18,8 +18,7 @@ function updateHUD() {
   document.getElementById('hud-rank').textContent = `🎖 ${player.rank}`;
   let typeTxt = `${player.mounted ? '🐎' : ''}${TYPES[player.type].icon} ${player.typeName}`;
   if (player.mounted) typeTxt += ' 🐎5배·+30%';
-  if (player.ironWeapon) typeTxt += ' ⚔+45%';
-  else if (player.weaponPlus) typeTxt += ' ⚔+25%';
+  if (player.weaponTier > 1) typeTxt += ` ⚔${pctUp(player.weapon.atk)}`;
   if (player.trainUntil && gameTime < player.trainUntil) typeTxt += ' 🛡+30%';
   if (player.clinicOn) typeTxt += ' 🏥+10%';
   if (player.villageOn) typeTxt += ` 🏯+${Math.round(TUNE.VILLAGE_BUFF_BONUS * 100)}% ${Math.ceil((player.villageUntil - gameTime) / 60)}분`;
@@ -161,8 +160,12 @@ const INV_SLOTS = 10;
 function inventoryItems() {
   if (!player) return [];
   const list = [];
-  if (player.ironWeapon) list.push({ icon: '⚔️', name: '철제무기', kind: '무기', desc: `공격 +45%` });
-  else if (player.weaponPlus) list.push({ icon: '🗡', name: '강화무기', kind: '무기', desc: `공격 +25%` });
+  // 무기는 1등급(연습용)부터 항상 들고 있으므로 무조건 노출된다
+  list.push({
+    icon: WEAPON_ICON[player.type], name: player.weaponName, kind: '무기',
+    desc: `${player.weaponTier}등급 / ${WEAPON_MAX_TIER}등급 · 공격 ${pctUp(player.weapon.atk)}`
+      + (player.weaponTier < WEAPON_MAX_TIER ? `\n다음 등급: ${weaponNameOf(player.weaponTier + 1, player.type)}` : '\n최고 등급'),
+  });
   if (player.armor) list.push({ icon: '🛡', name: player.armor.name, kind: '갑옷', desc: player.armor.desc || '' });
   if (player.unique) list.push({ icon: player.unique.icon || '💠', name: player.unique.name, kind: '유니크', desc: player.unique.desc || '' });
   if (player.ginseng > 0) {
@@ -225,7 +228,7 @@ function toggleInfoPop(x, y) {
     <p><b>🎖 ${player.rank}</b> · ${player.mounted ? '🐎' : ''}${TYPES[player.type].icon} ${player.typeName}${player.mounted ? ' <span class="elite-tag">기병</span>' : player.elite ? ' <span class="elite-tag">특임</span>' : ''}</p>
     <p>병력 ${Math.max(0, player.troops)} / ${player.maxTroops}
        (부상 ${Math.floor(player.injured)} · 영구손실 ${Math.round(player.permaLost)})</p>
-    <p>💰 ${player.gold}냥${player.ironWeapon ? ' · 철제무기(+45%)' : player.weaponPlus ? ' · 강화무기(+25%)' : ''}${player.mounted ? ' · 기병(이동5배·공+30%)' : ''}</p>
+    <p>💰 ${player.gold}냥 · ${player.weaponName}(${player.weaponTier}등급 ${pctUp(player.weapon.atk)})${player.mounted ? ' · 기병(이동5배·공+30%)' : ''}</p>
     <p>처치(퇴각시킨) 부대: <b>${wins}</b></p>
     <p>${nr ? `다음 승급 [${nr.elite ? TYPES[player.type].eliteName + ' 전직' : nr.name}]까지 <b>${remain}부대</b> 남음`
         : player.elite && !player.mounted ? '🐎 기마훈련소에서 기병 전직 가능' : '최고 계급 달성 🏆'}</p>`;

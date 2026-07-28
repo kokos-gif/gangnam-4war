@@ -10,8 +10,13 @@ const TUNE_DEFAULTS = {
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500,
   // 전직·기병
   ELITE_MUL: 1.25, MOUNT_ATK_BONUS: 0.3, MOUNT_SPEED_MUL: 5 / 3,
-  // 무기(상점)
-  WEAPON_PLUS_ATK: 1.15, IRON_ATK: 1.30, SHOP_PRICE: 10, IRON_PRICE: 15, START_GOLD: 10,
+  // 무기 8등급 (검·활·창 셋트) — 공격 배수
+  WEAPON_T1_ATK: 1.00, WEAPON_T2_ATK: 1.08, WEAPON_T3_ATK: 1.15, WEAPON_T4_ATK: 1.22,
+  WEAPON_T5_ATK: 1.30, WEAPON_T6_ATK: 1.40, WEAPON_T7_ATK: 1.52, WEAPON_T8_ATK: 1.65,
+  // 무기 8등급 — 가격(냥). 1등급은 시작 지급이라 가격 없음
+  WEAPON_T2_PRICE: 10, WEAPON_T3_PRICE: 15, WEAPON_T4_PRICE: 25,
+  WEAPON_T5_PRICE: 40, WEAPON_T6_PRICE: 60, WEAPON_T7_PRICE: 90, WEAPON_T8_PRICE: 130,
+  WORLD_RADIUS: 150, START_GOLD: 10,
   // 병참기지
   DEPOT_MUL: 1.3, DEPOT_DEF_BONUS: 0.1, DEPOT_BUFF: 600, DEPOT_DWELL: 10, DEPOT_RADIUS: 160,
   // 훈련도감
@@ -141,11 +146,25 @@ const TUNE_GROUPS = [
     ['MOUNT_ATK_BONUS', '기병 공격 보너스', '0.3 = +30%'],
     ['MOUNT_SPEED_MUL', '기병 이동 배수', '×'],
   ]},
-  { title: '🗡 무기·상점', items: [
-    ['WEAPON_PLUS_ATK', '강화무기 공격 배수', '1.15 = +15%'],
-    ['IRON_ATK', '철제무기 공격 배수', '1.30 = +30%'],
-    ['SHOP_PRICE', '강화무기 가격', '냥'],
-    ['IRON_PRICE', '철제무기 가격', '냥'],
+  { title: '🗡 무기 8등급 — 공격 배수', items: [
+    ['WEAPON_T1_ATK', '1등급 연습용', '1.00 = 보정 없음(시작 지급)'],
+    ['WEAPON_T2_ATK', '2등급 죽(竹)', '1.08 = +8% — 무역상'],
+    ['WEAPON_T3_ATK', '3등급 뼈(骨)', '1.15 = +15% — 떠돌이 상단'],
+    ['WEAPON_T4_ATK', '4등급 청동', '1.22 = +22% — 국제무역상'],
+    ['WEAPON_T5_ATK', '5등급 철', '1.30 = +30% — 미개방'],
+    ['WEAPON_T6_ATK', '6등급 강철', '1.40 = +40% — 미개방'],
+    ['WEAPON_T7_ATK', '7등급 제련', '1.52 = +52% — 미개방'],
+    ['WEAPON_T8_ATK', '8등급 강화제련', '1.65 = +65% — 미개방'],
+  ]},
+  { title: '💰 무기 가격·상점', items: [
+    ['WEAPON_T2_PRICE', '2등급 가격', '냥 — 무역상'],
+    ['WEAPON_T3_PRICE', '3등급 가격', '냥 — 떠돌이 상단'],
+    ['WEAPON_T4_PRICE', '4등급 가격', '냥 — 국제무역상'],
+    ['WEAPON_T5_PRICE', '5등급 가격', '냥 — 미개방'],
+    ['WEAPON_T6_PRICE', '6등급 가격', '냥 — 미개방'],
+    ['WEAPON_T7_PRICE', '7등급 가격', '냥 — 미개방'],
+    ['WEAPON_T8_PRICE', '8등급 가격', '냥 — 미개방'],
+    ['WORLD_RADIUS', '국제무역상 이용 반경', 'm'],
     ['START_GOLD', '시작 소지금', '냥'],
   ]},
   { title: '📦 병참기지', items: [

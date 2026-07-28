@@ -77,7 +77,7 @@ async function startGame(addrName, pos, keepStats, join) {
     // maxT는 버프 전 기준(baseMax)으로 이관 — 병참 버프 중 주소 변경 시 +30%가 영구화되는 버그 방지
     type: player.type, troops: Math.min(player.troops, player.baseMax), maxT: player.baseMax, rank: player.rank,
     rankIdx: player.rankIdx, elite: player.elite, mounted: player.mounted, injured: player.injured, permaLost: player.permaLost,
-    gold: player.gold, weaponPlus: player.weaponPlus, ironWeapon: player.ironWeapon,
+    gold: player.gold, weaponTier: player.weaponTier,
     // 소모품도 소지금과 같은 규칙으로 이관 (예전엔 인삼 30개가 주소 변경으로 10개가 되는 모순)
     ginseng: player.ginseng, redGinseng: player.redGinseng, jerky: player.jerky,
     // 학당 영구 연구(병법=이속·진법=공속)도 이관 — '영구'이므로 (학당 없는 판은 늘 0)
@@ -101,8 +101,7 @@ async function startGame(addrName, pos, keepStats, join) {
   player.injured = keep ? keep.injured : 0;
   player.permaLost = keep ? keep.permaLost : 0;
   player.gold = keep ? keep.gold : START_GOLD;
-  player.weaponPlus = keep ? keep.weaponPlus : false;
-  player.ironWeapon = keep ? keep.ironWeapon : false;
+  player.weaponTier = keep ? keep.weaponTier : 1;
   if (keep) { player.ginseng = keep.ginseng; player.redGinseng = keep.redGinseng; player.jerky = keep.jerky; }
   if (keep) { player.tacticsBonus = keep.tacticsBonus || 0; player.formationBonus = keep.formationBonus || 0; }
   if (player.elite || player.mounted) player.renderChar();

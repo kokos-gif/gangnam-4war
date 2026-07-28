@@ -86,8 +86,7 @@ class Squad {
     this.buffMul = 1;                // 현재 버프 배수
     this.horseCharge = false;        // 말 아이템: 점령지 내 즉시 이동 1회
     this.gold = START_GOLD;          // 소지금(냥)
-    this.weaponPlus = false;         // 강화 무기 (공격력 +25%)
-    this.ironWeapon = false;         // 철제 무기 (공격력 +45%, 강화무기 상위호환)
+    this.weaponTier = 1;             // 무기 등급 1~8 (1=연습용). 이름은 병종에 따라 자동
     this.trainUntil = 0;             // 훈련도감 방어 버프 만료(gameTime)
     this.trainDwell = 0;             // 훈련도감 주둔 누적(게임초)
     this.clinicUntil = 0;            // 치료소 공/방 버프 만료(gameTime)
@@ -107,7 +106,10 @@ class Squad {
     if (this.mounted) return TYPES[this.type].mountName;      // 기병/마창병/마궁수
     return this.elite ? TYPES[this.type].eliteName : TYPES[this.type].name;
   }
-  // 전투 배수 — 특임대 공/방 ×1.25, 기병 공격 +30%, 무기(철제 +45% > 강화 +25%), 훈련도감 방 +30%
+  // 무기 — 등급만 들고 있고 이름·배수는 WEAPON_TIERS 표에서 병종에 맞춰 꺼낸다
+  get weapon() { return weaponOf(this.weaponTier); }
+  get weaponName() { return weaponNameOf(this.weaponTier, this.type); }
+  // 전투 배수 — 특임대 공/방 ×1.25, 기병 공격 +30%, 무기 등급(1~8), 훈련도감 방 +30%
   get clinicOn() { return this.clinicUntil && gameTime < this.clinicUntil; }
   get villageOn() { return this.villageUntil && gameTime < this.villageUntil; }              // 아군 성 버프
   get villageDebuffOn() { return this.villageDebuffUntil && gameTime < this.villageDebuffUntil; } // 적국 성 디버프
@@ -115,9 +117,8 @@ class Squad {
     return (this.villageOn ? 1 + TUNE.VILLAGE_BUFF_BONUS : 1) * (this.villageDebuffOn ? 1 - TUNE.VILLAGE_DEBUFF : 1);
   }
   get atkMul() {
-    const weapon = this.ironWeapon ? IRON_ATK : (this.weaponPlus ? WEAPON_PLUS_ATK : 1);
     return (this.elite ? ELITE_MUL : 1) * (this.mounted ? 1 + MOUNT_ATK_BONUS : 1)
-      * weapon * (this.clinicOn ? 1 + CLINIC_BONUS : 1) * this.villageMul;
+      * this.weapon.atk * (this.clinicOn ? 1 + CLINIC_BONUS : 1) * this.villageMul;
   }
   // 기병 이동 배수 (경로 지시 시점에 고정) × 학당 병법 영구 보너스(tacticsBonus — 학당 없는 판은 0)
   get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)); }

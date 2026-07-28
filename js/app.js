@@ -108,6 +108,7 @@ function initMap() {
     initSupportFlags(); // 지원군 시청 진영 깃발
     initUpmyun(); // 읍·면 행정복지센터 (upmyun.png)
     initSubBuildings(); // 전통시장 + 무기창고(병종 변경)
+    initWorldPosts(); // 국제무역상 (진영 수도 — 4등급 무기)
     // 3D 건물 반투명화 — 건물 뒤 유닛이 공중에 뜬 것처럼 보이는 착시 방지
     for (const l of map.getStyle().layers) {
       if (l.type === 'fill-extrusion') {
@@ -322,7 +323,7 @@ function initUI() {
         baseMax: player.baseMax, troops: Math.min(Math.max(0, player.troops), player.baseMax), injured: player.injured, permaLost: player.permaLost,
       },
       // 골드 · 무기 · 아이템
-      gold: player.gold, weaponPlus: player.weaponPlus, ironWeapon: player.ironWeapon,
+      gold: player.gold, weaponTier: player.weaponTier,
       ginseng: player.ginseng, redGinseng: player.redGinseng, jerky: player.jerky,
       armor: player.armor, unique: player.unique,
       // 학당 영구 연구(병법=이속·진법=공속) — 영구 자산이므로 저장 대상
@@ -340,7 +341,9 @@ function initUI() {
     player.elite = c.elite; player.mounted = c.mounted;
     player.baseMax = c.baseMax; player.maxTroops = c.baseMax; player.troops = c.troops;
     player.injured = c.injured || 0; player.permaLost = c.permaLost || 0;
-    player.gold = s.gold; player.weaponPlus = s.weaponPlus; player.ironWeapon = s.ironWeapon;
+    player.gold = s.gold;
+    // 구 저장본 호환: 불리언 2개(강화/철제) → 등급제. 철제=3등급, 강화=2등급으로 승계
+    player.weaponTier = s.weaponTier || (s.ironWeapon ? 3 : s.weaponPlus ? 2 : 1);
     player.ginseng = s.ginseng; player.redGinseng = s.redGinseng; player.jerky = s.jerky;
     player.armor = s.armor || null; player.unique = s.unique || null;
     player.tacticsBonus = s.tacticsBonus || 0; player.formationBonus = s.formationBonus || 0;

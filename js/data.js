@@ -295,11 +295,11 @@ const GARRISON_RESPAWN = TUNE.GARRISON_RESPAWN; // 전멸 후 리스폰 대기(�
 /* ---------- 무역상 (디아블로식 상점) — 각 구 최대 지하철역 ---------- */
 const TRADE_ICON = '🏪';         // [아이콘 교체 지점] 무역지점 아이콘
 const TRADE_RADIUS = TUNE.TRADE_RADIUS;        // 상점 이용 가능 반경(m) — 클수록 열기 쉬움
+const TRADE_TIER = 2;                          // 무역상이 파는 무기 등급 — 2등급 죽(竹) 셋트
 // 상점 표기: '종로3가역' → '종로3가무역상' (라벨·툴팁·상점창 일괄)
 function tradeName(stName) { return stName.replace(/역$/, '') + '무역상'; }
 const START_GOLD = TUNE.START_GOLD;           // 시작 소지금(냥)
-const WEAPON_PLUS_ATK = TUNE.WEAPON_PLUS_ATK; // 강화무기 공격 배수
-const pctUp = (mul) => `+${Math.round((mul - 1) * 100)}%`; // 배수 → "+25%" 표기
+const pctUp = (mul) => `+${Math.round((mul - 1) * 100)}%`; // 배수 → "+22%" 표기
 const TRADE_STATIONS = {
   // 진영당 1곳 — 소속 동 폴리곤 검증 완료
   '서초동': { name: '교대역',         pos: [127.0139, 37.4934] },   // 반포
@@ -307,23 +307,55 @@ const TRADE_STATIONS = {
   '잠실동': { name: '잠실새내역',     pos: [127.08618, 37.51137] }, // 잠실
   '역삼동': { name: '강남역',         pos: [127.0286, 37.4985] },   // 대치
 };
-const SHOP_ITEMS = [ // [아이콘 교체 지점] 상점 품목 (가격·효과는 TUNE)
-  { id: 'sword', type: 'inf',   name: '강화검', icon: '🗡️', desc: `보병 공격력 ${pctUp(TUNE.WEAPON_PLUS_ATK)}`, price: TUNE.SHOP_PRICE },
-  { id: 'spear', type: 'spear', name: '강화창', icon: '🔱', desc: `창병 공격력 ${pctUp(TUNE.WEAPON_PLUS_ATK)}`, price: TUNE.SHOP_PRICE },
-  { id: 'bow',   type: 'arc',   name: '강화활', icon: '🏹', desc: `궁병 공격력 ${pctUp(TUNE.WEAPON_PLUS_ATK)}`, price: TUNE.SHOP_PRICE },
+/* ---------- 무기 8등급 셋트 (검 · 활 · 창) ----------
+ * player.weaponTier(1~8) '등급'만 저장하고 이름은 병종에 따라 자동으로 고른다.
+ * 무기창고에서 병종을 바꿔도 등급이 유지되며, 사장되는 아이템이 생기지 않는다.
+ * open:false = 판매처 미개방(추후 던전 보상 예정) — 표에는 있으나 상점에 뜨지 않는다.
+ * 판매처: 1 시작지급 · 2 무역상 · 3 떠돌이 상단 · 4 국제무역상 */
+const WEAPON_ICON = { inf: '🗡️', arc: '🏹', spear: '🔱' }; // [아이콘 교체 지점]
+const WEAPON_TIERS = [
+  null, // 인덱스 0 미사용 — 등급은 1부터
+  { atk: TUNE.WEAPON_T1_ATK, price: 0,                    open: true,  inf: '연습용 검',   arc: '연습용 활', spear: '연습용 창' },
+  { atk: TUNE.WEAPON_T2_ATK, price: TUNE.WEAPON_T2_PRICE, open: true,  inf: '대나무단도', arc: '죽궁',      spear: '죽창' },
+  { atk: TUNE.WEAPON_T3_ATK, price: TUNE.WEAPON_T3_PRICE, open: true,  inf: '골각검',     arc: '각궁',      spear: '뼈창' },
+  { atk: TUNE.WEAPON_T4_ATK, price: TUNE.WEAPON_T4_PRICE, open: true,  inf: '청동검',     arc: '강화각궁',  spear: '청동모' },
+  { atk: TUNE.WEAPON_T5_ATK, price: TUNE.WEAPON_T5_PRICE, open: false, inf: '철검',       arc: '강화궁',    spear: '철창' },
+  { atk: TUNE.WEAPON_T6_ATK, price: TUNE.WEAPON_T6_PRICE, open: false, inf: '강철검',     arc: '복합궁',    spear: '강철극' },
+  { atk: TUNE.WEAPON_T7_ATK, price: TUNE.WEAPON_T7_PRICE, open: false, inf: '제련검',     arc: '노궁',      spear: '제련화극' },
+  { atk: TUNE.WEAPON_T8_ATK, price: TUNE.WEAPON_T8_PRICE, open: false, inf: '강화제련검', arc: '연노궁',    spear: '강화제련창' },
 ];
+const WEAPON_MAX_TIER = WEAPON_TIERS.length - 1;
+function weaponOf(tier) { return WEAPON_TIERS[tier] || WEAPON_TIERS[1]; }
+function weaponNameOf(tier, type) { const w = weaponOf(tier); return w[type] || w.inf; }
+// 등급 하나를 3병종 품목으로 펼친다 — 내 병종만 구매 가능(나머지는 '병종 불일치'로 흐리게)
+function weaponItems(tier) {
+  const w = weaponOf(tier);
+  return ['inf', 'arc', 'spear'].map(t => ({
+    id: `w${tier}_${t}`, tier, type: t, name: w[t], icon: WEAPON_ICON[t],
+    desc: `${TYPES[t].name} 공격력 ${pctUp(w.atk)} · ${tier}등급`, price: w.price,
+  }));
+}
 
 /* ---------- 떠돌이 상단 — 2호선 순환선을 도는 이동식 상점 ---------- */
 const CARAVAN_RADIUS = 220;    // 상단 이용 반경(m) — 움직이므로 넉넉히
 const CARAVAN_SPEED_MUL = TUNE.CARAVAN_SPEED_MUL; // 기본 행군 대비 배수 (걸어서 따라잡히게)
 const CARAVAN_WAIT = 90;       // 유저가 클릭하면 기다려 주는 시간(게임초)
 const CARAVAN_WAIT_RANGE = TUNE.CARAVAN_WAIT_RANGE; // 이 거리 안에서 부른 경우에만 정차(m)
-const IRON_ATK = TUNE.IRON_ATK; // 철제 무기 공격 배수
-const IRON_ITEMS = [           // 철제 상급 무기 (강화템 상위호환, 가격·효과 TUNE)
-  { id: 'iron_sword', type: 'inf',   name: '철검', icon: '⚔️', desc: `보병 공격력 ${pctUp(IRON_ATK)}`, price: TUNE.IRON_PRICE },
-  { id: 'iron_spear', type: 'spear', name: '철창', icon: '🔱', desc: `창병 공격력 ${pctUp(IRON_ATK)}`, price: TUNE.IRON_PRICE },
-  { id: 'iron_bow',   type: 'arc',   name: '철활', icon: '🏹', desc: `궁병 공격력 ${pctUp(IRON_ATK)}`, price: TUNE.IRON_PRICE },
-];
+const CARAVAN_TIER = 3;        // 떠돌이 상단이 파는 무기 등급 — 3등급 뼈(骨) 셋트
+
+/* ---------- 국제무역상 — 진영 수도 1채, 4등급(청동) 셋트 ----------
+ * 각 진영 중심지 인근의 실제 상권(OSM Overpass 실측 · 소속 법정동 폴리곤 검증 완료).
+ * ⚠ 헌법: 아파트·상표 실명 금지 → 상가는 지역 일반명으로 표기한다.
+ * 키는 '실제로 서 있는 동', k는 그 동을 가진 진영. 적진 국제무역상은 이용할 수 없다. */
+const WORLD_ICON = '🐫';          // [아이콘 교체 지점] 일단 떠돌이 상단과 동일 스프라이트
+const WORLD_TIER = 4;
+const WORLD_RADIUS = TUNE.WORLD_RADIUS; // 이용 반경(m)
+const WORLD_POST = {
+  '잠원동': { pos: [127.00503, 37.50618], name: '고속터미널 지하상가', k: 'wei' }, // 반포
+  '신사동': { pos: [127.02300, 37.52050], name: '가로수길 상점가',     k: 'wu'  }, // 압구정
+  '잠실동': { pos: [127.08501, 37.50897], name: '잠실 새마을시장',     k: 'shu' }, // 잠실
+  '대치동': { pos: [127.06405, 37.49597], name: '대치 종합상가',       k: 'jin' }, // 대치
+};
 /* 떠돌이 상단 순환로 — 4국을 골고루 도는 강남 대순환 (부모의 2호선 순환에 대응).
  * 구 버전은 2호선 강남 구간 왕복(잠실나루↔방배)이라 판 남쪽만 훑고 압구정 진영은 삼성동만
  * 스쳐, 북쪽 진영이 상단을 만나기 어려웠다. 4국 영토를 한 바퀴 도는 폐곡선으로 교체한다.

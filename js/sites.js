@@ -16,17 +16,27 @@ function nearestTradeStation() {
   }
   return best && best.dist <= TRADE_RADIUS ? best : null;
 }
-// 지금 열 수 있는 상점 종류 결정: 떠돌이 상단(철템) 우선, 없으면 고정 무역지점(강화템)
-function activeShop() {
-  if (player && nearestCaravanDist() < CARAVAN_RADIUS) {
-    return { kind: 'caravan', title: '떠돌이 상단', items: IRON_ITEMS };
+/* 내 진영이 가진 국제무역상 중 이용 반경 안에 있는 것.
+ * 적진 국제무역상은 열리지 않는다 — 뺏으면 그때부터 쓸 수 있다. */
+function nearestWorldPost() {
+  if (!player) return null;
+  for (const [gu, w] of Object.entries(WORLD_POST)) {
+    if (guFaction(gu) !== player.kingdom) continue;
+    if (haversine(player.pos, w.pos) <= WORLD_RADIUS) return Object.assign({ gu }, w);
   }
-  const st = nearestTradeStation();
-  if (st) return { kind: 'trade', title: tradeName(st.name), items: SHOP_ITEMS };
   return null;
 }
-function ownsBetter(shop) { // 이미 더 좋은(또는 같은) 무기 보유 여부
-  return shop.kind === 'caravan' ? player.ironWeapon : (player.weaponPlus || player.ironWeapon);
+/* 지금 열 수 있는 상점 결정 — 등급이 높은 쪽이 이긴다
+ * (국제무역상 4등급 > 떠돌이 상단 3등급 > 고정 무역상 2등급) */
+function activeShop() {
+  const w = nearestWorldPost();
+  if (w) return { kind: 'world', title: `${w.name} 국제무역상`, tier: WORLD_TIER };
+  if (player && nearestCaravanDist() < CARAVAN_RADIUS) {
+    return { kind: 'caravan', title: '떠돌이 상단', tier: CARAVAN_TIER };
+  }
+  const st = nearestTradeStation();
+  if (st) return { kind: 'trade', title: tradeName(st.name), tier: TRADE_TIER };
+  return null;
 }
 function renderShop() {
   const shop = activeShop();
@@ -35,45 +45,67 @@ function renderShop() {
   const box = document.getElementById('shop-items');
   box.innerHTML = '';
   if (!shop) return;
-  for (const it of shop.items) {
+  // 무기는 등급만 저장하므로 이 상점의 등급을 3병종으로 펼쳐 보여준다
+  for (const it of weaponItems(shop.tier)) {
     const mine = player && it.type === player.type;
-    const owned = player && mine && ownsBetter(shop);
+    const owned = player && player.weaponTier >= shop.tier;
     const canBuy = player && mine && !owned && player.gold >= it.price;
     const row = document.createElement('div');
     row.className = 'shop-item' + (mine ? '' : ' dim');
     row.innerHTML = `
       <span class="shop-icon">${it.icon}</span>
       <span class="shop-info"><b>${it.name}</b><small>${it.desc}</small></span>
-      <button class="shop-buy" data-id="${it.id}" data-kind="${shop.kind}" ${canBuy ? '' : 'disabled'}>
-        ${owned ? (shop.kind === 'trade' && player.ironWeapon ? '철제 보유중' : '보유중') : mine ? it.price + '냥' : '병종 불일치'}
+      <button class="shop-buy" data-id="${it.id}" ${canBuy ? '' : 'disabled'}>
+        ${owned ? (player.weaponTier > shop.tier ? '상위 등급 보유' : '보유중') : mine ? it.price + '냥' : '병종 불일치'}
       </button>`;
     box.appendChild(row);
   }
   box.querySelectorAll('.shop-buy:not([disabled])').forEach(b => {
-    b.addEventListener('click', () => buyItem(b.dataset.id, b.dataset.kind));
+    b.addEventListener('click', () => buyItem(b.dataset.id));
   });
 }
-function buyItem(id, kind) {
-  const list = kind === 'caravan' ? IRON_ITEMS : SHOP_ITEMS;
-  const it = list.find(x => x.id === id);
-  if (!it || !player || player.gold < it.price || it.type !== player.type) return;
-  if (kind === 'caravan') {
-    if (player.ironWeapon) return;
-    player.gold -= it.price; player.ironWeapon = true; player.weaponPlus = false; // 상위호환으로 대체
-    log(`${it.icon} [${it.name}] 구매! 공격력 ${pctUp(IRON_ATK)} (남은 돈 ${player.gold}냥)`, 't-win');
-  } else {
-    if (player.weaponPlus || player.ironWeapon) return;
-    player.gold -= it.price; player.weaponPlus = true;
-    log(`${it.icon} [${it.name}] 구매! 공격력 ${pctUp(WEAPON_PLUS_ATK)} (남은 돈 ${player.gold}냥)`, 't-win');
-  }
+function buyItem(id) {
+  const shop = activeShop();
+  if (!shop || !player) return;
+  const it = weaponItems(shop.tier).find(x => x.id === id);
+  if (!it || it.type !== player.type) return;
+  if (!weaponOf(it.tier).open) return;        // 미개방 등급(5~8)은 어떤 경로로도 못 산다
+  if (player.weaponTier >= it.tier) return;   // 같거나 상위 등급 보유 — 되사기 방지
+  if (player.gold < it.price) return;
+  player.gold -= it.price;
+  player.weaponTier = it.tier;                // 등급만 갈아끼운다 (이름은 병종따라 자동)
+  log(`${it.icon} [${it.name}] 구매! ${it.tier}등급 · 공격력 ${pctUp(weaponOf(it.tier).atk)} (남은 돈 ${player.gold}냥)`, 't-win');
   floatText(player.pos, `${it.icon} ${it.name}!`, true);
   renderShop();
   updateHUD();
 }
 function openShop() {
-  if (!activeShop()) { log(`${TRADE_ICON} 무역상(지하철역)이나 떠돌이 상단(🐫)에 가까이 가세요`, 't-info'); return; }
+  if (!activeShop()) { log(`${TRADE_ICON} 무역상(지하철역)·떠돌이 상단(🐫)·국제무역상에 가까이 가세요`, 't-info'); return; }
   renderShop();
   document.getElementById('shop').classList.remove('hidden');
+}
+
+/* ==================== 국제무역상 (진영 수도 고정 상점 — 4등급) ==================== */
+function initWorldPosts() {
+  for (const [gu, w] of Object.entries(WORLD_POST)) {
+    const el = document.createElement('div');
+    el.className = 'world-marker';
+    // 그래픽은 일단 떠돌이 상단과 동일 (item 시트 행0 열0) — 전용 스프라이트는 추후 교체
+    el.innerHTML = `<div class="bldg-sprite caravan-sprite"></div>`
+      + `<span class="world-label" style="border-color:${KINGDOMS[w.k].color}">${w.name} 국제무역상</span>`;
+    setSprite(el.querySelector('.caravan-sprite'), 'item', 0, 0);
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (!player) return;
+      if (haversine(player.pos, w.pos) > WORLD_RADIUS) { commandMove(w.pos.slice(), WORLD_ICON); return; }
+      if (guFaction(gu) !== player.kingdom) { log(`${WORLD_ICON} 적진의 국제무역상입니다 — 이 땅을 점령해야 거래할 수 있습니다`, 't-info'); return; }
+      openShop();
+    });
+    new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(w.pos).addTo(map);
+    addTip(el, `${WORLD_ICON} ${w.name} 국제무역상 (${KINGDOMS[w.k].label})\n`
+      + `${WORLD_TIER}등급 무기 — ${weaponNameOf(WORLD_TIER, 'inf')}·${weaponNameOf(WORLD_TIER, 'arc')}·${weaponNameOf(WORLD_TIER, 'spear')}\n`
+      + `공격력 ${pctUp(weaponOf(WORLD_TIER).atk)} · ${weaponOf(WORLD_TIER).price}냥 · 아군 영토일 때만 거래`);
+  }
 }
 
 /* ==================== 떠돌이 상단 (2호선 순환, 2대 반대편 운행) ==================== */
@@ -106,7 +138,9 @@ function initCaravan() {
     });
     cv.marker = new maplibregl.Marker({ element: el, anchor: 'center' })
       .setLngLat(pointAlong(caravanPath, cv.progress)).addTo(map);
-    addTip(el, `🐫 떠돌이 상단 (강남 4국 대순환)\n철검·철창·철활 ${TUNE.IRON_PRICE}냥 — 공격력 ${pctUp(IRON_ATK)}(강화템보다 강함)\n클릭 → 멀면 이동, 가까우면 상점`);
+    addTip(el, `🐫 떠돌이 상단 (강남 4국 대순환)\n`
+      + `${CARAVAN_TIER}등급 무기 — ${weaponNameOf(CARAVAN_TIER, 'inf')}·${weaponNameOf(CARAVAN_TIER, 'arc')}·${weaponNameOf(CARAVAN_TIER, 'spear')}\n`
+      + `공격력 ${pctUp(weaponOf(CARAVAN_TIER).atk)} · ${weaponOf(CARAVAN_TIER).price}냥\n클릭 → 멀면 이동, 가까우면 상점`);
     caravans.push(cv);
   }
 }

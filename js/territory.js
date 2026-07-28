@@ -214,7 +214,8 @@ async function loadKingdomLayers() {
           log(`💰 ${tradeName(ts.name)}으로 이동 — 도착(150m 이내) 후 다시 클릭하면 상점`, 't-info');
         });
         new maplibregl.Marker({ element: tr, anchor: 'bottom' }).setLngLat(ts.pos).addTo(map);
-        addTip(tr, `🏪 ${tradeName(ts.name)} (${ts.name})\n클릭 → 멀면 이동, 가까우면 상점(강화무기 +25%)`);
+        addTip(tr, `🏪 ${tradeName(ts.name)} (${ts.name})\n클릭 → 멀면 이동, 가까우면 상점`
+          + `\n${TRADE_TIER}등급 무기 ${pctUp(weaponOf(TRADE_TIER).atk)} · ${weaponOf(TRADE_TIER).price}냥`);
       }
     }
     resetGuOwnership();
