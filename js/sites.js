@@ -60,11 +60,11 @@ function buyItem(id, kind) {
   if (kind === 'caravan') {
     if (player.ironWeapon) return;
     player.gold -= it.price; player.ironWeapon = true; player.weaponPlus = false; // 상위호환으로 대체
-    log(`${it.icon} [${it.name}] 구매! 공격력 +45% (남은 돈 ${player.gold}냥)`, 't-win');
+    log(`${it.icon} [${it.name}] 구매! 공격력 ${pctUp(IRON_ATK)} (남은 돈 ${player.gold}냥)`, 't-win');
   } else {
     if (player.weaponPlus || player.ironWeapon) return;
     player.gold -= it.price; player.weaponPlus = true;
-    log(`${it.icon} [${it.name}] 구매! 공격력 +25% (남은 돈 ${player.gold}냥)`, 't-win');
+    log(`${it.icon} [${it.name}] 구매! 공격력 ${pctUp(WEAPON_PLUS_ATK)} (남은 돈 ${player.gold}냥)`, 't-win');
   }
   floatText(player.pos, `${it.icon} ${it.name}!`, true);
   renderShop();
@@ -80,7 +80,7 @@ function openShop() {
 const caravans = []; // { progress, marker, el }
 let caravanPath = null;
 function initCaravan() {
-  const loop = LINE2_STATIONS.concat([LINE2_STATIONS[0]]); // 순환 폐곡선
+  const loop = TRADE_LOOP.concat([TRADE_LOOP[0]]); // 순환 폐곡선 (4국 대순환)
   caravanPath = buildPath(loop);
   // 2대: 순환선 정반대 지점에서 출발 (progress 0, 절반)
   for (const startFrac of [0, 0.5]) {
@@ -106,7 +106,7 @@ function initCaravan() {
     });
     cv.marker = new maplibregl.Marker({ element: el, anchor: 'center' })
       .setLngLat(pointAlong(caravanPath, cv.progress)).addTo(map);
-    addTip(el, `🐫 떠돌이 상단 (2호선 강남 구간 왕복)\n철검·철창·철활 15냥 — 공격력 +45%(강화템보다 강함)\n클릭 → 멀면 이동, 가까우면 상점`);
+    addTip(el, `🐫 떠돌이 상단 (강남 4국 대순환)\n철검·철창·철활 ${TUNE.IRON_PRICE}냥 — 공격력 ${pctUp(IRON_ATK)}(강화템보다 강함)\n클릭 → 멀면 이동, 가까우면 상점`);
     caravans.push(cv);
   }
 }

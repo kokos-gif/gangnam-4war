@@ -11,7 +11,7 @@ const TUNE_DEFAULTS = {
   // 전직·기병
   ELITE_MUL: 1.25, MOUNT_ATK_BONUS: 0.3, MOUNT_SPEED_MUL: 5 / 3,
   // 무기(상점)
-  WEAPON_PLUS_ATK: 1.25, IRON_ATK: 1.45, SHOP_PRICE: 10, IRON_PRICE: 15, START_GOLD: 10,
+  WEAPON_PLUS_ATK: 1.15, IRON_ATK: 1.30, SHOP_PRICE: 10, IRON_PRICE: 15, START_GOLD: 10,
   // 병참기지
   DEPOT_MUL: 1.3, DEPOT_DEF_BONUS: 0.1, DEPOT_BUFF: 600, DEPOT_DWELL: 10, DEPOT_RADIUS: 160,
   // 훈련도감
@@ -130,8 +130,8 @@ const TUNE_GROUPS = [
     ['MOUNT_SPEED_MUL', '기병 이동 배수', '×'],
   ]},
   { title: '🗡 무기·상점', items: [
-    ['WEAPON_PLUS_ATK', '강화무기 공격 배수', '1.25 = +25%'],
-    ['IRON_ATK', '철제무기 공격 배수', '1.45 = +45%'],
+    ['WEAPON_PLUS_ATK', '강화무기 공격 배수', '1.15 = +15%'],
+    ['IRON_ATK', '철제무기 공격 배수', '1.30 = +30%'],
     ['SHOP_PRICE', '강화무기 가격', '냥'],
     ['IRON_PRICE', '철제무기 가격', '냥'],
     ['START_GOLD', '시작 소지금', '냥'],
