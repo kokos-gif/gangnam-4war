@@ -112,6 +112,18 @@ const TUNE_DEFAULTS = {
   THIEF_GOLD: 12,           // 좀도둑 드롭: 금(냥) — 40% 하향(도주 하향과 세트)
   THIEF_GINSENG: 1,         // 좀도둑 드롭: 인삼(개)
   THIEF_DMG: 0,             // 반격 없음 (0=무손실)
+  // 학당 (교육 거점) — 영구 연구. 진영 편향은 data.js ACADEMY_RESEARCH의 jin 오버라이드
+  ACADEMY_RADIUS: 200,      // 학당 이용 반경(m)
+  ACADEMY_COST: 15,         // 연구 1회 비용(냥)
+  ACADEMY_TIME: 180,        // 연구 소요(게임초)
+  ACADEMY_MAX: 10,          // 항목당 최대 연구 단계 — 무한 인플레 방지
+  ACADEMY_TACTICS_INC: 0.0135, // 병법 1회당 이동속도 증가율
+  ACADEMY_FORMATION_INC: 0.013, // 진법 1회당 공격속도 증가율
+  // 동맹성 — 모든 수치가 일반 성의 절반(승점·내구도)
+  ALLY_MUL: 0.5,            // 동맹성 배수
+  // 성 내구도 (지역 신고가 연동 · 값만 정의됨 — 공성 메커닉 미연결)
+  CASTLE_HP_ANCHOR_EOK: 30, // 기준 신고가(억)
+  CASTLE_HP_AT_ANCHOR: 1000,// 기준가에서의 내구도
 };
 
 /* 관리자 패널 그룹·라벨. [키, 한글라벨, 힌트?] */
@@ -160,16 +172,29 @@ const TUNE_GROUPS = [
     ['ITEM_PICKUP_RADIUS', '자동 획득 반경', 'm'],
   ]},
   { title: '🚩 점령·수비대', items: [
-    ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준'],
-    ['OFFICE_RADIUS', '구청 영향 반경', 'm(안에서 ×3)'],
+    ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준 — 강남판은 동 단위라 가속'],
+    ['OFFICE_RADIUS', '동 거점 영향 반경', 'm(안에서 ×3)'],
     ['GARRISON_TROOPS', '수비대 병력', '명'],
-    ['GARRISON_PER_GU', '구청당 수비대 수', '부대'],
+    ['GARRISON_PER_GU', '동 거점당 수비대 수', '부대'],
     ['GARRISON_RESPAWN', '수비대 리스폰', '게임초'],
   ]},
   { title: '⛵ 이동수단', items: [
     ['FERRY_SPEED_MUL', '나룻배 속도 배수', '×'],
     ['FERRY_DWELL', '나루터 정차', '실시간 초 — 배속과 무관하게 실제 초로 감소'],
     ['CARAVAN_SPEED_MUL', '상단 이동 배수', '×(0.5=절반)'],
+  ]},
+  { title: '📚 학당(영구 연구)', items: [
+    ['ACADEMY_RADIUS', '학당 이용 반경', 'm'],
+    ['ACADEMY_COST', '연구 1회 비용', '냥 (대치는 data.js에서 별도)'],
+    ['ACADEMY_TIME', '연구 소요 시간', '게임초'],
+    ['ACADEMY_MAX', '항목당 최대 단계', '회 — 무한 인플레 방지'],
+    ['ACADEMY_TACTICS_INC', '병법 1회 이속 증가', '0.0135 = +1.35%'],
+    ['ACADEMY_FORMATION_INC', '진법 1회 공속 증가', '0.013 = +1.3%'],
+  ]},
+  { title: '🏰 동맹성·성 내구도', items: [
+    ['ALLY_MUL', '동맹성 수치 배수', '0.5 = 절반(승점·내구도)'],
+    ['CASTLE_HP_ANCHOR_EOK', '내구도 기준 신고가', '억'],
+    ['CASTLE_HP_AT_ANCHOR', '기준가 내구도', '기준가일 때의 성 내구도'],
   ]},
   { title: '🚨 적 부대', items: [
     ['ROAM_ENEMY_TROOPS', '배회 적 병력', '명'],

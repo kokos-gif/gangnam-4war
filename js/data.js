@@ -90,8 +90,8 @@ GU_OFFICE['신천동'] = [127.1041, 37.5205]; // 신천동 면적가중 중심�
  * 공식: 내구도 = round(CASTLE_HP_AT_ANCHOR × 신고가억 / CASTLE_HP_ANCHOR_EOK)
  *   → 30억 = 1000 내구도(백인대 기준 약 10명 상당), 나머지는 비율 스케일.
  * ※ 현재는 값만 정의(적용 대기). HP 소모형 공성 메커닉 연동은 별도 단계. */
-const CASTLE_HP_ANCHOR_EOK = 30;    // 기준 신고가(억)
-const CASTLE_HP_AT_ANCHOR = 1000;   // 기준가에서의 내구도
+const CASTLE_HP_ANCHOR_EOK = TUNE.CASTLE_HP_ANCHOR_EOK; // 기준 신고가(억)
+const CASTLE_HP_AT_ANCHOR = TUNE.CASTLE_HP_AT_ANCHOR;   // 기준가에서의 내구도
 const REGION_PRICE_EOK = { wei: 60, wu: 63, shu: 37, jin: 40 }; // 진영 키: 반포·압구정·잠실·대치
 // 동 → 원소속 진영(지리 기준, 소유권 변동과 무관 — 성 내구도는 지역가로 고정)
 const DONG_REGION = {};
@@ -145,7 +145,7 @@ function dongShort(n) {
   if (DONG_ALIAS[n]) return DONG_ALIAS[n];
   return n.includes('가') ? n.replace('동', '') : guShort(n);
 }
-const ALLY_MUL = 0.5; // 동맹성 수치 배수 (승점·내구도)
+const ALLY_MUL = TUNE.ALLY_MUL; // 동맹성 수치 배수 (승점·내구도)
 // 승점 실효값 — 점수판·수비대 판정에 쓴다 (동맹성은 절반)
 function dongPoints(n) { return (GU_POINTS[n] || 0) * (isAlly(n) ? ALLY_MUL : 1); }
 
@@ -431,7 +431,7 @@ function mobZoneOk(zone, p) {
  * 이속/공속이 '영구' 증가(반복 연구로 누적). 대치는 학원가 원탑 밈 — 싸고 빠르고(병법은 더 세게).
  * 효과 반영: squad.js moveMul(병법)·atkSpeedMul(진법) getter × (1 + Bonus).
  * 스프라이트는 임시로 훈련도감 것을 재사용("버프건물 중 1개 임의로") — 아트 대개편 때 교체. */
-const ACADEMY_RADIUS = 200; // 이용 반경(m)
+const ACADEMY_RADIUS = TUNE.ACADEMY_RADIUS; // 이용 반경(m)
 const ACADEMY_POS = {       // 실제 학원 밀집지 — 소속 동 폴리곤 검증 완료 (2026-07-29)
   wei: { pos: [127.0000, 37.5015], gu: '반포동',   name: '반포 학원가' },
   wu:  { pos: [127.0285, 37.5295], gu: '압구정동', name: '압구정 학원가' },
@@ -444,11 +444,13 @@ const ACADEMY_POS = {       // 실제 학원 밀집지 — 소속 동 폴리곤 
  *   bonusKey = player에 누적될 속성명. squad.js 게터가 (1 + player[bonusKey])로 읽는다.
  * jin(대치)은 학원가 원탑 밈 — 별도 수치 오버라이드. inc는 1회 연구당 영구 증가율. */
 const ACADEMY_RESEARCH = {
-  tactics:   { name: '병법', icon: '📜', stat: '이동속도', bonusKey: 'tacticsBonus',   cost: 15, time: 180, inc: 0.0135,
-               jin: { cost: 12, time: 120, inc: 0.014 } },
-  formation: { name: '진법', icon: '🛡️', stat: '공격속도', bonusKey: 'formationBonus', cost: 15, time: 180, inc: 0.013,
+  tactics:   { name: '병법', icon: '📜', stat: '이동속도', bonusKey: 'tacticsBonus',
+               cost: TUNE.ACADEMY_COST, time: TUNE.ACADEMY_TIME, inc: TUNE.ACADEMY_TACTICS_INC, max: TUNE.ACADEMY_MAX,
+               jin: { cost: 12, time: 120, inc: 0.014 } }, // 🎓 대치 특전(학원가 원탑) — 값은 여기서만
+  formation: { name: '진법', icon: '🛡️', stat: '공격속도', bonusKey: 'formationBonus',
+               cost: TUNE.ACADEMY_COST, time: TUNE.ACADEMY_TIME, inc: TUNE.ACADEMY_FORMATION_INC, max: TUNE.ACADEMY_MAX,
                jin: { cost: 13, time: 150, inc: 0.013 } },
-  // ── 이하 4슬롯 예약 (추후 업데이트) ──
+  // ── 이하 4슬롯 예약 (추후 업데이트) — 활성화 시 max도 반드시 지정할 것 ──
   might:     { name: '무예', icon: '⚔️', stat: '공격력',   bonusKey: 'mightBonus',    soon: true },
   bulwark:   { name: '방벽', icon: '🛡',  stat: '방어력',   bonusKey: 'bulwarkBonus',  soon: true },
   logistics: { name: '치중', icon: '📦', stat: '병력 회복', bonusKey: 'logisticsBonus', soon: true },

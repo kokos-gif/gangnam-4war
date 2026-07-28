@@ -647,19 +647,31 @@ function openAcademy() {
       box.appendChild(row); continue;
     }
     const bonus = player[r.bonusKey] || 0;
+    const lv = academyLevel(key), maxed = lv >= r.max;
     const pend = academyPending[key];
     const state = pend
       ? `⏳ 연구중 — ${Math.max(0, Math.ceil(pend.done - gameTime))}초 후 완성`
-      : `<button class="mini-btn gold" data-k="${key}">연구 ${r.cost}냥 · ${Math.round(r.time / 60 * 10) / 10}분</button>`;
+      : maxed
+        ? `<span style="color:#4fc98a;font-weight:700">✔ 최대 단계</span>`
+        : `<button class="mini-btn gold" data-k="${key}">연구 ${r.cost}냥 · ${Math.round(r.time / 60 * 10) / 10}분</button>`;
     row.innerHTML = `<span>${r.icon} <b>${r.name}</b> — ${r.stat} +${(r.inc * 100).toFixed(2)}% 영구`
-      + ` <i style="color:#8b95a8">(현재 +${(bonus * 100).toFixed(2)}%)</i></span><span>${state}</span>`;
+      + ` <i style="color:#8b95a8">(Lv.${lv}/${r.max} · 현재 +${(bonus * 100).toFixed(2)}%)</i></span><span>${state}</span>`;
     box.appendChild(row);
   }
   box.querySelectorAll('button[data-k]').forEach(b => b.addEventListener('click', () => startResearch(b.dataset.k)));
 }
+/* 연구 단계 — 상한(max) 판정용. 누적 보너스를 1회 증가분으로 나눠 역산한다
+ * (대치 오버라이드로 inc가 달라도 자기 진영 기준 단계가 나온다) */
+function academyLevel(key) {
+  const r = academySpec(key);
+  if (!player || !r.inc) return 0;
+  return Math.round((player[r.bonusKey] || 0) / r.inc);
+}
 function startResearch(key) {
   const r = academySpec(key);
   if (!r || r.soon || academyPending[key]) return; // 예약 슬롯은 아직 연구 불가
+  // 무한 반복 연구로 이속·공속이 인플레되는 것을 막는다 (스타크래프트 업그레이드 3단계와 같은 취지)
+  if (academyLevel(key) >= r.max) { log(`${r.icon} [${r.name}]은 이미 최대 단계(Lv.${r.max})입니다`, 't-info'); return; }
   if (player.gold < r.cost) { log(`💰 연구 비용 ${r.cost}냥이 부족합니다 (보유 ${player.gold}냥)`, 't-info'); return; }
   player.gold -= r.cost;
   academyPending[key] = { done: gameTime + r.time, inc: r.inc, bonusKey: r.bonusKey };
@@ -675,8 +687,10 @@ function tickAcademy() {
     const r = ACADEMY_RESEARCH[key];
     player[p.bonusKey] = (player[p.bonusKey] || 0) + p.inc; // 슬롯이 늘어도 이 한 줄로 누적된다
     const total = player[p.bonusKey];
+    const lv = academyLevel(key), spec = academySpec(key);
     floatText(player.pos, `${r.icon} ${r.name} 완성!`, true);
-    log(`${r.icon} [${r.name}] 연구 완료 — ${r.stat} 영구 +${(p.inc * 100).toFixed(2)}% (누적 +${(total * 100).toFixed(2)}%)`, 't-win');
+    log(`${r.icon} [${r.name}] 연구 완료 (Lv.${lv}/${spec.max}) — ${r.stat} 영구 +${(p.inc * 100).toFixed(2)}%`
+      + ` (누적 +${(total * 100).toFixed(2)}%)${lv >= spec.max ? ' · 최대 단계 도달!' : ''}`, 't-win');
     if (!document.getElementById('academy').classList.contains('hidden')) openAcademy();
   }
 }
