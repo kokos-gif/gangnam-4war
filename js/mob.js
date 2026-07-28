@@ -12,20 +12,20 @@
  *   몹은 짧은 거리만 어슬렁대므로 도로 라우팅이 필요 없다.
  * [아이콘 교체 지점] 지금은 이모지. PNG 준비되면 각 종류에 png: '경로'만 채우면
  *   mobIconHTML()이 자동으로 <div class="mob-png">로 바꿔 그린다(코드 수정 불필요). */
-const MOB_TYPES = {
-  dog:      { name: '들개',   boss: '우두머리 들개', icon: '🐕', kind: 'beast',  hp: 'MOB_HP_DOG',      png: null },
-  wolf:     { name: '늑대',   boss: '우두머리 늑대', icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null },
-  bandit:   { name: '도적',   boss: '도적 우두머리', icon: '🥷', kind: 'bandit', hp: 'MOB_HP_BANDIT',   png: null },
-  deserter: { name: '패잔병', boss: '패잔병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null },
-  // 좀도둑 — 때리면 반격 대신 도망친다. 놓치면 사라짐(황금고블린 계열). 체력은 도적과 동일
-  thief:    { name: '좀도둑', icon: '🦹', kind: 'thief',  hp: 'MOB_HP_BANDIT',   png: null, noBoss: true },
-};
-const MOB_KIND = {
-  beast:  { gold: 'BEAST_GOLD',  ginseng: 'BEAST_GINSENG',  dmg: 'BEAST_DMG',  count: 'MOB_BEAST_COUNT' },
-  bandit: { gold: 'BANDIT_GOLD', ginseng: 'BANDIT_GINSENG', dmg: 'BANDIT_DMG', count: 'MOB_BANDIT_COUNT' },
-  thief:  { gold: 'THIEF_GOLD',  ginseng: 'THIEF_GINSENG',  dmg: 'THIEF_DMG',  count: 'MOB_THIEF_COUNT',
-            spawnPct: 'MOB_THIEF_PCT', respawn: 'MOB_THIEF_RESPAWN', flee: true },
-};
+/* ⚠ 몹 표(MOB_TYPES·MOB_KIND)는 data.js에 있다 — 판마다 서식 몹이 다르기 때문(sites.js의
+ *   "함수는 공유, 좌표 테이블은 분기"와 같은 원칙). 이 파일은 표를 해석하는 엔진만 갖는다.
+ *
+ * 수치 해석 규칙: 개체(MOB_TYPES 항목)에 값이 있으면 그것을, 없으면 종류(MOB_KIND) 기본값을 쓴다.
+ *   값은 리터럴 숫자이거나 TUNE 키 문자열 — 관리자 패널로 조절할 값은 TUNE 키로 둔다.
+ *   덕분에 "늑대만 반격 1.5", "곰만 홍삼 2개" 같은 개체별 편차를 표 한 줄로 표현할 수 있다. */
+function mobStat(type, kind, field, dflt) {
+  const K = MOB_KIND[kind] || {};
+  const src = (type && type[field] !== undefined) ? type[field] : K[field];
+  if (src === undefined || src === null) return dflt;
+  return typeof src === 'string' ? TUNE[src] : src;
+}
+/* 종류 안에서 개체를 뽑을 때의 상대 출현빈도 (기본 1 — 0.5면 절반, 0.25면 1/4로 나온다) */
+function mobWeight(t) { return t.weight === undefined ? 1 : t.weight; }
 let mobs = [];            // {type, kind, pos, home, target, marker, el, dead, hp, maxHp, aggro, boss}
 let mobRespawn = [];      // 처치 후 재등장 예정 시각(gameTime) 목록 — {kind, at}
 let mobTarget = null;     // 지금 교전(추격) 중인 몹 — 클릭으로 지정
@@ -45,13 +45,21 @@ function mobEngageRange() {
 function spawnMob(kind) {
   if (!player || player.state === 'dead') return null;
   const pool = Object.entries(MOB_TYPES).filter(([, t]) => t.kind === kind);
-  const [key, t] = rand(pool);
-  // 플레이어 주변 링에 배치 — 서울(또는 지원군 지역) 땅 위, 강물 제외
+  if (!pool.length) return null;
+  // 가중 추첨 — weight가 낮은 개체(곰·표범 등)는 그만큼 드물게 뽑힌다
+  let roll = Math.random() * pool.reduce((s, e) => s + mobWeight(e[1]), 0);
+  let picked = pool[pool.length - 1];
+  for (const e of pool) { roll -= mobWeight(e[1]); if (roll <= 0) { picked = e; break; } }
+  const [key, t] = picked;
+  // 플레이어 주변 링에 배치 — 서울(또는 지원군 지역) 땅 위, 강물 제외.
+  // zone이 지정된 개체(예: 동맹성 주변에만 사는 표범)는 그 구역 안에서만 자리를 잡는다.
+  // 구역을 못 찾으면 이번 보충은 건너뛴다 — 다음 틱에 다른 개체가 뽑힐 기회가 된다.
   let pos = null;
   for (let i = 0; i < 40 && !pos; i++) {
     const p = offsetPoint(player.pos, TUNE.MOB_SPAWN_MIN + Math.random() * (TUNE.MOB_SPAWN_MAX - TUNE.MOB_SPAWN_MIN), Math.random() * 360);
     if (nearHanRiver(p)) continue;
     if (mobs.some(m => haversine(m.pos, p) < 120)) continue; // 서로 뭉치지 않게
+    if (t.zone && typeof mobZoneOk === 'function' && !mobZoneOk(t.zone, p)) continue;
     pos = p;
   }
   if (!pos) return null;
@@ -59,7 +67,7 @@ function spawnMob(kind) {
   // 우두머리 변종 — 같은 종류인데 체력 MOB_BOSS_HP_MUL배, 드롭 MOB_BOSS_DROP_MUL배
   const boss = !t.noBoss && Math.random() < TUNE.MOB_BOSS_PCT;
   const name = boss ? t.boss : t.name;
-  const maxHp = Math.round(TUNE[t.hp] * (boss ? TUNE.MOB_BOSS_HP_MUL : 1));
+  const maxHp = Math.round(mobStat(t, kind, 'hp', 10) * (boss ? TUNE.MOB_BOSS_HP_MUL : 1));
   const K = MOB_KIND[kind];
 
   const el = document.createElement('div');
@@ -76,15 +84,18 @@ function spawnMob(kind) {
   addTip(el, () => `${t.icon} ${name}  ❤ ${Math.max(0, Math.ceil(mob.hp))}/${mob.maxHp}\n`
     + `클릭 → 공격 (${TUNE.MOB_HUNT_RADIUS}m 안에서 교전 · 멀면 자동 추격)\n`
     + (K.flee ? `💨 반격하지 않고 도망칩니다 — ${TUNE.MOB_THIEF_ESCAPE}초 놓치면 사라짐\n`
-              : `⚠ 반격 ${TUNE[K.dmg]}명/타\n`)
-    + `드롭: ${mobDrop(mob, 'gold')}냥 · 🌿인삼 ${mobDrop(mob, 'ginseng')}개`
+              : `⚠ 반격 ${mobStat(t, kind, 'dmg', 0)}명/타\n`)
+    + `드롭: ${mobDrop(mob, 'gold')}냥`
+    + (mobDrop(mob, 'ginseng') ? ` · 🌿인삼 ${mobDrop(mob, 'ginseng')}개` : '')
+    + (mobDrop(mob, 'redGinseng') ? ` · 🫚홍삼 ${mobDrop(mob, 'redGinseng')}개` : '')
+    + (t.zone === 'ally' ? `\n🏰 동맹성 주변에만 나타난다` : '')
     + (boss ? `\n👑 우두머리 — 체력 ×${TUNE.MOB_BOSS_HP_MUL} · 드롭 ×${TUNE.MOB_BOSS_DROP_MUL}` : ''));
   mobs.push(mob);
   return mob;
 }
-/* 드롭량 — 우두머리는 배수 적용 */
+/* 드롭량 — 우두머리는 배수 적용. 개체별 오버라이드 우선(mobStat), 없는 항목은 0 */
 function mobDrop(mob, what) {
-  const base = TUNE[MOB_KIND[mob.kind][what]];
+  const base = mobStat(mob.type, mob.kind, what, 0);
   return Math.round(base * (mob.boss ? TUNE.MOB_BOSS_DROP_MUL : 1));
 }
 function removeMob(mob) {
@@ -121,8 +132,13 @@ function killMob(mob) {
   const before = player.ginseng || 0;
   player.ginseng = Math.min(TUNE.GINSENG_MAX, before + mobDrop(mob, 'ginseng'));
   const gin = player.ginseng - before;
+  // 홍삼(이동속도 계통) 드롭 — 개체별 표에 redGinseng이 있는 몹만 준다
+  const rBefore = player.redGinseng || 0;
+  player.redGinseng = Math.min(TUNE.REDGINSENG_MAX, rBefore + mobDrop(mob, 'redGinseng'));
+  const red = player.redGinseng - rBefore;
   floatText(mob.pos, `${mob.type.icon} 처치! +${gold}냥`, true);
-  log(`${mob.boss ? '👑 ' : ''}${mob.type.icon} ${mob.name} 처치! +${gold}냥 · 🌿인삼 +${gin}개`, 't-win');
+  log(`${mob.boss ? '👑 ' : ''}${mob.type.icon} ${mob.name} 처치! +${gold}냥`
+    + (gin ? ` · 🌿인삼 +${gin}개` : '') + (red ? ` · 🫚홍삼 +${red}개` : ''), 't-win');
   if (K.flee || mob.boss) mobLootDrop(mob);
   removeMob(mob);
   mobRespawn.push({ kind: mob.kind, at: gameTime + TUNE[K.respawn || 'MOB_RESPAWN'] });
@@ -201,7 +217,7 @@ function tickMobFight(gdt, dt) {
  * (예전엔 mobTarget일 때만 반격 → 얻어맞고 쫓아온 늑대가 붙어서 구경만 하던 논리 공백)
  * 좀도둑처럼 피해 0인 종류는 아예 안 때린다 (관리자 패널 '0=반격 없음') */
 function mobBite(mob, gdt) {
-  const raw = TUNE[MOB_KIND[mob.kind].dmg];
+  const raw = mobStat(mob.type, mob.kind, 'dmg', 0);
   if (raw <= 0 || ['dead', 'ferry', 'retreat', 'battle'].includes(player.state)) return;
   if (haversine(player.pos, mob.pos) > TUNE.MOB_HUNT_RADIUS) return;
   mob.hisTimer += gdt;

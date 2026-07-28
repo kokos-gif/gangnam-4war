@@ -107,9 +107,9 @@ const TUNE_DEFAULTS = {
   MOB_THIEF_COUNT: 1,       // 동시 등장 최대 수
   MOB_THIEF_PCT: 0.06,      // 정원 보충 시도마다 이 확률로만 등장 → 빈도 매우 낮음
   MOB_THIEF_RESPAWN: 900,   // 처치·도주 후 재등장 대기(게임초)
-  MOB_THIEF_SPEED_MUL: 0.95,// 도주 속도(기준 속도 대비) — 플레이어보다 살짝 느려 추격 가능
+  MOB_THIEF_SPEED_MUL: 0.65,// 도주 속도(기준 속도 대비) — 30% 하향: 너무 어렵다는 피드백
   MOB_THIEF_ESCAPE: 30,     // 이만큼(게임초) 도망에 성공하면 사라진다
-  THIEF_GOLD: 20,           // 좀도둑 드롭: 금(냥)
+  THIEF_GOLD: 12,           // 좀도둑 드롭: 금(냥) — 40% 하향(도주 하향과 세트)
   THIEF_GINSENG: 1,         // 좀도둑 드롭: 인삼(개)
   THIEF_DMG: 0,             // 반격 없음 (0=무손실)
 };

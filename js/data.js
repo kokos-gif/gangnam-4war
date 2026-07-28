@@ -398,3 +398,30 @@ let wins = 0;
 let destMarker = null;
 let running = false;
 let lastTs = null;
+
+/* ==================== 몹 서식표 (판별 데이터 — 엔진은 mob.js) ====================
+ * 개체 값이 있으면 그것을, 없으면 MOB_KIND 종류 기본값(TUNE 키)을 쓴다 — mobStat() 참조.
+ * weight = 종류 안 상대 출현빈도(기본 1). zone = 서식 구역 제한(mobZoneOk가 판정). */
+const MOB_TYPES = {
+  dog:      { name: '들개',   boss: '우두머리 들개',   icon: '🐕', kind: 'beast',  hp: 'MOB_HP_DOG',      png: null },
+  wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5 },
+  // 신규 야수 3종 — 인삼 대신 홍삼(🫚 이동속도)을 문다. 곰·표범은 드물고 아프다
+  fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 0, redGinseng: 1 },
+  bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 2.5, gold: 3, ginseng: 0, redGinseng: 2, weight: 0.5 },
+  leopard:  { name: '표범',   boss: '우두머리 표범',   icon: '🐆', kind: 'beast',  hp: 35, png: null, dmg: 3,   gold: 3, ginseng: 0, redGinseng: 3, weight: 0.25, zone: 'ally' },
+  bandit:   { name: '도적',   boss: '도적 우두머리',   icon: '🥷', kind: 'bandit', hp: 'MOB_HP_BANDIT',   png: null },
+  deserter: { name: '패잔병', boss: '패잔병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null },
+  // 좀도둑 — 때리면 반격 대신 도망친다. 놓치면 사라짐(황금고블린 계열). 체력은 도적과 동일
+  thief:    { name: '좀도둑', icon: '🦹', kind: 'thief',  hp: 'MOB_HP_BANDIT',   png: null, noBoss: true },
+};
+const MOB_KIND = {
+  beast:  { gold: 'BEAST_GOLD',  ginseng: 'BEAST_GINSENG',  dmg: 'BEAST_DMG',  count: 'MOB_BEAST_COUNT' },
+  bandit: { gold: 'BANDIT_GOLD', ginseng: 'BANDIT_GINSENG', dmg: 'BANDIT_DMG', count: 'MOB_BANDIT_COUNT' },
+  thief:  { gold: 'THIEF_GOLD',  ginseng: 'THIEF_GINSENG',  dmg: 'THIEF_DMG',  count: 'MOB_THIEF_COUNT',
+            spawnPct: 'MOB_THIEF_PCT', respawn: 'MOB_THIEF_RESPAWN', flee: true },
+};
+/* 서식 구역 판정 — 'ally' = 동맹성 동 영토 안(강남판: 변방 강등 + 한강 북안 + 이수·흑석) */
+function mobZoneOk(zone, p) {
+  if (zone === 'ally') { const d = guAt(p); return !!d && isAlly(d); }
+  return true;
+}
