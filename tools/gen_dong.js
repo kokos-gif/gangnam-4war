@@ -15,6 +15,13 @@ const SRC_URL = 'https://raw.githubusercontent.com/southkorea/seoul-maps/master/
 const CACHE = path.join(__dirname, 'seoul_dong.json');
 const OUT = path.join(__dirname, '..', 'gangnam_dong.js');
 const PRE = { '11650': '서초구', '11680': '강남구', '11710': '송파구' };
+// 한강 북안 동맹성 영토 — 강 건너 마주보는 진영의 동맹 (이촌~광장, 한강 인접 9동만 화이트리스트)
+const NORTH_GU = { '11170': '용산구', '11200': '성동구', '11215': '광진구' };
+const NORTH = {
+  '11170': ['이촌동', '서빙고동', '한남동'],       // 반포 동맹
+  '11200': ['옥수동', '성수동1가', '성수동2가'],   // 압구정 동맹
+  '11215': ['자양동', '구의동', '광장동'],         // 잠실 동맹
+};
 
 async function loadSource() {
   if (fs.existsSync(CACHE)) return JSON.parse(fs.readFileSync(CACHE, 'utf8'));
@@ -67,12 +74,16 @@ const LANE0 = [
 (async () => {
   const g = await loadSource();
   const feats = [];
+  const northFeats = []; // 북안 동맹성 — 강남 37동 뒤에 추가(기존 순서 보존)
   for (const f of g.features) {
-    const cd = f.properties.EMD_CD;
-    const gu = PRE[cd.slice(0, 5)];
-    if (!gu) continue;
-    feats.push({ type: 'Feature', properties: { code: cd, name: f.properties.EMD_KOR_NM, gu }, geometry: f.geometry });
+    const cd = f.properties.EMD_CD, pre = cd.slice(0, 5), nm = f.properties.EMD_KOR_NM;
+    if (PRE[pre]) {
+      feats.push({ type: 'Feature', properties: { code: cd, name: nm, gu: PRE[pre] }, geometry: f.geometry });
+    } else if (NORTH[pre] && NORTH[pre].includes(nm)) {
+      northFeats.push({ type: 'Feature', properties: { code: cd, name: nm, gu: NORTH_GU[pre], ally: true }, geometry: f.geometry });
+    }
   }
+  feats.push(...northFeats);
   const centers = {};
   for (const f of feats) centers[f.properties.name] = centroidOf(f.geometry);
   const dongAt = (pos) => {
@@ -96,7 +107,7 @@ const LANE0 = [
   };
   console.log('--- POI 소속 동 검증 ---');
   for (const [n, p] of Object.entries(POI)) console.log(`${n}: ${dongAt(p) || '(맵 밖/한강)'}`);
-  console.log('총 동 수:', feats.length, '(37 이어야 정상)');
+  console.log('총 동 수:', feats.length, '(강남 37 + 한강 북안 동맹 9 = 46 이어야 정상)');
 
   // 항로 슬라이스 (서래나루~잠실선착장 ±1점 여유)
   const nearest = (p) => LANE0.reduce((bi, q, i) =>

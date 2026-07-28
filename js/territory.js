@@ -144,10 +144,11 @@ async function loadKingdomLayers() {
       el.innerHTML = `
         <div class="gu-cap-bar"><div class="gu-cap-fill"></div></div>
         ${fortHTML}
-        <span class="gu-office-label">${name === '용산구' ? '용산 중립' : guShort(name) + '성'}${'★'.repeat(GU_POINTS[name] || 0)}</span>`;
+        <span class="gu-office-label">${name === '용산구' ? '용산 중립' : (name.includes('가') ? name.replace('동', '') : guShort(name)) + (isAlly(name) ? ' 동맹성' : '성')}${name === '용산구' ? '' : (isAlly(name) ? '½★' : '★'.repeat(GU_POINTS[name] || 0))}</span>`;
       // 용산(중립)은 Boat_Bcasl-900.png의 성 부분을 CSS(.neutral-gu .fort-sprite)에서 크롭 → 시트 지정 생략
       const fortEl = el.querySelector('.fort-sprite');
       if (fortEl && name !== '용산구') setSprite(fortEl, 'bldg', 0, owner);
+      if (isAlly(name)) el.classList.add('ally-gu'); // 동맹성: 색 연하게(CSS opacity)
       const officePos = GU_OFFICE[name] || CAPITAL_POS[name] || [126.98, 37.55];
       const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
         .setLngLat(officePos).addTo(map);
@@ -158,7 +159,10 @@ async function loadKingdomLayers() {
       addTip(el, () => {
         const K = KINGDOMS[guFaction(name)];
         const cap = isCapitalGu(name) ? ' · 주요거점' : '';
-        return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n2★ 이상 동은 수비대가 지킴 (1★ 동은 무방비 — 속도전)`;
+        if (isAlly(name)) {
+          return `🏰 ${(name.includes('가') ? name.replace('동', '') : guShort(name))} 동맹성 (${K.label}${cap}) · ${dongPoints(name)}★ · 내구도 ${castleHP(name)}\n동맹성 — 모든 수치가 일반 성의 절반. 점령 거점(반경 ${OFFICE_RADIUS}m)이며 무방비(속도전)`;
+        }
+        return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★ · 내구도 ${castleHP(name)}\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n2★ 이상 동은 수비대가 지킴 (1★ 동은 무방비 — 속도전)`;
       }, officePos);
       // 병참기지 마커 (백화점/몰) — 실좌표 있는 동에만 (동 37개 전부 깔면 도배)
       if (DEPOT_POS[name]) {
@@ -260,7 +264,7 @@ function updateGuPaint() {
     const name = f.properties.name;
     const k = KINGDOMS[guFaction(name)];
     colorExpr.push(name, k.color);
-    opacityExpr.push(name, isCapitalGu(name) ? 0.5 : 0.22); // 수도는 색 진하게
+    opacityExpr.push(name, isAlly(name) ? 0.08 : (isCapitalGu(name) ? 0.5 : 0.22)); // 수도 진하게 · 동맹성 연하게
   }
   colorExpr.push('#cccccc');
   opacityExpr.push(0.15);
@@ -291,8 +295,9 @@ function updateLegend() {
     const k = guFaction(n);
     if (!(k in counts)) continue;
     counts[k]++;
-    points[k] += GU_POINTS[n] || 0;
+    points[k] += dongPoints(n); // 동맹성은 절반 승점
   }
+  for (const k of ks) points[k] = Math.round(points[k] * 10) / 10; // 0.5★ 반영 표시
   const box = document.getElementById('legend-rows');
   if (!box) return;
   const order = ks.slice().sort((a, b) => (points[b] - points[a]) || (counts[b] - counts[a]));

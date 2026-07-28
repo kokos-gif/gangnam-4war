@@ -151,6 +151,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 }
 .gu-office.neutral-gu .gu-office-label { border-style: dashed; opacity: .85; }
 .gu-office.neutral-gu .fortress { opacity: .65; }
+/* 동맹성(강남 전용): 색 연하게 — 일반 성의 절반 위상 시각화 */
+.gu-office.ally-gu .fort-sprite { opacity: .5; filter: grayscale(.35); }
+.gu-office.ally-gu .gu-office-label { opacity: .72; border-style: dashed; }
 .gu-cap-bar {
   display: none; width: 54px; height: 7px; border-radius: 3px; overflow: hidden;
   background: rgba(30,30,30,.55); border: 1px solid rgba(0,0,0,.4);
