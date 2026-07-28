@@ -425,3 +425,36 @@ function mobZoneOk(zone, p) {
   if (zone === 'ally') { const d = guAt(p); return !!d && isAlly(d); }
   return true;
 }
+
+/* ==================== 학당 (주요 학원가) — 스타크래프트식 영구 연구 (강남 전용) ====================
+ * 각 진영 학원가에 학당 1채. 자기 진영 학당에서만 연구 가능. 금을 내면 일정 시간 후
+ * 이속/공속이 '영구' 증가(반복 연구로 누적). 대치는 학원가 원탑 밈 — 싸고 빠르고(병법은 더 세게).
+ * 효과 반영: squad.js moveMul(병법)·atkSpeedMul(진법) getter × (1 + Bonus).
+ * 스프라이트는 임시로 훈련도감 것을 재사용("버프건물 중 1개 임의로") — 아트 대개편 때 교체. */
+const ACADEMY_RADIUS = 200; // 이용 반경(m)
+const ACADEMY_POS = {       // 실제 학원 밀집지 — 소속 동 폴리곤 검증 완료 (2026-07-29)
+  wei: { pos: [127.0000, 37.5015], gu: '반포동',   name: '반포 학원가' },
+  wu:  { pos: [127.0285, 37.5295], gu: '압구정동', name: '압구정 학원가' },
+  shu: { pos: [127.0880, 37.5065], gu: '잠실동',   name: '잠실 학원가' },
+  jin: { pos: [127.0614, 37.4956], gu: '대치동',   name: '대치 학원가(은마)' },
+};
+/* 연구 항목 — 학당은 앞으로 공격·이속·방어 버프가 모두 연구될 곳이라 6슬롯을 미리 잡아 둔다.
+ * 지금은 2개만 활성(active), 나머지 4개는 자리만 잡아 UI에 '준비중'으로 노출된다.
+ * [확장 지점] soon:true를 지우고 stat/bonusKey/cost/time/inc만 채우면 그대로 동작한다.
+ *   bonusKey = player에 누적될 속성명. squad.js 게터가 (1 + player[bonusKey])로 읽는다.
+ * jin(대치)은 학원가 원탑 밈 — 별도 수치 오버라이드. inc는 1회 연구당 영구 증가율. */
+const ACADEMY_RESEARCH = {
+  tactics:   { name: '병법', icon: '📜', stat: '이동속도', bonusKey: 'tacticsBonus',   cost: 15, time: 180, inc: 0.0135,
+               jin: { cost: 12, time: 120, inc: 0.014 } },
+  formation: { name: '진법', icon: '🛡️', stat: '공격속도', bonusKey: 'formationBonus', cost: 15, time: 180, inc: 0.013,
+               jin: { cost: 13, time: 150, inc: 0.013 } },
+  // ── 이하 4슬롯 예약 (추후 업데이트) ──
+  might:     { name: '무예', icon: '⚔️', stat: '공격력',   bonusKey: 'mightBonus',    soon: true },
+  bulwark:   { name: '방벽', icon: '🛡',  stat: '방어력',   bonusKey: 'bulwarkBonus',  soon: true },
+  logistics: { name: '치중', icon: '📦', stat: '병력 회복', bonusKey: 'logisticsBonus', soon: true },
+  archery:   { name: '궁술', icon: '🏹', stat: '궁병 사거리', bonusKey: 'archeryBonus', soon: true },
+};
+function academySpec(key) { // 내 진영 기준 수치 (대치는 jin 오버라이드)
+  const r = ACADEMY_RESEARCH[key];
+  return (player && player.kingdom === 'jin' && r.jin) ? Object.assign({}, r, r.jin) : r;
+}

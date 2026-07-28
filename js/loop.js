@@ -41,6 +41,7 @@ function tick() {
   tickGarrison();
   tickFerry(gdt);
   tickCaravan(gdt);
+  if (typeof tickAcademy === 'function') tickAcademy(); // 학당 연구 완료 판정 (학당 없는 판은 미정의 → no-op)
   tickSupport();
   tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
   tickGinseng();
@@ -79,6 +80,8 @@ async function startGame(addrName, pos, keepStats, join) {
     gold: player.gold, weaponPlus: player.weaponPlus, ironWeapon: player.ironWeapon,
     // 소모품도 소지금과 같은 규칙으로 이관 (예전엔 인삼 30개가 주소 변경으로 10개가 되는 모순)
     ginseng: player.ginseng, redGinseng: player.redGinseng, jerky: player.jerky,
+    // 학당 영구 연구(병법=이속·진법=공속)도 이관 — '영구'이므로 (학당 없는 판은 늘 0)
+    tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
   } : null;
   if (player) { player.marker.remove(); player.shadowMarker.remove(); }
   if (destMarker) { destMarker.remove(); destMarker = null; } // 이전 이동 깃발 잔재 제거
@@ -101,6 +104,7 @@ async function startGame(addrName, pos, keepStats, join) {
   player.weaponPlus = keep ? keep.weaponPlus : false;
   player.ironWeapon = keep ? keep.ironWeapon : false;
   if (keep) { player.ginseng = keep.ginseng; player.redGinseng = keep.redGinseng; player.jerky = keep.jerky; }
+  if (keep) { player.tacticsBonus = keep.tacticsBonus || 0; player.formationBonus = keep.formationBonus || 0; }
   if (player.elite || player.mounted) player.renderChar();
   player.renderGauge();
   chatNick = `${addrName} ${player.rank}`;

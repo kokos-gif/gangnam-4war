@@ -103,7 +103,8 @@ function initMap() {
     });
     await loadKingdomLayers();
     initFerry(); // 나룻배 + 나루터
-    initCaravan(); // 떠돌이 상단 (2호선)
+    initCaravan(); // 떠돌이 상단 (4국 대순환)
+    initAcademy(); // 학당 (주요 학원가) — 병법·진법 영구 연구
     initSupportFlags(); // 지원군 시청 진영 깃발
     initUpmyun(); // 읍·면 행정복지센터 (upmyun.png)
     initSubBuildings(); // 전통시장 + 무기창고(병종 변경)
@@ -260,6 +261,9 @@ function initUI() {
   document.getElementById('shop-close').addEventListener('click', () => {
     document.getElementById('shop').classList.add('hidden');
   });
+  document.getElementById('academy-close').addEventListener('click', () => {
+    document.getElementById('academy').classList.add('hidden');
+  });
   document.getElementById('armory-close').addEventListener('click', () => {
     document.getElementById('armory').classList.add('hidden');
   });
@@ -321,6 +325,8 @@ function initUI() {
       gold: player.gold, weaponPlus: player.weaponPlus, ironWeapon: player.ironWeapon,
       ginseng: player.ginseng, redGinseng: player.redGinseng, jerky: player.jerky,
       armor: player.armor, unique: player.unique,
+      // 학당 영구 연구(병법=이속·진법=공속) — 영구 자산이므로 저장 대상
+      tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
       wins, // 전적
     };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { log('저장 실패 — 브라우저 저장공간 오류', 't-battle'); return; }
@@ -337,6 +343,7 @@ function initUI() {
     player.gold = s.gold; player.weaponPlus = s.weaponPlus; player.ironWeapon = s.ironWeapon;
     player.ginseng = s.ginseng; player.redGinseng = s.redGinseng; player.jerky = s.jerky;
     player.armor = s.armor || null; player.unique = s.unique || null;
+    player.tacticsBonus = s.tacticsBonus || 0; player.formationBonus = s.formationBonus || 0;
     wins = s.wins || 0;
     document.getElementById('hud-wins').textContent = wins;
     player.renderChar(); player.renderGauge(); updateHUD(); updatePromoteBtn();

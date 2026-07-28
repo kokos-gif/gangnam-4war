@@ -611,3 +611,72 @@ function tickOneFerry(f, gdt) {
     log(`⛵ [${f.docks[dockIdx].name}] ${f.name} 승선! 내릴 나루터(${f.short} 항로)를 클릭하세요`, 't-win');
   }
 }
+
+/* ==================== 학당 (주요 학원가) — 영구 연구 (강남 전용) ==================== */
+const academyPending = {}; // key → {done(gameTime), inc, bonusKey} · 슬롯 추가해도 자동 대응
+function initAcademy() {
+  for (const [k, a] of Object.entries(ACADEMY_POS)) {
+    const el = document.createElement('div');
+    el.className = 'train-marker academy-marker'; // 훈련도감 스프라이트 임시 재사용 (추후 전용 아트)
+    el.innerHTML = `<div class="bldg-sprite train-sprite"></div><span class="train-label" style="border-color:${KINGDOMS[k].color}">📚 ${guShort(a.gu)} 학당</span>`;
+    setSprite(el.querySelector('.train-sprite'), 'boat', 2, k);
+    el.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (!player) return;
+      if (player.kingdom !== k) { log(`📚 ${a.name} 학당 — 적국 학당에서는 배울 수 없습니다`, 't-info'); return; }
+      if (haversine(player.pos, a.pos) <= ACADEMY_RADIUS) { openAcademy(); return; }
+      commandMove(a.pos.slice(), '📚');
+      log(`📚 ${a.name} 학당으로 이동 — 도착(${ACADEMY_RADIUS}m 이내) 후 다시 클릭하면 연구`, 't-info');
+    });
+    new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(a.pos).addTo(map);
+    addTip(el, () => `📚 ${a.name} 학당 (${KINGDOMS[k].label})\n병법(이속)·진법(공속)을 금으로 연구 — 효과 영구 누적\n`
+      + (k === 'jin' ? '🎓 대치 학당 특전: 더 싸고 빠르다 (학원가 원탑)\n' : '')
+      + `자기 진영 학당에서만 이용 가능`);
+  }
+}
+function openAcademy() {
+  const box = document.getElementById('academy-items'); box.innerHTML = '';
+  document.getElementById('academy').classList.remove('hidden');
+  document.getElementById('academy-gold').textContent = player ? player.gold : 0;
+  for (const key of Object.keys(ACADEMY_RESEARCH)) {
+    const r = academySpec(key);
+    const row = document.createElement('div');
+    row.className = 'shop-item' + (r.soon ? ' dim' : '');
+    if (r.soon) { // 예약 슬롯 — 표에 수치를 채우면 바로 활성화된다
+      row.innerHTML = `<span>${r.icon} <b>${r.name}</b> — ${r.stat}</span><span style="color:#8b95a8">🔒 준비중</span>`;
+      box.appendChild(row); continue;
+    }
+    const bonus = player[r.bonusKey] || 0;
+    const pend = academyPending[key];
+    const state = pend
+      ? `⏳ 연구중 — ${Math.max(0, Math.ceil(pend.done - gameTime))}초 후 완성`
+      : `<button class="mini-btn gold" data-k="${key}">연구 ${r.cost}냥 · ${Math.round(r.time / 60 * 10) / 10}분</button>`;
+    row.innerHTML = `<span>${r.icon} <b>${r.name}</b> — ${r.stat} +${(r.inc * 100).toFixed(2)}% 영구`
+      + ` <i style="color:#8b95a8">(현재 +${(bonus * 100).toFixed(2)}%)</i></span><span>${state}</span>`;
+    box.appendChild(row);
+  }
+  box.querySelectorAll('button[data-k]').forEach(b => b.addEventListener('click', () => startResearch(b.dataset.k)));
+}
+function startResearch(key) {
+  const r = academySpec(key);
+  if (!r || r.soon || academyPending[key]) return; // 예약 슬롯은 아직 연구 불가
+  if (player.gold < r.cost) { log(`💰 연구 비용 ${r.cost}냥이 부족합니다 (보유 ${player.gold}냥)`, 't-info'); return; }
+  player.gold -= r.cost;
+  academyPending[key] = { done: gameTime + r.time, inc: r.inc, bonusKey: r.bonusKey };
+  log(`${r.icon} [${r.name}] 연구 시작! ${Math.round(r.time / 60 * 10) / 10}분 후 ${r.stat} +${(r.inc * 100).toFixed(2)}% (영구)`, 't-win');
+  updateHUD(); openAcademy(); // 패널 갱신
+}
+function tickAcademy() {
+  if (!player) return;
+  for (const key of Object.keys(academyPending)) {
+    const p = academyPending[key];
+    if (!p || gameTime < p.done) continue;
+    delete academyPending[key];
+    const r = ACADEMY_RESEARCH[key];
+    player[p.bonusKey] = (player[p.bonusKey] || 0) + p.inc; // 슬롯이 늘어도 이 한 줄로 누적된다
+    const total = player[p.bonusKey];
+    floatText(player.pos, `${r.icon} ${r.name} 완성!`, true);
+    log(`${r.icon} [${r.name}] 연구 완료 — ${r.stat} 영구 +${(p.inc * 100).toFixed(2)}% (누적 +${(total * 100).toFixed(2)}%)`, 't-win');
+    if (!document.getElementById('academy').classList.contains('hidden')) openAcademy();
+  }
+}

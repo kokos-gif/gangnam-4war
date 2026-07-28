@@ -119,12 +119,14 @@ class Squad {
     return (this.elite ? ELITE_MUL : 1) * (this.mounted ? 1 + MOUNT_ATK_BONUS : 1)
       * weapon * (this.clinicOn ? 1 + CLINIC_BONUS : 1) * this.villageMul;
   }
-  get moveMul() { return this.mounted ? MOUNT_SPEED_MUL : 1; } // 기병 이동 배수 (경로 지시 시점에 고정)
+  // 기병 이동 배수 (경로 지시 시점에 고정) × 학당 병법 영구 보너스(tacticsBonus — 학당 없는 판은 0)
+  get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)); }
   /* 이동속도(홍삼) — 행군 도중 먹어도 즉시 반영되게 tick에서 매번 곱한다.
    * 배속(인삼)과 다른 축: 배속은 세상 전체가 빨라지고, 이쪽은 내 행군만 빨라진다. */
   get moveBoost() { return this.faction === 'player' && redUntil > Date.now() ? TUNE.REDGINSENG_MOVE_MUL : 1; }
-  /* 공격속도(육포) — 때리는 빈도만 올린다. 피해량(atkMul)과 무관 */
-  get atkSpeedMul() { return this.faction === 'player' && jerkyUntil > Date.now() ? TUNE.JERKY_ATK_SPEED : 1; }
+  /* 공격속도(육포) — 때리는 빈도만 올린다. 피해량(atkMul)과 무관.
+   * × 학당 진법 영구 보너스(formationBonus — 학당 없는 판은 0) */
+  get atkSpeedMul() { return (this.faction === 'player' && jerkyUntil > Date.now() ? TUNE.JERKY_ATK_SPEED : 1) * (1 + (this.formationBonus || 0)); }
   get defMul() {
     const trained = this.trainUntil && gameTime < this.trainUntil;
     const depotOn = this.buffUntil && gameTime < this.buffUntil; // 병참 버프 = 방어 +10% 동반
