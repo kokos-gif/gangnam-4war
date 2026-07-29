@@ -28,7 +28,12 @@ const TUNE_DEFAULTS = {
   ITEM_SPAWN_INTERVAL: 150, ITEM_LIFETIME: 180, ITEM_PICKUP_RADIUS: 130,
   // 점령·수비대
   CAPTURE_RATE: 0.09, OFFICE_RADIUS: 300, // 강남판: 동 단위(구보다 좁음) — 반경 축소·점령 가속
-  GARRISON_TROOPS: 100, GARRISON_PER_GU: 3, GARRISON_RESPAWN: 1800,
+  GARRISON_TROOPS: 100, GARRISON_PER_GU: 6, GARRISON_RESPAWN: 1800, // 6 = 병종 3종×2 (2배 강화)
+  // AI 전쟁 — 진영끼리 서로의 거점을 공격하는 캠페인 (싱글에서도 세계가 살아 움직이게)
+  AI_WAR_EVERY: 75,       // 공세 주기(실시간 초) — 이 간격으로 진영이 번갈아 공세를 편다
+  AI_WAR_PARTY: 3,        // 공세 1회당 투입 부대 수
+  AI_FIELD_CAP: 15,       // 진영당 야전 부대 상한 (전쟁 증원·전사 보충이 이 위로는 안 늘림)
+  AI_ATTACK_CHANCE: 0.8,  // 유휴 부대의 점령 진군 확률 (기존 0.5 하드코딩 → 노출·강화)
   // 이동수단
   FERRY_SPEED_MUL: 4, FERRY_DWELL: 20, CARAVAN_SPEED_MUL: 0.5, // FERRY_DWELL = 실시간 초(배속 무관)
   // 적 배회 부대
@@ -151,6 +156,12 @@ const TUNE_GROUPS = [
     ['ELITE_MUL', '특임대 공/방 배수', '×(공·방 각각)'],
     ['MOUNT_ATK_BONUS', '기병 공격 보너스', '0.3 = +30%'],
     ['MOUNT_SPEED_MUL', '기병 이동 배수', '×'],
+  ]},
+  { cat: 'combat', title: '🔥 AI 전쟁 (캠페인)', items: [
+    ['AI_WAR_EVERY', '공세 주기', '실시간 초 — 진영이 번갈아 공세'],
+    ['AI_WAR_PARTY', '공세 부대 수', '부대 — 1회 공세 투입량'],
+    ['AI_FIELD_CAP', '진영 야전 상한', '부대 — 초과 증원 금지(성능 보호)'],
+    ['AI_ATTACK_CHANCE', '유휴 점령 진군 확률', '0~1 — 높을수록 적극적'],
   ]},
 
   /* ═══════════ 무기·상점 ═══════════ */

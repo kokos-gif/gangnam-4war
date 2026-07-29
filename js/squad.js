@@ -200,11 +200,11 @@ class Squad {
     setTimeout(() => { if (w) w.classList.remove('strike'); }, 380);
     if (this.type === 'arc' && targetPos) fireArrow(this.pos, targetPos);
   }
-  reveal() {
+  reveal(quiet) { // quiet: AI끼리의 교전 — 플레이어 정보전 로그를 남기지 않는다
     if (!this.revealed) {
       this.revealed = true;
       this.renderChar();
-      log(`👁 적 부대 [${this.name}] 병종 확인: ${TYPES[this.type].name}!`, 't-battle');
+      if (!quiet) log(`👁 적 부대 [${this.name}] 병종 확인: ${TYPES[this.type].name}!`, 't-battle');
     }
   }
   async moveTo(dest, speedMul = 1) {

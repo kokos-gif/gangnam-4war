@@ -540,7 +540,10 @@ function spawnGarrison(gu) {
   if (owner === playerKingdom || owner === 'neutral' || gu === '용산구') return;
   // 1★ 동은 무방비 (37개 동 전부 3부대씩 깔면 111부대 — 성능·속도전 둘 다 망침)
   if ((GU_POINTS[gu] || 0) < 2) return;
-  const types = TEST_ARCHER_ONLY ? ['arc', 'arc', 'arc'] : ['inf', 'arc', 'spear'].sort(() => Math.random() - 0.5);
+  // 병종 균등 배분(6부대면 3종×2) 후 셔플 — GARRISON_PER_GU가 몇이든 성립
+  const types = TEST_ARCHER_ONLY
+    ? Array(GARRISON_PER_GU).fill('arc')
+    : Array.from({ length: GARRISON_PER_GU }, (_, i) => ['inf', 'arc', 'spear'][i % 3]).sort(() => Math.random() - 0.5);
   // 커진 성 스프라이트·주변 거점과 겹치지 않게 240~340m 링에 넓게 분산 배치.
   // 병참·치료소·훈련도감 방향은 피해서(각 후보각 중 거점과 가장 먼 각 선택) 자리 잡는다.
   const base = Math.random() * 360;
@@ -556,6 +559,7 @@ function spawnGarrison(gu) {
     const pos = garrisonSpot(gu, bestAng); // 강물·이웃 영역을 피해 자리를 고른다
     const e = new Squad('enemy', types[i % types.length], pos, `${guShort(gu)} 수비대 ${i + 1}`, GARRISON_TROOPS, owner);
     e.garrison = gu;
+    e.reveal(true); // 수비대는 병종 공개(?를 띄우지 않는다) — 요새 방어군은 보이는 게 자연스럽고, 공략 계획을 세울 수 있어야 한다 (헌법 5조의 명시적 예외)
     enemies.push(e);
   }
 }

@@ -7,21 +7,41 @@
 'use strict';
 
 /* ==================== 전투 ==================== */
+let lastAiWarScan = 0; // AI 대 AI 교전 스캔 스로틀 (스트레스 테스트 100+부대에서 O(n²) 매 틱 방지)
 function tryStartBattles() {
-  if (!player || ['dead', 'retreat', 'ferry'].includes(player.state)) return; // 승선 중엔 교전 없음
-  if (player.retreatGrace > 0) return; // 임의 후퇴 이탈 중 재교전 방지
-  for (const e of enemies) {
-    if (e.state === 'dead' || e.state === 'retreat') continue;
-    if (battles.some(b => b.a === e || b.b === e)) continue;
-    const dist = haversine(player.pos, e.pos);
-    const range = Math.max(player.engageRange, e.engageRange); // 궁병 리치 반영
-    if (dist <= range) startBattle(player, e);
+  // 플레이어 교전 (승선·후퇴 이탈 중엔 없음)
+  if (player && !['dead', 'retreat', 'ferry'].includes(player.state) && !(player.retreatGrace > 0)) {
+    for (const e of enemies) {
+      if (e.state === 'dead' || e.state === 'retreat') continue;
+      if (battles.some(b => b.a === e || b.b === e)) continue;
+      const dist = haversine(player.pos, e.pos);
+      const range = Math.max(player.engageRange, e.engageRange); // 궁병 리치 반영
+      if (dist <= range) startBattle(player, e);
+    }
+  }
+  // AI 대 AI 교전 — 진영이 다른 부대가 사거리에서 만나면 싸운다 (캠페인의 핵심:
+  // 이게 없으면 AI 점령전이 무혈 산책이 되고 세계가 정지해 보인다)
+  const now = performance.now();
+  if (now - lastAiWarScan < 700) return;
+  lastAiWarScan = now;
+  const alive = enemies.filter(e => e.state !== 'dead' && e.state !== 'retreat');
+  for (let i = 0; i < alive.length; i++) {
+    const a = alive[i];
+    if (a.state === 'battle') continue; // AI는 부대당 전투 1건 (다중 교전은 플레이어만)
+    for (let j = i + 1; j < alive.length; j++) {
+      const b = alive[j];
+      if (b.state === 'battle' || a.kingdom === b.kingdom) continue;
+      if (a.garrison && b.garrison) continue; // 이웃 성 수비대끼리 영구 대치 방지
+      if (haversine(a.pos, b.pos) <= Math.max(a.engageRange, b.engageRange)) { startBattle(a, b); break; }
+    }
   }
 }
+let lastAiWarLog = 0; // AI전 로그 스로틀 — 전선이 커지면 교전 개시가 분당 수십 건이라 전부 찍으면 도배
 function startBattle(a, b) {
   a.stop(); b.stop();
   a.state = 'battle'; b.state = 'battle';
-  b.reveal(); // 대면 → 적 병종 공개
+  a.lastFoe = b; b.lastFoe = a; // 처치 귀속 — AI가 잡은 부대에 플레이어 승수를 주지 않기 위함
+  const pvp = a.faction === 'player' || b.faction === 'player';
   const mid = [(a.pos[0] + b.pos[0]) / 2, (a.pos[1] + b.pos[1]) / 2];
   const el = document.createElement('div');
   el.className = 'battle-marker';
@@ -30,16 +50,27 @@ function startBattle(a, b) {
   const battle = { a, b, timer: 0, marker };
   battles.push(battle);
   addFrontline(mid);
-  // 궁병 선제 사격 (리치 우위)
+  // 궁병 선제 사격 (리치 우위) — 메커니즘은 양쪽 동일, 로그는 플레이어 관련 전투만
   const archers = [a, b].filter(s => s.type === 'arc');
   for (const ar of archers) {
     const target = ar === a ? b : a;
-    log(`🏹 [${ar.name}] 궁병 선제 사격!`, 't-battle');
+    if (pvp) log(`🏹 [${ar.name}] 궁병 선제 사격!`, 't-battle');
     ar.strike(target.pos); // 발사 모션 + 화살
     target.loseTroop(1);
   }
-  const rel = relation(a.type, b.type);
-  log(`⚔️ 교전 개시! [${a.name}] ${TYPES[a.type].name} vs [${b.name}] ${TYPES[b.type].name} ${rel}`, 't-battle');
+  if (pvp) {
+    b.reveal(); // 대면 → 적 병종 공개
+    const rel = relation(a.type, b.type);
+    log(`⚔️ 교전 개시! [${a.name}] ${TYPES[a.type].name} vs [${b.name}] ${TYPES[b.type].name} ${rel}`, 't-battle');
+  } else {
+    a.reveal(true); b.reveal(true); // AI끼리 붙으면 병종이 드러난다 (조용히 — 정보전 로그 없음)
+    const now = performance.now();
+    if (now - lastAiWarLog > 8000) {
+      lastAiWarLog = now;
+      const where = guAt(mid);
+      log(`💥 ${KINGDOMS[a.kingdom].label.split(' ')[0]}군 vs ${KINGDOMS[b.kingdom].label.split(' ')[0]}군${where ? ` — ${where} 교전` : ' 교전'} 발발!`, 't-info');
+    }
+  }
 }
 function relation(t1, t2) {
   if (TYPES[t1].beats === t2) return '(아군 상성 우위!)';
@@ -135,6 +166,22 @@ function onEnemyGone(e) {
     if (player) updateHUD();
     floatText(player ? player.pos : e.pos, `🏆 ${city} 함락! +${loot}냥`, true);
     log(`🏆 ${city} 함락! 수비군 전멸 — +${loot}냥 · ${TUNE.CITY_ATTACK_CD_HOURS}시간 재공격 불가`, 't-win');
+    return;
+  }
+  // 처치 귀속 — AI가 잡은 부대(lastFoe가 플레이어가 아님)는 플레이어 승수·격파 로그를 타지 않는다.
+  // lastFoe가 없으면(콘솔 e.die() 등) 종전대로 플레이어 전과로 간주한다.
+  if (e.lastFoe && e.lastFoe !== player) {
+    const kk = e.lastFoe.kingdom && KINGDOMS[e.lastFoe.kingdom];
+    if (kk) log(`💀 [${e.name}] ${kk.label.split(' ')[0]}군에게 전멸`, 't-info');
+    // 전사 보충 — 진영 야전 상한(AI_FIELD_CAP) 내에서만. 전쟁이 계속되도 부대가 증발하지 않는다.
+    if (!e.garrison) {
+      const ep = gameEpoch, k = e.kingdom;
+      setTimeout(() => {
+        if (ep !== gameEpoch) return;
+        const n = enemies.filter(x => x.kingdom === k && !x.garrison && x.state !== 'dead').length;
+        if (n < TUNE.AI_FIELD_CAP) spawnOneEnemy(null, k, true);
+      }, 8000);
+    }
     return;
   }
   wins++;
@@ -314,7 +361,44 @@ function borderToward(from, to) {
 function safeEnemyDest(from, dest) {
   return factionAt(dest) === playerKingdom ? borderToward(from, dest) : dest;
 }
+/* ---------- AI 전쟁 지휘부 — 진영이 돌아가며 서로의 거점에 공세를 편다 ----------
+ * 팔콘 4.0식 캠페인 감각의 원천: 플레이어가 없는 곳에서도 전선이 실제로 움직인다.
+ * 주기는 실시간 기준(헌법 3조 — 배속과 무관, 라우팅 요청 폭주 방지). */
+let warCd = 15, warIdx = 0; // 시작 15초 뒤 첫 공세
+function tickWar(dt) {
+  warCd -= dt;
+  if (warCd > 0) return;
+  warCd = TUNE.AI_WAR_EVERY;
+  if (!player || player.state === 'dead') return;
+  const ks = enemyKingdoms();
+  if (ks.length < 2) return; // 서로 싸울 AI가 2진영은 있어야 전쟁이 된다
+  const k = ks[warIdx++ % ks.length]; // 진영이 번갈아 공세 (한쪽만 일방적으로 밀리는 것 방지)
+  const K = KINGDOMS[k];
+  const cap = CAPITAL_POS[K.capital];
+  // 목표: 다른 AI 진영 소유 거점 중 자국 수도에서 가장 가까운 곳 (플레이어·중립 제외 — 헌법 4조)
+  const targets = Object.keys(GU_OFFICE).filter(n => {
+    const f = guFaction(n);
+    return n !== '용산구' && f !== k && f !== playerKingdom && f !== 'neutral';
+  });
+  if (!targets.length) return;
+  targets.sort((x, y) => haversine(cap, GU_OFFICE[x]) - haversine(cap, GU_OFFICE[y]));
+  const target = targets[0];
+  // 공세 부대 소집: 유휴 야전 부대 우선, 모자라면 야전 상한 내에서 수도 증원
+  const mine = enemies.filter(e => e.kingdom === k && !e.garrison && e.state !== 'dead');
+  const party = mine.filter(e => e.state === 'idle' && !inAnyBattle(e) && !e.warTarget)
+    .slice(0, TUNE.AI_WAR_PARTY);
+  let fielded = mine.length;
+  while (party.length < TUNE.AI_WAR_PARTY && fielded < TUNE.AI_FIELD_CAP) {
+    const e = spawnOneEnemy(null, k, true);
+    if (!e) break;
+    party.push(e); fielded++;
+  }
+  if (!party.length) return;
+  for (const e of party) { e.warTarget = target; e.aiCd = 0; }
+  log(`🔥 ${K.label.split(' ')[0]}군 ${party.length}개 부대가 ${target} 공세를 개시!`, 't-battle');
+}
 function tickAI(dt) { // 실제 시간 기준 — 배속을 올려도 라우팅 서버에 요청 폭주 방지
+  tickWar(dt);
   // 적응형 쿨다운: 부대 수에 비례해 개별 결정 주기를 늘려 총 요청량을 일정하게 유지
   const alive = enemies.filter(x => x.state !== 'dead').length;
   const cdScale = Math.max(1, alive / 12);
@@ -343,7 +427,12 @@ function tickAI(dt) { // 실제 시간 기준 — 배속을 올려도 라우팅 
     if (distP < HUNT_RANGE) {
       // 추격 — 단, 플레이어가 아군 영토 안이면 전선(경계)까지만 접근해 대치
       e.moveTo(safeEnemyDest(e.pos, player.pos.slice()), 1);
-    } else if (e.state === 'idle' && Math.random() < 0.5) {
+    } else if (e.warTarget) {
+      // 공세 명령 수행 — 목표가 함락됐거나(자국 소유) 플레이어 손에 넘어가면 해제
+      const f = guFaction(e.warTarget);
+      if (f === e.kingdom || f === playerKingdom || !GU_OFFICE[e.warTarget]) e.warTarget = null;
+      else if (e.state === 'idle') e.moveTo(safeEnemyDest(e.pos, GU_OFFICE[e.warTarget].slice()), 1);
+    } else if (e.state === 'idle' && Math.random() < TUNE.AI_ATTACK_CHANCE) {
       // 점령 진군: 자국 소유가 아닌 가장 가까운 구청으로 (플레이어 영토·중립 제외)
       const targets = Object.keys(GU_OFFICE).filter(n =>
         n !== '용산구' && guFaction(n) !== e.kingdom && guFaction(n) !== playerKingdom);
