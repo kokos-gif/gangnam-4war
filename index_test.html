@@ -109,6 +109,28 @@
 const frame = document.getElementById('game');
 const W = () => frame.contentWindow;
 
+/* ⚠ file:// 로 열면 동작하지 않는다.
+ * 크롬은 file:// 문서를 각각 '불투명 출처(opaque origin)'로 취급해서, 이 페이지가
+ * iframe 안 게임의 window에 접근하면 SecurityError가 난다. 그 예외는 폴링 루프가
+ * 삼켜버려서 증상이 '아무 설명 없는 타임아웃'으로만 보인다 — 그래서 먼저 걸러낸다.
+ * 반드시 서버로 열 것: npm run dev → http://localhost:PORT/index_test.html */
+const IS_FILE = location.protocol === 'file:';
+function fileGuard() {
+  if (!IS_FILE) return;
+  const box = document.getElementById('left');
+  const b = document.createElement('div');
+  b.className = 'note';
+  b.style.cssText = 'border-color:#ef4444;background:#2a1520';
+  b.innerHTML = '🚫 <b>file:// 로 열려 있어 검사를 실행할 수 없습니다.</b><br>'
+    + '브라우저가 file:// 문서를 서로 다른 출처로 취급해 iframe 안 게임에 접근할 수 없습니다'
+    + '(증상은 "타임아웃"으로만 보입니다).<br>'
+    + '터미널에서 <code>npm run dev</code> 로 서버를 띄운 뒤 '
+    + '<code>http://localhost:8124/index_test.html</code> 로 여세요. (부모판은 8123)';
+  box.insertBefore(b, box.firstChild);
+  document.getElementById('fstat').textContent = '🚫 file:// — 서버로 여세요';
+  document.getElementById('fstat').className = 'bad';
+}
+
 function waitFor(fn, ms = 15000) {
   return new Promise((res, rej) => {
     const t0 = Date.now();
@@ -131,7 +153,12 @@ function waitFor(fn, ms = 15000) {
  *   그래서 게임 쪽 combat.js가 IS_LOCAL_DEV에서만 여는 window.__testbed()로 값을 받는다.
  *   함수(guAt·spawnItems 등)는 window에 붙으므로 그냥 w.함수()로 부르면 된다. */
 async function ready() {                                   // 데이터만 (지도 불필요)
-  await waitFor(() => W() && W().guAt && typeof W().__testbed === 'function', 12000);
+  if (IS_FILE) throw new Error('file:// 로는 동작하지 않습니다 — npm run dev 로 서버를 띄우고 http://localhost:8124/index_test.html 로 여세요 (부모판 8123).');
+  try {
+    await waitFor(() => W() && W().guAt && typeof W().__testbed === 'function', 12000);
+  } catch (e) {
+    throw new Error('게임 프레임에 접근하지 못했습니다 — 서버로 열었는지, 게임이 정상 로드됐는지 확인하세요(오른쪽 프레임의 콘솔 오류).');
+  }
   return W();
 }
 function T(w) { return w.__testbed(); }                    // 호출 시점의 값 (player·items는 계속 바뀐다)
@@ -386,7 +413,7 @@ const SUITES = [
   },
   {
     id: 'stress', title: '🔥 스트레스 테스트', c: '#ef4444', t: 'rgba(239,68,68,.15)',
-    desc: 'AI 부대를 대량 투입해 틱 비용·마커 수·라우팅 동시요청을 잰다. 멀티 전환 전에 한 판이 몇 명까지 버티는지 보는 용도.',
+    desc: 'AI 부대를 대량 투입해 틱 비용·마커 수·라우팅 동시요청을 잰다. 멀티 전환 전에 한 판이 몇 명까지 버티는지 보는 용도. ⚠ 지도가 필요하므로 <b>브라우저 창을 보이게 둔 채</b> 실행할 것(가려지면 타일이 안 뜬다). 4초간 실제로 돌리므로 결과가 늦게 나온다.',
     input: { id: 'n', label: '투입 부대 수', value: '150', type: 'number' },
     async run(cfg) {
       const w = await ensureGame();
@@ -593,8 +620,10 @@ async function loadSandbox() {
 document.getElementById('loadSb').onclick = () => loadSandbox().catch(e => put('err', e.message));
 
 build();
+fileGuard();
 put('sys', '게임 스코프에서 실행됩니다. 예) player.gold · guFaction("대치동") · dbgState()');
 put('sys', '이 창의 조작은 오른쪽 프레임에만 적용됩니다 — 게임 파일은 바뀌지 않습니다.');
+if (IS_FILE) put('err', 'file:// 로 열려 있어 CLI가 동작하지 않습니다 — npm run dev 후 http://localhost:8124/index_test.html 로 여세요.');
 </script>
 </body>
 </html>
