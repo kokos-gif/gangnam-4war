@@ -510,6 +510,31 @@ const garrisonRespawn = {}; // gu → 리스폰 예정 시각(gameTime)
 function garrisonSquadsOf(gu) {
   return enemies.filter(e => e.garrison === gu && e.state !== 'dead');
 }
+/* ---------- 수비대 배치 자리 찾기 ----------
+ * 예전엔 성에서 240~340m 링에 '각도만' 보고 무조건 찍었다. 그래서 강변에 길쭉한 영역은
+ * 수비대가 한강 위에 서거나 이웃 영역으로 넘어갔다 (압구정동 실측: 강물 53.5% · 이탈 24.7%).
+ * 이제 바깥→안쪽 거리 × 좌우 각도로 후보를 여러 개 만들어 '자기 영역 안 + 강물 아님'인
+ * 첫 자리를 쓴다. 전부 실패하면 성 바로 옆(60m)에 붙인다 — 최소한 물 위엔 안 선다.
+ * ⚠ guAt()은 전 폴리곤을 훑어 비싸다(게임 시작 시 수백 번 호출됨) → 자기 영역만 보는
+ *   OWN_RINGS로 판정한다. 판정 결과는 guAt()과 같다(한 점이 두 영역에 동시에 들지 않으므로). */
+const OWN_RINGS = {};
+for (const f of SEOUL_GU.features) {
+  const g = f.geometry;
+  OWN_RINGS[f.properties.name] = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map(poly => poly[0]);
+}
+function inOwnArea(name, p) {
+  const rings = OWN_RINGS[name];
+  return !!rings && rings.some(r => pointInRing(p, r));
+}
+function garrisonSpot(gu, ang) {
+  for (const d of [290, 240, 190, 140, 100]) {
+    for (const da of [0, 22, -22, 45, -45, 75, -75, 110, -110, 150, -150]) {
+      const p = offsetPoint(GU_OFFICE[gu], d + Math.random() * 30, ang + da);
+      if (inOwnArea(gu, p) && !nearHanRiver(p)) return p;
+    }
+  }
+  return offsetPoint(GU_OFFICE[gu], 60, ang); // 최후 폴백 — 성 바로 옆
+}
 function spawnGarrison(gu) {
   const owner = guFaction(gu);
   if (owner === playerKingdom || owner === 'neutral' || gu === '용산구') return;
@@ -528,8 +553,7 @@ function spawnGarrison(gu) {
       const gap = Math.min(...avoid.map(a => angleDiff(cand, a)));
       if (gap > bestGap) { bestGap = gap; bestAng = cand; }
     }
-    const dist = 240 + Math.random() * 100;
-    const pos = offsetPoint(GU_OFFICE[gu], dist, bestAng);
+    const pos = garrisonSpot(gu, bestAng); // 강물·이웃 영역을 피해 자리를 고른다
     const e = new Squad('enemy', types[i % types.length], pos, `${guShort(gu)} 수비대 ${i + 1}`, GARRISON_TROOPS, owner);
     e.garrison = gu;
     enemies.push(e);

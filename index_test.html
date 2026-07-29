@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>강남 4국 대장전 — 테스트 서버</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Segoe UI','Malgun Gothic',sans-serif; background:#12172a; color:#e8edf7; height:100vh; display:flex; flex-direction:column; }
+  header { background:#1a2138; border-bottom:1px solid #2f3a5c; padding:12px 18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:17px; }
+  header .sp { flex:1; }
+  .badge { font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; background:#a855f7; color:#0f1424; }
+  .btn { padding:8px 14px; font-size:13px; font-weight:700; border:none; border-radius:8px; cursor:pointer; color:#fff; background:#2a3350; }
+  .btn.go { background:linear-gradient(135deg,#3b82f6,#2f5fb3); }
+  .btn.all { background:#1d7a3a; }
+  .btn.warn { background:#8a4a1a; }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .btn:hover:not(:disabled) { filter:brightness(1.15); }
+  main { flex:1; display:grid; grid-template-columns: minmax(420px,1fr) minmax(380px,44%); min-height:0; }
+  #left { overflow:auto; padding:14px; }
+  #right { border-left:1px solid #2f3a5c; display:flex; flex-direction:column; min-height:0; }
+  #frameWrap { flex:1; position:relative; background:#000; min-height:0; }
+  iframe { width:100%; height:100%; border:0; display:block; }
+  #frameBar { padding:8px 12px; background:#1a2138; border-bottom:1px solid #2f3a5c; font-size:12px; color:#9aa4bd; display:flex; gap:10px; align-items:center; }
+  .suite { background:#1a2138; border:1px solid #2f3a5c; border-top:3px solid var(--c,#3b82f6); border-radius:10px; margin-bottom:12px; overflow:hidden; }
+  .suite h2 { font-size:15.5px; font-weight:800; padding:11px 13px; background:var(--t,rgba(59,130,246,.15)); display:flex; align-items:center; gap:9px; }
+  .suite h2 .sp { flex:1; }
+  .suite .desc { padding:9px 13px; font-size:12px; color:#8792ab; line-height:1.6; border-bottom:1px solid rgba(255,255,255,.06); }
+  .res { padding:0; font-size:12.5px; font-family:'Consolas','D2Coding',monospace; }
+  .res .line { padding:6px 13px; border-bottom:1px solid rgba(255,255,255,.05); display:flex; gap:8px; align-items:flex-start; }
+  .res .line:last-child { border-bottom:none; }
+  .res .k { flex:1; word-break:break-all; }
+  .res .v { font-weight:700; white-space:nowrap; }
+  .ok { color:#4fc98a; } .bad { color:#ff7a7a; } .warnc { color:#ffd98a; } .dim { color:#8792ab; }
+  .sum { padding:9px 13px; font-size:12.5px; font-weight:700; border-top:1px solid rgba(255,255,255,.08); }
+  input[type=text], input[type=number] { background:#0f1424; border:1px solid #384260; color:#fff; border-radius:6px; padding:5px 8px; font-size:12.5px; }
+  .note { background:#171d30; border:1px solid #2f3a5c; border-radius:10px; padding:11px 13px; font-size:12.5px; color:#b9c3db; line-height:1.65; margin-bottom:12px; }
+  .note b { color:#ffd98a; }
+  code { background:#0f1424; padding:1px 5px; border-radius:4px; color:#9be6c0; }
+
+  /* ===== CLI 창 ===== */
+  #cli { height:44%; min-height:200px; display:flex; flex-direction:column; border-top:2px solid #a855f7; background:#0d1120; }
+  #cliHead { display:flex; align-items:center; gap:9px; padding:7px 10px; background:#1a2138; border-bottom:1px solid #2f3a5c; font-size:12.5px; }
+  #cliHead .btn { padding:4px 10px; font-size:11.5px; }
+  #presets { display:flex; gap:5px; flex-wrap:wrap; padding:7px 9px; border-bottom:1px solid #1f2740; }
+  #presets button { font-size:11px; font-weight:700; padding:4px 9px; border-radius:6px; border:1px solid #3a4568; background:#182036; color:#c9d3ea; cursor:pointer; }
+  #presets button:hover { background:#243052; }
+  #cliOut { flex:1; overflow:auto; padding:7px 10px; font-family:'Consolas','D2Coding',monospace; font-size:12px; line-height:1.55; }
+  #cliOut .cmd { color:#7fb2ff; } #cliOut .val { color:#d7e2f7; white-space:pre-wrap; word-break:break-all; }
+  #cliOut .err { color:#ff8a8a; white-space:pre-wrap; } #cliOut .sys { color:#8792ab; }
+  #cliOut .row { padding:2px 0; border-bottom:1px solid rgba(255,255,255,.04); }
+  #cliInRow { display:flex; align-items:center; border-top:1px solid #2f3a5c; background:#111730; }
+  #cliIn { flex:1; background:transparent; border:0; outline:none; color:#e8edf7; font-family:'Consolas','D2Coding',monospace; font-size:12.5px; padding:9px 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧪 강남 4국 대장전 — 테스트 서버</h1>
+  <span class="badge">index_test</span>
+  <span class="sp"></span>
+  <button class="btn all" id="runAll">전체 실행</button>
+  <button class="btn" id="reload">게임 새로고침</button>
+</header>
+
+<main>
+  <div id="left">
+    <div class="note">
+      오른쪽 <b>실제 게임(index.html)</b>을 iframe으로 띄우고, 그 안의 함수를 직접 불러 검사합니다.
+      게임 코드를 복사하지 않으므로 <b>본판을 고치면 이 검사도 자동으로 최신</b>이 됩니다.<br>
+      여기서 통과한 것만 부모판·강남판에 반영합니다. 이 페이지는 <code>npm run dev</code>에서만 열립니다.
+    </div>
+    <div id="suites"></div>
+  </div>
+  <div id="right">
+    <div id="frameBar">
+      <span id="fstat">게임 로딩 중…</span>
+      <span class="sp" style="flex:1"></span>
+      <span class="dim">index.html (실제 게임 · 이 프레임만 조작됨)</span>
+    </div>
+    <div id="frameWrap"><iframe id="game" src="index.html"></iframe></div>
+
+    <!-- ===== CLI 창 — iframe 안 게임 스코프에서 바로 실행 ===== -->
+    <div id="cli">
+      <div id="cliHead">
+        <b>⌨ CLI</b>
+        <span class="dim" id="sbState">샌드박스 미적재</span>
+        <span class="sp" style="flex:1"></span>
+        <button class="btn" id="loadSb" title="던전·공성전 등 실험 코드를 이 프레임에만 주입">샌드박스 적재</button>
+        <button class="btn" id="cliClear">지우기</button>
+      </div>
+      <div id="presets"></div>
+      <div id="cliOut"></div>
+      <div id="cliInRow">
+        <span class="dim" style="padding:0 6px">&gt;</span>
+        <input id="cliIn" type="text" placeholder="게임 스코프에서 실행할 JS  (↑↓ 기록 · Enter 실행)" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+/* ===================================================================
+ * 테스트 서버 — 실제 게임(index.html)을 iframe으로 조작한다.
+ * 원칙: 게임 로직을 여기에 복사하지 않는다. 복사하면 본판이 바뀔 때
+ *       검사가 조용히 낡아 '통과하는데 실제로는 깨진' 상태가 된다.
+ *       (이번 세션에 물 위 스폰 회귀를 그렇게 놓칠 뻔했다)
+ * =================================================================== */
+const frame = document.getElementById('game');
+const W = () => frame.contentWindow;
+
+function waitFor(fn, ms = 15000) {
+  return new Promise((res, rej) => {
+    const t0 = Date.now();
+    (function poll() {
+      let v = null;
+      try { v = fn(); } catch (e) {}
+      if (v) return res(v);
+      if (Date.now() - t0 > ms) return rej(new Error('타임아웃'));
+      setTimeout(poll, 120);
+    })();
+  });
+}
+/* 준비 대기는 두 단계로 나눈다.
+ * ⚠ 브라우저 창이 가려져 있으면 compositing이 멈춰 지도 타일이 영영 안 뜬다
+ *   (map.isStyleLoaded() false 고정 — 이 판의 알려진 함정, STARTSESSION 참조).
+ *   그래서 '데이터만 있으면 되는 검사'는 지도를 기다리지 않게 분리했다.
+ *   지도가 필요한 검사는 창을 보이게 둔 상태에서 돌려야 한다. */
+/* ⚠ 게임은 클래식 <script>라 최상위 const/let이 window에 붙지 않는다(함수 선언만 붙는다).
+ *   게다가 CSP가 eval·인라인 주입을 막아 우회도 안 된다.
+ *   그래서 게임 쪽 combat.js가 IS_LOCAL_DEV에서만 여는 window.__testbed()로 값을 받는다.
+ *   함수(guAt·spawnItems 등)는 window에 붙으므로 그냥 w.함수()로 부르면 된다. */
+async function ready() {                                   // 데이터만 (지도 불필요)
+  await waitFor(() => W() && W().guAt && typeof W().__testbed === 'function', 12000);
+  return W();
+}
+function T(w) { return w.__testbed(); }                    // 호출 시점의 값 (player·items는 계속 바뀐다)
+async function readyMap() {                                // 지도·마커까지
+  const w = await ready();
+  try {
+    await waitFor(() => w.map && w.map.isStyleLoaded(), 12000);
+    await waitFor(() => Object.keys(w.guState || {}).length > 0, 8000);
+  } catch (e) {
+    throw new Error('지도가 로드되지 않았습니다 — 브라우저 창이 가려져 있으면 타일이 뜨지 않습니다. 창을 보이게 두고 다시 실행하세요.');
+  }
+  return w;
+}
+/* 출정 입력용 좌표표 — 강남판은 영토 48동 전부, 부모판은 24동만 로컬에 있다.
+ * (강남판은 DONG_COORDS === DONG_CENTER라 이름 하나로 통일된다) */
+function coordTable(w) { return T(w).DONG_COORDS || {}; }
+/* 출정용 지명 — 판마다 다르므로 좌표표에서 '자기 영역 안'인 첫 항목을 고른다 */
+function pickDong(w) {
+  const t = coordTable(w);
+  for (const [n, p] of Object.entries(t)) if (w.guAt(p)) return n;
+  return Object.keys(t)[0];
+}
+/* 출정 상태 보장 (스폰·전투 계열 검사에 필요 — 마커를 만들므로 지도가 있어야 한다) */
+async function ensureGame(dong) {
+  const w = await readyMap();
+  if (!T(w).player || T(w).player.state === 'dead') {
+    const t = coordTable(w);
+    const n = (dong && t[dong]) ? dong : pickDong(w);
+    await w.startGame(n, t[n].slice(), false, null);
+    await new Promise(r => setTimeout(r, 400));
+  }
+  return w;
+}
+
+/* ---------- 검사 결과 표기 ---------- */
+function L(k, v, cls) { return { k, v, cls }; }
+function pass(n, tot) { return n === tot; }
+
+/* ===================== 검사 정의 =====================
+ * run()은 [{k,v,cls}] 배열과 {ok:boolean, sum:string}을 돌려준다. */
+const SUITES = [
+  {
+    id: 'data', title: '📐 데이터 정합성', c: '#22c55e', t: 'rgba(34,197,94,.15)',
+    desc: '영역 폴리곤·거점 좌표·진영 소속의 이름 집합이 어긋나면 점령이 조용히 깨진다. 거점 좌표가 자기 폴리곤 밖이면 성이 남의 땅에 서고 점령 판정도 틀어진다.',
+    async run() {
+      const w = await ready();
+      const TB = T(w);
+      const out = [];
+      const names = TB.SEOUL_GU.features.map(f => f.properties.name);
+      const owned = {};
+      for (const [k, K] of Object.entries(TB.KINGDOMS)) for (const g of K.gus) owned[g] = k;
+      const noOffice = names.filter(n => !TB.GU_OFFICE[n]);
+      const noOwn = names.filter(n => !owned[n] && n !== '용산구'); // 용산=중립(부모판)
+      out.push(L('영역 폴리곤 / 거점 좌표 / 진영 소속', `${names.length} / ${Object.keys(TB.GU_OFFICE).length} / ${Object.keys(owned).length}`, 'dim'));
+      out.push(L('거점 좌표 누락', noOffice.length ? noOffice.join(', ') : '없음', noOffice.length ? 'bad' : 'ok'));
+      out.push(L('진영 소속 누락', noOwn.length ? noOwn.join(', ') : '없음', noOwn.length ? 'bad' : 'ok'));
+      const bad = names.filter(n => TB.GU_OFFICE[n] && w.guAt(TB.GU_OFFICE[n]) !== n);
+      out.push(L('거점 좌표 왕복 불일치', bad.length ? bad.join(', ') : '없음 (전부 자기 폴리곤 안)', bad.length ? 'bad' : 'ok'));
+      // 출정 입력용 좌표표도 같은 방식으로 (강남판은 영토 전부, 부모판은 일부만 로컬)
+      const t = coordTable(w);
+      const tBad = Object.entries(t).filter(([n, p]) => w.guAt(p) && w.guAt(p) !== n && names.includes(n)).map(([n]) => n);
+      out.push(L('출정 좌표표 항목', `${Object.keys(t).length}개 / 영역 ${names.length}개`,
+        Object.keys(t).length < names.length ? 'warnc' : 'ok'));
+      if (Object.keys(t).length < names.length) {
+        out.push(L('↳ 로컬에 없는 지명', '외부 API(Nominatim) 폴백 — 느리고 동명이지역으로 튈 수 있다', 'warnc'));
+      }
+      out.push(L('좌표표 왕복 불일치', tBad.length ? tBad.join(', ') : '없음', tBad.length ? 'bad' : 'ok'));
+      // 실효 승점 (강남판은 동맹성 절반 반영 dongPoints, 부모판은 GU_POINTS)
+      const dp = w.dongPoints || (n => TB.GU_POINTS[n] || 0);
+      const pts = {};
+      for (const n of names) { const k = w.guFaction(n); pts[k] = (pts[k] || 0) + dp(n); }
+      out.push(L('실효 승점(진영별)', Object.entries(pts).map(([k, v]) => `${k} ${Math.round(v * 10) / 10}`).join(' · '), 'dim'));
+      const ok = !noOffice.length && !noOwn.length && !bad.length && !tBad.length;
+      return { out, ok, sum: ok ? '통과' : '실패 — 위 항목 확인' };
+    },
+  },
+  {
+    id: 'tune', title: '🎛 admin 커버리지', c: '#f59e0b', t: 'rgba(245,158,11,.15)',
+    desc: 'TUNE의 모든 수치가 관리자 패널에 노출되는지. npm test와 같은 검사를 브라우저에서 한 번 더 (미노출 수치는 밸런스를 못 만진다).',
+    async run() {
+      const w = await ready();
+      const TB = T(w);
+      const D = w.TUNE_DEFAULTS, G = w.TUNE_GROUPS;
+      const listed = G.flatMap(g => g.items.map(i => i[0]));
+      const miss = Object.keys(D).filter(k => !listed.includes(k));
+      const ghost = listed.filter(k => !(k in D));
+      const dup = [...new Set(listed.filter((k, i) => listed.indexOf(k) !== i))];
+      const noCat = G.filter(g => !g.cat).map(g => g.title);
+      const out = [
+        L('TUNE 키 / 패널 / 노출', `${Object.keys(D).length} / ${G.length} / ${listed.length}`, 'dim'),
+        L('미노출', miss.length ? miss.join(', ') : '0', miss.length ? 'bad' : 'ok'),
+        L('유령(TUNE에 없는 키)', ghost.length ? ghost.join(', ') : '0', ghost.length ? 'bad' : 'ok'),
+        L('중복', dup.length ? dup.join(', ') : '0', dup.length ? 'bad' : 'ok'),
+        L('cat 누락', noCat.length ? noCat.join(' / ') : '0', noCat.length ? 'bad' : 'ok'),
+      ];
+      const ok = !miss.length && !ghost.length && !dup.length && !noCat.length;
+      return { out, ok, sum: ok ? '통과' : '실패' };
+    },
+  },
+  {
+    id: 'place', title: '🎯 배치 감사 (수비대·거점)', c: '#f97316', t: 'rgba(249,115,22,.15)',
+    desc: '수비대가 강물 위나 이웃 동에 서지 않는지 통계로 본다. 배치는 매번 랜덤이라 한 번 봐서는 모른다 — 동당 수백 회 돌린다.',
+    async run() {
+      const w = await ready();
+      const TB = T(w);
+      const out = [];
+      // 전 영역을 본다 — 판마다 수비대가 붙는 조건이 다르므로(강남은 2★ 이상만) 필터하지 않는다.
+      // 배치 품질은 수비대가 실제로 서는지와 무관하게 좌표 자체의 문제라 전수로 재는 게 맞다.
+      const targets = Object.keys(TB.GU_OFFICE).filter(n => n !== '용산구');
+      const N = 150;
+      let totOut = 0, totWater = 0, totFb = 0, tot = 0;
+      const worst = [];
+      for (const gu of targets) {
+        let o = 0, wt = 0, fb = 0, t = 0;
+        for (let k = 0; k < N; k++) {
+          const base = Math.random() * 360;
+          for (let i = 0; i < TB.GARRISON_PER_GU; i++) {
+            const p = w.garrisonSpot(gu, base + i * (360 / TB.GARRISON_PER_GU));
+            t++;
+            if (w.guAt(p) !== gu) o++;
+            if (w.nearHanRiver(p)) wt++;
+            if (w.haversine(p, TB.GU_OFFICE[gu]) < 70) fb++;
+          }
+        }
+        totOut += o; totWater += wt; totFb += fb; tot += t;
+        if (o || wt) worst.push(`${gu}(밖 ${(o / t * 100).toFixed(1)}% · 물 ${(wt / t * 100).toFixed(1)}%)`);
+      }
+      out.push(L(`표본 (${targets.length}개 동 × ${N * 3})`, tot + '개 배치', 'dim'));
+      out.push(L('동 밖 배치', `${(totOut / tot * 100).toFixed(2)}%`, totOut ? 'bad' : 'ok'));
+      out.push(L('강물 위 배치', `${(totWater / tot * 100).toFixed(2)}%`, totWater ? 'bad' : 'ok'));
+      out.push(L('폴백(성 옆 60m) 발동', `${(totFb / tot * 100).toFixed(2)}%`, totFb > tot * 0.05 ? 'warnc' : 'ok'));
+      if (worst.length) out.push(L('문제 동', worst.join(' · '), 'bad'));
+      // 고정 거점 좌표가 소속 동 안인지
+      const sites = [];
+      const add = (label, table, get) => {
+        for (const [gu, v] of Object.entries(table || {})) {
+          const p = get(v);
+          if (!p) continue;
+          if (w.guAt(p) !== gu) sites.push(`${label}:${gu}→${w.guAt(p) || '폴리곤밖'}`);
+        }
+      };
+      add('병참', TB.DEPOT_POS, v => v);
+      add('치료소', TB.CLINIC_POS, v => v.pos);
+      add('훈련도감', TB.TRAIN_POS, v => v.pos);
+      add('무역상', TB.TRADE_STATIONS, v => v.pos);
+      add('국제무역상', TB.WORLD_POST, v => v.pos);
+      out.push(L('고정 거점 좌표 이탈', sites.length ? sites.join(' · ') : '없음', sites.length ? 'bad' : 'ok'));
+      const ok = !totOut && !totWater && !sites.length;
+      return { out, ok, sum: ok ? '통과' : '실패' };
+    },
+  },
+  {
+    id: 'spawn', title: '🌊 스폰 감사 (아이템·몹)', c: '#06b6d4', t: 'rgba(6,182,212,.15)',
+    desc: '실제 spawnItems()·spawnMob()을 불러 결과 좌표를 검사한다. 물 위에 뜨면 걸어서 못 닿는다. 표범처럼 서식 구역이 있는 몹은 그 제한도 지키는지 본다.',
+    async run() {
+      const w = await ensureGame();
+      const TB = T(w);
+      const out = [];
+      // 아이템
+      let iWater = 0, iOut = 0, iTot = 0;
+      for (let r = 0; r < 12; r++) {
+        w.clearItems(); w.spawnItems();
+        for (const it of TB.items) { iTot++; if (w.nearHanRiver(it.pos)) iWater++; if (!w.guAt(it.pos)) iOut++; }
+      }
+      w.clearItems();
+      out.push(L(`아이템 표본`, iTot + '개', 'dim'));
+      out.push(L('아이템 강물 위', `${iWater}개 (${(iWater / iTot * 100).toFixed(1)}%)`, iWater ? 'bad' : 'ok'));
+      out.push(L('아이템 영역 밖', `${iOut}개`, iOut ? 'bad' : 'ok'));
+      // 몹
+      let mWater = 0, mTot = 0, zoneBad = 0;
+      w.clearMobs();
+      for (let r = 0; r < 60; r++) {
+        for (const kind of Object.keys(TB.MOB_KIND)) {
+          const m = w.spawnMob(kind);
+          if (!m) continue;
+          mTot++;
+          if (w.nearHanRiver(m.pos)) mWater++;
+          if (m.type.zone && !w.mobZoneOk(m.type.zone, m.pos)) zoneBad++;
+        }
+        w.clearMobs();
+      }
+      out.push(L('몹 표본', mTot + '마리', 'dim'));
+      out.push(L('몹 강물 위', `${mWater}마리 (${mTot ? (mWater / mTot * 100).toFixed(1) : 0}%)`, mWater ? 'bad' : 'ok'));
+      out.push(L('서식 구역(zone) 위반', zoneBad + '마리', zoneBad ? 'bad' : 'ok'));
+      const ok = !iWater && !iOut && !mWater && !zoneBad;
+      return { out, ok, sum: ok ? '통과' : '실패' };
+    },
+  },
+  {
+    id: 'save', title: '💾 저장/불러오기 왕복', c: '#a855f7', t: 'rgba(168,85,247,.15)',
+    desc: '진행 중인 학당 연구가 저장에 포함되는지(안 되면 금만 사라진다). 기본값과 다른 값만 저장되는지.',
+    async run() {
+      let w = await ready();
+      let TB = T(w);
+      // 저장/불러오기와 학당 스냅샷은 강남판 전용 — 부모판에선 건너뛴다
+      if (!w.document.getElementById('save-btn') || !w.academySnapshot) {
+        return { out: [L('저장 기능', '이 판에는 없다(강남판 전용) — 건너뜀', 'dim')], ok: true, sum: '해당 없음' };
+      }
+      w = await ensureGame('대치동'); TB = T(w);
+      const out = [];
+      const before = w.localStorage.getItem('gangnamSave_v1');
+      TB.player.gold = 300;
+      if (!TB.academyPending.tactics) w.startResearch('tactics');
+      const pendBefore = Object.keys(TB.academyPending).length;
+      w.document.getElementById('save-btn').click();
+      const s = JSON.parse(w.localStorage.getItem('gangnamSave_v1') || '{}');
+      const hasAcademy = s.academy && Object.keys(s.academy).length > 0;
+      out.push(L('진행 중 연구', pendBefore + '건', 'dim'));
+      out.push(L('저장본에 academy 필드', hasAcademy ? JSON.stringify(s.academy) : '❌ 없음 — 연구비 증발', hasAcademy ? 'ok' : 'bad'));
+      // 잔재 오염 후 복원
+      TB.academyPending.formation = { done: 99999, inc: 0.013, bonusKey: 'formationBonus' };
+      w.academyRestore(s.academy);
+      const cleaned = TB.academyPending.formation === undefined;
+      const kept = !!TB.academyPending.tactics;
+      out.push(L('복원 시 이전 판 잔재 제거', cleaned ? '정상' : '❌ 남음', cleaned ? 'ok' : 'bad'));
+      out.push(L('복원 시 진행 연구 유지', kept ? '정상' : '❌ 사라짐', kept ? 'ok' : 'bad'));
+      out.push(L('저장 항목 수', Object.keys(s).length + '개', 'dim'));
+      if (before === null) w.localStorage.removeItem('gangnamSave_v1'); else w.localStorage.setItem('gangnamSave_v1', before);
+      const ok = hasAcademy && cleaned && kept;
+      return { out, ok, sum: ok ? '통과 (테스트 저장본은 원복함)' : '실패' };
+    },
+  },
+  {
+    id: 'geo', title: '🔎 지오코딩 (출정 입력)', c: '#3b82f6', t: 'rgba(59,130,246,.15)',
+    desc: '동 이름을 실제로 넣어 본다. 로컬 표에 없으면 외부 API(Nominatim)로 넘어가 느리고 불안정하며, 동명이지역으로 튀기도 한다.',
+    input: { id: 'geoList', label: '검사할 동(쉼표)', value: '방배동, 문정동, 대치동, 성수동, 여의도동' },
+    async run(cfg) {
+      const w = await ready();
+      const TB = T(w);
+      const list = (cfg.geoList || '').split(',').map(s => s.trim()).filter(Boolean);
+      const out = [];
+      let slow = 0, wrong = 0;
+      for (const q of list) {
+        const local = !!Object.keys(TB.DONG_COORDS).find(k => k === q || k === q + '동' || k.replace('동', '') === q);
+        const t0 = performance.now();
+        let g = null;
+        try { g = await w.geocodeDong(q); } catch (e) {}
+        const ms = Math.round(performance.now() - t0);
+        const inArea = g ? (w.guAt(g.pos) || null) : null;
+        if (!local) slow++;
+        if (g && !inArea) wrong++;
+        out.push(L(
+          `${q} ${local ? '(로컬)' : '(외부 API)'}`,
+          g ? `${ms}ms → ${inArea || '⚠ 영역 밖 ' + g.pos.map(v => v.toFixed(3))}` : `${ms}ms → ❌ 못 찾음`,
+          !g ? 'bad' : (inArea ? (local ? 'ok' : 'warnc') : 'bad')
+        ));
+      }
+      out.push(L('외부 API 의존', `${slow}/${list.length}건`, slow ? 'warnc' : 'ok'));
+      out.push(L('영역 밖으로 튄 입력', wrong + '건', wrong ? 'bad' : 'ok'));
+      return { out, ok: wrong === 0, sum: wrong ? '실패 — 동명이지역 매칭' : (slow ? '통과(단, 외부 API 의존분 있음)' : '통과') };
+    },
+  },
+  {
+    id: 'stress', title: '🔥 스트레스 테스트', c: '#ef4444', t: 'rgba(239,68,68,.15)',
+    desc: 'AI 부대를 대량 투입해 틱 비용·마커 수·라우팅 동시요청을 잰다. 멀티 전환 전에 한 판이 몇 명까지 버티는지 보는 용도.',
+    input: { id: 'n', label: '투입 부대 수', value: '150', type: 'number' },
+    async run(cfg) {
+      const w = await ensureGame();
+      const TB = T(w);
+      const n = Math.max(1, Math.min(2000, parseInt(cfg.n, 10) || 150));
+      const out = [];
+      if (!w.stressTest) return { out: [L('불가', 'stressTest는 로컬(IS_LOCAL_DEV)에서만 노출된다', 'bad')], ok: false, sum: '실행 불가' };
+      const t0 = performance.now();
+      const r = w.stressTest(n);
+      out.push(L('투입', `${r.spawned}기 (현재 총 ${r.alive}기)`, 'dim'));
+      await new Promise(s => setTimeout(s, 4000)); // 4초간 실제로 돌린다
+      const p = w.perfStats();
+      const spawnMs = Math.round(performance.now() - t0);
+      out.push(L('가동 부대', p.가동부대 + '기', 'dim'));
+      out.push(L('평균 틱 비용', p.평균틱ms + 'ms', p.평균틱ms > 25 ? 'bad' : p.평균틱ms > 12 ? 'warnc' : 'ok'));
+      out.push(L('초당 틱 수', p.초당틱수 + ' (목표 20)', p.초당틱수 < 12 ? 'bad' : p.초당틱수 < 17 ? 'warnc' : 'ok'));
+      out.push(L('마커 수', p.마커수 + '개', p.마커수 > 900 ? 'warnc' : 'dim'));
+      out.push(L('라우팅 동시요청', p.라우팅동시요청 + ' (상한 4)', p.라우팅동시요청 > 4 ? 'bad' : 'ok'));
+      out.push(L('전투 수', p.전투수 + '건', 'dim'));
+      out.push(L('총 소요', spawnMs + 'ms', 'dim'));
+      const ok = p.평균틱ms <= 25 && p.초당틱수 >= 12 && p.라우팅동시요청 <= 4;
+      return { out, ok, sum: ok ? '통과 — 이 규모는 버틴다' : '한계 초과 — 이 수치가 동시 접속 상한의 근거가 된다' };
+    },
+  },
+];
+
+/* ===================== 렌더 ===================== */
+const cfg = {};
+function build() {
+  const box = document.getElementById('suites');
+  box.innerHTML = '';
+  for (const s of SUITES) {
+    const el = document.createElement('div');
+    el.className = 'suite';
+    el.style.setProperty('--c', s.c); el.style.setProperty('--t', s.t);
+    let inputHTML = '';
+    if (s.input) {
+      cfg[s.input.id] = s.input.value;
+      inputHTML = `<label class="dim" style="font-size:12px">${s.input.label}
+        <input type="${s.input.type || 'text'}" id="in_${s.input.id}" value="${s.input.value}" style="width:${s.input.type === 'number' ? 80 : 260}px">
+      </label>`;
+    }
+    el.innerHTML = `
+      <h2><span>${s.title}</span><span class="sp"></span>
+        <span class="dim" id="st_${s.id}" style="font-size:12px;font-weight:600">대기</span>
+        <button class="btn go" data-run="${s.id}">실행</button></h2>
+      <div class="desc">${s.desc}${inputHTML ? '<div style="margin-top:7px">' + inputHTML + '</div>' : ''}</div>
+      <div class="res" id="res_${s.id}"></div>
+      <div class="sum dim" id="sum_${s.id}">아직 실행하지 않음</div>`;
+    box.appendChild(el);
+    if (s.input) {
+      el.querySelector('#in_' + s.input.id).addEventListener('input', e => { cfg[s.input.id] = e.target.value; });
+    }
+  }
+  box.querySelectorAll('[data-run]').forEach(b => b.addEventListener('click', () => runOne(b.dataset.run)));
+}
+async function runOne(id) {
+  const s = SUITES.find(x => x.id === id);
+  const st = document.getElementById('st_' + id), res = document.getElementById('res_' + id), sum = document.getElementById('sum_' + id);
+  st.textContent = '실행 중…'; st.className = 'warnc';
+  res.innerHTML = ''; sum.textContent = ''; sum.className = 'sum dim';
+  try {
+    const r = await s.run(cfg);
+    res.innerHTML = r.out.map(o => `<div class="line"><span class="k">${o.k}</span><span class="v ${o.cls || ''}">${o.v}</span></div>`).join('');
+    st.textContent = r.ok ? '✅ 통과' : '❌ 실패';
+    st.className = r.ok ? 'ok' : 'bad';
+    sum.textContent = r.sum; sum.className = 'sum ' + (r.ok ? 'ok' : 'bad');
+    return r.ok;
+  } catch (e) {
+    res.innerHTML = `<div class="line"><span class="k">예외</span><span class="v bad">${e.message}</span></div>`;
+    st.textContent = '💥 오류'; st.className = 'bad';
+    sum.textContent = String(e.stack || e).slice(0, 300); sum.className = 'sum bad';
+    return false;
+  }
+}
+document.getElementById('runAll').onclick = async (e) => {
+  e.target.disabled = true;
+  let ok = 0;
+  for (const s of SUITES) if (await runOne(s.id)) ok++;
+  e.target.disabled = false;
+  alert(`전체 실행 완료 — ${ok}/${SUITES.length} 통과`);
+};
+document.getElementById('reload').onclick = () => {
+  document.getElementById('fstat').textContent = '게임 로딩 중…';
+  // 새로고침하면 주입한 샌드박스도 함께 사라진다 — 표시도 되돌려야 실제와 어긋나지 않는다
+  const sbs = document.getElementById('sbState');
+  sbs.textContent = '샌드박스 미적재'; sbs.className = 'dim';
+  frame.src = 'index.html?t=' + Date.now();
+};
+frame.addEventListener('load', () => {
+  ready().then(w => {
+    document.getElementById('fstat').textContent = '✅ 게임 준비됨';
+    // 어느 판인지는 게임 쪽 제목에서 가져온다 (이 파일은 양판 공용이라 하드코딩하지 않는다)
+    const t = (w.document.title || '').split('—')[0].trim();
+    if (t) { document.querySelector('header h1').textContent = `🧪 ${t} — 테스트 서버`; document.title = `${t} — 테스트 서버`; }
+  }).catch(err => { document.getElementById('fstat').textContent = '⚠ 준비 실패: ' + err.message; });
+});
+/* ===================================================================
+ * CLI 창 — iframe 안 '게임 스코프'에서 바로 실행한다.
+ * 왜 eval인가: 이 게임은 클래식 <script>라 최상위 const/let이 window에 붙지 않아
+ *   바깥에서 player·items 같은 값에 닿을 방법이 eval밖에 없다.
+ *   서버가 --dev일 때만 CSP에 'unsafe-eval'을 붙이므로 공개 실행에선 동작하지 않는다.
+ * 분리 원칙: 여기서 무슨 짓을 하든 이 iframe 인스턴스에만 적용된다.
+ *   게임 파일은 건드리지 않으므로, 실험이 끝나면 '게임 새로고침'으로 원상 복귀된다.
+ * =================================================================== */
+const cliOut = document.getElementById('cliOut');
+const cliIn = document.getElementById('cliIn');
+const hist = []; let histIdx = -1;
+
+function put(cls, text) {
+  const d = document.createElement('div');
+  d.className = 'row';
+  const s = document.createElement('span');
+  s.className = cls; s.textContent = text;
+  d.appendChild(s); cliOut.appendChild(d);
+  cliOut.scrollTop = cliOut.scrollHeight;
+}
+/* 결과를 사람이 읽을 수 있게 — 객체는 얕게, DOM·클래스 인스턴스는 요약 */
+function fmt(v, depth = 0) {
+  if (v === undefined) return 'undefined';
+  if (v === null) return 'null';
+  const t = typeof v;
+  if (t === 'function') return `ƒ ${v.name || '(익명)'}()`;
+  if (t !== 'object') return String(v);
+  if (Array.isArray(v)) {
+    if (depth > 1) return `Array(${v.length})`;
+    return `[${v.slice(0, 30).map(x => fmt(x, depth + 1)).join(', ')}${v.length > 30 ? ` …+${v.length - 30}` : ''}]`;
+  }
+  if (v.nodeType) return `<${(v.tagName || 'node').toLowerCase()}>`;
+  const name = v.constructor && v.constructor.name;
+  if (name && name !== 'Object' && depth > 0) return `${name}{…}`;
+  if (depth > 1) return '{…}';
+  const keys = Object.keys(v).slice(0, 24);
+  return `{ ${keys.map(k => `${k}: ${fmt(v[k], depth + 1)}`).join(', ')}${Object.keys(v).length > keys.length ? ' …' : ''} }`;
+}
+async function cliRun(cmd) {
+  if (!cmd.trim()) return;
+  put('cmd', '> ' + cmd);
+  hist.unshift(cmd); histIdx = -1;
+  try {
+    const w = W();
+    if (!w) throw new Error('게임 프레임이 없습니다');
+    let r = w.eval(cmd);
+    if (r && typeof r.then === 'function') { put('sys', '… 대기 중'); r = await r; }
+    put('val', fmt(r));
+  } catch (e) {
+    const m = String(e && e.message || e);
+    put('err', m.includes('unsafe-eval') || m.includes('violates')
+      ? 'CSP가 eval을 막았습니다 — 서버를 `npm run dev`로 다시 띄우세요 (공개 모드에서는 CLI가 동작하지 않습니다).'
+      : m);
+  }
+}
+cliIn.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { const v = cliIn.value; cliIn.value = ''; cliRun(v); }
+  else if (e.key === 'ArrowUp') { if (histIdx < hist.length - 1) { histIdx++; cliIn.value = hist[histIdx]; } e.preventDefault(); }
+  else if (e.key === 'ArrowDown') { if (histIdx > 0) { histIdx--; cliIn.value = hist[histIdx]; } else { histIdx = -1; cliIn.value = ''; } e.preventDefault(); }
+});
+document.getElementById('cliClear').onclick = () => { cliOut.innerHTML = ''; };
+
+/* 자주 쓰는 명령 — 클릭하면 입력창에 채워 바로 실행 */
+const PRESETS = [
+  ['출정(자동)', `startGame(Object.keys(DONG_COORDS)[0], DONG_COORDS[Object.keys(DONG_COORDS)[0]].slice(), false, null)`],
+  ['상태덤프', `dbgState()`],
+  ['성능', `perfStats()`],
+  ['적 100기', `stressTest(100)`],
+  ['금 9999', `player.gold = 9999, updateHUD(), player.gold`],
+  ['무기 8등급', `player.weaponTier = 8, updateHUD(), weaponNameOf(8, player.type)`],
+  ['특임+기병', `player.elite = true, player.mounted = true, player.renderChar(), updateHUD(), player.typeName`],
+  ['배속 ×20', `setSpeed(20), timescale`],
+  ['아이템 소환', `clearItems(), spawnItems(), items.length`],
+  ['몹 정리', `clearMobs(), mobs.length`],
+  ['적 전멸', `enemies.filter(e=>e.state!=='dead').forEach(e=>e.die()), enemies.length`],
+  ['내 영토 현황', `Object.keys(GU_OFFICE).filter(n=>guFaction(n)===playerKingdom).length + '동 보유'`],
+];
+{
+  const box = document.getElementById('presets');
+  for (const [label, cmd] of PRESETS) {
+    const b = document.createElement('button');
+    b.textContent = label; b.title = cmd;
+    b.onclick = () => { cliIn.value = cmd; cliRun(cmd); };
+    box.appendChild(b);
+  }
+}
+
+/* ---------- 샌드박스 주입 ----------
+ * test_sandbox.js는 '아직 본판에 없는 것'(던전·공성전 등)을 시험하는 자리다.
+ * index.html은 이 파일을 절대 부르지 않는다 — 여기서 주입할 때만 살아난다.
+ * CSP가 인라인 <script>는 막지만 같은 출처의 외부 파일(script-src 'self')은 허용하므로
+ * <script src>로 붙인다. 프레임을 새로고침하면 흔적 없이 사라진다. */
+async function loadSandbox() {
+  const w = await ready();
+  if (w.__sandbox) { put('sys', '샌드박스는 이미 적재돼 있습니다.'); return; }
+  await new Promise((res, rej) => {
+    const s = w.document.createElement('script');
+    s.src = 'test_sandbox.js?t=' + Date.now();
+    s.onload = res; s.onerror = () => rej(new Error('test_sandbox.js 로드 실패'));
+    w.document.body.appendChild(s);
+  });
+  await waitFor(() => w.__sandbox, 5000);
+  document.getElementById('sbState').textContent = '✅ 샌드박스 적재됨';
+  document.getElementById('sbState').className = 'ok';
+  put('sys', '샌드박스 적재 완료 — ' + (w.__sandbox.help ? w.__sandbox.help() : 'sb 객체 사용 가능'));
+}
+document.getElementById('loadSb').onclick = () => loadSandbox().catch(e => put('err', e.message));
+
+build();
+put('sys', '게임 스코프에서 실행됩니다. 예) player.gold · guFaction("대치동") · dbgState()');
+put('sys', '이 창의 조작은 오른쪽 프레임에만 적용됩니다 — 게임 파일은 바뀌지 않습니다.');
+</script>
+</body>
+</html>

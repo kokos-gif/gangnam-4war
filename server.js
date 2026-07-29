@@ -43,7 +43,8 @@ const server = http.createServer((req, res) => {
   //   로컬 프록시를 끼면 인터넷에서 온 요청도 127.0.0.1로 보이므로 그대로 뚫렸다.
   //   → 1차 관문을 '실행 방식'(--dev)으로 바꾸고, IP 검사는 2차(LAN 차단)로만 남긴다.
   //   개발: npm run dev  ·  공개: npm start (이때 관리자 패널이 404인 게 정상이다)
-  const DEV_PAGES = ['admin.html', 'test.html'];
+  // test_sandbox.js = 테스트 서버 전용 실험 코드. 본판(index.html)은 절대 부르지 않는다.
+  const DEV_PAGES = ['admin.html', 'test.html', 'index_test.html', 'test_sandbox.js'];
   if (DEV_PAGES.includes(seg0)) {
     const ip = req.socket.remoteAddress || '';
     const local = ip === '127.0.0.1' || ip === '::1' || ip.endsWith('127.0.0.1');
@@ -67,9 +68,14 @@ const server = http.createServer((req, res) => {
     // XSS가 뚫려도 외부 유출·외부 스크립트 로드를 2차 저지하는 안전망.
     // (admin/test.html은 인라인 스크립트 구조 + 로컬 전용이라 제외)
     if (ext === '.html' && !DEV_PAGES.includes(seg0)) {
+      // ⚠ 개발 모드에서만 'unsafe-eval'을 더한다 — 테스트 서버(index_test.html)의 CLI 창이
+      //   iframe 안 게임 스코프에서 명령을 실행해야 하는데, 이 게임은 클래식 스크립트라
+      //   최상위 const/let이 window에 없어 eval 외에는 접근 경로가 없다.
+      //   공개 실행(npm start)에서는 절대 붙지 않는다 — 그때는 CLI도 쓸 일이 없다.
+      const evalSrc = DEV_MODE ? " 'unsafe-eval'" : '';
       headers['Content-Security-Policy'] = [
         "default-src 'self'",
-        "script-src 'self' https://unpkg.com",
+        `script-src 'self' https://unpkg.com${evalSrc}`,
         "style-src 'self' https://unpkg.com 'unsafe-inline'", // 마커 인라인 style 속성 허용
         "img-src 'self' data: blob: https://tiles.openfreemap.org",
         "connect-src 'self' ws: wss: https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://router.project-osrm.org",
@@ -137,6 +143,6 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`강남 4국 대장전 서버 가동: http://localhost:${PORT}`);
   console.log('외부 접속: 같은 네트워크에서 http://<이 PC의 IP>:' + PORT);
   console.log(DEV_MODE
-    ? '🛠 개발 모드 — /admin.html · /test.html 열림(로컬 한정). 공개 배포엔 npm start를 쓸 것'
-    : '🔒 공개 모드 — /admin.html · /test.html 차단됨. 관리자 패널이 필요하면 npm run dev');
+    ? '🛠 개발 모드 — admin·test·index_test(테스트 서버) 열림(로컬 한정) + CSP에 unsafe-eval 허용.\n   ⚠ 공개 배포에는 반드시 npm start를 쓸 것'
+    : '🔒 공개 모드 — admin·test·index_test·test_sandbox 전부 404. CSP 전면 적용.\n   개발 도구가 필요하면 npm run dev');
 });

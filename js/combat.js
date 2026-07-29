@@ -436,6 +436,23 @@ window.dbgState = function () {
     mobs: mobs.map(m => ({ n: m.name, boss: !!m.boss, hp: Math.max(0, Math.ceil(m.hp)), max: m.maxHp, aggro: m.aggro })),
   };
 };
+/* 테스트 서버(index_test.html)용 데이터 창구 — 읽기 전용.
+ * 왜 필요한가: 이 게임은 클래식 <script>라 최상위 const/let이 window에 붙지 않는다
+ *   (함수 선언만 붙는다). 그래서 index_test.html이 iframe으로 게임을 띄워도
+ *   SEOUL_GU·player 같은 값이 바깥에서 보이지 않는다. CSP가 eval과 인라인 <script> 주입을
+ *   둘 다 막으므로 우회도 불가능하다 → 필요한 것만 여기서 명시적으로 넘긴다.
+ * 값이 아니라 '호출 시점의 값'을 돌려주는 함수다 (player·items는 계속 바뀐다).
+ * ⚠ 이 파일은 양판 0-diff다. 한쪽에만 있는 이름을 넣으면 다른 판에서 ReferenceError가 난다
+ *   — 넣기 전에 양쪽에 다 있는지 확인할 것. */
+window.__testbed = function () {
+  return {
+    SEOUL_GU, KINGDOMS, GU_OFFICE, GU_POINTS, DONG_COORDS, TUNE,
+    DEPOT_POS, CLINIC_POS, TRAIN_POS, TRADE_STATIONS, WORLD_POST,
+    GARRISON_PER_GU, MOB_TYPES, MOB_KIND,
+    player, playerKingdom, enemies, items, mobs, battles, gameTime, timescale,
+    academyPending,
+  };
+};
 } // IS_LOCAL_DEV
 function spawnInitialEnemies() {
   // 처음엔 보병/궁병/창병 3종 생성 — 적국들에 분배 (병종은 숨김)
