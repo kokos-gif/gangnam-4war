@@ -161,6 +161,9 @@ class Squad {
     // 적 부대: 호버 시 공격 마크(⚔) + 좌클릭으로 공격 타겟팅
     if (this.faction === 'enemy') {
       el.classList.add('enemy-unit');
+      // 아군 수비대(내 진영 소속)는 공격 커서·붉은 글로우를 띄우지 않는다 (ally-unit이 CSS에서 덮음).
+      // 주소 변경으로 소속이 바뀌면 loop.js의 소속변경 정리가 이 클래스를 다시 맞춘다.
+      if (this.kingdom && this.kingdom === playerKingdom) el.classList.add('ally-unit');
       el.addEventListener('click', (ev) => {
         ev.stopPropagation(); // 지도 이동 클릭과 분리
         commandAttack(this);

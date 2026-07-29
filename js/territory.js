@@ -528,7 +528,10 @@ function inOwnArea(name, p) {
   return !!rings && rings.some(r => pointInRing(p, r));
 }
 function garrisonSpot(gu, ang) {
-  for (const d of [290, 240, 190, 140, 100]) {
+  // 배치+흔들림(+30m)이 거점 영향 반경(OFFICE_RADIUS)을 넘지 않게 캡 — 넘으면 그 수비대는
+  // 방어 가중치 ×3을 못 받는다(강남 300m에서 실제로 겹쳤던 모순. 부모 400m는 원래 안 걸림)
+  const maxD = OFFICE_RADIUS - 35;
+  for (const d of [290, 240, 190, 140, 100].map(x => Math.min(x, maxD))) {
     for (const da of [0, 22, -22, 45, -45, 75, -75, 110, -110, 150, -150]) {
       const p = offsetPoint(GU_OFFICE[gu], d + Math.random() * 30, ang + da);
       if (inOwnArea(gu, p) && !nearHanRiver(p)) return p;

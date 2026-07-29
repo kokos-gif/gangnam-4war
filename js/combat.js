@@ -201,7 +201,7 @@ function onEnemyGone(e) {
   if (nr && wins >= nr.need) log(`⭐ ${nr.elite ? TYPES[player.type].eliteName + ' 전직' : nr.name + ' 승급'} 가능!`, 't-win');
   updatePromoteBtn();
   // 일정 시간 후 새 적 부대 증원 — 수비대 격파는 증원을 부르지 않음
-  // (수비대 45개를 사냥할 때마다 배회 부대가 폭증하는 문제 방지, 리스폰은 tickGarrison 담당)
+  // (수비대는 판마다 수십 부대라, 사냥할 때마다 배회 부대가 폭증한다. 리스폰은 tickGarrison 담당)
   // gameEpoch 가드: 주소변경 재시작 시 이전 게임의 예약 스폰이 새 게임에 유입되는 것 방지
   if (!e.garrison) {
     const ep = gameEpoch;

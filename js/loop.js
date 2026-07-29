@@ -166,6 +166,11 @@ async function startGame(addrName, pos, keepStats, join) {
       enemies = enemies.filter(e => !(e.kingdom === playerKingdom && !e.garrison));
       log(`🤝 소속 변경 — 아군이 된 ${turned.length}개 부대가 전열에서 물러납니다`, 't-info');
     }
+    // 1.5) 수비대의 아군 표식(ally-unit) 재정렬 — 소속이 바뀌었으니 공격 커서 대상도 바뀐다
+    for (const e of enemies) {
+      if (e.state === 'dead') continue;
+      e.el.classList.toggle('ally-unit', e.kingdom === playerKingdom);
+    }
     // 2) 수비대가 비어 있는 동에 즉시 배치 (아군 동 포함 — 위 규칙 변경 반영)
     //    (플레이어가 이미 격파해 리스폰 대기 중인 구는 그대로 대기)
     for (const gu of Object.keys(GU_OFFICE)) {

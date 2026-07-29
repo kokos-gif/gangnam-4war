@@ -58,7 +58,7 @@
 <header>
   <h1>🧪 강남 4국 대장전 — 테스트 서버</h1>
   <!-- 버전 배지 — 코드 수정 시 숫자를 올린다. 화면의 숫자가 낮으면 브라우저가 옛 페이지를 물고 있는 것(F5) -->
-  <span class="badge">index_test v3</span>
+  <span class="badge">index_test v4</span>
   <span class="sp"></span>
   <button class="btn all" id="runAll">전체 실행</button>
   <button class="btn" id="reload">게임 새로고침</button>
@@ -573,9 +573,10 @@ function askGarrison(w, q) {
   const owner = w.guFaction(dong);
   const stars = t.GU_POINTS[dong] || 0;
   const g = aliveOf(t.enemies).filter(e => e.garrison === dong);
-  const L = [`🏰 ${dong} — 소유 ${kName(w, owner)} · ${stars}★ · 수비대 ${g.length}부대`];
-  if (g.length) L.push('→ 있습니다. 성 주변 100~320m 안을 보세요(강물·이웃 동은 피해 배치됩니다).');
-  else if (owner === t.playerKingdom) L.push('→ 이유: 내 영토라서 없습니다. 아군 동에는 수비대를 두지 않습니다(설계).');
+  const mine2 = owner === t.playerKingdom;
+  const L = [`🏰 ${dong} — 소유 ${kName(w, owner)}${mine2 ? '(아군)' : ''} · ${stars}★ · 수비대 ${g.length}부대`];
+  // 2026-07-30부터 아군 동에도 수비대가 선다 — '내 영토라 없다'는 답은 옛 규칙이다
+  if (g.length) L.push('→ 있습니다. 거점 반경 안을 순찰 중입니다(교전·강물·이웃 동 회피).');
   else if (owner === 'neutral') L.push('→ 이유: 중립 지역이라 수비대가 없습니다.');
   else if (stars < 2) L.push(`→ 이유: 1★ 동은 무방비입니다. 2★부터 ${t.GARRISON_PER_GU}부대가 지킵니다.`);
   else L.push(`→ 전멸한 상태입니다. ${t.TUNE.GARRISON_RESPAWN}초(게임시간) 뒤 재편성됩니다.`);
@@ -587,10 +588,15 @@ function askTerritory(w) {
   return '🗺 영토 — ' + Object.entries(by).map(([k, v]) => `${k} ${v}동`).join(' · ');
 }
 function askEnemies(w) {
-  const t = T(w); const a = aliveOf(t.enemies); const by = {};
-  for (const e of a) { const k = kName(w, e.kingdom); by[k] = (by[k] || 0) + 1; }
-  const gar = a.filter(e => e.garrison).length;
-  return `⚔ 적 ${a.length}부대 (수비대 ${gar} · 야전 ${a.length - gar})\n` +
+  const t = T(w); const a = aliveOf(t.enemies);
+  // ⚠ 아군 수비대도 enemies 배열에 산다(2026-07-30 규칙) — '적'으로 세면 거짓말이 된다
+  const foes = a.filter(e => e.kingdom !== t.playerKingdom);
+  const ally = a.length - foes.length;
+  const by = {};
+  for (const e of foes) { const k = kName(w, e.kingdom); by[k] = (by[k] || 0) + 1; }
+  const gar = foes.filter(e => e.garrison).length;
+  return `⚔ 적 ${foes.length}부대 (수비대 ${gar} · 야전 ${foes.length - gar})` +
+         (ally ? ` · 🛡 아군 수비대 ${ally}` : '') + '\n' +
          Object.entries(by).map(([k, v]) => `  ${k} ${v}`).join('\n');
 }
 function askMe(w) {
