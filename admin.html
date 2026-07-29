@@ -18,12 +18,44 @@
   .btn.save { background: linear-gradient(135deg,#3b82f6,#2f5fb3); }
   .btn.reset { background: #4a3030; }
   .btn.open { background: #1d7a3a; }
+  .btn.ghost { background: #2a3350; }
   .btn:hover { filter: brightness(1.12); }
   .status { font-size: 13px; color: #9be69b; min-width: 90px; }
-  .wrap { max-width: 1100px; margin: 18px auto; padding: 0 16px;
-    display: grid; grid-template-columns: repeat(auto-fill,minmax(330px,1fr)); gap: 14px; align-items: start; }
-  .card { background: #1a2138; border: 1px solid #2f3a5c; border-radius: 12px; overflow: hidden; }
-  .card h2 { font-size: 14px; padding: 10px 14px; background: rgba(255,255,255,.05); border-bottom: 1px solid #2f3a5c; }
+
+  /* 카테고리 필터 칩 — 패널이 31개라 분류별로 좁혀 보는 용도 */
+  .filters { max-width: 1180px; margin: 14px auto 0; padding: 0 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    padding: 6px 13px; font-size: 13px; font-weight: 700; border-radius: 999px; cursor: pointer;
+    border: 1.5px solid var(--cc,#39456b); background: transparent; color: var(--cc,#8792ab);
+    user-select: none;
+  }
+  .chip.on { background: var(--cc,#39456b); color: #0f1424; }
+  .chip:hover { filter: brightness(1.2); }
+
+  .wrap { max-width: 1180px; margin: 14px auto; padding: 0 16px;
+    display: grid; grid-template-columns: repeat(auto-fill,minmax(340px,1fr)); gap: 14px; align-items: start; }
+
+  /* 패널 — 상단 띠 색이 카테고리를 나타낸다 (CAT 팔레트) */
+  .card { background: #1a2138; border: 1px solid #2f3a5c; border-radius: 12px; overflow: hidden;
+    border-top: 3px solid var(--cc); }
+  .card.hide { display: none; }
+  .card h2 {
+    font-size: 16.5px; font-weight: 800; letter-spacing: -.2px;
+    padding: 13px 14px; background: var(--ct); border-bottom: 1px solid #2f3a5c;
+    display: flex; align-items: center; gap: 9px; cursor: pointer; user-select: none;
+  }
+  .card h2:hover { filter: brightness(1.15); }
+  .card h2 .t { flex: 1; }
+  .card h2 .cat {
+    font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+    background: var(--cc); color: #0f1424; letter-spacing: 0;
+  }
+  .card h2 .cnt { font-size: 11.5px; font-weight: 700; color: #aab4cc; }
+  .card h2 .chev { font-size: 13px; color: #aab4cc; transition: transform .18s; }
+  .card.folded h2 .chev { transform: rotate(-90deg); }
+  .card.folded .body { display: none; }
+  .soon { padding: 16px 14px; font-size: 12.5px; color: #8792ab; line-height: 1.6; }
+
   .row { display: grid; grid-template-columns: 1fr 96px; gap: 8px; align-items: center; padding: 8px 14px; border-bottom: 1px solid rgba(255,255,255,.05); }
   .row:last-child { border-bottom: none; }
   .row.changed { background: rgba(59,130,246,.12); }
@@ -35,7 +67,7 @@
   }
   input.changed { border-color: #3b82f6; }
   .def { font-size: 10px; color: #6b7591; text-align: right; grid-column: 2; margin-top: -3px; }
-  .note { max-width: 1100px; margin: 6px auto 0; padding: 12px 16px; font-size: 12.5px; color: #b9c3db; line-height: 1.6;
+  .note { max-width: 1180px; margin: 6px auto 0; padding: 12px 16px; font-size: 12.5px; color: #b9c3db; line-height: 1.6;
     background: #171d30; border: 1px solid #2f3a5c; border-radius: 10px; }
   .note b { color: #ffd98a; }
   code { background: #0f1424; padding: 1px 5px; border-radius: 4px; color: #9be6c0; }
@@ -46,32 +78,105 @@
   <h1>🛠 강남 4국 대장전 — 관리자 패널</h1>
   <span class="status" id="status"></span>
   <span class="sp"></span>
+  <button class="btn ghost" id="expand">전부 펴기</button>
+  <button class="btn ghost" id="collapse">전부 접기</button>
   <button class="btn reset" id="reset">기본값 복원</button>
   <button class="btn save" id="save">저장</button>
   <button class="btn open" id="open">게임 열기(적용)</button>
 </header>
 
 <div class="note" id="topnote"></div>
+<div class="filters" id="filters"></div>
 <div class="wrap" id="wrap"></div>
 
 <script src="tune_defaults.js"></script>
 <script>
   const KEY = 'mapgo_tune';
+  const FOLD_KEY = 'mapgo_admin_fold';   // 접어 둔 패널 (다음 방문에도 유지)
   const D = window.TUNE_DEFAULTS, G = window.TUNE_GROUPS;
+
+  /* 카테고리 팔레트 — 색은 여기서만 정한다. tune_defaults.js는 분류(cat)만 갖는다.
+   * c = 띠·배지 색 / t = 헤더 배경 틴트 */
+  const CAT = {
+    combat: { name: '전투',   c: '#ef4444', t: 'rgba(239,68,68,.15)'   },
+    weapon: { name: '무기',   c: '#f59e0b', t: 'rgba(245,158,11,.15)'  },
+    build:  { name: '거점',   c: '#3b82f6', t: 'rgba(59,130,246,.15)'  },
+    terr:   { name: '영토',   c: '#22c55e', t: 'rgba(34,197,94,.15)'   },
+    move:   { name: '이동',   c: '#06b6d4', t: 'rgba(6,182,212,.15)'   },
+    item:   { name: '아이템', c: '#a855f7', t: 'rgba(168,85,247,.15)'  },
+    mob:    { name: '몹',     c: '#f97316', t: 'rgba(249,115,22,.15)'  },
+    world:  { name: '지방',   c: '#94a3b8', t: 'rgba(148,163,184,.13)' },
+  };
+  const CAT_FALLBACK = { name: '기타', c: '#64748b', t: 'rgba(100,116,139,.13)' };
+
   function loadOver() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function loadFold() { try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]')); } catch (e) { return new Set(); } }
+  function saveFold() { try { localStorage.setItem(FOLD_KEY, JSON.stringify([...fold])); } catch (e) {} }
   let over = loadOver();
+  let fold = loadFold();
+  let filter = 'all';
   const inputs = {};
 
   function fmt(v) { return Number.isInteger(v) ? String(v) : (+v.toFixed(4)).toString(); }
+
+  function buildFilters() {
+    const box = document.getElementById('filters');
+    box.innerHTML = '';
+    const used = [...new Set(G.map(g => g.cat))].filter(c => CAT[c]);
+    const mk = (key, label, color) => {
+      const b = document.createElement('span');
+      b.className = 'chip' + (filter === key ? ' on' : '');
+      if (color) b.style.setProperty('--cc', color);
+      b.textContent = label;
+      b.onclick = () => { filter = key; buildFilters(); applyFilter(); };
+      box.appendChild(b);
+    };
+    mk('all', `전체 (${G.length})`, '#7c8aa8');
+    for (const c of used) {
+      const n = G.filter(g => g.cat === c).length;
+      mk(c, `${CAT[c].name} (${n})`, CAT[c].c);
+    }
+  }
+  function applyFilter() {
+    document.querySelectorAll('.card').forEach(el => {
+      el.classList.toggle('hide', filter !== 'all' && el.dataset.cat !== filter);
+    });
+  }
 
   function build() {
     const wrap = document.getElementById('wrap');
     wrap.innerHTML = '';
     for (const g of G) {
-      const card = document.createElement('div'); card.className = 'card';
-      card.innerHTML = `<h2>${g.title}</h2>`;
-      for (const [key, label, hint] of g.items) {
-        if (!(key in D)) continue;
+      const cat = CAT[g.cat] || CAT_FALLBACK;
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.cat = g.cat || '';
+      card.style.setProperty('--cc', cat.c);
+      card.style.setProperty('--ct', cat.t);
+      const items = g.items.filter(([key]) => key in D);
+      if (fold.has(g.title)) card.classList.add('folded');
+
+      const h2 = document.createElement('h2');
+      h2.innerHTML = `<span class="cat">${cat.name}</span><span class="t">${g.title}</span>`
+        + `<span class="cnt">${items.length ? items.length + '개' : '예정'}</span><span class="chev">▾</span>`;
+      h2.onclick = () => {
+        card.classList.toggle('folded');
+        if (card.classList.contains('folded')) fold.add(g.title); else fold.delete(g.title);
+        saveFold();
+      };
+      card.appendChild(h2);
+
+      const body = document.createElement('div'); body.className = 'body';
+      if (g.note) {
+        const nt = document.createElement('div'); nt.className = 'soon'; nt.textContent = g.note;
+        body.appendChild(nt);
+      }
+      if (!items.length) {
+        const s = document.createElement('div'); s.className = 'soon';
+        s.innerHTML = '🔒 <b>추가 예정</b> — 이 축의 수치가 생기면 <code>tune_defaults.js</code>의 이 그룹에 넣으면 여기 자동으로 나타납니다.';
+        body.appendChild(s);
+      }
+      for (const [key, label, hint] of items) {
         const cur = key in over ? over[key] : D[key];
         const row = document.createElement('div'); row.className = 'row';
         const left = document.createElement('div');
@@ -84,10 +189,12 @@
         const def = document.createElement('div'); def.className = 'def'; def.textContent = `기본 ${fmt(D[key])}`;
         row.appendChild(def);
         mark(key, inp, row);
-        card.appendChild(row);
+        body.appendChild(row);
       }
+      card.appendChild(body);
       wrap.appendChild(card);
     }
+    applyFilter();
   }
   function mark(key, inp, row) {
     const v = parseFloat(inp.value);
@@ -121,13 +228,24 @@
     over = collect(); localStorage.setItem(KEY, JSON.stringify(over));
     window.open('index.html', '_blank');
   };
+  document.getElementById('expand').onclick = () => {
+    fold.clear(); saveFold();
+    document.querySelectorAll('.card').forEach(c => c.classList.remove('folded'));
+  };
+  document.getElementById('collapse').onclick = () => {
+    fold = new Set(G.map(g => g.title)); saveFold();
+    document.querySelectorAll('.card').forEach(c => c.classList.add('folded'));
+  };
 
   document.getElementById('topnote').innerHTML =
-    `현재 저장된 변경: <b id="cnt">${Object.keys(over).length}</b>개. ` +
+    `현재 저장된 변경: <b>${Object.keys(over).length}</b>개 · 패널 <b>${G.length}</b>개 / 수치 <b>${Object.keys(D).length}</b>개(전부 노출). ` +
+    `패널 제목을 누르면 접거나 펼 수 있고, 접은 상태는 다음에도 유지됩니다. ` +
     `값은 이 브라우저의 <code>localStorage['mapgo_tune']</code>에 저장되고, 게임은 <b>새로고침 시 1회</b> 읽습니다. ` +
-    `기본값과 다른 항목만 저장돼(파란 표시) 기본 밸런스 변경도 자동 반영됩니다. ` +
-    `<b>주의</b>: 클라이언트 값이라 콘솔로도 조작 가능 — 정식 잠금은 서버 권위 도입 후.`;
+    `기본값과 다른 항목만 저장돼(파란 표시) 기본 밸런스 변경도 자동 반영됩니다.<br>` +
+    `<b>주의</b>: 클라이언트 값이라 콘솔로도 조작 가능 — 정식 잠금은 서버 권위 도입 후. ` +
+    `이 페이지는 <code>npm run dev</code>로 띄웠을 때만 열립니다(<code>npm start</code>에서는 404).`;
 
+  buildFilters();
   build();
 </script>
 </body>

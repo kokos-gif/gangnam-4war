@@ -131,32 +131,40 @@ const TUNE_DEFAULTS = {
   CASTLE_HP_AT_ANCHOR: 1000,// 기준가에서의 내구도
 };
 
-/* 관리자 패널 그룹·라벨. [키, 한글라벨, 힌트?] */
+/* 관리자 패널 그룹·라벨. [키, 한글라벨, 힌트?]
+ * cat = 카테고리 키 — admin.html의 CAT 팔레트가 이 값으로 패널 상단 색을 정한다.
+ *       색은 admin.html에서만 정의한다(여기엔 분류만 둔다).
+ * ⚠ 새 시스템을 만들면 그 수치도 반드시 여기 올린다 — admin 커버리지 100%가 규율이다.
+ *   (검증: test/tune_coverage.js — 미노출·유령·중복이 하나라도 있으면 실패) */
 const TUNE_GROUPS = [
-  { title: '⚔ 전투', items: [
+  /* ═══════════ 전투 ═══════════ */
+  { cat: 'combat', title: '⚔ 전투', items: [
     ['ENGAGE_RANGE', '교전 거리', 'm — 이 거리 안이면 전투 시작'],
     ['ARCHER_RANGE', '궁병 사거리', 'm — 궁병 선제 리치'],
     ['DUEL_INTERVAL', '결투 간격', '게임초 — 작을수록 전투 빠름'],
     ['DUEL_DAMAGE', '결투 1회 사상자', '명'],
     ['HUNT_RANGE', '적 추격 거리', 'm'],
     ['BASE_SPEED', '기준 이동속도', 'm/s(내부값, 1분=1km≈16.67)'],
+    ['RETREAT_COST', '후퇴 비용', '냥 — 임의 후퇴 시 소모'],
   ]},
-  { title: '⭐ 전직·기병', items: [
+  { cat: 'combat', title: '⭐ 전직·기병', items: [
     ['ELITE_MUL', '특임대 공/방 배수', '×(공·방 각각)'],
     ['MOUNT_ATK_BONUS', '기병 공격 보너스', '0.3 = +30%'],
     ['MOUNT_SPEED_MUL', '기병 이동 배수', '×'],
   ]},
-  { title: '🗡 무기 8등급 — 공격 배수', items: [
+
+  /* ═══════════ 무기·상점 ═══════════ */
+  { cat: 'weapon', title: '🗡 무기 8등급 — 공격 배수', items: [
     ['WEAPON_T1_ATK', '1등급 연습용', '1.00 = 보정 없음(시작 지급)'],
     ['WEAPON_T2_ATK', '2등급 죽(竹)', '1.08 = +8% — 무역상'],
     ['WEAPON_T3_ATK', '3등급 뼈(骨)', '1.15 = +15% — 떠돌이 상단'],
     ['WEAPON_T4_ATK', '4등급 청동', '1.22 = +22% — 국제무역상'],
-    ['WEAPON_T5_ATK', '5등급 철', '1.30 = +30% — 미개방'],
+    ['WEAPON_T5_ATK', '5등급 철', '1.30 = +30% — 미개방(던전 예정)'],
     ['WEAPON_T6_ATK', '6등급 강철', '1.40 = +40% — 미개방'],
     ['WEAPON_T7_ATK', '7등급 제련', '1.52 = +52% — 미개방'],
     ['WEAPON_T8_ATK', '8등급 강화제련', '1.65 = +65% — 미개방'],
   ]},
-  { title: '💰 무기 가격·상점', items: [
+  { cat: 'weapon', title: '💰 무기 가격', items: [
     ['WEAPON_T2_PRICE', '2등급 가격', '냥 — 무역상'],
     ['WEAPON_T3_PRICE', '3등급 가격', '냥 — 떠돌이 상단'],
     ['WEAPON_T4_PRICE', '4등급 가격', '냥 — 국제무역상'],
@@ -164,45 +172,33 @@ const TUNE_GROUPS = [
     ['WEAPON_T6_PRICE', '6등급 가격', '냥 — 미개방'],
     ['WEAPON_T7_PRICE', '7등급 가격', '냥 — 미개방'],
     ['WEAPON_T8_PRICE', '8등급 가격', '냥 — 미개방'],
+  ]},
+  { cat: 'weapon', title: '🏪 상점·경제', items: [
+    ['TRADE_RADIUS', '무역상 이용 반경', 'm — 클수록 상점 열기 쉬움'],
     ['WORLD_RADIUS', '국제무역상 이용 반경', 'm'],
     ['START_GOLD', '시작 소지금', '냥'],
+    ['GOLD_MAX', '금 최대 보유', '냥 — 초과분 획득 안 됨'],
+    ['UNIT_CHANGE_COST', '무기창고 병종변경 비용', '냥'],
   ]},
-  { title: '📦 병참기지', items: [
+
+  /* ═══════════ 거점 건물 ═══════════ */
+  { cat: 'build', title: '📦 병참기지', items: [
     ['DEPOT_MUL', '병력 배수', '1.3 = +30%'],
     ['DEPOT_DEF_BONUS', '방어 보너스', '0.1 = +10%'],
     ['DEPOT_BUFF', '버프 지속', '게임초'],
     ['DEPOT_DWELL', '발동 주둔시간', '게임초'],
     ['DEPOT_RADIUS', '판정 반경', 'm'],
   ]},
-  { title: '🏟 훈련도감', items: [
+  { cat: 'build', title: '🏟 훈련도감', items: [
     ['TRAIN_DEF_BONUS', '방어 보너스', '0.3 = +30%'],
     ['TRAIN_BUFF', '버프 지속', '게임초'],
     ['TRAIN_DWELL', '발동 주둔시간', '게임초'],
   ]},
-  { title: '🏥 치료소', items: [
+  { cat: 'build', title: '🏥 치료소', items: [
     ['CLINIC_BONUS', '공/방 보너스', '0.1 = +10%'],
     ['CLINIC_BUFF', '버프 지속', '게임초'],
   ]},
-  { title: '🪙 보급 아이템', items: [
-    ['COIN_GOLD', '동전 획득 금', '냥'],
-    ['MED_BUFF', '봇짐 공/방 버프 지속', '게임초'],
-    ['ITEM_SPAWN_INTERVAL', '아이템 생성 주기', '게임초'],
-    ['ITEM_LIFETIME', '아이템 소멸', '게임초'],
-    ['ITEM_PICKUP_RADIUS', '자동 획득 반경', 'm'],
-  ]},
-  { title: '🚩 점령·수비대', items: [
-    ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준 — 강남판은 동 단위라 가속'],
-    ['OFFICE_RADIUS', '동 거점 영향 반경', 'm(안에서 ×3)'],
-    ['GARRISON_TROOPS', '수비대 병력', '명'],
-    ['GARRISON_PER_GU', '동 거점당 수비대 수', '부대'],
-    ['GARRISON_RESPAWN', '수비대 리스폰', '게임초'],
-  ]},
-  { title: '⛵ 이동수단', items: [
-    ['FERRY_SPEED_MUL', '나룻배 속도 배수', '×'],
-    ['FERRY_DWELL', '나루터 정차', '실시간 초 — 배속과 무관하게 실제 초로 감소'],
-    ['CARAVAN_SPEED_MUL', '상단 이동 배수', '×(0.5=절반)'],
-  ]},
-  { title: '📚 학당(영구 연구)', items: [
+  { cat: 'build', title: '📚 학당 (영구 연구)', items: [
     ['ACADEMY_RADIUS', '학당 이용 반경', 'm'],
     ['ACADEMY_COST', '연구 1회 비용', '냥 (대치는 data.js에서 별도)'],
     ['ACADEMY_TIME', '연구 소요 시간', '게임초'],
@@ -210,74 +206,95 @@ const TUNE_GROUPS = [
     ['ACADEMY_TACTICS_INC', '병법 1회 이속 증가', '0.0135 = +1.35%'],
     ['ACADEMY_FORMATION_INC', '진법 1회 공속 증가', '0.013 = +1.3%'],
   ]},
-  { title: '🏰 동맹성·성 내구도', items: [
+
+  /* ═══════════ 영토 ═══════════ */
+  { cat: 'terr', title: '🚩 점령·수비대', items: [
+    ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준'],
+    ['OFFICE_RADIUS', '거점 영향 반경', 'm(안에서 ×3)'],
+    ['GARRISON_TROOPS', '수비대 병력', '명'],
+    ['GARRISON_PER_GU', '거점당 수비대 수', '부대'],
+    ['GARRISON_RESPAWN', '수비대 리스폰', '게임초'],
+  ]},
+  { cat: 'terr', title: '🏰 동맹성·성 내구도', items: [
     ['ALLY_MUL', '동맹성 수치 배수', '0.5 = 절반(승점·내구도)'],
     ['CASTLE_HP_ANCHOR_EOK', '내구도 기준 신고가', '억'],
     ['CASTLE_HP_AT_ANCHOR', '기준가 내구도', '기준가일 때의 성 내구도'],
   ]},
-  { title: '🚨 적 부대', items: [
+  { cat: 'terr', title: '🚨 적 부대', items: [
     ['ROAM_ENEMY_TROOPS', '배회 적 병력', '명'],
   ]},
-  { title: '🏯 지방성·병영 (신규)', items: [
-    ['VILLAGE_GOLD', '지방성 지원 금', '냥 — 아군 지방성 방문 보상'],
-    ['VILLAGE_RADIUS', '방문 판정 반경', 'm'],
-    ['VILLAGE_COOLDOWN', '재보상 쿨다운', '게임초'],
+
+  /* ═══════════ 이동 ═══════════ */
+  { cat: 'move', title: '⛵ 이동수단', items: [
+    ['FERRY_SPEED_MUL', '나룻배 속도 배수', '×'],
+    ['FERRY_DWELL', '나루터 정차', '실시간 초 — 배속과 무관'],
+    ['CARAVAN_SPEED_MUL', '상단 이동 배수', '×(0.5=절반)'],
   ]},
-  { title: '🎁 특수 아이템 (설계 예정)', items: [
-    ['SPECIAL_SPAWN_HOURS', '소환 주기', '실시간 시간'],
-    ['SPECIAL_LIFE_HOURS', '소환 후 소멸', '실시간 시간'],
-    ['SPECIAL_DUD_PCT', '꽝 확률', '% (0~100)'],
-  ]},
-  { title: '⚔ 적국 도시 공격 (신규)', items: [
-    ['CITY_HP', '성 수비군 병력(체력)', '명 — 클수록 함락 어려움(≈5부대)'],
-    ['CITY_ATTACK_CD_HOURS', '함락 후 재공격 불가', '실시간 시간'],
-  ]},
-  { title: '🌿 무역상·후퇴·인삼 (신규)', items: [
-    ['TRADE_RADIUS', '무역상 이용 반경', 'm — 클수록 상점 열기 쉬움'],
-    ['RETREAT_COST', '후퇴 비용', '냥 — 임의 후퇴 시 소모'],
-    ['GINSENG_TIMESCALE', '인삼 배속', '× — 복용 중 게임 배속(기본 1)'],
-    ['GINSENG_DURATION', '인삼 1개 지속', '실시간 초'],
-    ['GINSENG_STACK_MAX', '인삼 누적 최대', '개 — 60초×5=최대 5분'],
-    ['GINSENG_MAX', '인삼 최대 보유', '개'],
-    ['UNIT_CHANGE_COST', '무기창고 병종변경 비용', '냥'],
-    ['GOLD_MAX', '금 최대 보유', '냥 — 초과분 획득 안 됨'],
-  ]},
-  { title: '🏘 읍·면 부락 지원품 (신규)', items: [
-    ['UPMYUN_GOLD', '지원품 금', '냥 — 아군 읍·면 클릭 보상'],
-    ['UPMYUN_GINSENG', '지원품 인삼', '개'],
-    ['UPMYUN_RADIUS', '수령 판정 반경', 'm'],
-    ['UPMYUN_COOLDOWN', '재수령 쿨다운', '게임초'],
-  ]},
-  { title: '🏯 지방군영 보급 · 성 버프 (신규)', items: [
-    ['BARRACK_GOLD', '군영 보급 금', '냥 — 아군 병영 방문'],
-    ['BARRACK_GINSENG', '군영 보급 인삼', '개'],
-    ['VILLAGE_BUFF_BONUS', '성 버프 공/방', '0.15 = +15%'],
-    ['VILLAGE_BUFF_MIN', '성 버프 최소 지속', '게임초 — 서울 근처(600=10분)'],
-    ['VILLAGE_BUFF_MAX', '성 버프 최대 지속', '게임초 — 최원거리(1800=30분)'],
-    ['VILLAGE_BUFF_NEAR_KM', '근거리 기준', 'km 이하 = 최소 지속'],
-    ['VILLAGE_BUFF_FAR_KM', '원거리 기준', 'km 이상 = 최대 지속'],
-    ['VILLAGE_DEBUFF', '적국 성 디버프', '0.05 = 공/방 -5% (거리 무관 일괄)'],
-    ['VILLAGE_DEBUFF_DUR', '디버프 지속', '게임초'],
-  ]},
-  { title: '🐫 떠돌이 상단 · 시작 지급', items: [
+  { cat: 'move', title: '🐫 떠돌이 상단', items: [
     ['CARAVAN_WAIT_RANGE', '상단 정차 요청 거리', 'm — 이 안에서 불러야 기다림'],
-    ['START_GINSENG', '시작 인삼', '개'],
-    ['START_REDGINSENG', '시작 홍삼', '개'],
-    ['START_JERKY', '시작 육포', '개'],
   ]},
-  { title: '🫚 홍삼(이동속도) · 🥓 육포(공격속도)', items: [
-    ['REDGINSENG_MOVE_MUL', '홍삼 이동속도', '× — 배속이 아니라 행군 속도만'],
-    ['REDGINSENG_DURATION', '홍삼 1개 지속', '실시간 초'],
-    ['REDGINSENG_STACK_MAX', '홍삼 누적 최대', '개'],
-    ['REDGINSENG_MAX', '홍삼 최대 보유', '개'],
-    ['JERKY_ATK_SPEED', '육포 공격속도', '× — 때리는 빈도만'],
-    ['JERKY_DURATION', '육포 1개 지속', '실시간 초'],
-    ['JERKY_STACK_MAX', '육포 누적 최대', '개'],
-    ['JERKY_MAX', '육포 최대 보유', '개'],
+
+  /* ═══════════ 아이템 — 효과 축별 6분류 ═══════════
+   * 소모 아이템은 "무엇을 올리는가"로 나눈다. 새 아이템을 만들면 해당 축 그룹에 넣고,
+   * 축 자체가 새로 생기면 아래 예약 슬롯의 title만 바꿔 쓰면 된다. */
+  { cat: 'item', title: '⚔ 아이템 · 공격력', items: [
+    /* (추가 예정) 공격력 전용 소모품 — 현재는 봇짐(공/방 동시)만 있어 아래 '필드 보급품'에 있다 */
   ]},
-  { title: '🐺 몹 (신규)', items: [
-    ['MOB_BEAST_COUNT', '야수 수', '마리 — 개·늑대'],
+  { cat: 'item', title: '🛡 아이템 · 방어력', items: [
+    /* (추가 예정) 방어력 전용 소모품 */
+  ]},
+  { cat: 'item', title: '🥓 아이템 · 공격속도 (육포)', items: [
+    ['JERKY_ATK_SPEED', '공격속도 배수', '× — 때리는 빈도만'],
+    ['JERKY_DURATION', '1개 지속', '실시간 초'],
+    ['JERKY_STACK_MAX', '누적 최대', '개'],
+    ['JERKY_MAX', '보유 최대', '개'],
+    ['START_JERKY', '시작 지급', '개'],
+  ]},
+  { cat: 'item', title: '🫚 아이템 · 이동속도 (홍삼)', items: [
+    ['REDGINSENG_MOVE_MUL', '이동속도 배수', '× — 배속이 아니라 행군 속도만'],
+    ['REDGINSENG_DURATION', '1개 지속', '실시간 초'],
+    ['REDGINSENG_STACK_MAX', '누적 최대', '개'],
+    ['REDGINSENG_MAX', '보유 최대', '개'],
+    ['START_REDGINSENG', '시작 지급', '개'],
+  ]},
+  { cat: 'item', title: '🌿 아이템 · 배속 (인삼)', items: [
+    ['GINSENG_TIMESCALE', '게임 배속', '× — 세상 전체가 빨라진다'],
+    ['GINSENG_DURATION', '1개 지속', '실시간 초'],
+    ['GINSENG_STACK_MAX', '누적 최대', '개 — 60초×5=최대 5분'],
+    ['GINSENG_MAX', '보유 최대', '개'],
+    ['START_GINSENG', '시작 지급', '개'],
+  ]},
+  { cat: 'item', title: '➕ 아이템 · 예약 슬롯', items: [
+    /* (추가 예정) 새 효과 축이 생기면 이 그룹의 title을 바꿔 쓴다 */
+  ]},
+  { cat: 'item', title: '🪙 필드 보급품 (동전·봇짐)', items: [
+    ['COIN_GOLD', '동전 획득 금', '냥'],
+    ['MED_BUFF', '봇짐 공/방 버프 지속', '게임초'],
+    ['ITEM_SPAWN_INTERVAL', '아이템 생성 주기', '게임초'],
+    ['ITEM_LIFETIME', '아이템 소멸', '게임초'],
+    ['ITEM_PICKUP_RADIUS', '자동 획득 반경', 'm'],
+  ]},
+
+  /* ═══════════ 몹 — 동물 / 사람 / 공통 / 특수 ═══════════
+   * ⚠ 여우·곰·표범의 체력·드롭은 data.js의 MOB_TYPES에 리터럴로 박혀 있어 여기 없다.
+   *   개체별 편차를 표 한 줄로 두려는 설계(mobStat 참조) — 조절하려면 data.js를 고친다. */
+  { cat: 'mob', title: '🐺 몹 · 동물 (야수)', note: '⚠ 여우·곰·표범의 체력·드롭·출현빈도는 data.js의 MOB_TYPES에 직접 박혀 있어 여기서 조절되지 않는다(개체별 편차를 표 한 줄로 두려는 설계 — mobStat 참조). 아래 값은 들개·늑대와 야수 공통 기본값이다.', items: [
+    ['MOB_BEAST_COUNT', '야수 수', '마리 — 개·늑대·여우·곰·표범'],
+    ['MOB_HP_DOG', '들개 체력', '병사 명분'],
+    ['MOB_HP_WOLF', '늑대 체력', '병사 명분'],
+    ['BEAST_GOLD', '야수 드롭 금', '냥 (개체 오버라이드 없을 때)'],
+    ['BEAST_GINSENG', '야수 드롭 인삼', '개'],
+    ['BEAST_DMG', '야수 반격 피해', '명/1타 (0=무손실)'],
+  ]},
+  { cat: 'mob', title: '🥷 몹 · 사람 (도적·패잔병)', items: [
     ['MOB_BANDIT_COUNT', '도적 수', '명 — 도적·패잔병'],
+    ['MOB_HP_BANDIT', '도적 체력', '병사 명분'],
+    ['MOB_HP_DESERTER', '패잔병 체력', '병사 명분'],
+    ['BANDIT_GOLD', '도적 드롭 금', '냥'],
+    ['BANDIT_GINSENG', '도적 드롭 인삼', '개'],
+    ['BANDIT_DMG', '도적 반격 피해', '명/1타 (0=무손실)'],
+  ]},
+  { cat: 'mob', title: '⚙ 몹 · 공통 규칙 (배치·교전)', items: [
     ['MOB_SPAWN_MIN', '생성 최소 반경', 'm'],
     ['MOB_SPAWN_MAX', '생성 최대 반경', 'm'],
     ['MOB_DESPAWN', '소멸 거리', 'm — 멀어지면 근처에 재배치'],
@@ -289,30 +306,54 @@ const TUNE_GROUPS = [
     ['MOB_LEASH', '추격 포기 거리', 'm — 제자리 기준'],
     ['MOB_DUEL_INTERVAL', '공방 간격', '게임초 — 작을수록 전투 빠름'],
     ['MOB_PLAYER_DMG', '내 1타 피해', '몹 체력 (무기·버프 배수 적용)'],
-    ['MOB_HP_DOG', '들개 체력', '병사 명분'],
-    ['MOB_HP_WOLF', '늑대 체력', '병사 명분'],
-    ['MOB_HP_DESERTER', '패잔병 체력', '병사 명분'],
-    ['MOB_HP_BANDIT', '도적 체력', '병사 명분'],
-    ['BEAST_GOLD', '야수 드롭 금', '냥'],
-    ['BEAST_GINSENG', '야수 드롭 인삼', '개'],
-    ['BEAST_DMG', '야수 반격 피해', '명/1타 (0=무손실)'],
-    ['BANDIT_GOLD', '도적 드롭 금', '냥'],
-    ['BANDIT_GINSENG', '도적 드롭 인삼', '개'],
-    ['BANDIT_DMG', '도적 반격 피해', '명/1타 (0=무손실)'],
   ]},
-  { title: '👑 우두머리 · 🦹 좀도둑 (신규)', items: [
+  { cat: 'mob', title: '👑 몹 · 우두머리', items: [
     ['MOB_BOSS_PCT', '우두머리 출현 확률', '0.22 = 22%'],
     ['MOB_BOSS_HP_MUL', '우두머리 체력 배수', '× (1.5배)'],
     ['MOB_BOSS_DROP_MUL', '우두머리 드롭 배수', '×'],
-    ['MOB_THIEF_COUNT', '좀도둑 동시 등장', '명'],
-    ['MOB_THIEF_PCT', '좀도둑 출현 확률', '0.06 = 매우 낮음'],
-    ['MOB_THIEF_RESPAWN', '좀도둑 재등장', '게임초'],
-    ['MOB_THIEF_SPEED_MUL', '좀도둑 도주 속도', '×(기준 속도 대비)'],
-    ['MOB_THIEF_ESCAPE', '좀도둑 도주 성공 시간', '게임초 — 넘기면 사라짐'],
-    ['THIEF_GOLD', '좀도둑 드롭 금', '냥'],
-    ['THIEF_GINSENG', '좀도둑 드롭 인삼', '개'],
-    ['THIEF_DMG', '좀도둑 반격 피해', '명/1타 (0=반격 없음)'],
+  ]},
+  { cat: 'mob', title: '🦹 몹 · 좀도둑 (도망형)', items: [
+    ['MOB_THIEF_COUNT', '동시 등장', '명'],
+    ['MOB_THIEF_PCT', '출현 확률', '0.06 = 매우 낮음'],
+    ['MOB_THIEF_RESPAWN', '재등장', '게임초'],
+    ['MOB_THIEF_SPEED_MUL', '도주 속도', '×(기준 속도 대비)'],
+    ['MOB_THIEF_ESCAPE', '도주 성공 시간', '게임초 — 넘기면 사라짐'],
+    ['THIEF_GOLD', '드롭 금', '냥'],
+    ['THIEF_GINSENG', '드롭 인삼', '개'],
+    ['THIEF_DMG', '반격 피해', '명/1타 (0=반격 없음)'],
+  ]},
+
+  /* ═══════════ 지방 (시즌0 비활성 — SUPPORT_GEO가 비어 있으면 화면에 안 나온다) ═══════════ */
+  { cat: 'world', title: '🏯 지방성 방문 보상', items: [
+    ['VILLAGE_GOLD', '지방성 지원 금', '냥 — 아군 지방성 방문 보상'],
+    ['VILLAGE_RADIUS', '방문 판정 반경', 'm'],
+    ['VILLAGE_COOLDOWN', '재보상 쿨다운', '게임초'],
+  ]},
+  { cat: 'world', title: '🏯 지방성 버프 · 군영 보급', items: [
+    ['BARRACK_GOLD', '군영 보급 금', '냥 — 아군 병영 방문'],
+    ['BARRACK_GINSENG', '군영 보급 인삼', '개'],
+    ['VILLAGE_BUFF_BONUS', '성 버프 공/방', '0.15 = +15%'],
+    ['VILLAGE_BUFF_MIN', '성 버프 최소 지속', '게임초 — 서울 근처(600=10분)'],
+    ['VILLAGE_BUFF_MAX', '성 버프 최대 지속', '게임초 — 최원거리(1800=30분)'],
+    ['VILLAGE_BUFF_NEAR_KM', '근거리 기준', 'km 이하 = 최소 지속'],
+    ['VILLAGE_BUFF_FAR_KM', '원거리 기준', 'km 이상 = 최대 지속'],
+    ['VILLAGE_DEBUFF', '적국 성 디버프', '0.05 = 공/방 -5% (거리 무관)'],
+    ['VILLAGE_DEBUFF_DUR', '디버프 지속', '게임초'],
+  ]},
+  { cat: 'world', title: '🏘 읍·면 부락 지원품', items: [
+    ['UPMYUN_GOLD', '지원품 금', '냥 — 아군 읍·면 클릭 보상'],
+    ['UPMYUN_GINSENG', '지원품 인삼', '개'],
+    ['UPMYUN_RADIUS', '수령 판정 반경', 'm'],
+    ['UPMYUN_COOLDOWN', '재수령 쿨다운', '게임초'],
+  ]},
+  { cat: 'world', title: '⚔ 적국 도시 공격', items: [
+    ['CITY_HP', '성 수비군 병력(체력)', '명 — 클수록 함락 어려움(≈5부대)'],
+    ['CITY_ATTACK_CD_HOURS', '함락 후 재공격 불가', '실시간 시간'],
+  ]},
+  { cat: 'world', title: '🎁 특수 아이템 (설계 예정)', items: [
+    ['SPECIAL_SPAWN_HOURS', '소환 주기', '실시간 시간'],
+    ['SPECIAL_LIFE_HOURS', '소환 후 소멸', '실시간 시간'],
+    ['SPECIAL_DUD_PCT', '꽝 확률', '% (0~100)'],
   ]},
 ];
-
 if (typeof window !== 'undefined') { window.TUNE_DEFAULTS = TUNE_DEFAULTS; window.TUNE_GROUPS = TUNE_GROUPS; }
