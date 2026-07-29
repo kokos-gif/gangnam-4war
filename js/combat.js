@@ -13,6 +13,7 @@ function tryStartBattles() {
   if (player && !['dead', 'retreat', 'ferry'].includes(player.state) && !(player.retreatGrace > 0)) {
     for (const e of enemies) {
       if (e.state === 'dead' || e.state === 'retreat') continue;
+      if (e.kingdom === playerKingdom) continue; // 아군 수비대와는 싸우지 않는다 (아군 동에도 수비대가 선다)
       if (battles.some(b => b.a === e || b.b === e)) continue;
       const dist = haversine(player.pos, e.pos);
       const range = Math.max(player.engageRange, e.engageRange); // 궁병 리치 반영
@@ -20,7 +21,9 @@ function tryStartBattles() {
     }
   }
   // AI 대 AI 교전 — 진영이 다른 부대가 사거리에서 만나면 싸운다 (캠페인의 핵심:
-  // 이게 없으면 AI 점령전이 무혈 산책이 되고 세계가 정지해 보인다)
+  // 이게 없으면 AI 점령전이 무혈 산책이 되고 세계가 정지해 보인다).
+  // 아군 수비대(kingdom === playerKingdom)도 enemies 배열에 있으므로 이 판정에 함께 걸린다
+  // → 적이 내 성으로 밀고 오면 내 수비대가 실제로 맞선다.
   const now = performance.now();
   if (now - lastAiWarScan < 700) return;
   lastAiWarScan = now;
@@ -168,6 +171,11 @@ function onEnemyGone(e) {
     log(`🏆 ${city} 함락! 수비군 전멸 — +${loot}냥 · ${TUNE.CITY_ATTACK_CD_HOURS}시간 재공격 불가`, 't-win');
     return;
   }
+  // 아군 수비대가 죽은 것은 '전과'가 아니다 — 손실이다 (아군 동에도 수비대가 서므로 여기로 들어온다)
+  if (e.kingdom === playerKingdom) {
+    log(`🛡 아군 [${e.name}] 전멸 — 방어선이 뚫렸습니다`, 't-battle');
+    return; // 재편성은 tickGarrison이 담당
+  }
   // 처치 귀속 — AI가 잡은 부대(lastFoe가 플레이어가 아님)는 플레이어 승수·격파 로그를 타지 않는다.
   // lastFoe가 없으면(콘솔 e.die() 등) 종전대로 플레이어 전과로 간주한다.
   if (e.lastFoe && e.lastFoe !== player) {
@@ -235,6 +243,8 @@ function clearTargetRing() {
 }
 async function commandAttack(enemy) {
   if (!player || enemy.state === 'dead') return;
+  // 아군 수비대도 faction 'enemy'로 그려진다(같은 Squad 클래스) → 아군은 때리지 않는다
+  if (enemy.kingdom === playerKingdom) { log(`🛡 [${enemy.name}]은 아군입니다`, 't-info'); return; }
   if (player.state === 'battle') { log('⚔️ 교전 중에는 새 목표를 지정할 수 없습니다!', 't-battle'); return; }
   if (['dead', 'retreat', 'ferry'].includes(player.state)) return;
   // 몹 추격과 부대 타겟팅이 동시에 걸리면 tickMobFight(2.5초)와 tickTargeting(5초)이
@@ -275,7 +285,7 @@ function angleDiff(a, b) {
 }
 function manualRetreat() {
   if (!player || player.state !== 'battle') { log('전투 중이 아닙니다 — 후퇴는 교전 중에만', 't-info'); return; }
-  const foes = enemies.filter(e => e.state !== 'dead');
+  const foes = enemies.filter(e => e.state !== 'dead' && e.kingdom !== playerKingdom); // 아군 수비대는 퇴로를 막지 않는다
   if (!foes.length) return;
   const nearest = foes.sort((a, b) => haversine(player.pos, a.pos) - haversine(player.pos, b.pos))[0];
   const backBrg = bearingBetween(nearest.pos, player.pos); // 최근접 적의 반대 방향 = 후방
@@ -475,7 +485,7 @@ function spawnOneEnemy(type, kingdom, quiet) {
   const name = `${shortName}군 제${enemyCounts[k]}백인대`;
   const e = new Squad('enemy', t, pos, name, TUNE.ROAM_ENEMY_TROOPS, k); // '백인대' 이름대로 기본 100명
   enemies.push(e);
-  if (!quiet) log(`🚨 ${shortName} 부대 출현! [${name}] — 병종은 대면해야 알 수 있다`, 't-battle');
+  if (!quiet) log(`🚨 ${shortName} 부대 출현! [${name}]`, 't-battle');
   return e;
 }
 

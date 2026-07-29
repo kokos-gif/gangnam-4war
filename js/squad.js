@@ -68,7 +68,7 @@ class Squad {
     this.name = name;
     this.maxTroops = troops;
     this.troops = troops;
-    this.revealed = faction === 'player'; // 적 병종은 대면해야 공개
+    this.revealed = true; // 은폐 규칙 폐지(2026-07-30) — '?' 마커 전면 제거, 모든 부대 병종 공개 (사용자 결정·舊헌법 5조 개정)
     this.state = 'idle';             // idle | moving | battle | retreat | dead
     this.path = null; this.progress = 0; this.speedMul = 1;
     this.duelCd = 0; this.aiCd = Math.random() * 4;
@@ -407,7 +407,8 @@ class Squad {
     log(`🏳 [${this.name}] 병력 30% 이하! 퇴각 → 도망!`, 't-battle');
     // 가장 가까운 적 반대 방향으로 1.5km 도주
     const foe = this.faction === 'player'
-      ? enemies.filter(e => e.state !== 'dead').sort((a, b) => haversine(this.pos, a.pos) - haversine(this.pos, b.pos))[0]
+      ? enemies.filter(e => e.state !== 'dead' && e.kingdom !== playerKingdom) // 아군 수비대에서 도망치지 않는다
+          .sort((a, b) => haversine(this.pos, a.pos) - haversine(this.pos, b.pos))[0]
       : player;
     const brg = foe ? bearingBetween(foe.pos, this.pos) : Math.random() * 360;
     let dest = offsetPoint(this.pos, 1500, brg + (Math.random() * 40 - 20));

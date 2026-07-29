@@ -152,21 +152,23 @@ async function startGame(addrName, pos, keepStats, join) {
   } else {
     log(`📍 주둔지 이동: ${addrName} (변경 기회 소진)`, 't-info');
     // 주소 변경으로 소속국이 바뀐 경우 정리:
-    // 1) 같은 나라가 된 기존 '적' 부대·수비대는 전열에서 제거 (아군끼리 교전 방지)
-    const turned = enemies.filter(e => e.kingdom === playerKingdom && e.state !== 'dead');
+    // 1) 같은 나라가 된 기존 '적' 야전 부대만 전열에서 제거 (아군끼리 교전 방지).
+    //    ⚠ 수비대는 남긴다 — 2026-07-30부터 아군 동에도 수비대가 서므로, 여기서 지우면
+    //      소속을 바꾼 순간 내 성이 통째로 무방비가 된다.
+    const turned = enemies.filter(e => e.kingdom === playerKingdom && !e.garrison && e.state !== 'dead');
     for (const e of turned) {
       endBattlesOf(e);
       e.state = 'dead';
       e.marker.remove(); e.shadowMarker.remove();
     }
     if (turned.length) {
-      enemies = enemies.filter(e => e.kingdom !== playerKingdom);
+      enemies = enemies.filter(e => !(e.kingdom === playerKingdom && !e.garrison));
       log(`🤝 소속 변경 — 아군이 된 ${turned.length}개 부대가 전열에서 물러납니다`, 't-info');
     }
-    // 2) 이전 소속국 구청은 수비대가 없었음 → 적국이 된 구에 즉시 배치
+    // 2) 수비대가 비어 있는 동에 즉시 배치 (아군 동 포함 — 위 규칙 변경 반영)
     //    (플레이어가 이미 격파해 리스폰 대기 중인 구는 그대로 대기)
     for (const gu of Object.keys(GU_OFFICE)) {
-      if (gu !== '용산구' && guFaction(gu) !== playerKingdom && guFaction(gu) !== 'neutral'
+      if (gu !== '용산구' && guFaction(gu) !== 'neutral'
           && garrisonSquadsOf(gu).length === 0 && !garrisonRespawn[gu]) {
         spawnGarrison(gu);
       }

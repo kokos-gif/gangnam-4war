@@ -26,6 +26,11 @@ function mobStat(type, kind, field, dflt) {
 }
 /* 종류 안에서 개체를 뽑을 때의 상대 출현빈도 (기본 1 — 0.5면 절반, 0.25면 1/4로 나온다) */
 function mobWeight(t) { return t.weight === undefined ? 1 : t.weight; }
+/* 몹 공격력·방어력 전역 배수 — 개체 표(MOB_TYPES)를 건드리지 않고 한 번에 조절하는 단일 출처.
+ * 몹에겐 방어 배수가 따로 없다(체력이 곧 맷집) → '방어력' = 체력에 곱한다.
+ * ⚠ 반드시 이 두 함수를 거칠 것. mobStat을 직접 부르면 배수가 빠져 툴팁이 거짓말을 한다. */
+function mobMaxHp(t, kind) { return Math.max(1, mobStat(t, kind, 'hp', 10) * TUNE.MOB_DEF_MUL); }
+function mobDmg(t, kind) { return mobStat(t, kind, 'dmg', 0) * TUNE.MOB_ATK_MUL; }
 let mobs = [];            // {type, kind, pos, home, target, marker, el, dead, hp, maxHp, aggro, boss}
 let mobRespawn = [];      // 처치 후 재등장 예정 시각(gameTime) 목록 — {kind, at}
 let mobTarget = null;     // 지금 교전(추격) 중인 몹 — 클릭으로 지정
@@ -54,20 +59,37 @@ function spawnMob(kind) {
   // 플레이어 주변 링에 배치 — 서울(또는 지원군 지역) 땅 위, 강물 제외.
   // zone이 지정된 개체(예: 동맹성 주변에만 사는 표범)는 그 구역 안에서만 자리를 잡는다.
   // 구역을 못 찾으면 이번 보충은 건너뛴다 — 다음 틱에 다른 개체가 뽑힐 기회가 된다.
+  // ⚠ 각도를 완전 랜덤으로 뽑으면 한쪽에 뭉치고 반대편이 통째로 빈다(실제 관측된 문제).
+  //   주변을 8섹터로 나눠 '지금 가장 비어 있는 섹터'부터 시도한다 → 사방에 고르게 깔린다.
+  const SECT = 8, mine = Array(SECT).fill(0);
+  for (const m of mobs) {
+    const d = haversine(player.pos, m.pos);
+    if (d > TUNE.MOB_SPAWN_MAX * 1.5) continue; // 멀리 떨어진 개체는 분포 계산에서 제외
+    mine[Math.floor(((bearingBetween(player.pos, m.pos) % 360) + 360) % 360 / (360 / SECT)) % SECT]++;
+  }
+  const order = Array.from({ length: SECT }, (_, i) => i)
+    .sort((a, b) => (mine[a] - mine[b]) || (Math.random() - 0.5)); // 동수면 무작위 — 매번 같은 자리 방지
   let pos = null;
-  for (let i = 0; i < 40 && !pos; i++) {
-    const p = offsetPoint(player.pos, TUNE.MOB_SPAWN_MIN + Math.random() * (TUNE.MOB_SPAWN_MAX - TUNE.MOB_SPAWN_MIN), Math.random() * 360);
-    if (nearHanRiver(p)) continue;
-    if (mobs.some(m => haversine(m.pos, p) < 120)) continue; // 서로 뭉치지 않게
-    if (t.zone && typeof mobZoneOk === 'function' && !mobZoneOk(t.zone, p)) continue;
-    pos = p;
+  for (const s of order) {
+    for (let i = 0; i < 8 && !pos; i++) {
+      const ang = s * (360 / SECT) + Math.random() * (360 / SECT);
+      const p = offsetPoint(player.pos, TUNE.MOB_SPAWN_MIN + Math.random() * (TUNE.MOB_SPAWN_MAX - TUNE.MOB_SPAWN_MIN), ang);
+      if (nearHanRiver(p)) continue;
+      // 판 밖(경계 밖)엔 두지 않는다. 단 플레이어 자신이 판 밖(지원군 지역)이면 이 검사를 건다
+      // — 그러면 그 지역에서 몹이 아예 안 나오기 때문이다.
+      if (!guAt(p) && guAt(player.pos)) continue;
+      if (mobs.some(m => haversine(m.pos, p) < TUNE.MOB_MIN_GAP)) continue; // 서로 뭉치지 않게
+      if (t.zone && typeof mobZoneOk === 'function' && !mobZoneOk(t.zone, p)) continue;
+      pos = p;
+    }
+    if (pos) break;
   }
   if (!pos) return null;
 
   // 우두머리 변종 — 같은 종류인데 체력 MOB_BOSS_HP_MUL배, 드롭 MOB_BOSS_DROP_MUL배
   const boss = !t.noBoss && Math.random() < TUNE.MOB_BOSS_PCT;
   const name = boss ? t.boss : t.name;
-  const maxHp = Math.round(mobStat(t, kind, 'hp', 10) * (boss ? TUNE.MOB_BOSS_HP_MUL : 1));
+  const maxHp = Math.round(mobMaxHp(t, kind) * (boss ? TUNE.MOB_BOSS_HP_MUL : 1));
   const K = MOB_KIND[kind];
 
   const el = document.createElement('div');
@@ -84,7 +106,7 @@ function spawnMob(kind) {
   addTip(el, () => `${t.icon} ${name}  ❤ ${Math.max(0, Math.ceil(mob.hp))}/${mob.maxHp}\n`
     + `클릭 → 공격 (${TUNE.MOB_HUNT_RADIUS}m 안에서 교전 · 멀면 자동 추격)\n`
     + (K.flee ? `💨 반격하지 않고 도망칩니다 — ${TUNE.MOB_THIEF_ESCAPE}초 놓치면 사라짐\n`
-              : `⚠ 반격 ${mobStat(t, kind, 'dmg', 0)}명/타\n`)
+              : `⚠ 반격 ${+mobDmg(t, kind).toFixed(1)}명/타\n`)
     + `드롭: ${mobDrop(mob, 'gold')}냥`
     + (mobDrop(mob, 'ginseng') ? ` · 🌿인삼 ${mobDrop(mob, 'ginseng')}개` : '')
     + (mobDrop(mob, 'redGinseng') ? ` · 🫚홍삼 ${mobDrop(mob, 'redGinseng')}개` : '')
@@ -217,7 +239,7 @@ function tickMobFight(gdt, dt) {
  * (예전엔 mobTarget일 때만 반격 → 얻어맞고 쫓아온 늑대가 붙어서 구경만 하던 논리 공백)
  * 좀도둑처럼 피해 0인 종류는 아예 안 때린다 (관리자 패널 '0=반격 없음') */
 function mobBite(mob, gdt) {
-  const raw = mobStat(mob.type, mob.kind, 'dmg', 0);
+  const raw = mobDmg(mob.type, mob.kind);
   if (raw <= 0 || ['dead', 'ferry', 'retreat', 'battle'].includes(player.state)) return;
   if (haversine(player.pos, mob.pos) > TUNE.MOB_HUNT_RADIUS) return;
   mob.hisTimer += gdt;

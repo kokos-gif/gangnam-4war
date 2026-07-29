@@ -337,8 +337,9 @@ function tickCapture(gdt, dt) {
     if (!s.guName || !guState[s.guName]) continue;
     const k = s.faction === 'player' ? playerKingdom : s.kingdom;
     if (!k || k === 'neutral') continue;
-    // 적은 아군 영토에 들어올 수 없다 → 통과 중이라도 아군 구 점령 기여 불가 (헌법 4조)
-    if (s.faction === 'enemy' && guFaction(s.guName) === playerKingdom) continue;
+    // 적은 아군 영토에 들어올 수 없다 → 통과 중이라도 아군 구 점령 기여 불가 (헌법 4조).
+    // ⚠ 단 '아군 수비대'는 faction이 'enemy'여도 우리 편이다 — 제외하면 내 성이 무방비가 된다.
+    if (s.faction === 'enemy' && k !== playerKingdom && guFaction(s.guName) === playerKingdom) continue;
     const office = GU_OFFICE[s.guName];
     const w = office && haversine(s.pos, office) < OFFICE_RADIUS ? 3 : 1;
     (presence[s.guName] = presence[s.guName] || {})[k] = (presence[s.guName][k] || 0) + w;
@@ -381,9 +382,9 @@ function captureGu(name, k) {
   st.progress = 0; st.attacker = null; st.frontlineAdded = false;
   updateGuPaint();
   updateLegend();
-  // 수비대 교체: 기존 해산 → 새 소유국 수비대 (아군 점령 시엔 수비대 없음)
+  // 수비대 교체: 기존 해산 → 새 소유국 수비대 (아군이 점령해도 아군 수비대가 선다)
   removeGarrison(name);
-  if (k !== playerKingdom) spawnGarrison(name);
+  spawnGarrison(name);
   const kn = KINGDOMS[k].label.split(' ')[0];
   const pn = KINGDOMS[prev] ? KINGDOMS[prev].label.split(' ')[0] : '?';
   if (isCapitalGu(name)) {
@@ -537,7 +538,9 @@ function garrisonSpot(gu, ang) {
 }
 function spawnGarrison(gu) {
   const owner = guFaction(gu);
-  if (owner === playerKingdom || owner === 'neutral' || gu === '용산구') return;
+  // 아군 동에도 수비대를 세운다 (2026-07-30 — 내 성만 텅 비어 보이는 문제).
+  // 아군 수비대는 국경에서 적과 실제로 싸운다(AI 교전 스캔이 진영으로 판정).
+  if (owner === 'neutral' || gu === '용산구') return;
   // 1★ 동은 무방비 (37개 동 전부 3부대씩 깔면 111부대 — 성능·속도전 둘 다 망침)
   if ((GU_POINTS[gu] || 0) < 2) return;
   // 병종 균등 배분(6부대면 3종×2) 후 셔플 — GARRISON_PER_GU가 몇이든 성립
@@ -578,8 +581,9 @@ function removeGarrison(gu) { // 점령 등으로 수비대 해산 (조용히 �
 }
 function tickGarrison() { // 전멸한 수비대는 30분(게임) 후 리스폰
   for (const gu of Object.keys(GU_OFFICE)) {
+    if (gu === '용산구') continue; // 아군 수비대도 전멸하면 재편성된다
     const owner = guFaction(gu);
-    if (owner === playerKingdom || gu === '용산구') continue;
+    if (owner === 'neutral') continue;
     if (garrisonSquadsOf(gu).length > 0) { delete garrisonRespawn[gu]; continue; }
     if (!garrisonRespawn[gu]) {
       garrisonRespawn[gu] = gameTime + GARRISON_RESPAWN;

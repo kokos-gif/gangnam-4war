@@ -136,7 +136,12 @@ function initCaravan() {
         log(`💰 떠돌이 상단을 향해 이동 — ${CARAVAN_WAIT_RANGE}m 밖이라 상단은 계속 이동합니다`, 't-info');
       }
     });
-    cv.marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+    // ⚠ anchor는 반드시 'bottom' — 'center'로 두면 줌아웃에서 상단이 남쪽(경기도)으로 밀려 보인다.
+    //   스프라이트가 180px인데 transform-origin이 bottom center라, 줌아웃(--bs 0.4)에서
+    //   그림이 '박스 아래쪽'으로 수축한다. anchor가 center면 그 아래쪽이 실제 좌표보다
+    //   ~83px 남쪽이고, 전국 줌아웃에서 83px는 수십 km다 (실제 신고된 현상).
+    //   다른 건물 마커는 전부 bottom이라 이 문제가 없었다.
+    cv.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
       .setLngLat(pointAlong(caravanPath, cv.progress)).addTo(map);
     addTip(el, `🐫 떠돌이 상단 (강남 4국 대순환)\n`
       + `${CARAVAN_TIER}등급 무기 — ${weaponNameOf(CARAVAN_TIER, 'inf')}·${weaponNameOf(CARAVAN_TIER, 'arc')}·${weaponNameOf(CARAVAN_TIER, 'spear')}\n`
@@ -556,7 +561,8 @@ function initFerry() {
     el.innerHTML = `<div class="bldg-sprite ferry-sprite"></div><span class="ferry-label">${route.short} 나룻배</span>`;
     f.el = el;
     f.labelEl = el.querySelector('.ferry-label');
-    f.marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(FERRY_LANES[r][0]).addTo(map);
+    // anchor 'bottom' — 상단과 같은 이유(줌아웃 시 남쪽으로 밀림). .bldg-sprite는 전부 bottom 기준이다.
+    f.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(FERRY_LANES[r][0]).addTo(map);
     addTip(el, `⛵ ${route.name} 나룻배 (정원 ${FERRY_CAPACITY})\n${route.short} 나루터 ${docks.length}곳을 왕복 · 각 나루 ${FERRY_DWELL}초 정차\n승선 시 ${FERRY_SPEED_MUL}배속 (남쪽·북쪽 뱃길 항로는 서로 다름)`);
     ferries.push(f);
 
