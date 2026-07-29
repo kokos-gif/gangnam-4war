@@ -13,6 +13,9 @@ const { WebSocketServer } = require('ws');
 
 const PORT = 8124;
 const ROOT = __dirname;
+/* 개발 모드 — `npm run dev`(= node server.js --dev)로만 켜진다.
+ * 이때만 admin.html·test.html을 서빙한다. 공개 실행(`npm start`)에서는 항상 404. */
+const DEV_MODE = process.argv.includes('--dev') || process.env.GAME_DEV === '1';
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -35,12 +38,16 @@ const server = http.createServer((req, res) => {
   if (segs.some(s => s.startsWith('.')) || ['bak', 'node_modules', 'server.js'].includes(seg0)) {
     res.writeHead(403); res.end(); return;
   }
-  // 개발용 페이지(관리자 패널·훈련장 테스트장)는 로컬(운영자)에서만 서빙 — 외부 공개 시 자동 숨김(404).
-  // 완전한 보호는 아님(같은 LAN/프록시 우회 가능) → 정식 잠금은 서버 권위+인증 이후.
+  // 개발용 페이지(관리자 패널·훈련장 테스트장) — 기본 차단, 개발 실행일 때만 연다.
+  // ⚠ 예전엔 remoteAddress가 127.0.0.1인지'만' 봤다. 그런데 ngrok·Cloudflare Tunnel 같은
+  //   로컬 프록시를 끼면 인터넷에서 온 요청도 127.0.0.1로 보이므로 그대로 뚫렸다.
+  //   → 1차 관문을 '실행 방식'(--dev)으로 바꾸고, IP 검사는 2차(LAN 차단)로만 남긴다.
+  //   개발: npm run dev  ·  공개: npm start (이때 관리자 패널이 404인 게 정상이다)
   const DEV_PAGES = ['admin.html', 'test.html'];
   if (DEV_PAGES.includes(seg0)) {
     const ip = req.socket.remoteAddress || '';
-    if (!(ip === '127.0.0.1' || ip === '::1' || ip.endsWith('127.0.0.1'))) { res.writeHead(404); res.end('Not Found'); return; }
+    const local = ip === '127.0.0.1' || ip === '::1' || ip.endsWith('127.0.0.1');
+    if (!DEV_MODE || !local) { res.writeHead(404); res.end('Not Found'); return; }
   }
   const filePath = path.join(ROOT, path.normalize(urlPath).replace(/^([.][.][/\\])+/, ''));
   if (!filePath.startsWith(ROOT + path.sep)) { res.writeHead(403); res.end(); return; }
@@ -129,4 +136,7 @@ wss.on('connection', (ws) => {
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`강남 4국 대장전 서버 가동: http://localhost:${PORT}`);
   console.log('외부 접속: 같은 네트워크에서 http://<이 PC의 IP>:' + PORT);
+  console.log(DEV_MODE
+    ? '🛠 개발 모드 — /admin.html · /test.html 열림(로컬 한정). 공개 배포엔 npm start를 쓸 것'
+    : '🔒 공개 모드 — /admin.html · /test.html 차단됨. 관리자 패널이 필요하면 npm run dev');
 });

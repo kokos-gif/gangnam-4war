@@ -1,0 +1,23 @@
+# 줄바꿈 정책 — 두 PC를 오갈 때 생기는 '유령 diff' 방지
+#
+# 증상: 파일을 고치지 않았는데 git status에 전체가 수정된 것으로 뜬다.
+# 원인: PC마다 core.autocrlf 설정이 달라 체크아웃 시 줄바꿈이 다르게 찍힌다.
+# 해결: 저장소에는 항상 LF로 저장(text=auto)하고, 작업 폴더는 각 PC 기본값을 따른다.
+#       이 파일이 있으면 PC별 git 설정과 무관하게 동일하게 동작한다.
+
+* text=auto
+
+# 바이너리 — 절대 줄바꿈 변환 금지 (변환되면 파일이 깨진다)
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.psd  binary
+*.zip  binary
+*.mp3  binary
+*.wav  binary
+*.ogg  binary
+*.ttf  binary
+*.woff binary
+*.woff2 binary
