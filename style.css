@@ -1,6 +1,14 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 /* 캐릭터 걷기 상하 흔들림 폭(px) — PNG 3병종 공통. 아트가 아니라 여기서 조절한다 (0 = 흔들림 없음) */
-:root { --char-bob: 3px; }
+:root {
+  --char-bob: 3px;
+  /* ── 표시 배율 (아트 재수출 없이 크기만 조절) ──────────────────────────
+   * 크롭 좌표(background-size/position)는 발끝을 맞춘 실측 보정값이라 건드리지 않는다.
+   * 대신 transform: scale로 키운다 — 보정값이 함께 확대돼 정렬이 유지된다.
+   * 1로 되돌리면 이전 크기 그대로. */
+  --char-scale: 1.5;   /* 부대 캐릭터(PNG·SVG 공통) */
+  --item-scale: 1.5;   /* 보급 아이템(동전·봇짐) 마커 */
+}
 html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 #map { position: absolute; inset: 0; }
 #fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 500; overflow: hidden; }
@@ -466,7 +474,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 /* ===== 랜덤 아이템 ===== */
 /* 마커 루트(.item-marker)엔 transform 애니메이션 금지(헌법 1조 — CSS 애니메이션이
  * maplibre의 위치 transform을 덮어써 마커가 지도 모서리로 붕괴). 시각효과는 .item-inner에만 */
-.item-marker { width: 34px; height: 34px; cursor: pointer; }
+/* ⚠ 마커 루트엔 transform 금지(헌법 1조) → 확대는 width/height로 한다.
+ * 안쪽 스프라이트는 아래 .item-sprite에서 transform: scale로 같은 배율을 건다. */
+.item-marker { width: calc(34px * var(--item-scale, 1)); height: calc(34px * var(--item-scale, 1)); cursor: pointer; }
 .item-inner {
   width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
   background: radial-gradient(circle, rgba(255,240,180,.95), rgba(255,215,90,.55));
@@ -474,9 +484,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   box-shadow: 0 0 12px rgba(255,200,60,.9);
   animation: itemBob 1.2s ease-in-out infinite;
 }
-.item-icon { font-size: 19px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+.item-icon { font-size: calc(19px * var(--item-scale, 1)); filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
 /* 동전·봇짐 아이콘 = coin_pack.png(556×275, 좌=동전 21~217·우=봇짐 278~531) 크롭 */
-.item-sprite { background-image: url('img/png/coin_pack.png'); background-repeat: no-repeat; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45)); }
+.item-sprite { background-image: url('img/png/coin_pack.png'); background-repeat: no-repeat; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45));
+  transform: scale(var(--item-scale, 1)); /* 크롭 좌표는 그대로 두고 결과만 확대 */ }
 .item-sprite.is-coin { width: 22px; height: 24px; background-size: 62px 31px; background-position: -2px -3px; }
 .item-sprite.is-med  { width: 30px; height: 24px; background-size: 67px 33px; background-position: -33px -5px; }
 @keyframes itemBob {
@@ -585,13 +596,23 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8);
   margin-bottom: 1px;
 }
-.unit .char-wrap { margin-bottom: -4px; } /* SVG 하단 여백 제거 — 발이 좌표점에 밀착 */
+/* margin-bottom: SVG 하단 여백 제거 — 발이 좌표점에 밀착
+ * transform: 발(50% 100%)을 원점으로 확대 → 확대해도 발끝 위치가 안 변한다.
+ * margin-top: transform은 레이아웃 높이를 바꾸지 않으므로, 커져서 위로 삐져나온 만큼
+ *   (기본 높이 58px × (배율-1)) 자리를 비워 이름표·게이지가 머리에 안 가리게 한다. */
+.unit .char-wrap {
+  margin-bottom: -4px;
+  margin-top: calc(58px * (var(--char-scale, 1) - 1));
+  transform: scale(var(--char-scale, 1)); transform-origin: 50% 100%;
+}
 /* 공격 모션: 발 고정 런지 (flip은 .char에 걸리므로 래퍼에 걸어 충돌 없음) */
 .unit .char-wrap.strike { animation: strike .35s ease-out; transform-origin: 50% 100%; }
+/* ⚠ 이 키프레임은 .char-wrap의 static transform(확대)을 덮어쓴다.
+ * 그래서 --char-scale을 여기에도 곱해 둔다 — 빠뜨리면 공격할 때만 작아진다. */
 @keyframes strike {
-  0% { transform: scale(1); }
-  35% { transform: translateY(-2px) scale(1.22); }
-  100% { transform: scale(1); }
+  0% { transform: scale(var(--char-scale, 1)); }
+  35% { transform: translateY(-2px) scale(calc(var(--char-scale, 1) * 1.22)); }
+  100% { transform: scale(var(--char-scale, 1)); }
 }
 /* 궁병 화살 투사체 */
 .arrow-fx {
