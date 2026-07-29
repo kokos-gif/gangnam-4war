@@ -451,6 +451,7 @@ window.__testbed = function () {
     GARRISON_PER_GU, MOB_TYPES, MOB_KIND,
     player, playerKingdom, enemies, items, mobs, battles, gameTime, timescale,
     academyPending,
+    map, guState, // 최상위 let/const라 window에 없다 — 테스트 서버 지도 대기가 이 경로로 읽는다
   };
 };
 } // IS_LOCAL_DEV

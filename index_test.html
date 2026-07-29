@@ -165,8 +165,10 @@ function T(w) { return w.__testbed(); }                    // 호출 시점의 �
 async function readyMap() {                                // 지도·마커까지
   const w = await ready();
   try {
-    await waitFor(() => w.map && w.map.isStyleLoaded(), 12000);
-    await waitFor(() => Object.keys(w.guState || {}).length > 0, 8000);
+    /* ⚠ map·guState는 최상위 let/const — w.map은 영원히 undefined다(실제 냈던 버그).
+     *   반드시 __testbed() 경유로 읽는다. */
+    await waitFor(() => { const t = T(w); return t.map && t.map.isStyleLoaded(); }, 12000);
+    await waitFor(() => Object.keys(T(w).guState || {}).length > 0, 8000);
   } catch (e) {
     throw new Error('지도가 로드되지 않았습니다 — 브라우저 창이 가려져 있으면 타일이 뜨지 않습니다. 창을 보이게 두고 다시 실행하세요.');
   }
