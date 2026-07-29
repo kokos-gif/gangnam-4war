@@ -38,6 +38,10 @@ const TUNE_DEFAULTS = {
   AI_WAR_PARTY: 3,        // 공세 1회당 투입 부대 수
   AI_FIELD_CAP: 15,       // 진영당 야전 부대 상한 (전쟁 증원·전사 보충이 이 위로는 안 늘림)
   AI_ATTACK_CHANCE: 0.8,  // 유휴 부대의 점령 진군 확률 (기존 0.5 하드코딩 → 노출·강화)
+  AI_WAR_LEAD_BIAS: 1.5,  // ★ 1위 진영 견제 가중 — 높을수록 선두를 집중 공격(스노볼 방지)
+  // 전선 급행 (기존 data.js 하드코딩 → 노출)
+  FRONTLINE_RADIUS: 1000, // 전선 급행 판정 반경(m) — 목적지가 전선 표식에서 이 안이면 ×3
+  FRONTLINE_LINGER: 90,   // 전투 종료 후 전선 표식 유지(게임초)
   // 이동수단
   FERRY_SPEED_MUL: 4, FERRY_DWELL: 20, CARAVAN_SPEED_MUL: 0.5, // FERRY_DWELL = 실시간 초(배속 무관)
   // 적 배회 부대
@@ -169,6 +173,9 @@ const TUNE_GROUPS = [
     ['AI_WAR_PARTY', '공세 부대 수', '부대 — 1회 공세 투입량'],
     ['AI_FIELD_CAP', '진영 야전 상한', '부대 — 초과 증원 금지(성능 보호)'],
     ['AI_ATTACK_CHANCE', '유휴 점령 진군 확률', '0~1 — 높을수록 적극적'],
+    ['AI_WAR_LEAD_BIAS', '1위 견제 가중', '× — 선두 진영 거점을 우선 공격'],
+    ['FRONTLINE_RADIUS', '전선 급행 반경', 'm — 목적지가 전선에서 이 안이면 급행'],
+    ['FRONTLINE_LINGER', '전선 유지 시간', '게임초 — 전투 후 표식 잔류'],
   ]},
 
   /* ═══════════ 무기·상점 ═══════════ */

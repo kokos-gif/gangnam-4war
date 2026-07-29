@@ -392,8 +392,23 @@ function tickWar(dt) {
     return n !== '용산구' && f !== k && f !== playerKingdom && f !== 'neutral';
   });
   if (!targets.length) return;
-  targets.sort((x, y) => haversine(cap, GU_OFFICE[x]) - haversine(cap, GU_OFFICE[y]));
-  const target = targets[0];
+  // 목표 선정 — '가장 가까운 동'만 노리면 값싼 1★·동맹성만 뺏고 뺏겨 서열(★)이 정지한 채
+  // 화면만 소란해진다. ★값/거리 점수 + '1위 진영 견제' 가중(패러독스식 밴드왜건)으로
+  // 전쟁이 실제로 서열을 흔들게 한다. dongPoints(동맹성 ½★)는 강남판에만 있어 typeof 가드.
+  const starOf = n => ((typeof dongPoints === 'function' ? dongPoints(n) : GU_POINTS[n]) || 0.5);
+  const total = {};
+  for (const n of Object.keys(GU_OFFICE)) {
+    const f = guFaction(n);
+    if (f && f !== 'neutral') total[f] = (total[f] || 0) + starOf(n);
+  }
+  let lead = null, lv = -1; // ★ 1위 AI 진영 (플레이어 제외 — 어차피 못 친다)
+  for (const [f, v] of Object.entries(total)) if (f !== playerKingdom && v > lv) { lv = v; lead = f; }
+  let target = targets[0], bestScore = -1;
+  for (const n of targets) {
+    const s = starOf(n) * (guFaction(n) === lead ? TUNE.AI_WAR_LEAD_BIAS : 1)
+      / (1 + haversine(cap, GU_OFFICE[n]) / 1500);
+    if (s > bestScore) { bestScore = s; target = n; }
+  }
   // 공세 부대 소집: 유휴 야전 부대 우선, 모자라면 야전 상한 내에서 수도 증원
   const mine = enemies.filter(e => e.kingdom === k && !e.garrison && e.state !== 'dead');
   const party = mine.filter(e => e.state === 'idle' && !inAnyBattle(e) && !e.warTarget)

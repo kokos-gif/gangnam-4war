@@ -27,8 +27,8 @@ const ENGAGE_RANGE = TUNE.ENGAGE_RANGE;
 const ARCHER_RANGE = TUNE.ARCHER_RANGE; // 궁병 리치 +1 → 교전 거리 2배
 const DUEL_INTERVAL = TUNE.DUEL_INTERVAL; // 게임시간 기준 결투 간격(초)
 const DUEL_DAMAGE = TUNE.DUEL_DAMAGE;   // 결투 1회 사상자
-const FRONTLINE_RADIUS = 1000;       // 전선 급행 판정 반경(m)
-const FRONTLINE_LINGER = 90;         // 전투 종료 후 전선 유지(게임초)
+const FRONTLINE_RADIUS = TUNE.FRONTLINE_RADIUS; // 전선 급행 판정 반경(m) — TUNE 단일 출처
+const FRONTLINE_LINGER = TUNE.FRONTLINE_LINGER; // 전투 종료 후 전선 유지(게임초)
 const HUNT_RANGE = TUNE.HUNT_RANGE;  // 적 AI가 플레이어를 추격하는 거리(m)
 
 /* ---------- 강남 4국 진영 — 반포·압구정·잠실·대치 (시즌0 데모) ----------
