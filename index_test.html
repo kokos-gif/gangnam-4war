@@ -58,7 +58,7 @@
 <header>
   <h1>🧪 강남 4국 대장전 — 테스트 서버</h1>
   <!-- 버전 배지 — 코드 수정 시 숫자를 올린다. 화면의 숫자가 낮으면 브라우저가 옛 페이지를 물고 있는 것(F5) -->
-  <span class="badge">index_test v2</span>
+  <span class="badge">index_test v3</span>
   <span class="sp"></span>
   <button class="btn all" id="runAll">전체 실행</button>
   <button class="btn" id="reload">게임 새로고침</button>
@@ -94,7 +94,7 @@
       <div id="cliOut"></div>
       <div id="cliInRow">
         <span class="dim" style="padding:0 6px">&gt;</span>
-        <input id="cliIn" type="text" placeholder="게임 스코프에서 실행할 JS  (↑↓ 기록 · Enter 실행)" autocomplete="off" spellcheck="false">
+        <input id="cliIn" type="text" placeholder="한국어 질문 또는 JS  (예: 대치동 수비대 왜 없나 / player.gold · '도움말')" autocomplete="off" spellcheck="false">
       </div>
     </div>
   </div>
@@ -552,6 +552,83 @@ function fmt(v, depth = 0) {
   const keys = Object.keys(v).slice(0, 24);
   return `{ ${keys.map(k => `${k}: ${fmt(v[k], depth + 1)}`).join(', ')}${Object.keys(v).length > keys.length ? ' …' : ''} }`;
 }
+/* ===================================================================
+ * 자연어 질문 해석기 — "왜 대치에 병사가 안 뜨나" 같은 한국어를 받는다.
+ * 왜: 이 창은 원래 JS 콘솔이라 한국어를 치면 SyntaxError만 났다. 그런데 실제로
+ *     묻고 싶은 건 대부분 '상태 진단'이므로, 아래 표의 질문은 답으로 돌려준다.
+ * ⚠ LLM이 아니다 — 표에 있는 패턴만 안다. 모르면 도움말을 안내한다.
+ * ⚠ 양판 0-diff — 특정 판에만 있는 지명·진영 키를 쓰지 말 것(전부 게임에서 읽는다).
+ * =================================================================== */
+function aliveOf(arr) { return (arr || []).filter(x => x && x.state !== 'dead'); }
+function kName(w, k) { const K = T(w).KINGDOMS[k]; return K ? K.label.split(' ')[0] : (k || '중립'); }
+/* 질문 속 지명 찾기 — '대치동' 완전일치 우선, 없으면 '대치'처럼 꼬리 뗀 형태 */
+function findDong(w, q) {
+  const names = Object.keys(T(w).guState || {});
+  return names.find(n => q.includes(n)) || names.find(n => q.includes(n.replace(/[동구]$/, ''))) || null;
+}
+function askGarrison(w, q) {
+  const t = T(w);
+  const dong = findDong(w, q);
+  if (!dong) return '어느 동인지 못 찾았습니다 — 예) "대치동 수비대 왜 없나"';
+  const owner = w.guFaction(dong);
+  const stars = t.GU_POINTS[dong] || 0;
+  const g = aliveOf(t.enemies).filter(e => e.garrison === dong);
+  const L = [`🏰 ${dong} — 소유 ${kName(w, owner)} · ${stars}★ · 수비대 ${g.length}부대`];
+  if (g.length) L.push('→ 있습니다. 성 주변 100~320m 안을 보세요(강물·이웃 동은 피해 배치됩니다).');
+  else if (owner === t.playerKingdom) L.push('→ 이유: 내 영토라서 없습니다. 아군 동에는 수비대를 두지 않습니다(설계).');
+  else if (owner === 'neutral') L.push('→ 이유: 중립 지역이라 수비대가 없습니다.');
+  else if (stars < 2) L.push(`→ 이유: 1★ 동은 무방비입니다. 2★부터 ${t.GARRISON_PER_GU}부대가 지킵니다.`);
+  else L.push(`→ 전멸한 상태입니다. ${t.TUNE.GARRISON_RESPAWN}초(게임시간) 뒤 재편성됩니다.`);
+  return L.join('\n');
+}
+function askTerritory(w) {
+  const t = T(w); const by = {};
+  for (const n of Object.keys(t.guState)) { const f = w.guFaction(n); by[kName(w, f)] = (by[kName(w, f)] || 0) + 1; }
+  return '🗺 영토 — ' + Object.entries(by).map(([k, v]) => `${k} ${v}동`).join(' · ');
+}
+function askEnemies(w) {
+  const t = T(w); const a = aliveOf(t.enemies); const by = {};
+  for (const e of a) { const k = kName(w, e.kingdom); by[k] = (by[k] || 0) + 1; }
+  const gar = a.filter(e => e.garrison).length;
+  return `⚔ 적 ${a.length}부대 (수비대 ${gar} · 야전 ${a.length - gar})\n` +
+         Object.entries(by).map(([k, v]) => `  ${k} ${v}`).join('\n');
+}
+function askMe(w) {
+  const t = T(w), p = t.player;
+  if (!p || p.state === 'dead') return '아직 출정 전입니다 — [출정(자동)] 버튼을 누르세요.';
+  const at = w.guAt(p.pos);
+  return `🧍 ${p.name} · ${kName(w, t.playerKingdom)}\n` +
+         `  병력 ${p.troops}/${p.maxTroops} · 무기 ${p.weaponTier}등급 · 금 ${p.gold}\n` +
+         `  위치 ${at || '영토 밖'} · 상태 ${p.state} · 배속 ×${t.timescale}`;
+}
+const ASK = [
+  [/수비|병사|가리|garrison/i, '수비대가 왜 없나', askGarrison],
+  [/영토|점령|땅|몇 ?동/i, '영토 현황', askTerritory],
+  [/적|부대 ?수|병력/i, '적 부대 수', askEnemies],
+  [/내 ?상태|나는|내 ?정보|플레이어/i, '내 상태', askMe],
+  [/금|골드|돈/i, '보유 금', w => { const p = T(w).player; return p ? `🪙 ${p.gold}` : '출정 전입니다.'; }],
+  [/몹|괴물|동물/i, '몹', w => `🐗 몹 ${aliveOf(T(w).mobs).length}마리`],
+  [/아이템|봇짐|동전/i, '아이템', w => `🎁 필드 아이템 ${(T(w).items || []).length}개`],
+  [/성능|렉|느|fps|틱/i, '성능', w => fmt(w.perfStats())],
+  [/배속|속도/i, '배속', w => `⏩ ×${T(w).timescale}`],
+  [/전투|싸움/i, '전투', w => `⚔ 진행 중 전투 ${(T(w).battles || []).length}건`],
+  [/학당|연구/i, '학당 연구', w => fmt(T(w).academyPending)],
+  [/지도|맵|타일/i, '지도 상태', w => { const t = T(w); return `🗺 지도 로드 ${t.map && t.map.isStyleLoaded() ? '완료' : '아직'} · 동 ${Object.keys(t.guState || {}).length}개`; }],
+];
+function askHelp() {
+  return '이 창은 한국어 질문과 JS를 둘 다 받습니다.\n물어볼 수 있는 것:\n' +
+         ASK.map(a => '  · ' + a[1]).join('\n') +
+         '\n예) "대치동 수비대 왜 없나" · "적 몇 부대" · "내 상태"\n' +
+         'JS도 그대로 됩니다 — player.gold · dbgState()';
+}
+/* JS인지 한국어 질문인지 가른다. 괄호·대입·점 접근이 있으면 JS로 본다
+ * (guFaction("대치동")처럼 한글이 든 JS가 있으므로 '한글=질문'으로 판정하면 안 된다). */
+function looksLikeJS(s) { return /[(){}=;]/.test(s) || /\w\.\w/.test(s) || !/[가-힣]/.test(s); }
+function nlAnswer(w, q) {
+  if (/도움말|help|뭐 ?할|명령/i.test(q)) return askHelp();
+  for (const [re, , fn] of ASK) if (re.test(q)) return fn(w, q);
+  return null;
+}
 async function cliRun(cmd) {
   if (!cmd.trim()) return;
   put('cmd', '> ' + cmd);
@@ -559,6 +636,11 @@ async function cliRun(cmd) {
   try {
     const w = W();
     if (!w) throw new Error('게임 프레임이 없습니다');
+    if (!looksLikeJS(cmd)) {                    // 한국어 질문 경로
+      const a = nlAnswer(w, cmd);
+      put(a ? 'val' : 'sys', a || `"${cmd.trim()}" 은(는) 아직 이해하지 못합니다.\n` + askHelp());
+      return;
+    }
     let r = w.eval(cmd);
     if (r && typeof r.then === 'function') { put('sys', '… 대기 중'); r = await r; }
     put('val', fmt(r));
@@ -624,7 +706,8 @@ document.getElementById('loadSb').onclick = () => loadSandbox().catch(e => put('
 
 build();
 fileGuard();
-put('sys', '게임 스코프에서 실행됩니다. 예) player.gold · guFaction("대치동") · dbgState()');
+put('sys', '한국어로 물어봐도 됩니다 — 예) "대치동 수비대 왜 없나" · "적 몇 부대" · "도움말"');
+put('sys', 'JS도 그대로 실행됩니다. 예) player.gold · dbgState()');
 put('sys', '이 창의 조작은 오른쪽 프레임에만 적용됩니다 — 게임 파일은 바뀌지 않습니다.');
 if (IS_FILE) put('err', 'file:// 로 열려 있어 CLI가 동작하지 않습니다 — npm run dev 후 http://localhost:8124/index_test.html 로 여세요.');
 </script>
