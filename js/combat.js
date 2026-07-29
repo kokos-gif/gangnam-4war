@@ -42,6 +42,7 @@ function tryStartBattles() {
 let lastAiWarLog = 0; // AI전 로그 스로틀 — 전선이 커지면 교전 개시가 분당 수십 건이라 전부 찍으면 도배
 function startBattle(a, b) {
   a.stop(); b.stop();
+  a.patrolTo = b.patrolTo = null; // 순찰 중이었다면 목표 해제 — 전투가 끝나면 새로 뽑는다
   a.state = 'battle'; b.state = 'battle';
   a.lastFoe = b; b.lastFoe = a; // 처치 귀속 — AI가 잡은 부대에 플레이어 승수를 주지 않기 위함
   const pvp = a.faction === 'player' || b.faction === 'player';

@@ -29,6 +29,10 @@ const TUNE_DEFAULTS = {
   // 점령·수비대
   CAPTURE_RATE: 0.09, OFFICE_RADIUS: 300, // 강남판: 동 단위(구보다 좁음) — 반경 축소·점령 가속
   GARRISON_TROOPS: 100, GARRISON_PER_GU: 6, GARRISON_RESPAWN: 1800, // 6 = 병종 3종×2 (2배 강화)
+  // 수비대 순찰 — 멈춰 있으면 판이 정적으로 보인다. ⚠ 직선 이동 전용(라우팅 금지·헌법 3조)
+  GARRISON_PATROL_R: 200,      // 순찰 반경(m) — 배치 지점 기준
+  GARRISON_PATROL_SPEED: 0.35, // 순찰 속도 배수 (기준 이동속도 대비 — 느긋하게)
+  GARRISON_PATROL_PAUSE: 6,    // 목표 도착 후 멈춤(게임초)
   // AI 전쟁 — 진영끼리 서로의 거점을 공격하는 캠페인 (싱글에서도 세계가 살아 움직이게)
   AI_WAR_EVERY: 75,       // 공세 주기(실시간 초) — 이 간격으로 진영이 번갈아 공세를 편다
   AI_WAR_PARTY: 3,        // 공세 1회당 투입 부대 수
@@ -228,6 +232,9 @@ const TUNE_GROUPS = [
     ['GARRISON_TROOPS', '수비대 병력', '명'],
     ['GARRISON_PER_GU', '거점당 수비대 수', '부대'],
     ['GARRISON_RESPAWN', '수비대 리스폰', '게임초'],
+    ['GARRISON_PATROL_R', '순찰 반경', 'm — 배치 지점 주변'],
+    ['GARRISON_PATROL_SPEED', '순찰 속도 배수', '× 기준 이동속도'],
+    ['GARRISON_PATROL_PAUSE', '순찰 멈춤', '게임초 — 목표 도착 후 대기'],
   ]},
   { cat: 'terr', title: '🏰 동맹성·성 내구도', items: [
     ['ALLY_MUL', '동맹성 수치 배수', '0.5 = 절반(승점·내구도)'],

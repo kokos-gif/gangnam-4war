@@ -562,6 +562,9 @@ function spawnGarrison(gu) {
     const pos = garrisonSpot(gu, bestAng); // 강물·이웃 영역을 피해 자리를 고른다
     const e = new Squad('enemy', types[i % types.length], pos, `${guShort(gu)} 수비대 ${i + 1}`, GARRISON_TROOPS, owner);
     e.garrison = gu;
+    e.patrolHome = pos.slice(); // 순찰 기준점 — 이 주변 GARRISON_PATROL_R 안을 왔다갔다 한다
+    e.patrolTo = null;
+    e.patrolWait = Math.random() * TUNE.GARRISON_PATROL_PAUSE; // 출발 시각을 흩어 동시 행군 방지
     e.reveal(true); // 수비대는 병종 공개(?를 띄우지 않는다) — 요새 방어군은 보이는 게 자연스럽고, 공략 계획을 세울 수 있어야 한다 (헌법 5조의 명시적 예외)
     enemies.push(e);
   }
@@ -578,6 +581,50 @@ function removeGarrison(gu) { // 점령 등으로 수비대 해산 (조용히 �
     setTimeout(() => { m.remove(); s.remove(); }, 900);
   }
   delete garrisonRespawn[gu];
+}
+/* ---------- 수비대 순찰 ----------
+ * 왜 직선 이동인가: 수비대는 양판 합쳐 90/54부대나 되는 상시 존재 부대다. 이들을
+ * moveTo(=fetchRoute)로 움직이면 공개 OSRM 서버에 라우팅 요청이 폭주한다 —
+ * 헌법 3조가 경계하는 바로 그 상황이다. 그래서 몹과 같은 방식(직선 드리프트)을 쓴다.
+ * ⚠ 절대 fetchRoute를 부르지 말 것. 순찰은 '분위기'지 이동 정확도가 목적이 아니다.
+ * 자기 동 밖·강물로는 나가지 않는다(경계에서 새 목표를 다시 뽑는다). */
+function tickPatrol(gdt) {
+  const step = BASE_SPEED * TUNE.GARRISON_PATROL_SPEED * gdt;
+  for (const e of enemies) {
+    if (!e.garrison || !e.patrolHome) continue;
+    if (e.state === 'dead' || e.state === 'battle' || e.state === 'retreat') { e.patrolTo = null; continue; }
+    if (e.patrolWait > 0) { e.patrolWait -= gdt; continue; }
+    if (!e.patrolTo) { // 새 목표 — 기준점 반경 안의 아무 지점 (자기 동 안 + 강물 아닌 곳)
+      // ⚠ 거점 영향 반경(OFFICE_RADIUS) 밖으로 나가면 방어 가중치가 ×3→×1로 떨어진다.
+      //   순찰하다 성이 헐거워지면 본말전도이므로 반경 안으로 제한한다.
+      const office = GU_OFFICE[e.garrison];
+      for (let i = 0; i < 8; i++) {
+        const c = offsetPoint(e.patrolHome, 30 + Math.random() * TUNE.GARRISON_PATROL_R, Math.random() * 360);
+        if (nearHanRiver(c) || !inOwnArea(e.garrison, c)) continue;
+        if (office && haversine(office, c) > OFFICE_RADIUS) continue;
+        e.patrolTo = c; break;
+      }
+      if (!e.patrolTo) { e.patrolWait = TUNE.GARRISON_PATROL_PAUSE; continue; } // 자리가 없으면 잠시 쉬었다 재시도
+    }
+    const d = haversine(e.pos, e.patrolTo);
+    if (d <= step) { // 도착 → 잠시 멈췄다가 다음 목표
+      e.pos = e.patrolTo.slice();
+      e.patrolTo = null;
+      e.patrolWait = TUNE.GARRISON_PATROL_PAUSE * (0.5 + Math.random());
+      e.el.classList.remove('walking');
+    } else {
+      const prev = e.pos.slice();
+      const brg = bearingBetween(e.pos, e.patrolTo);
+      e.pos = offsetPoint(e.pos, step, brg);
+      e.el.classList.add('walking');
+      // 진행 방향 좌우 반전 — 화면 x 기준 (지도 회전에도 보이는 대로 맞음)
+      const dxs = screenXOf(e.pos) - screenXOf(prev);
+      if (dxs < -0.02) e.el.classList.add('flip');
+      else if (dxs > 0.02) e.el.classList.remove('flip');
+    }
+    e.marker.setLngLat(e.pos);
+    e.shadowMarker.setLngLat(e.pos);
+  }
 }
 function tickGarrison() { // 전멸한 수비대는 30분(게임) 후 리스폰
   for (const gu of Object.keys(GU_OFFICE)) {

@@ -39,6 +39,7 @@ function tick() {
   tickCapture(gdt, dt);
   tickItems(gdt, dt);
   tickGarrison();
+  tickPatrol(gdt); // 수비대 순찰 — 직선 이동(라우팅 0회). tryStartBattles가 교전을 붙인다
   tickFerry(gdt);
   tickCaravan(gdt);
   if (typeof tickAcademy === 'function') tickAcademy(); // 학당 연구 완료 판정 (학당 없는 판은 미정의 → no-op)
