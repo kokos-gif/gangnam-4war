@@ -295,7 +295,8 @@ function initUI() {
 
   /* ===================== 싱글게임 저장/불러오기 (강남 전용) =====================
    * 캐릭터(병종·계급·병력)·골드·아이템(무기/갑옷/유니크/소모품)·전적(처치 수)을
-   * 브라우저 localStorage에 저장. 공유 0-diff 파일(hud/squad/combat/loop)은 건드리지 않고
+   * 브라우저 localStorage에 저장. 공유 0-diff 파일(combat/hud/mob/squad)은 건드리지 않고
+   * (⚠ loop.js는 0-diff가 아니다 — 2026-07-29 실측 5줄 차이. 예전 주석의 오기)
    * 여기(app.js·강남 전용)에만 얹는다. 로직은 loop.js의 주소변경 keep 객체 규칙을 따른다.
    * ※ 동 소유권(영토)은 저장 대상 아님 — 불러오면 전장은 새로 시작, 캐릭터/재산/전적만 복원. */
   const SAVE_KEY = 'gangnamSave_v1';
@@ -328,6 +329,7 @@ function initUI() {
       armor: player.armor, unique: player.unique,
       // 학당 영구 연구(병법=이속·진법=공속) — 영구 자산이므로 저장 대상
       tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
+      academy: academySnapshot(), // 진행 중 연구(남은 초) — 비용을 선불로 냈으므로 반드시 함께 저장
       wins, // 전적
     };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { log('저장 실패 — 브라우저 저장공간 오류', 't-battle'); return; }
@@ -347,6 +349,7 @@ function initUI() {
     player.ginseng = s.ginseng; player.redGinseng = s.redGinseng; player.jerky = s.jerky;
     player.armor = s.armor || null; player.unique = s.unique || null;
     player.tacticsBonus = s.tacticsBonus || 0; player.formationBonus = s.formationBonus || 0;
+    academyRestore(s.academy); // 진행 중 연구 복원 (구 저장본은 빈 값 → 잔재만 정리)
     wins = s.wins || 0;
     document.getElementById('hud-wins').textContent = wins;
     player.renderChar(); player.renderGauge(); updateHUD(); updatePromoteBtn();
@@ -360,7 +363,9 @@ function initUI() {
     document.getElementById('start-overlay').classList.add('hidden');
     await startGame(s.addr.name, s.addr.pos, false, join);
     applySave(s);
-    log(`📂 불러오기 완료 — ${s.addr.name} · ${player.rank} · 💰${player.gold}냥 · 처치 ${wins}부대`, 't-win');
+    const pend = Object.keys(academyPending).length;
+    log(`📂 불러오기 완료 — ${s.addr.name} · ${player.rank} · 💰${player.gold}냥 · 처치 ${wins}부대`
+      + (pend ? ` · 📚 진행 중이던 연구 ${pend}건 이어서 진행` : ''), 't-win');
   }
   { const b = document.getElementById('save-btn'); if (b) b.addEventListener('click', saveGame); }
   { const b = document.getElementById('load-save-btn'); if (b) b.addEventListener('click', loadGame); }

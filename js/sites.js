@@ -177,6 +177,12 @@ function tickCaravan(gdt) {
 
 /* ==================== 지원군 지역 (경기·인천) ==================== */
 /* (supportFlagSVG는 폐기·삭제됨 — 깃발 대신 지방성 vill.png 스프라이트 사용) */
+/* ⚠ 시즌0 미참조 — 지우지 말 것 (2026-07-29 점검 E, 보존 판정)
+ * 아래 CITY_HALL·POLICE_POS(각 33곳)는 initSupportFlags가 SUPPORT_GEO.features를 돌며
+ * 읽는데, 강남판은 그 배열이 비어 있어(gangnam_dong.js) 한 번도 참조되지 않는다.
+ * 죽은 데이터처럼 보이지만 ① 전부 OSM 실측·교차검증 좌표이고 ② 경기 지원군 계층
+ * (PRIDE_STRATEGY 2절 ④ '동경')의 존치 여부가 아직 미결이다(같은 문서 8절 각주:
+ * "다음 세션에서 확정 필요"). 되살릴 때는 SUPPORT_GEO만 채우면 그대로 동작한다. */
 // 경기·인천 시청/군청 실제 좌표 (지방성 위치 — bbox 중심 대신 청사에 세움)
 const CITY_HALL = {
   '고양시': [126.8320, 37.6584], '파주시': [126.7799, 37.7601], '김포시': [126.7157, 37.6152],
@@ -349,6 +355,10 @@ function attackCity(site, kind) {
 /* 아군 지방성(금+거리비례 버프)·병영(금·인삼·유니크) 방문 보상 + 유니크 소환 창 (플레이어 전용) */
 function tickSupport() {
   if (!player || ['dead', 'retreat', 'ferry', 'battle'].includes(player.state)) return;
+  // 시즌0은 SUPPORT_GEO가 빈 데이터라 지방성·군영이 0개다. 가드가 없으면 아래 특수물자
+  // 타이머만 돌아 SPECIAL_SPAWN_HOURS마다 "군영을 방문해 확인하세요"라는 갈 곳 없는
+  // 안내가 로그에 찍힌다(유령 방송). 부모판은 33개 도시가 있어 이 가드가 no-op.
+  if (!supportSites.length) return;
   const now = Date.now();
   if (specialNextAt === 0) specialNextAt = now + TUNE.SPECIAL_SPAWN_HOURS * 3600 * 1000;
   if (now >= specialNextAt) { // 특수 물자 소환 창 열기
@@ -648,6 +658,25 @@ function tickOneFerry(f, gdt) {
 
 /* ==================== 학당 (주요 학원가) — 영구 연구 (강남 전용) ==================== */
 const academyPending = {}; // key → {done(gameTime), inc, bonusKey} · 슬롯 추가해도 자동 대응
+/* ---------- 진행 중 연구 저장/복원 (app.js 세이브가 호출) ----------
+ * 연구비는 startResearch에서 '선불'로 빠지므로 저장 대상에서 빠지면 금만 사라진다.
+ * 저장은 절대시각(done)이 아니라 '남은 초'로 — gameTime은 페이지를 새로 열면 0부터
+ * 다시 세므로 절대시각을 그대로 담으면 복원 즉시 완성되거나 영영 안 끝난다.
+ * 표(ACADEMY_RESEARCH)에 슬롯을 추가해도 이 두 함수는 그대로 동작한다. */
+function academySnapshot() {
+  const o = {};
+  for (const [key, p] of Object.entries(academyPending)) o[key] = Math.max(0, Math.round(p.done - gameTime));
+  return o;
+}
+function academyRestore(saved) {
+  for (const k of Object.keys(academyPending)) delete academyPending[k]; // 직전 판의 연구 잔재 제거
+  for (const [key, remain] of Object.entries(saved || {})) {
+    if (!ACADEMY_RESEARCH[key]) continue;   // 표에서 없어진 항목(구 저장본) 무시
+    const r = academySpec(key);             // 진영 오버라이드 반영 (대치 특전)
+    if (r.soon) continue;                   // 예약 슬롯으로 되돌린 항목 무시
+    academyPending[key] = { done: gameTime + Math.max(0, +remain || 0), inc: r.inc, bonusKey: r.bonusKey };
+  }
+}
 function initAcademy() {
   for (const [k, a] of Object.entries(ACADEMY_POS)) {
     const el = document.createElement('div');
