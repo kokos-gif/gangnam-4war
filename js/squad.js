@@ -140,7 +140,7 @@ class Squad {
 
   buildMarker() {
     const el = document.createElement('div');
-    el.className = `unit p-${this.faction}`;
+    el.className = `unit p-${this.faction}${this.kingdom ? ' f-' + this.kingdom : ''}`; // f-{나라}: 진영별 아트(style.css가 그림 매핑)
     // 발이 좌표점(그림자 원반)에 닿도록 캐릭터를 맨 아래에 — 이름표는 머리 위로
     // unit-inner: maplibre가 마커 루트의 transform을 직접 제어하므로
     // 줌 스케일(--us)은 내부 래퍼에 적용 (기준점: 발 = bottom center)
@@ -178,6 +178,15 @@ class Squad {
     }).setLngLat(this.pos).addTo(map);
     this.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
       .setLngLat(this.pos).addTo(map);
+  }
+  // 생성 후 소속이 정해지는 부대(플레이어)의 진영 아트·이름표를 맞춘다.
+  // f-{나라} 클래스는 buildMarker에서 한 번만 붙으므로, kingdom을 나중에 대입하면 여기서 다시 맞춰야 한다.
+  setKingdom(k) {
+    this.kingdom = k;
+    if (!this.el) return;
+    for (const kk in KINGDOMS) this.el.classList.remove('f-' + kk);
+    if (k) this.el.classList.add('f-' + k);
+    if (k && KINGDOMS[k]) this.el.querySelector('.name-tag').style.background = KINGDOMS[k].color;
   }
   renderChar() {
     this.el.querySelector('.char-wrap').innerHTML = charSVG(this.type, this.faction, !this.revealed, this.mounted);

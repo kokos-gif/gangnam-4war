@@ -492,10 +492,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   box-shadow: 0 0 12px rgba(255,200,60,.9);
   animation: itemBob 1.2s ease-in-out infinite;
 }
-.item-icon { font-size: calc(19px * var(--item-scale, 1)); filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+.item-icon { font-size: calc(19px * var(--bs, 1)); filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
 /* 동전·봇짐 아이콘 = coin_pack.png(556×275, 좌=동전 21~217·우=봇짐 278~531) 크롭 */
+/* 2026-07-30: 줌 연동을 --item-scale(어디서도 세팅 안 됨=항상 1) → --bs로. 줌아웃 시 아이템도 같이 축소된다.
+ *   더 강하게 줄이려면 --bsv(건물용, 줌아웃 급축소)로 바꾸면 된다. */
 .item-sprite { background-image: url('img/png/coin_pack.png'); background-repeat: no-repeat; filter: drop-shadow(0 1px 2px rgba(0,0,0,.45));
-  transform: scale(var(--item-scale, 1)); /* 크롭 좌표는 그대로 두고 결과만 확대 */ }
+  transform: scale(var(--bs, 1)); transform-origin: center bottom; }
 .item-sprite.is-coin { width: 22px; height: 24px; background-size: 62px 31px; background-position: -2px -3px; }
 .item-sprite.is-med  { width: 30px; height: 24px; background-size: 67px 33px; background-position: -33px -5px; }
 @keyframes itemBob {
@@ -648,9 +650,44 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  * 원본 캔버스 높이가 212(궁·창걷기) / 230(검·창공격)으로 달라, 같은 축척(212→52px)을 유지하려고
  * 230짜리는 56px로 키운다. 그러지 않으면 공격 모션에서 캐릭터가 작아 보인다. */
 .char-png {
-  width: 74px; height: 58px; margin-bottom: -3px;
-  background-repeat: no-repeat; background-position: center bottom; background-size: auto 52px;
+  width: 70px; height: 55px; margin-bottom: -3px;   /* 2026-07-30: 병사 기본 크기 (+10% 후 −15%) → bg 48/53px */
+  background-repeat: no-repeat; background-position: center bottom; background-size: auto 48px;
   filter: drop-shadow(0 4px 3px rgba(0,0,0,.35));
+}
+/* ---- 진영별 아트 세트 (2026-07-30) — 강남 매핑: 반포(wei)=고구려(go) · 잠실(shu)=백제(bak) · 압구정(wu)=신라(shin) ----
+ * map3go와 동일 엔진. 키프레임은 나라 무관 1세트, 아래 var(그림 URL)만 나라별로 갈아끼운다.
+ * 기본(.unit) = 반포(고구려 go). 대치(jin)는 전용 아트가 없어 go 재사용 + 노랑 색조(아래 .unit.f-jin, 임시). */
+.unit {
+  --arc-wa: url('img/png/ko/go_bow_walk_A.png');   --arc-wb: url('img/png/ko/go_bow_walk_B.png');
+  --arc-aa: url('img/png/ko/go_bow_atk_A.png');    --arc-ab: url('img/png/ko/go_bow_atk_B.png');
+  --inf-wa: url('img/png/ko/go_sword_walk_A.png'); --inf-wb: url('img/png/ko/go_sword_walk_B.png');
+  --inf-aa: url('img/png/ko/go_sword_atk_A.png');  --inf-ab: url('img/png/ko/go_sword_atk_B.png');
+  --spr-wa: url('img/png/ko/go_spear_walk_A.png'); --spr-wb: url('img/png/ko/go_spear_walk_B.png');
+  --spr-aa: url('img/png/ko/go_spear_atk_A.png');  --spr-ab: url('img/png/ko/go_spear_atk_B.png');
+}
+.unit.f-shu {   /* 잠실 = 백제(bak) */
+  --arc-wa: url('img/png/ko/bak_bow_walk_A.png');   --arc-wb: url('img/png/ko/bak_bow_walk_B.png');
+  --arc-aa: url('img/png/ko/bak_bow_atk_A.png');    --arc-ab: url('img/png/ko/bak_bow_atk_B.png');
+  --inf-wa: url('img/png/ko/bak_sword_walk_A.png'); --inf-wb: url('img/png/ko/bak_sword_walk_B.png');
+  --inf-aa: url('img/png/ko/bak_sword_atk_A.png');  --inf-ab: url('img/png/ko/bak_sword_atk_B.png');
+  --spr-wa: url('img/png/ko/bak_spear_walk_A.png'); --spr-wb: url('img/png/ko/bak_spear_walk_B.png');
+  --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
+}
+.unit.f-wu {    /* 압구정 = 신라(shin) */
+  --arc-wa: url('img/png/ko/shin_bow_walk_A.png');   --arc-wb: url('img/png/ko/shin_bow_walk_B.png');
+  --arc-aa: url('img/png/ko/shin_bow_atk_A.png');    --arc-ab: url('img/png/ko/shin_bow_atk_B.png');
+  --inf-wa: url('img/png/ko/shin_sword_walk_A.png'); --inf-wb: url('img/png/ko/shin_sword_walk_B.png');
+  --inf-aa: url('img/png/ko/shin_sword_atk_A.png');  --inf-ab: url('img/png/ko/shin_sword_atk_B.png');
+  --spr-wa: url('img/png/ko/shin_spear_walk_A.png'); --spr-wb: url('img/png/ko/shin_spear_walk_B.png');
+  --spr-aa: url('img/png/ko/shin_spear_atk_A.png');  --spr-ab: url('img/png/ko/shin_spear_atk_B.png');
+}
+.unit.f-jin {   /* 대치 = 전용 아트(dae) */
+  --arc-wa: url('img/png/ko/dae_bow_walk_A.png');   --arc-wb: url('img/png/ko/dae_bow_walk_B.png');
+  --arc-aa: url('img/png/ko/dae_bow_atk_A.png');    --arc-ab: url('img/png/ko/dae_bow_atk_B.png');
+  --inf-wa: url('img/png/ko/dae_sword_walk_A.png'); --inf-wb: url('img/png/ko/dae_sword_walk_B.png');
+  --inf-aa: url('img/png/ko/dae_sword_atk_A.png');  --inf-ab: url('img/png/ko/dae_sword_atk_B.png');
+  --spr-wa: url('img/png/ko/dae_spear_walk_A.png'); --spr-wb: url('img/png/ko/dae_spear_walk_B.png');
+  --spr-aa: url('img/png/ko/dae_spear_atk_A.png');  --spr-ab: url('img/png/ko/dae_spear_atk_B.png');
 }
 /* ---- 걷기 상하 흔들림 = '아트로 주지 말고 코드로 준다' ----
  * 원칙: PNG는 **발끝을 항상 같은 높이에 맞추고**, 흔들림은 아래 pngBob 애니메이션이 만든다.
@@ -662,11 +699,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  *   축척: 212캔버스→52px(×0.245) · 230캔버스→56px(×0.243)
  * ※ 아트를 발 맞춰 다시 뽑으면 이 값들은 전부 0에 수렴한다 — 그때는 0으로 두면 끝.
  *   교체 시 재측정법은 STARTSESSION 참조 */
-.char-png.c-arc   { background-image: url('img/png/ko/go_bow_walk_A.png');   background-position: center calc(100% + 0.5px); }
-.char-png.c-inf   { background-image: url('img/png/ko/go_sword_walk_A.png'); background-size: auto 56px; background-position: center calc(100% + 4.9px); }
-.char-png.c-spear { background-image: url('img/png/ko/go_spear_walk_A.png'); background-position: center calc(100% + 0.5px); }
+/* 발끝 보정 = 0 (center bottom): 새 아트는 발끝이 캔버스 바닥에 정렬돼 있어 舊 보정값이 오히려 발을 잘랐다 */
+.char-png.c-arc   { background-image: var(--arc-wa); background-position: center bottom; }
+.char-png.c-inf   { background-image: var(--inf-wa); background-size: auto 53px; background-position: center bottom; }
+.char-png.c-spear { background-image: var(--spr-wa); background-position: center bottom; }
 .unit.flip .char-png { transform: scaleX(-1); }
 .unit.p-enemy .char-png { filter: drop-shadow(0 0 3px rgba(220,50,40,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+/* 4국 전부 전용 아트로 구분 (반포=go · 잠실=bak · 압구정=shin · 대치=dae) — 색조(hue-rotate) 없음. */
 /* 걷기 = [프레임 교체] + [상하 흔들림 pngBob] 두 애니메이션을 겹쳐 돌린다.
  * step-end: 두 프레임이 '툭' 바뀌게(보간하면 미끄러지듯 흔들려 오히려 지저분하다).
  * 흔들림 폭은 :root의 --char-bob 하나로 전 병종 동시 조절. flip(서진)일 땐 scaleX(-1)을 유지해야
@@ -680,33 +719,32 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 @keyframes pngBob     { 0% { transform: translateY(0); }             50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); } }
 @keyframes pngBobFlip { 0% { transform: scaleX(-1) translateY(0); }  50% { transform: scaleX(-1) translateY(calc(-1 * var(--char-bob, 2px))); } }
 @keyframes pngWalkArc {
-  0%  { background-image: url('img/png/ko/go_bow_walk_A.png'); background-position: center calc(100% + 0.5px); }
-  50% { background-image: url('img/png/ko/go_bow_walk_B.png'); background-position: center calc(100% + 0.7px); }
+  0%  { background-image: var(--arc-wa); background-position: center bottom; }
+  50% { background-image: var(--arc-wb); background-position: center bottom; }
 }
 @keyframes pngWalkInf {
-  0%  { background-image: url('img/png/ko/go_sword_walk_A.png'); background-position: center calc(100% + 4.9px); }
-  50% { background-image: url('img/png/ko/go_sword_walk_B.png'); background-position: center calc(100% + 1.0px); }
+  0%  { background-image: var(--inf-wa); background-position: center bottom; }
+  50% { background-image: var(--inf-wb); background-position: center bottom; }
 }
 @keyframes pngWalkSpear {
-  /* 2026-07-25 아트 수정으로 A·B 발 위치가 일치(둘 다 원본 2px) — 보정값도 같다 */
-  0%  { background-image: url('img/png/ko/go_spear_walk_A.png'); background-position: center calc(100% + 0.5px); }
-  50% { background-image: url('img/png/ko/go_spear_walk_B.png'); background-position: center calc(100% + 0.5px); }
+  0%  { background-image: var(--spr-wa); background-position: center bottom; }
+  50% { background-image: var(--spr-wb); background-position: center bottom; }
 }
 /* 공격 2프레임 (걷기보다 우선 — 뒤에 선언) */
 .unit .char-wrap.strike .char-png.c-arc   { animation: pngAtkArc .35s step-end; }
 .unit .char-wrap.strike .char-png.c-inf   { animation: pngAtkInf .35s step-end; }
-.unit .char-wrap.strike .char-png.c-spear { animation: pngAtkSpear .35s step-end; background-size: auto 56px; }
+.unit .char-wrap.strike .char-png.c-spear { animation: pngAtkSpear .35s step-end; background-size: auto 53px; }
 @keyframes pngAtkArc {
-  0%  { background-image: url('img/png/ko/go_bow_atk_A.png'); background-position: center calc(100% + 0.7px); }
-  50% { background-image: url('img/png/ko/go_bow_atk_B.png'); background-position: center calc(100% + 0.7px); }
+  0%  { background-image: var(--arc-aa); background-position: center bottom; }
+  50% { background-image: var(--arc-ab); background-position: center bottom; }
 }
 @keyframes pngAtkInf {
-  0%  { background-image: url('img/png/ko/go_sword_atk_A.png'); background-position: center calc(100% + 2.9px); }
-  50% { background-image: url('img/png/ko/go_sword_atk_B.png'); background-position: center calc(100% + 3.7px); }
+  0%  { background-image: var(--inf-aa); background-position: center bottom; }
+  50% { background-image: var(--inf-ab); background-position: center bottom; }
 }
 @keyframes pngAtkSpear {
-  0%  { background-image: url('img/png/ko/go_spear_atk_A.png'); background-position: center calc(100% + 2.9px); }
-  50% { background-image: url('img/png/ko/go_spear_atk_B.png'); background-position: center calc(100% + 2.9px); }
+  0%  { background-image: var(--spr-aa); background-position: center bottom; }
+  50% { background-image: var(--spr-ab); background-position: center bottom; }
 }
 .unit .name-tag {
   margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;

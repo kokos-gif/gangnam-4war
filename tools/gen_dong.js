@@ -23,12 +23,14 @@ const ALLY_GU = { '11170': '용산구', '11200': '성동구', '11215': '광진�
  *   (예: 한남동은 용산구지만 압구정 동맹이다) */
 const ALLY_EXTRA = {
   '11170': ['이촌동', '서빙고동', '동빙고동', '한남동'],  // 용산구 — 반포 동맹(한남동만 압구정)
-  // 성동구: 옥수~서울숲(성수1가)이 떨어져 있어 그 사이가 빈 땅이었다 → 금호1~4가·행당·응봉으로 이어 붙인다
-  '11200': ['옥수동', '금호동1가', '금호동2가', '금호동3가', '금호동4가', '행당동', '응봉동',
-            '성수동1가', '성수동2가'],              // 전부 압구정 동맹(북안)
+  // 성동구: 옥수~서울숲(성수1가) 사이. 금호는 3·4가만 '금호동'으로 통합(아래 ALLY_MERGE), 1·2가는 제외.
+  '11200': ['옥수동', '행당동', '응봉동', '성수동1가', '성수동2가'],   // 압구정 동맹(북안)
   '11215': ['자양동', '구의동', '광장동'],         // 광진구 — 잠실 동맹(북안)
   '11590': ['사당동', '흑석동'],                   // 동작구 — 반포 동맹(서편) — 사당동은 게임 표기 '이수'
 };
+// 통합 동맹동 — 여러 법정동 폴리곤을 한 동(MultiPolygon)으로 묶는다(한 성·한 승점).
+//  금호동: 3·4가만 '금호동'으로 통합(1·2가 제외 — 2026-07-30 사용자 지시).
+const ALLY_MERGE = { '금호동': { pre: '11200', parts: ['금호동3가', '금호동4가'] } };
 
 async function loadSource() {
   if (fs.existsSync(CACHE)) return JSON.parse(fs.readFileSync(CACHE, 'utf8'));
@@ -88,7 +90,22 @@ const LANE0 = [
       feats.push({ type: 'Feature', properties: { code: cd, name: nm, gu: PRE[pre] }, geometry: f.geometry });
     } else if (ALLY_EXTRA[pre] && ALLY_EXTRA[pre].includes(nm)) {
       allyFeats.push({ type: 'Feature', properties: { code: cd, name: nm, gu: ALLY_GU[pre], ally: true }, geometry: f.geometry });
+    } else {
+      // 통합 대상(예: 금호동3가·4가)이면 조각 폴리곤을 모은다 → 루프 후 MultiPolygon 한 동으로 합친다
+      for (const key in ALLY_MERGE) {
+        const m = ALLY_MERGE[key];
+        if (m.pre === pre && m.parts.includes(nm)) {
+          m._polys = (m._polys || []).concat(f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates);
+          m._code = m._code || cd;
+        }
+      }
     }
+  }
+  for (const key in ALLY_MERGE) {  // 통합 동 = 조각들을 묶은 MultiPolygon (한 성·한 승점·한 라벨)
+    const m = ALLY_MERGE[key];
+    if (!m._polys) throw new Error('통합 대상 폴리곤을 찾지 못함: ' + key + ' (' + m.parts.join(',') + ')');
+    allyFeats.push({ type: 'Feature', properties: { code: m._code, name: key, gu: ALLY_GU[m.pre], ally: true },
+                     geometry: { type: 'MultiPolygon', coordinates: m._polys } });
   }
   feats.push(...allyFeats);
   const centers = {};
@@ -114,7 +131,7 @@ const LANE0 = [
   };
   console.log('--- POI 소속 동 검증 ---');
   for (const [n, p] of Object.entries(POI)) console.log(`${n}: ${dongAt(p) || '(맵 밖/한강)'}`);
-  console.log('총 동 수:', feats.length, '(강남 37 + 신설 동맹성 18 = 55 이어야 정상)');
+  console.log('총 동 수:', feats.length, '(강남 37 + 신설 동맹성 15 = 52 이어야 정상 — 금호 3·4가 통합·1·2가 제외 후)');
 
   // 항로 슬라이스 (서래나루~잠실선착장 ±1점 여유)
   const nearest = (p) => LANE0.reduce((bi, q, i) =>

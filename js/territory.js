@@ -161,9 +161,9 @@ async function loadKingdomLayers() {
         const cap = isCapitalGu(name) ? ' · 주요거점' : '';
         if (isAlly(name)) {
           const real = DONG_ALIAS[name] ? ` (${name})` : ''; // 별칭 쓰는 곳은 실제 법정동명 병기
-          return `🏰 ${dongShort(name)} 동맹성${real} (${K.label}${cap}) · ${dongPoints(name)}★ · 내구도 ${castleHP(name)}\n동맹성 — 모든 수치가 일반 성의 절반. 점령 거점(반경 ${OFFICE_RADIUS}m)이며 무방비(속도전)`;
+          return `🏰 ${dongShort(name)} 동맹성${real} (${K.label}${cap}) · ${dongPoints(name)}★ · 내구도 ${castleHP(name)}\n동맹성 — 모든 수치가 일반 성의 절반. 점령 거점(반경 ${OFFICE_RADIUS}m) · 수비대 1부대(소병력)`;
         }
-        return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★ · 내구도 ${castleHP(name)}\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n2★ 이상 동은 수비대가 지킴 (1★ 동은 무방비 — 속도전)`;
+        return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★ · 내구도 ${castleHP(name)}\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n수비대 — ★3+ 6부대 · ★2 4부대 · ★1 2부대(소병력)`;
       }, officePos);
       // 병참기지 마커 (백화점/몰) — 실좌표 있는 동에만 (동 37개 전부 깔면 도배)
       if (DEPOT_POS[name]) {
@@ -550,26 +550,34 @@ function spawnGarrison(gu) {
   // 아군 동에도 수비대를 세운다 (2026-07-30 — 내 성만 텅 비어 보이는 문제).
   // 아군 수비대는 국경에서 적과 실제로 싸운다(AI 교전 스캔이 진영으로 판정).
   if (owner === 'neutral' || gu === '용산구') return;
-  // 1★ 동은 무방비 (37개 동 전부 3부대씩 깔면 111부대 — 성능·속도전 둘 다 망침)
-  if ((GU_POINTS[gu] || 0) < 2) return;
-  // 병종 균등 배분(6부대면 3종×2) 후 셔플 — GARRISON_PER_GU가 몇이든 성립
-  const types = TEST_ARCHER_ONLY
-    ? Array(GARRISON_PER_GU).fill('arc')
-    : Array.from({ length: GARRISON_PER_GU }, (_, i) => ['inf', 'arc', 'spear'][i % 3]).sort(() => Math.random() - 0.5);
+  // 성급별 수비 구성 (2026-07-30 사용자 지정):
+  //   ★3+ = 6부대(보병2·궁2·창2) · ★2 = 4부대(보병2·궁·창) · ★1 = 2부대(보병·궁) · 동맹성 = 1부대(랜덤)
+  //   ★1·동맹성은 소병력(GARRISON_TROOPS_MINOR), ★2+는 정규(GARRISON_TROOPS). 승점 0(맵 밖·중립)만 무방비.
+  const pts = GU_POINTS[gu] || 0;
+  if (pts < 1) return;
+  const ally = isAlly(gu);
+  let comp;
+  if (ally)           comp = [['inf', 'arc', 'spear'][Math.floor(Math.random() * 3)]];  // 동맹성 1부대 랜덤
+  else if (pts >= 3)  comp = ['inf', 'inf', 'arc', 'arc', 'spear', 'spear'];             // ★3+ 6부대
+  else if (pts === 2) comp = ['inf', 'inf', 'arc', 'spear'];                             // ★2 4부대
+  else                comp = ['inf', 'arc'];                                             // ★1 2부대
+  const nSquads = comp.length;
+  const troopsPer = (ally || pts < 2) ? GARRISON_TROOPS_MINOR : GARRISON_TROOPS;
+  const types = TEST_ARCHER_ONLY ? Array(nSquads).fill('arc') : comp.slice().sort(() => Math.random() - 0.5);
   // 커진 성 스프라이트·주변 거점과 겹치지 않게 240~340m 링에 넓게 분산 배치.
   // 병참·치료소·훈련도감 방향은 피해서(각 후보각 중 거점과 가장 먼 각 선택) 자리 잡는다.
   const base = Math.random() * 360;
   const avoid = [depotPos(gu), clinicPos(gu), trainPos(gu)]
     .map(p => bearingBetween(GU_OFFICE[gu], p));
-  for (let i = 0; i < GARRISON_PER_GU; i++) {
-    let bestAng = base + i * (360 / GARRISON_PER_GU), bestGap = -1;
+  for (let i = 0; i < nSquads; i++) {
+    let bestAng = base + i * (360 / nSquads), bestGap = -1;
     for (let t = 0; t < 6; t++) {                       // 후보각 6개 중 거점에서 가장 먼 각
-      const cand = base + i * (360 / GARRISON_PER_GU) + (t * 12 - 30);
+      const cand = base + i * (360 / nSquads) + (t * 12 - 30);
       const gap = Math.min(...avoid.map(a => angleDiff(cand, a)));
       if (gap > bestGap) { bestGap = gap; bestAng = cand; }
     }
     const pos = garrisonSpot(gu, bestAng); // 강물·이웃 영역을 피해 자리를 고른다
-    const e = new Squad('enemy', types[i % types.length], pos, `${guShort(gu)} 수비대 ${i + 1}`, GARRISON_TROOPS, owner);
+    const e = new Squad('enemy', types[i % types.length], pos, `${guShort(gu)} 수비대 ${i + 1}`, troopsPer, owner);
     e.garrison = gu;
     e.patrolHome = pos.slice(); // 순찰 기준점 — 이 주변 GARRISON_PATROL_R 안을 왔다갔다 한다
     e.patrolTo = null;

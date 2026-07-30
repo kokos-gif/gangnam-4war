@@ -114,7 +114,9 @@
 
   <div class="panel">
     <div class="card">
-      <h2>병종</h2>
+      <h2>진영</h2>
+      <div class="row" id="nationRow"></div>
+      <h2 style="margin-top:10px">병종</h2>
       <div class="row" id="typeRow"></div>
       <h2 style="margin-top:10px">동작</h2>
       <div class="row" id="stateRow"></div>
@@ -162,12 +164,23 @@
   </div>
 </div>
 
+<!-- 진영 목록은 게임 데이터(KINGDOMS)에서 읽는다 — data.js는 TUNE_DEFAULTS만 있으면 단독 로드된다 -->
+<script src="tune_defaults.js"></script>
+<script src="js/data.js"></script>
 <!-- 저장·적용 경로를 게임과 공유한다 (readLook/applyLook/saveLook/clearLook/cssDefaultLook) -->
 <script src="js/look.js"></script>
 <script>
+(function(){  // 게임 data.js(전역 TYPES 등)와 이름 충돌 방지 — 훈련장 스크립트를 지역 스코프로 격리
   const TYPES = { inf: '보병 ⚔', arc: '궁병 🏹', spear: '창병 🔱' };
   const STATES = { idle: '대기', walking: '걷기', strike: '공격' };
-  let type = 'inf', state = 'idle', flip = false, marching = false;
+  // 진영 = KINGDOMS에서 (중립 제외). 부모=고구려/백제/신라, 포크=자기 4국이 자동으로 뜬다(파일은 양판 동일).
+  const NATIONS = {};
+  for (const [k, v] of Object.entries(typeof KINGDOMS !== 'undefined' ? KINGDOMS : {})) {
+    if (k === 'neutral' || !v.capital) continue;
+    NATIONS[k] = v.label;
+  }
+  const NATION_KEYS = Object.keys(NATIONS);
+  let type = 'inf', state = 'idle', flip = false, marching = false, nation = NATION_KEYS[0] || '';
 
   // 게임(game.js buildMarker)과 동일한 DOM 구조 — 구조가 다르면 CSS 규칙이 안 먹는다
   const slot = document.getElementById('charSlot');
@@ -188,6 +201,8 @@
     charPng.className = 'char-png c-' + type;
     unit.classList.toggle('walking', state === 'walking' || marching);
     unit.classList.toggle('flip', flip);
+    for (const k of NATION_KEYS) unit.classList.toggle('f-' + k, k === nation);
+    for (const b of document.querySelectorAll('#nationRow .btn')) b.classList.toggle('on', b.dataset.n === nation);
     for (const b of document.querySelectorAll('#typeRow .btn')) b.classList.toggle('on', b.dataset.t === type);
     for (const b of document.querySelectorAll('#stateRow .btn')) b.classList.toggle('on', b.dataset.s === state);
   }
@@ -200,6 +215,7 @@
       row.appendChild(b);
     }
   }
+  buildBtns('nationRow', NATIONS, 'n', k => { nation = k; render(); });
   buildBtns('typeRow', TYPES, 't', k => { type = k; render(); });
   buildBtns('stateRow', STATES, 's', k => {
     if (k === 'strike') { state = 'idle'; render(); attack(); return; }
@@ -307,6 +323,7 @@
     const i = document.createElement('i'); i.style.left = x + 'px'; fence.appendChild(i);
   }
   render();
+})();
 </script>
 </body>
 </html>
