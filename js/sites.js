@@ -16,15 +16,13 @@ function nearestTradeStation() {
   }
   return best && best.dist <= TRADE_RADIUS ? best : null;
 }
-/* 내 진영이 가진 국제무역상 중 이용 반경 안에 있는 것.
- * 적진 국제무역상은 열리지 않는다 — 뺏으면 그때부터 쓸 수 있다. */
+/* 지금 떠 있는 국제무역상이 이용 반경 안에 있는지 (없으면 null).
+ * 국제무역상은 상시 상점이 아니라 주기 이벤트다 — 아래 tickWorldPost 참조. */
 function nearestWorldPost() {
-  if (!player) return null;
-  for (const [gu, w] of Object.entries(WORLD_POST)) {
-    if (guFaction(gu) !== player.kingdom) continue;
-    if (haversine(player.pos, w.pos) <= WORLD_RADIUS) return Object.assign({ gu }, w);
-  }
-  return null;
+  if (!player || !worldPost.marker) return null;
+  if (guFaction(worldPost.gu) !== player.kingdom) return null; // 머무는 동이 적에게 넘어간 순간 닫힌다
+  if (haversine(player.pos, worldPost.pos) > WORLD_RADIUS) return null;
+  return { gu: worldPost.gu, pos: worldPost.pos, name: worldPost.name };
 }
 /* 지금 열 수 있는 상점 결정 — 등급이 높은 쪽이 이긴다
  * (국제무역상 4등급 > 떠돌이 상단 3등급 > 고정 무역상 2등급) */
@@ -85,27 +83,75 @@ function openShop() {
   document.getElementById('shop').classList.remove('hidden');
 }
 
-/* ==================== 국제무역상 (진영 수도 고정 상점 — 4등급) ==================== */
+/* ==================== 국제무역상 (주기 이벤트 — 아군 땅에 잠깐 선다) ====================
+ * 舊: 4국 수도 상권에 고정 상점 4개. 항상 있으니 4등급 무기는 '언제든 가면 사는 것'이었다.
+ * 新(2026-07-30): WORLD_CYCLE(기본 30분)마다 한 번, 내 영토의 랜덤한 동에 나타나
+ *   WORLD_STAY(기본 5분)만 머물고 떠난다 → 4등급은 '때를 맞춰 달려가는 기회'가 된다.
+ * 자리: 그 동에 실측 상권(WORLD_POST)이 있으면 그 좌표·이름을 그대로 쓰고, 없으면 동 중심에서
+ *   조금 떨어진 곳을 고른다(내 영역 안 + 한강 아님 — 수비대 배치와 같은 판정).
+ * ⚠ WORLD_POST 표는 남긴다 — combat.js __testbed(양판 0-diff)가 이 이름을 참조한다. */
+const WORLD_CYCLE = TUNE.WORLD_CYCLE; // 등장 주기(게임초)
+const WORLD_STAY = TUNE.WORLD_STAY;   // 체류 시간(게임초)
+// ⚠ nextAt 기본값을 0으로 두면 안 된다 — 지도 load가 늦거나 실패해 initWorldPosts()가 못 돌 때
+//   tickWorldPost가 gameTime>=0으로 보고 시작 직후 상단을 띄운다(실측에서 실제로 발생).
+const worldPost = { gu: null, pos: null, name: '', el: null, marker: null, until: 0, nextAt: TUNE.WORLD_CYCLE };
 function initWorldPosts() {
-  for (const [gu, w] of Object.entries(WORLD_POST)) {
-    const el = document.createElement('div');
-    el.className = 'world-marker';
-    // 그래픽은 일단 떠돌이 상단과 동일 (item 시트 행0 열0) — 전용 스프라이트는 추후 교체
-    el.innerHTML = `<div class="bldg-sprite caravan-sprite"></div>`
-      + `<span class="world-label" style="border-color:${KINGDOMS[w.k].color}">${w.name} 국제무역상</span>`;
-    setSprite(el.querySelector('.caravan-sprite'), 'item', 0, 0);
-    el.addEventListener('click', ev => {
-      ev.stopPropagation();
-      if (!player) return;
-      if (haversine(player.pos, w.pos) > WORLD_RADIUS) { commandMove(w.pos.slice(), WORLD_ICON); return; }
-      if (guFaction(gu) !== player.kingdom) { log(`${WORLD_ICON} 적진의 국제무역상입니다 — 이 땅을 점령해야 거래할 수 있습니다`, 't-info'); return; }
-      openShop();
-    });
-    new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(w.pos).addTo(map);
-    addTip(el, `${WORLD_ICON} ${w.name} 국제무역상 (${KINGDOMS[w.k].label})\n`
-      + `${WORLD_TIER}등급 무기 — ${weaponNameOf(WORLD_TIER, 'inf')}·${weaponNameOf(WORLD_TIER, 'arc')}·${weaponNameOf(WORLD_TIER, 'spear')}\n`
-      + `공격력 ${pctUp(weaponOf(WORLD_TIER).atk)} · ${weaponOf(WORLD_TIER).price}냥 · 아군 영토일 때만 거래`);
+  worldPost.nextAt = WORLD_CYCLE; // 시작 직후엔 없다 — 첫 등장은 한 주기 뒤
+  log(`${WORLD_ICON} 국제무역상은 ${Math.round(WORLD_CYCLE / 60)}분마다 아군 영토 어딘가에 ${Math.round(WORLD_STAY / 60)}분간 나타납니다`, 't-info');
+}
+function worldSpot(gu) { // 그 동 안에서 상단이 설 자리
+  if (WORLD_POST[gu]) return { pos: WORLD_POST[gu].pos.slice(), name: WORLD_POST[gu].name };
+  const base = Math.random() * 360;
+  for (const d of [220, 170, 130, 90]) {
+    for (const da of [0, 40, -40, 90, -90, 140, -140, 180]) {
+      const p = offsetPoint(GU_OFFICE[gu], d, base + da);
+      if (inOwnArea(gu, p) && !nearHanRiver(p)) return { pos: p, name: `${dongShort(gu)} 장터` };
+    }
   }
+  return { pos: offsetPoint(GU_OFFICE[gu], 80, base), name: `${dongShort(gu)} 장터` };
+}
+function spawnWorldPost() {
+  const mine = Object.keys(GU_OFFICE).filter(gu => gu !== '용산구' && guFaction(gu) === playerKingdom);
+  if (!mine.length) { worldPost.nextAt = gameTime + 60; return; } // 내 땅이 하나도 없으면 1분 뒤 재시도
+  const gu = mine[Math.floor(Math.random() * mine.length)];
+  const spot = worldSpot(gu);
+  const el = document.createElement('div');
+  el.className = 'world-marker';
+  // 그래픽은 일단 떠돌이 상단과 동일 (item 시트 행0 열0) — 전용 스프라이트는 추후 교체
+  el.innerHTML = `<div class="bldg-sprite caravan-sprite"></div>`
+    + `<span class="world-label">${spot.name} 국제무역상</span>`;
+  setSprite(el.querySelector('.caravan-sprite'), 'item', 0, 0);
+  el.addEventListener('click', ev => {
+    ev.stopPropagation();
+    if (!player || !worldPost.pos) return;
+    if (haversine(player.pos, worldPost.pos) > WORLD_RADIUS) { commandMove(worldPost.pos.slice(), WORLD_ICON); return; }
+    openShop();
+  });
+  Object.assign(worldPost, {
+    gu, pos: spot.pos, name: spot.name, el,
+    marker: new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(spot.pos).addTo(map),
+    until: gameTime + WORLD_STAY,
+    nextAt: gameTime + WORLD_CYCLE, // 다음 등장은 '이번 등장 기준' — 체류가 길어도 주기는 일정
+  });
+  addTip(el, () => `${WORLD_ICON} ${spot.name} 국제무역상\n`
+    + `${WORLD_TIER}등급 무기 — ${weaponNameOf(WORLD_TIER, 'inf')}·${weaponNameOf(WORLD_TIER, 'arc')}·${weaponNameOf(WORLD_TIER, 'spear')}\n`
+    + `공격력 ${pctUp(weaponOf(WORLD_TIER).atk)} · ${weaponOf(WORLD_TIER).price}냥\n`
+    + `⏳ 약 ${Math.max(1, Math.ceil((worldPost.until - gameTime) / 60))}분 뒤 떠납니다`, spot.pos);
+  log(`${WORLD_ICON} 국제무역상이 ${dongShort(gu)}에 도착 — ${Math.round(WORLD_STAY / 60)}분간만 머뭅니다 (${WORLD_TIER}등급 무기)`, 't-win');
+}
+function removeWorldPost(reason) {
+  if (worldPost.marker) worldPost.marker.remove();
+  Object.assign(worldPost, { gu: null, pos: null, name: '', el: null, marker: null, until: 0 });
+  if (reason) log(`${WORLD_ICON} 국제무역상이 떠났습니다 — ${reason}`, 't-info');
+}
+function tickWorldPost() {
+  if (worldPost.marker) {
+    if (gameTime >= worldPost.until) { removeWorldPost(`다음 등장까지 약 ${Math.round(WORLD_CYCLE / 60)}분`); return; }
+    // 머무는 중에 그 동이 적에게 넘어가면 함께 떠난다 (적진에서 4등급을 팔지 않는다)
+    if (guFaction(worldPost.gu) !== playerKingdom) removeWorldPost('그 땅이 적에게 넘어갔습니다');
+    return;
+  }
+  if (gameTime >= worldPost.nextAt) spawnWorldPost();
 }
 
 /* ==================== 떠돌이 상단 (2호선 순환, 2대 반대편 운행) ==================== */

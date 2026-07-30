@@ -144,11 +144,11 @@ async function loadKingdomLayers() {
       el.innerHTML = `
         <div class="gu-cap-bar"><div class="gu-cap-fill"></div></div>
         ${fortHTML}
-        <span class="gu-office-label">${name === '용산구' ? '용산 중립' : dongShort(name) + (isAlly(name) ? ' 동맹성½★' : '성' + '★'.repeat(GU_POINTS[name] || 0))}</span>`;
+        <span class="gu-office-label">${name === '용산구' ? '용산 중립' : dongShort(name) + (isAlly(name) ? ' 동맹성' : '성' + '★'.repeat(GU_POINTS[name] || 0))}</span>`;
       // 용산(중립)은 Boat_Bcasl-900.png의 성 부분을 CSS(.neutral-gu .fort-sprite)에서 크롭 → 시트 지정 생략
       const fortEl = el.querySelector('.fort-sprite');
       if (fortEl && name !== '용산구') setSprite(fortEl, 'bldg', 0, owner);
-      if (isAlly(name)) el.classList.add('ally-gu'); // 동맹성: 색 연하게(CSS opacity)
+      if (isAlly(name)) el.classList.add('ally-gu'); // 동맹성: 성 스프라이트를 70%로 축소(CSS) — 투명도는 쓰지 않는다
       const officePos = GU_OFFICE[name] || CAPITAL_POS[name] || [126.98, 37.55];
       const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
         .setLngLat(officePos).addTo(map);
@@ -470,7 +470,8 @@ function spawnItems() {
     addTip(el, `${it.icon} ${it.name} (보급 물자)\n${it.desc} · 클릭하면 이동/획득 · 3분 내 소멸`); // 클릭은 위 전용 핸들러
     items.push(item);
   }
-  log(`✨ 보급 물자 출현! 근처 ${placed.map(p => guShort(p.gu)).filter((v, i, a) => a.indexOf(v) === i).join('·')} 일대에 등장 (3분 내 — 클릭 시 이동)`, 't-info');
+  // 라벨·로그의 동 이름은 반드시 dongShort() — guShort()는 'N가' 동(금호동4가 등)을 그대로 뱉는다(헌법)
+  log(`✨ 보급 물자 출현! 근처 ${placed.map(p => dongShort(p.gu)).filter((v, i, a) => a.indexOf(v) === i).join('·')} 일대에 등장 (3분 내 — 클릭 시 이동)`, 't-info');
 }
 function removeItem(it) { it.marker.remove(); items = items.filter(x => x !== it); }
 function pickupItem(it) {
@@ -530,14 +531,19 @@ function inOwnArea(name, p) {
 function garrisonSpot(gu, ang) {
   // 배치+흔들림(+30m)이 거점 영향 반경(OFFICE_RADIUS)을 넘지 않게 캡 — 넘으면 그 수비대는
   // 방어 가중치 ×3을 못 받는다(강남 300m에서 실제로 겹쳤던 모순. 부모 400m는 원래 안 걸림)
-  const maxD = OFFICE_RADIUS - 35;
-  for (const d of [290, 240, 190, 140, 100].map(x => Math.min(x, maxD))) {
+  const maxD = OFFICE_RADIUS - 50; // 흔들림(+45m)을 더해도 반경 안 (넘으면 방어 ×3을 못 받는다)
+  // 거리 사다리: 넓은 링부터 시도하고, 좁은 동(강남은 동이 작다)에서도 '내 영역 안 + 물 아님'을
+  // 찾을 수 있게 아래쪽 두 칸(75·55m)을 뒀다. 예전엔 여기서 다 실패하면 폴백 한 점(60m)에
+  // 전부 몰려 '성 발밑에 다닥다닥' 붙어 보였다 (2026-07-30 피드백).
+  for (const d of [290, 240, 190, 140, 100, 75, 55].map(x => Math.min(x, maxD))) {
     for (const da of [0, 22, -22, 45, -45, 75, -75, 110, -110, 150, -150]) {
-      const p = offsetPoint(GU_OFFICE[gu], d + Math.random() * 30, ang + da);
+      // 거리 45m·각도 ±8° 흔들림 — 같은 후보각에 걸린 부대끼리도 한 점에 겹치지 않게
+      const p = offsetPoint(GU_OFFICE[gu], d + Math.random() * 45, ang + da + (Math.random() * 16 - 8));
       if (inOwnArea(gu, p) && !nearHanRiver(p)) return p;
     }
   }
-  return offsetPoint(GU_OFFICE[gu], 60, ang); // 최후 폴백 — 성 바로 옆
+  // 최후 폴백도 한 점이 아니라 좁은 링(55~110m·±20°)에 흩뿌린다 — 겹침만 피하는 정도로 좁게
+  return offsetPoint(GU_OFFICE[gu], 55 + Math.random() * 55, ang + (Math.random() * 40 - 20));
 }
 function spawnGarrison(gu) {
   const owner = guFaction(gu);

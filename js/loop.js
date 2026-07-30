@@ -42,6 +42,7 @@ function tick() {
   tickPatrol(gdt); // 수비대 순찰 — 직선 이동(라우팅 0회). tryStartBattles가 교전을 붙인다
   tickFerry(gdt);
   tickCaravan(gdt);
+  tickWorldPost(); // 국제무역상 등장/철수 (주기 이벤트 — gameTime만 보므로 dt 불필요)
   if (typeof tickAcademy === 'function') tickAcademy(); // 학당 연구 완료 판정 (학당 없는 판은 미정의 → no-op)
   tickSupport();
   tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용

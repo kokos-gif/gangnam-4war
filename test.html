@@ -89,6 +89,7 @@
   .note { margin-top: 10px; font-size: 11.5px; color: #8792ab; line-height: 1.6; }
   .note code { background: #0f1424; padding: 1px 5px; border-radius: 4px; color: #9be6c0; }
   .soon { opacity: .45; }
+  .save-msg { font-size: 11.5px; font-weight: 700; color: #7fe3ab; min-height: 15px; }
 </style>
 </head>
 <body>
@@ -132,8 +133,8 @@
       </div>
       <div class="row">
         <label>캐릭터 크기</label>
-        <input type="range" id="us" min="0.4" max="2.6" step="0.1" value="1.8">
-        <span class="val" id="usV">×1.8</span>
+        <input type="range" id="sc" min="0.4" max="2.6" step="0.1" value="1.5">
+        <span class="val" id="scV">×1.5</span>
       </div>
       <div class="row">
         <label>걷기 속도</label>
@@ -144,16 +145,25 @@
         <label>아이템</label>
         <span style="font-size:12px">추후 추가 예정</span>
       </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn go" id="saveBtn">💾 저장 (병사 전체 적용)</button>
+        <button class="btn" id="resetBtn">기본값으로</button>
+      </div>
+      <div class="row"><span class="save-msg" id="saveMsg"></span></div>
     </div>
   </div>
 
   <div class="note">
     이 페이지는 <code>style.css</code>를 게임과 <b>그대로 공유</b>합니다 — 여기서 보이는 모습이 실제 게임의 모습입니다.
-    수치를 바꿔 마음에 드는 값을 찾은 뒤, <code>--char-bob</code>은 style.css 상단
-    <code>:root</code>에 반영하면 됩니다. (이 화면의 조절은 저장되지 않는 임시값)
+    마음에 드는 값을 찾으면 <b>저장</b>을 누르세요. 저장값은 <code>localStorage['mapgo_look']</code>에 들어가고 게임은
+    켤 때 1회 읽어 <code>:root</code>에 적용합니다 — 부대 하나가 아니라 <b>병사 전원(전 병종·아군·적군)</b>이 한꺼번에
+    그 모습이 됩니다. <b>기본값으로</b>는 저장을 지우고 <code>style.css :root</code> 값으로 되돌립니다.
+    (아예 기본값을 바꾸려면 style.css <code>:root</code>의 <code>--char-bob</code>·<code>--char-scale</code>·<code>--char-walk</code>를 고칩니다.)
   </div>
 </div>
 
+<!-- 저장·적용 경로를 게임과 공유한다 (readLook/applyLook/saveLook/clearLook/cssDefaultLook) -->
+<script src="js/look.js"></script>
 <script>
   const TYPES = { inf: '보병 ⚔', arc: '궁병 🏹', spear: '창병 🔱' };
   const STATES = { idle: '대기', walking: '걷기', strike: '공격' };
@@ -246,17 +256,49 @@
   });
   let marchTimer = null;
 
-  // 실시간 수치 — CSS 변수라 새로고침 없이 즉시 반영
-  const bind = (id, valId, fmt, apply) => {
-    const el = document.getElementById(id), v = document.getElementById(valId);
-    const upd = () => { v.textContent = fmt(el.value); apply(el.value); };
-    el.addEventListener('input', upd); upd();
+  /* ===== 실시간 수치 + 저장 =====
+   * 게임과 똑같은 경로를 쓴다: 슬라이더 → look.js applyLook() → :root CSS 변수.
+   * 그래서 '훈련장에서 보이는 모습 = 저장 후 게임에서 보이는 모습'이 자동으로 맞는다.
+   * ⚠ 舊 방식은 --us(줌 배율)와 .char-png 인라인 스타일을 건드려서 게임으로 옮길 수가 없었다.
+   *   크기는 --char-scale(고정 배율), 속도는 --char-walk로 바꿨다 — 둘 다 :root 변수라 전 부대 일괄. */
+  const SLIDER = {
+    bob:   { id: 'bob', valId: 'bobV', fmt: x => (+x) + 'px' },
+    scale: { id: 'sc',  valId: 'scV',  fmt: x => '×' + (+x).toFixed(1) },
+    walk:  { id: 'spd', valId: 'spdV', fmt: x => (+x).toFixed(2) + 's' },
   };
-  bind('bob', 'bobV', x => x + 'px', x => document.documentElement.style.setProperty('--char-bob', x + 'px'));
-  bind('us', 'usV', x => '×' + (+x).toFixed(1), x => document.documentElement.style.setProperty('--us', x));
-  bind('spd', 'spdV', x => (+x).toFixed(2) + 's', x => {
-    // 걷기 프레임·흔들림 두 애니메이션의 주기를 함께 바꾼다
-    document.querySelectorAll('.char-png').forEach(el => { el.style.animationDuration = x + 's, ' + x + 's'; });
+  const msg = (t) => { document.getElementById('saveMsg').textContent = t; };
+  const current = () => Object.fromEntries(
+    Object.entries(SLIDER).map(([k, s]) => [k, +document.getElementById(s.id).value]));
+  const showAll = () => {
+    for (const s of Object.values(SLIDER)) {
+      document.getElementById(s.valId).textContent = s.fmt(document.getElementById(s.id).value);
+    }
+    applyLook(current());
+  };
+
+  // 저장값이 있으면 슬라이더를 그 값에 맞춘다 — 훈련장이 '지금 게임의 모습'에서 시작하게
+  const savedLook = readLook();
+  for (const [k, s] of Object.entries(SLIDER)) {
+    const el = document.getElementById(s.id);
+    if (savedLook[k] !== undefined && isFinite(+savedLook[k])) el.value = savedLook[k];
+    el.addEventListener('input', () => { showAll(); msg(''); });
+  }
+  showAll();
+  if (Object.keys(savedLook).length) msg('저장된 값을 불러왔습니다.');
+
+  document.getElementById('saveBtn').addEventListener('click', () => {
+    msg(saveLook(current())
+      ? '저장 완료 — 게임을 새로고침하면 병사 전원에 적용됩니다.'
+      : '저장 실패 — 브라우저 저장공간(localStorage) 오류');
+  });
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    clearLook();                                    // 저장 삭제 + 인라인 덮어쓰기 제거
+    for (const [k, s] of Object.entries(SLIDER)) {  // 슬라이더를 style.css :root 기본값으로
+      const d = cssDefaultLook(k);
+      if (isFinite(d)) document.getElementById(s.id).value = d;
+    }
+    showAll();
+    msg('기본값으로 되돌렸습니다 (저장 삭제).');
   });
 
   // 울타리 기둥 자동 배치

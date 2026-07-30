@@ -8,6 +8,9 @@
    * 1로 되돌리면 이전 크기 그대로. */
   --char-scale: 1.5;   /* 부대 캐릭터(PNG·SVG 공통) */
   --item-scale: 1.5;   /* 보급 아이템(동전·봇짐) 마커 */
+  /* 걷기 한 걸음의 주기(s) — 프레임 교체와 상하 흔들림이 같은 박자로 돌아야 하므로 한 변수로 묶는다.
+   * 훈련장(test.html)에서 맞춘 값은 js/look.js가 이 변수를 덮어써 전 부대에 일괄 적용한다. */
+  --char-walk: .5s;
 }
 html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 #map { position: absolute; inset: 0; }
@@ -159,9 +162,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 }
 .gu-office.neutral-gu .gu-office-label { border-style: dashed; opacity: .85; }
 .gu-office.neutral-gu .fortress { opacity: .65; }
-/* 동맹성(강남 전용): 색 연하게 — 일반 성의 절반 위상 시각화 */
-.gu-office.ally-gu .fort-sprite { opacity: .5; filter: grayscale(.35); }
-.gu-office.ally-gu .gu-office-label { opacity: .72; border-style: dashed; }
+/* 동맹성(강남 전용): '작은 성'으로 구분한다 — 일반 성의 절반 위상 시각화 (2026-07-30 개정)
+ * 舊: opacity .5 + grayscale — 지도 타일 위에서 성이 흐려 '안 지어진 땅'처럼 보였다.
+ * 新: 투명도·회색조 0, 크기만 70%. 나중에 동맹성 전용 이미지로 교체 예정이며 그때도 크기 규칙은 남는다.
+ * ⚠ transform은 .bldg-sprite의 줌 스케일(--bs)을 덮어쓰므로 반드시 곱해서 쓴다(안 그러면 줌 연동이 죽는다).
+ *   transform-origin(bottom center)은 .bldg-sprite에서 상속 — 발밑이 고정돼 성이 땅에서 안 뜬다. */
+.gu-office.ally-gu .fort-sprite { transform: scale(calc(var(--bs, 1) * .7)); }
+.gu-office.ally-gu .gu-office-label { border-style: dashed; } /* 라벨은 점선만 — 가독성 때문에 크기·투명도 그대로 */
 .gu-cap-bar {
   display: none; width: 54px; height: 7px; border-radius: 3px; overflow: hidden;
   background: rgba(30,30,30,.55); border: 1px solid rgba(0,0,0,.4);
@@ -242,11 +249,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   transform: scaleX(-1) scale(var(--bs, 1));
   transform-origin: bottom center;
 }
-/* 떠돌이 상단만 3배(=기존 1.5배의 2배): 이동식이라 잘 안 보인다는 피드백 → 180px 칸, 시트 540px */
+/* 떠돌이 상단 1.5배: 3배(180px)는 너무 커서 지도를 가린다는 피드백 → 절반으로(2026-07-30).
+ * 90px 칸, 시트 270px. ⚠ 칸·시트·위치 배율(1.5)은 항상 같이 움직여야 옆칸이 새지 않는다. */
 .caravan-sprite {
-  width: 180px; height: 180px;
-  background-size: 540px 540px;
-  background-position: calc(var(--bx, 0) * 3) calc(var(--by, 0) * 3);
+  width: 90px; height: 90px;
+  background-size: 270px 270px;
+  background-position: calc(var(--bx, 0) * 1.5) calc(var(--by, 0) * 1.5);
 }
 /* 지방성(vill.png 1000×346)·지방군영(vill_barr.png 1200×410) — 진영 시트(0=고구려·1=백제·2=신라).
  * 소속 진영 칸을 크롭(지붕색이 진영색과 일치). 서울 성보다 작은 격 → 기준 크기 35% 축소(×0.65).
@@ -663,12 +671,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  * step-end: 두 프레임이 '툭' 바뀌게(보간하면 미끄러지듯 흔들려 오히려 지저분하다).
  * 흔들림 폭은 :root의 --char-bob 하나로 전 병종 동시 조절. flip(서진)일 땐 scaleX(-1)을 유지해야
  * 하므로 SVG 캐릭터의 walk/walkFlip과 같은 방식으로 키프레임을 한 벌 더 둔다. */
-.unit.walking .char-png.c-arc   { animation: pngWalkArc .5s step-end infinite, pngBob .5s step-end infinite; }
-.unit.walking .char-png.c-inf   { animation: pngWalkInf .5s step-end infinite, pngBob .5s step-end infinite; }
-.unit.walking .char-png.c-spear { animation: pngWalkSpear .5s step-end infinite, pngBob .5s step-end infinite; }
-.unit.flip.walking .char-png.c-arc   { animation: pngWalkArc .5s step-end infinite, pngBobFlip .5s step-end infinite; }
-.unit.flip.walking .char-png.c-inf   { animation: pngWalkInf .5s step-end infinite, pngBobFlip .5s step-end infinite; }
-.unit.flip.walking .char-png.c-spear { animation: pngWalkSpear .5s step-end infinite, pngBobFlip .5s step-end infinite; }
+.unit.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) step-end infinite, pngBob var(--char-walk, .5s) step-end infinite; }
+.unit.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) step-end infinite, pngBob var(--char-walk, .5s) step-end infinite; }
+.unit.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) step-end infinite, pngBob var(--char-walk, .5s) step-end infinite; }
+.unit.flip.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) step-end infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
+.unit.flip.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) step-end infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
+.unit.flip.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) step-end infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
 @keyframes pngBob     { 0% { transform: translateY(0); }             50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); } }
 @keyframes pngBobFlip { 0% { transform: scaleX(-1) translateY(0); }  50% { transform: scaleX(-1) translateY(calc(-1 * var(--char-bob, 2px))); } }
 @keyframes pngWalkArc {

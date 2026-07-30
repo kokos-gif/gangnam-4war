@@ -17,6 +17,8 @@ const TUNE_DEFAULTS = {
   WEAPON_T2_PRICE: 10, WEAPON_T3_PRICE: 15, WEAPON_T4_PRICE: 25,
   WEAPON_T5_PRICE: 40, WEAPON_T6_PRICE: 60, WEAPON_T7_PRICE: 90, WEAPON_T8_PRICE: 130,
   WORLD_RADIUS: 150, START_GOLD: 10,
+  // 국제무역상 = 떠도는 기회. 주기마다 한 번 내 영토 랜덤 동에 나타나 잠깐 머문다(게임초)
+  WORLD_CYCLE: 1800, WORLD_STAY: 300,
   // 병참기지
   DEPOT_MUL: 1.3, DEPOT_DEF_BONUS: 0.1, DEPOT_BUFF: 600, DEPOT_DWELL: 10, DEPOT_RADIUS: 160,
   // 훈련도감
@@ -201,6 +203,8 @@ const TUNE_GROUPS = [
   { cat: 'weapon', title: '🏪 상점·경제', items: [
     ['TRADE_RADIUS', '무역상 이용 반경', 'm — 클수록 상점 열기 쉬움'],
     ['WORLD_RADIUS', '국제무역상 이용 반경', 'm'],
+    ['WORLD_CYCLE', '국제무역상 등장 주기', '게임초 — 1800 = 30분마다 1회'],
+    ['WORLD_STAY', '국제무역상 체류 시간', '게임초 — 300 = 5분 뒤 떠난다'],
     ['START_GOLD', '시작 소지금', '냥'],
     ['GOLD_MAX', '금 최대 보유', '냥 — 초과분 획득 안 됨'],
     ['UNIT_CHANGE_COST', '무기창고 병종변경 비용', '냥'],
