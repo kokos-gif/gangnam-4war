@@ -660,7 +660,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .unit {
   --arc-wa: url('img/png/ko/go_bow_walk_A.png');   --arc-wb: url('img/png/ko/go_bow_walk_B.png');
   --arc-aa: url('img/png/ko/go_bow_atk_A.png');    --arc-ab: url('img/png/ko/go_bow_atk_B.png');
-  --inf-wa: url('img/png/ko/go_sword_walk_A.png'); --inf-wb: url('img/png/ko/go_sword_walk_B.png');
+  --inf-sheet: url('img/sheet/army/ko_footman_walking_sheet_A.png'); /* 반포 보병 걷기 8프레임 */
   --inf-aa: url('img/png/ko/go_sword_atk_A.png');  --inf-ab: url('img/png/ko/go_sword_atk_B.png');
   --spr-wa: url('img/png/ko/go_spear_walk_A.png'); --spr-wb: url('img/png/ko/go_spear_walk_B.png');
   --spr-aa: url('img/png/ko/go_spear_atk_A.png');  --spr-ab: url('img/png/ko/go_spear_atk_B.png');
@@ -668,7 +668,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .unit.f-shu {   /* 잠실 = 백제(bak) */
   --arc-wa: url('img/png/ko/bak_bow_walk_A.png');   --arc-wb: url('img/png/ko/bak_bow_walk_B.png');
   --arc-aa: url('img/png/ko/bak_bow_atk_A.png');    --arc-ab: url('img/png/ko/bak_bow_atk_B.png');
-  --inf-wa: url('img/png/ko/bak_sword_walk_A.png'); --inf-wb: url('img/png/ko/bak_sword_walk_B.png');
+  --inf-sheet: url('img/sheet/army/bak_footman_walking_sheet_A.png'); /* 잠실 */
   --inf-aa: url('img/png/ko/bak_sword_atk_A.png');  --inf-ab: url('img/png/ko/bak_sword_atk_B.png');
   --spr-wa: url('img/png/ko/bak_spear_walk_A.png'); --spr-wb: url('img/png/ko/bak_spear_walk_B.png');
   --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
@@ -676,7 +676,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .unit.f-wu {    /* 압구정 = 신라(shin) */
   --arc-wa: url('img/png/ko/shin_bow_walk_A.png');   --arc-wb: url('img/png/ko/shin_bow_walk_B.png');
   --arc-aa: url('img/png/ko/shin_bow_atk_A.png');    --arc-ab: url('img/png/ko/shin_bow_atk_B.png');
-  --inf-wa: url('img/png/ko/shin_sword_walk_A.png'); --inf-wb: url('img/png/ko/shin_sword_walk_B.png');
+  --inf-sheet: url('img/sheet/army/shin_footman_walking_sheet_A.png'); /* 압구정 */
   --inf-aa: url('img/png/ko/shin_sword_atk_A.png');  --inf-ab: url('img/png/ko/shin_sword_atk_B.png');
   --spr-wa: url('img/png/ko/shin_spear_walk_A.png'); --spr-wb: url('img/png/ko/shin_spear_walk_B.png');
   --spr-aa: url('img/png/ko/shin_spear_atk_A.png');  --spr-ab: url('img/png/ko/shin_spear_atk_B.png');
@@ -684,7 +684,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .unit.f-jin {   /* 대치 = 전용 아트(dae) */
   --arc-wa: url('img/png/ko/dae_bow_walk_A.png');   --arc-wb: url('img/png/ko/dae_bow_walk_B.png');
   --arc-aa: url('img/png/ko/dae_bow_atk_A.png');    --arc-ab: url('img/png/ko/dae_bow_atk_B.png');
-  --inf-wa: url('img/png/ko/dae_sword_walk_A.png'); --inf-wb: url('img/png/ko/dae_sword_walk_B.png');
+  --inf-sheet: url('img/sheet/army/dae_footman_walking_sheet_A.png'); /* 대치 전용 */
   --inf-aa: url('img/png/ko/dae_sword_atk_A.png');  --inf-ab: url('img/png/ko/dae_sword_atk_B.png');
   --spr-wa: url('img/png/ko/dae_spear_walk_A.png'); --spr-wb: url('img/png/ko/dae_spear_walk_B.png');
   --spr-aa: url('img/png/ko/dae_spear_atk_A.png');  --spr-ab: url('img/png/ko/dae_spear_atk_B.png');
@@ -701,7 +701,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  *   교체 시 재측정법은 STARTSESSION 참조 */
 /* 발끝 보정 = 0 (center bottom): 새 아트는 발끝이 캔버스 바닥에 정렬돼 있어 舊 보정값이 오히려 발을 잘랐다 */
 .char-png.c-arc   { background-image: var(--arc-wa); background-position: center bottom; }
-.char-png.c-inf   { background-image: var(--inf-wa); background-size: auto 53px; background-position: center bottom; }
+.char-png.c-inf   { background-image: var(--inf-sheet); background-size: auto 53px; background-position: 0 bottom; }
 .char-png.c-spear { background-image: var(--spr-wa); background-position: center bottom; }
 .unit.flip .char-png { transform: scaleX(-1); }
 .unit.p-enemy .char-png { filter: drop-shadow(0 0 3px rgba(220,50,40,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
@@ -711,10 +711,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  * 흔들림 폭은 :root의 --char-bob 하나로 전 병종 동시 조절. flip(서진)일 땐 scaleX(-1)을 유지해야
  * 하므로 SVG 캐릭터의 walk/walkFlip과 같은 방식으로 키프레임을 한 벌 더 둔다. */
 .unit.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) step-end infinite, pngBob var(--char-walk, .5s) step-end infinite; }
-.unit.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) step-end infinite, pngBob var(--char-walk, .5s) step-end infinite; }
+.unit.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
 .unit.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) step-end infinite, pngBob var(--char-walk, .5s) step-end infinite; }
 .unit.flip.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) step-end infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
-.unit.flip.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) step-end infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
+.unit.flip.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
 .unit.flip.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) step-end infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
 @keyframes pngBob     { 0% { transform: translateY(0); }             50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); } }
 @keyframes pngBobFlip { 0% { transform: scaleX(-1) translateY(0); }  50% { transform: scaleX(-1) translateY(calc(-1 * var(--char-bob, 2px))); } }
@@ -722,9 +722,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   0%  { background-image: var(--arc-wa); background-position: center bottom; }
   50% { background-image: var(--arc-wb); background-position: center bottom; }
 }
+/* 보병 걷기 = 8프레임 워킹시트(2080x200, 프레임 260x200). 높이 53px 표시 → 시트 폭 551.2px·프레임 68.9px.
+ * steps(8)로 -68.9px씩 8칸 이동(0~7프레임). Y는 c-inf 규칙의 bottom 유지(X만 애니메이트). */
 @keyframes pngWalkInf {
-  0%  { background-image: var(--inf-wa); background-position: center bottom; }
-  50% { background-image: var(--inf-wb); background-position: center bottom; }
+  from { background-position-x: 0; }
+  to   { background-position-x: -551.2px; }
 }
 @keyframes pngWalkSpear {
   0%  { background-image: var(--spr-wa); background-position: center bottom; }
