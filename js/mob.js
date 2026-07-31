@@ -11,7 +11,9 @@
  * ⚠ 이동은 직선 배회 — 절대 fetchRoute를 쓰지 말 것(헌법 3조: 공개 OSRM에 요청 폭주).
  *   몹은 짧은 거리만 어슬렁대므로 도로 라우팅이 필요 없다.
  * [아이콘 교체 지점] 지금은 이모지. PNG 준비되면 각 종류에 png: '경로'만 채우면
- *   mobIconHTML()이 자동으로 <div class="mob-png">로 바꿔 그린다(코드 수정 불필요). */
+ *   mobIconHTML()이 자동으로 <div class="mob-png">로 바꿔 그린다(코드 수정 불필요).
+ * [시트 재생] MOB_TYPES 항목에 sheet:{fam,vars} 를 달면 그림 한 장 대신 8칸 걷기 시트를 쓴다
+ *   (곰이 그렇다). 그림이 없는 종은 png/icon 그대로 — 섞여 있어도 된다. */
 /* ⚠ 몹 표(MOB_TYPES·MOB_KIND)는 data.js에 있다 — 판마다 서식 몹이 다르기 때문(sites.js의
  *   "함수는 공유, 좌표 테이블은 분기"와 같은 원칙). 이 파일은 표를 해석하는 엔진만 갖는다.
  *
@@ -37,7 +39,20 @@ let mobTarget = null;     // 지금 교전(추격) 중인 몹 — 클릭으로 �
 let mobChaseCd = 0;       // 추격 재경로 쿨다운(실시간 초) — 헌법 3조: 라우팅은 실시간 기준 제한
 let mobChaseTries = 0;    // 재경로 횟수 — 계속 놓치면 추격 포기(무한 라우팅 방지)
 
-function mobIconHTML(t) {
+function mobIconHTML(t, boss) {
+  /* 시트가 있는 종은 걷기 8칸 + 반격 4칸으로 그린다 (에셋 툴 char_make_tool 산출물).
+   * 파일 이름 규칙은 툴의 config.game_sheet_rel 과 **같은 계약**이다 —
+   *   img/sheet/mob/{종}/[boss_]{변종}_{종}_{walking|atk}_sheet_A.png
+   * 한쪽만 고치면 404 가 나고 화면엔 빈 칸이 남는다(에러도 안 난다).
+   * 재생 규칙은 style.css 의 .mob-png.sheet8 — 셋 중 하나만 빠져도 조용히 이모지로 돌아간다. */
+  if (t.sheet) {
+    const s = t.sheet;
+    // 변종(흑곰·불곰…)은 **한 번만** 뽑아 걷기·공격에 같이 쓴다. 두 번 뽑으면 때릴 때 색이 바뀐다
+    const v = s.vars[Math.floor(Math.random() * s.vars.length)];
+    const p = a => `img/sheet/mob/${s.fam}/${boss ? 'boss_' : ''}${v}_${s.fam}_${a}_sheet_A.png`;
+    return `<div class="mob-png sheet8" style="--mob-walk:url('${p('walking')}');`
+         + `--mob-atk:url('${p('atk')}')"></div>`;
+  }
   return t.png
     ? `<div class="mob-png" style="background-image:url('${t.png}')"></div>`
     : `<span class="mob-emoji">${t.icon}</span>`;
@@ -95,7 +110,7 @@ function spawnMob(kind) {
   const el = document.createElement('div');
   el.className = `mob-marker mob-${kind}` + (boss ? ' mob-boss' : '');
   // 애니메이션·스케일은 반드시 내부 래퍼에만 (헌법 1조: 마커 루트 transform 금지)
-  el.innerHTML = `<div class="mob-inner">${mobIconHTML(t)}</div>`
+  el.innerHTML = `<div class="mob-inner">${mobIconHTML(t, boss)}</div>`
     + `<div class="mob-hp"><i></i></div><span class="mob-label">${boss ? '👑' : ''}${name}</span>`;
   const mob = {
     key, type: t, kind, name, boss, pos: pos.slice(), home: pos.slice(), target: null, el, dead: false,

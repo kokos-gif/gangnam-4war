@@ -452,7 +452,10 @@ const MOB_TYPES = {
   wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5 },
   // 신규 야수 3종 — 인삼 대신 홍삼(🫚 이동속도)을 문다. 곰·표범은 드물고 아프다
   fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 0, redGinseng: 1 },
-  bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 2.5, gold: 3, ginseng: 0, redGinseng: 2, weight: 0.5 },
+  bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 2.5, gold: 3, ginseng: 0, redGinseng: 2, weight: 0.5,
+            // 에셋 툴(char_make_tool) 시트로 그린다 — 없으면 icon 이모지로 돌아간다.
+            // vars = 그 종의 변종들. 스폰할 때 하나를 무작위로 골라 걷기·공격에 같이 쓴다.
+            sheet: { fam: 'bear', vars: ['black', 'brown'] } },
   leopard:  { name: '표범',   boss: '우두머리 표범',   icon: '🐆', kind: 'beast',  hp: 35, png: null, dmg: 3,   gold: 3, ginseng: 0, redGinseng: 3, weight: 0.25, zone: 'ally' },
   bandit:   { name: '도적',   boss: '도적 우두머리',   icon: '🥷', kind: 'bandit', hp: 'MOB_HP_BANDIT',   png: null },
   deserter: { name: '패잔병', boss: '패잔병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null },
