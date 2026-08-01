@@ -160,6 +160,11 @@
           <button class="btn" id="flipBtn">방향 ← 반전</button>
           <button class="btn" id="marchBtn">허수아비로 행군</button>
         </div>
+        <div class="row">
+          <button class="btn" id="atkLoopBtn">🔁 공격 반복</button>
+          <span class="note" style="font-size:11px">크기를 맞출 땐 <b>동작=걷기</b> + 이 버튼 —
+            걷기와 공격이 번갈아 나와 크기 차이가 보입니다.</span>
+        </div>
       </div>
 
       <div class="card">
@@ -173,6 +178,11 @@
           <label>캐릭터 크기</label>
           <input type="range" id="sc" min="0.4" max="2.6" step="0.1" value="1.5">
           <span class="val" id="scV">×1.5</span>
+        </div>
+        <div class="row">
+          <label>공격 때 크기</label>
+          <input type="range" id="scAtk" min="0.6" max="1.8" step="0.02" value="1">
+          <span class="val" id="scAtkV">×1.00</span>
         </div>
         <div class="row">
           <label>걷기 속도</label>
@@ -205,6 +215,7 @@
         </div>
         <div class="row">
           <button class="btn" id="mobStrikeBtn">반격 한 번 보기</button>
+          <button class="btn" id="mobLoopBtn">🔁 반격 반복</button>
           <button class="btn" id="mobFlipBtn">방향 ← 반전</button>
         </div>
         <div class="note" style="margin-top:8px" id="mobHint"></div>
@@ -221,6 +232,11 @@
           <label>우두머리 크기</label>
           <input type="range" id="mobBossH" min="20" max="120" step="1" value="48">
           <span class="val" id="mobBossHV">48px</span>
+        </div>
+        <div class="row">
+          <label>반격 때 크기</label>
+          <input type="range" id="mobAtk" min="0.6" max="1.8" step="0.02" value="1">
+          <span class="val" id="mobAtkV">×1.00</span>
         </div>
         <div class="row">
           <label>걷기 속도</label>
@@ -379,6 +395,15 @@
   }
   document.getElementById('dummy').addEventListener('click', attack);
 
+  /* 공격 반복 — 공격은 .35초짜리 한 방이라 슬라이더를 끄는 동안 볼 수가 없다.
+   * 켜 두면 0.9초마다 다시 때린다: 걷기(또는 대기)와 공격이 번갈아 나와 크기 차이가 눈에 보인다. */
+  let atkLoop = null;
+  document.getElementById('atkLoopBtn').addEventListener('click', (e) => {
+    if (atkLoop) { clearInterval(atkLoop); atkLoop = null; }
+    else { attack(); atkLoop = setInterval(attack, 900); }
+    e.target.classList.toggle('on', !!atkLoop);
+  });
+
   document.getElementById('flipBtn').addEventListener('click', (e) => {
     flip = !flip;
     e.target.textContent = flip ? '방향 → 반전' : '방향 ← 반전';
@@ -471,13 +496,21 @@
     e.target.textContent = mobFlip ? '방향 → 반전' : '방향 ← 반전';
     drawMobs();
   });
-  document.getElementById('mobStrikeBtn').addEventListener('click', () => {
+  function mobStrike() {
     for (const m of mobRow.querySelectorAll('.mob-marker')) {
       m.classList.remove('striking');
       void m.offsetWidth;
       m.classList.add('striking');
       setTimeout(() => m.classList.remove('striking'), 320);
     }
+  }
+  document.getElementById('mobStrikeBtn').addEventListener('click', mobStrike);
+  /* 반격 반복 — 병사의 [공격 반복]과 같은 이유다(반격은 0.3초라 슬라이더를 끌면서 못 본다). */
+  let mobLoop = null;
+  document.getElementById('mobLoopBtn').addEventListener('click', (e) => {
+    if (mobLoop) { clearInterval(mobLoop); mobLoop = null; }
+    else { mobStrike(); mobLoop = setInterval(mobStrike, 800); }
+    e.target.classList.toggle('on', !!mobLoop);
   });
 
   /* ===== 수치 =====
@@ -488,14 +521,17 @@
   const SLIDER = {
     bob:      { id: 'bob',      fmt: x => (+x) + 'px',              group: 'char' },
     scale:    { id: 'sc',       fmt: x => '×' + (+x).toFixed(1),    group: 'char' },
+    charAtk:  { id: 'scAtk',    fmt: x => '×' + (+x).toFixed(2),    group: 'char' },
     walk:     { id: 'spd',      fmt: x => (+x).toFixed(2) + 's',    group: 'char' },
     mobH:     { id: 'mobH',     fmt: x => (+x) + 'px',              group: 'mob'  },
     mobBossH: { id: 'mobBossH', fmt: x => (+x) + 'px',              group: 'mob'  },
+    mobAtk:   { id: 'mobAtk',   fmt: x => '×' + (+x).toFixed(2),    group: 'mob'  },
     mobWalk:  { id: 'mobWalk',  fmt: x => (+x).toFixed(2) + 's',    group: 'mob'  },
   };
-  const CSS_VAR = { bob: '--char-bob', scale: '--char-scale', walk: '--char-walk',
-                    mobH: '--mob-h', mobBossH: '--mob-boss-h', mobWalk: '--mob-walk' };
-  const UNIT = { bob: 'px', scale: '', walk: 's', mobH: 'px', mobBossH: 'px', mobWalk: 's' };
+  const CSS_VAR = { bob: '--char-bob', scale: '--char-scale', charAtk: '--char-atk-k', walk: '--char-walk',
+                    mobH: '--mob-h', mobBossH: '--mob-boss-h', mobAtk: '--mob-atk-k', mobWalk: '--mob-walk' };
+  const UNIT = { bob: 'px', scale: '', charAtk: '', walk: 's',
+                 mobH: 'px', mobBossH: 'px', mobAtk: '', mobWalk: 's' };
   const el = id => document.getElementById(id);
   const keysOf = g => Object.keys(SLIDER).filter(k => SLIDER[k].group === g);
   const valsOf = g => Object.fromEntries(keysOf(g).map(k => [k, +el(SLIDER[k].id).value]));

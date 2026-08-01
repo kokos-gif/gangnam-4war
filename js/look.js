@@ -17,6 +17,9 @@ const LOOK_VARS = {
   bob:   { css: '--char-bob',   unit: 'px' }, // 걷기 상하 흔들림 폭
   scale: { css: '--char-scale', unit: '' },   // 캐릭터 표시 배율 (줌 배율 --us와는 별개)
   walk:  { css: '--char-walk',  unit: 's' },  // 걷기 프레임·흔들림 주기
+  /* 공격 때만 곱하는 배율 — 걷기 그림과 공격 그림이 캔버스를 채우는 비율이 달라서 생긴
+   * 크기 차이를 눈으로 맞추는 손잡이다. 1 = 걷기와 같은 크기 (style.css :root 설명 참조). */
+  charAtk: { css: '--char-atk-k', unit: '' },
   /* ── 몹 (2026-08-01) ──
    * 몹은 진영이 없고 표(MOB_TYPES)가 두 판의 공유 계약이라 **양판이 같은 값**이어야 한다.
    * 그런데 localStorage 는 판마다(포트마다) 갈라져 있어 여기 저장만으로는 한쪽만 바뀐다 —
@@ -25,6 +28,7 @@ const LOOK_VARS = {
   mobH:     { css: '--mob-h',      unit: 'px' },
   mobBossH: { css: '--mob-boss-h', unit: 'px' },
   mobWalk:  { css: '--mob-walk',   unit: 's' },
+  mobAtk:   { css: '--mob-atk-k',  unit: '' },   // 반격 때만 곱하는 배율 (1 = 걷기와 같은 크기)
 };
 
 function readLook() {

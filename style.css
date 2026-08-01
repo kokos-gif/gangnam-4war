@@ -11,6 +11,14 @@
   /* 걷기 한 걸음의 주기(s) — 프레임 교체와 상하 흔들림이 같은 박자로 돌아야 하므로 한 변수로 묶는다.
    * 훈련장(test.html)에서 맞춘 값은 js/look.js가 이 변수를 덮어써 전 부대에 일괄 적용한다. */
   --char-walk: .5s;
+  /* 공격할 때의 크기 배율 (1 = 걷기와 같다). 걷기 크기는 --char-scale 이고 여기는 그 위에 곱한다.
+   * 왜 따로 두나 — 걷기와 공격이 **다른 그림**이라 캔버스를 채우는 비율이 다르다(실측 2026-08-01):
+   *   걷기 8칸 시트 = 캔버스의 90~94%  ·  옛 2프레임 공격 = 75~79%  → 공격 때만 15~20% 작아 보인다.
+   * ⚠ 근본 해결은 배율이 아니라 **4칸 공격 시트**다 — 시트는 걷기와 오차 1px 이내로 이미 맞는다
+   *   (에셋 툴 char_make_tool 산출물). 그 병종이 시트로 바뀌면 이 값을 1 로 되돌린다.
+   * ⚠ 검병 옛 그림은 A(90%)·B(79%)가 서로 달라 한 번 공격하는 동안에도 크기가 흔들린다 —
+   *   그건 배율로 못 잡는다(그림 교체만이 답). */
+  --char-atk-k: 1;
   /* ── 몹 외형 (훈련장 test.html 의 [👹 몹] 탭에서 맞춘다) ──────────────
    * 몹 표(MOB_TYPES)는 두 판이 같은 계약이므로 이 값들도 **양판 일괄**이다.
    * 이모지 몹과 시트 몹이 한 슬라이더로 같이 커지도록, 이모지 글자 크기도
@@ -18,6 +26,10 @@
   --mob-h: 60px;        /* 일반 몹 높이 */
   --mob-boss-h: 82px;   /* 우두머리 */
   --mob-walk: 1.38s;     /* 몹 걷기 한 걸음 주기 */
+  /* 반격할 때의 크기 배율 (1 = 걷기와 같다). 몹은 병사와 **반대 방향**으로 어긋난다 —
+   * 걷기 시트는 네발 자세(캔버스의 80~91%)인데 공격 시트는 선 자세(87~95%)라 때릴 때 커진다
+   * (실측 2026-08-01, 곰 4종). 눌러 주려면 1 보다 작게 준다. */
+  --mob-atk-k: 1;
 }
 html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 #map { position: absolute; inset: 0; }
@@ -571,11 +583,15 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .mob-marker.hurt .mob-hp { display: block; }
 .mob-hp > i { display: block; height: 100%; background: linear-gradient(#ff8b6a, #d63a24); transition: width .18s linear; }
 /* 반격 모션 — flip(scaleX)은 .mob-inner가 쓰므로 애니메이션은 아이콘에만 걸어 transform 충돌을 피한다 */
-.mob-marker.striking .mob-emoji, .mob-marker.striking .mob-png { animation: mobStrike .3s ease-out; }
+/* transform-origin: 발밑. 크기를 바꿔도 발이 땅에서 뜨거나 파묻히지 않는다 (병사 .char-wrap 과 같은 원칙).
+ * --mob-atk-k = 공격 시트가 걷기 시트보다 크게 그려진 만큼을 눌러 주는 보정 배율(:root 설명 참조). */
+.mob-marker.striking .mob-emoji, .mob-marker.striking .mob-png {
+  animation: mobStrike .3s ease-out; transform-origin: 50% 100%;
+}
 @keyframes mobStrike {
-  0%   { transform: translateY(0) scale(1); }
-  35%  { transform: translateY(-4px) scale(1.2); }
-  100% { transform: translateY(0) scale(1); }
+  0%   { transform: translateY(0) scale(var(--mob-atk-k, 1)); }
+  35%  { transform: translateY(-4px) scale(calc(var(--mob-atk-k, 1) * 1.2)); }
+  100% { transform: translateY(0) scale(var(--mob-atk-k, 1)); }
 }
 /* ---- 몹 시트 재생 (에셋 툴 char_make_tool 산출물 · 2026-08-01) ----
  * MOB_TYPES 항목에 sheet:{fam,vars} 가 있으면 mob.js 가 .mob-png.sheet8 요소를 만들고
@@ -662,11 +678,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 /* 공격 모션: 발 고정 런지 (flip은 .char에 걸리므로 래퍼에 걸어 충돌 없음) */
 .unit .char-wrap.strike { animation: strike .35s ease-out; transform-origin: 50% 100%; }
 /* ⚠ 이 키프레임은 .char-wrap의 static transform(확대)을 덮어쓴다.
- * 그래서 --char-scale을 여기에도 곱해 둔다 — 빠뜨리면 공격할 때만 작아진다. */
+ * 그래서 --char-scale을 여기에도 곱해 둔다 — 빠뜨리면 공격할 때만 작아진다.
+ * --char-atk-k = '공격 그림이 걷기 그림보다 작게 그려진' 만큼을 되돌리는 보정 배율(:root 설명 참조).
+ * 발끝(50% 100%)이 원점이라 키워도 발이 안 뜬다. 1.22 는 원래 있던 런지 팽창이고 보정과 곱해진다. */
 @keyframes strike {
-  0% { transform: scale(var(--char-scale, 1)); }
-  35% { transform: translateY(-2px) scale(calc(var(--char-scale, 1) * 1.22)); }
-  100% { transform: scale(var(--char-scale, 1)); }
+  0% { transform: scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1))); }
+  35% { transform: translateY(-2px) scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * 1.22)); }
+  100% { transform: scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1))); }
 }
 /* 궁병 화살 투사체 */
 .arrow-fx {
