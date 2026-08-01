@@ -3,16 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>서울 점령전 — 훈련장 (캐릭터 테스트)</title>
-<!-- 게임과 똑같은 스타일을 그대로 사용한다. 캐릭터 스프라이트·애니메이션 규칙을 여기서 복제하면
-     테스트장과 실제 게임이 어긋나므로, 반드시 style.css 하나만 본다. -->
+<title>훈련장 — 부모+강남 통합 테스트</title>
+<!-- 게임과 똑같은 스타일을 그대로 사용한다. 캐릭터·몹 스프라이트 규칙을 여기서 복제하면
+     테스트장과 실제 게임이 어긋나므로, 반드시 style.css 하나만 본다.
+
+     ⚠ 이 파일은 **두 판이 글자까지 같다**(map 3go · gangnam war). 어느 쪽을 고치든
+       같은 내용을 양쪽에 넣는다. 판별 차이(3국/4국, 몹 종류)는 각 판의 data.js 가 준다 —
+       그래서 파일 하나로 두 판을 다 볼 수 있다. -->
 <link href="style.css" rel="stylesheet">
 <style>
   /* 이 페이지 전용 레이아웃 (게임 규칙은 건드리지 않는다) */
   html, body { overflow: auto; background: #101728; color: #e8edf7; }
   body { font-family: 'Segoe UI','Malgun Gothic',sans-serif; padding: 14px; }
-  .wrap { max-width: 860px; margin: 0 auto; }
-  header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
   header h1 { font-size: 16px; }
   header .sp { flex: 1; }
   .btn { padding: 6px 12px; font-size: 12.5px; font-weight: 700; border: none; border-radius: 7px;
@@ -20,21 +24,27 @@
   .btn:hover { filter: brightness(1.2); }
   .btn.on { background: linear-gradient(135deg,#3b82f6,#2f5fb3); color: #fff; }
   .btn.go { background: #1d7a3a; color: #fff; }
+  .btn:disabled { opacity: .45; cursor: default; filter: none; }
+
+  /* ===== 판 바꾸기 (부모 ↔ 자식) ===== */
+  .boards { display: flex; gap: 8px; align-items: center; padding: 7px 9px; margin-bottom: 10px;
+    background: #161d33; border: 1px solid #2f3a5c; border-radius: 10px; flex-wrap: wrap; }
+  .boards .btn { padding: 7px 14px; }
+  .boards .btn.here { background: linear-gradient(135deg,#c98a2e,#9a6418); color: #fff; }
+  .boards .why { font-size: 11.5px; color: #8792ab; }
 
   /* ===== 훈련장 마당 ===== */
-  #yard {
+  .yard {
     position: relative; height: 250px; border-radius: 12px; overflow: hidden;
     background:
       linear-gradient(#8fb96a 0 38%, #c8a879 38% 100%);   /* 잔디 → 흙마당 */
     border: 3px solid #6b5638;
     box-shadow: inset 0 -14px 24px rgba(0,0,0,.18);
   }
-  /* 마당 흙결 */
-  #yard::after {
+  .yard::after {
     content: ''; position: absolute; left: 0; right: 0; top: 38%; bottom: 0;
     background: repeating-linear-gradient(92deg, rgba(0,0,0,.05) 0 2px, transparent 2px 26px);
   }
-  /* 뒤쪽 나무 울타리 */
   .fence { position: absolute; top: 22%; left: 0; right: 0; height: 34px; }
   .fence i {
     position: absolute; top: 0; width: 9px; height: 34px; border-radius: 2px;
@@ -47,6 +57,12 @@
   .slot { position: absolute; bottom: 34px; }         /* 마당 바닥선 */
   #charSlot { left: 120px; transition: left .25s linear; }
   #dummySlot { left: 340px; }
+
+  /* 몹 마당 — 바닥선 하나에 나란히 세운다(크기 비교가 목적이므로 줄을 맞춘다) */
+  #mobRow { position: absolute; left: 0; right: 0; bottom: 30px;
+    display: flex; align-items: flex-end; justify-content: center; gap: 46px; }
+  #mobRow .peg { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  #mobRow .cap { font-size: 11px; font-weight: 700; color: #4a3719; white-space: nowrap; }
 
   /* ===== 허수아비 ===== */
   .dummy { position: relative; width: 74px; height: 96px; cursor: pointer; }
@@ -78,6 +94,7 @@
     100% { opacity: 0; transform: translateY(-26px) scale(1.25); } }
 
   /* ===== 조작판 ===== */
+  .tabs { display: flex; gap: 8px; margin: 10px 0 0; }
   .panel { display: grid; grid-template-columns: repeat(auto-fit,minmax(250px,1fr)); gap: 10px; margin-top: 10px; }
   .card { background: #1a2138; border: 1px solid #2f3a5c; border-radius: 10px; padding: 10px 12px; }
   .card h2 { font-size: 12px; color: #9fb0d4; margin-bottom: 7px; letter-spacing: .3px; }
@@ -85,95 +102,216 @@
   .row:last-child { margin-bottom: 0; }
   .row label { font-size: 12px; color: #b9c3db; min-width: 84px; }
   input[type=range] { flex: 1; min-width: 110px; }
+  select { background: #0f1424; color: #dbe3f5; border: 1px solid #2f3a5c; border-radius: 6px;
+    padding: 4px 6px; font-size: 12.5px; }
   .val { font-size: 12px; font-weight: 800; color: #ffd98a; min-width: 42px; text-align: right; }
   .note { margin-top: 10px; font-size: 11.5px; color: #8792ab; line-height: 1.6; }
   .note code { background: #0f1424; padding: 1px 5px; border-radius: 4px; color: #9be6c0; }
-  .soon { opacity: .45; }
-  .save-msg { font-size: 11.5px; font-weight: 700; color: #7fe3ab; min-height: 15px; }
+  .save-msg { font-size: 11.5px; font-weight: 700; color: #7fe3ab; line-height: 1.55; white-space: pre-wrap; }
+  .save-msg.bad { color: #ffb4a2; }
+  .paste { width: 100%; height: 72px; margin-top: 6px; display: none; background: #0f1424; color: #9be6c0;
+    border: 1px solid #2f3a5c; border-radius: 6px; font: 11.5px/1.5 Consolas, monospace; padding: 6px; }
+  .hide { display: none !important; }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="boards">
+    <b style="font-size:12px;color:#9fb0d4">판</b>
+    <button class="btn" id="bMap3go">🏯 부모 · 서울 점령전 (3국)</button>
+    <button class="btn" id="bGangnam">🏙 자식 · 강남 대장전 (4국)</button>
+    <span class="why" id="boardWhy"></span>
+  </div>
+
   <header>
-    <h1>🏹 훈련장 — 캐릭터 테스트장</h1>
+    <h1 id="title">🏹 훈련장</h1>
     <span class="sp"></span>
     <button class="btn go" onclick="location.href='index.html'">게임 열기</button>
   </header>
 
-  <div id="yard">
-    <div class="fence" id="fence"><b class="r1"></b><b class="r2"></b></div>
-    <div class="slot" id="charSlot"></div>
-    <div class="slot" id="dummySlot">
-      <div class="dummy" id="dummy" title="클릭하면 공격합니다">
-        <div class="post"></div><div class="straw"></div><div class="body"></div>
-        <div class="arms"></div><div class="head"></div>
-        <div class="dummy-label">허수아비 (클릭=공격)</div>
+  <div class="tabs">
+    <button class="btn on" id="tabChar">🎬 병사</button>
+    <button class="btn" id="tabMob">👹 몹</button>
+  </div>
+
+  <!-- ===== 병사 마당 ===== -->
+  <div id="charView">
+    <div class="yard" style="margin-top:10px">
+      <div class="fence" id="fence"><b class="r1"></b><b class="r2"></b></div>
+      <div class="slot" id="charSlot"></div>
+      <div class="slot" id="dummySlot">
+        <div class="dummy" id="dummy" title="클릭하면 공격합니다">
+          <div class="post"></div><div class="straw"></div><div class="body"></div>
+          <div class="arms"></div><div class="head"></div>
+          <div class="dummy-label">허수아비 (클릭=공격)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="card">
+        <h2>진영</h2>
+        <div class="row" id="nationRow"></div>
+        <h2 style="margin-top:10px">병종</h2>
+        <div class="row" id="typeRow"></div>
+        <h2 style="margin-top:10px">동작</h2>
+        <div class="row" id="stateRow"></div>
+        <div class="row">
+          <button class="btn" id="flipBtn">방향 ← 반전</button>
+          <button class="btn" id="marchBtn">허수아비로 행군</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>병사 수치 — <span id="charScope">이 판</span>에만 적용</h2>
+        <div class="row">
+          <label>걷기 흔들림</label>
+          <input type="range" id="bob" min="0" max="8" step="0.5" value="3">
+          <span class="val" id="bobV">3px</span>
+        </div>
+        <div class="row">
+          <label>캐릭터 크기</label>
+          <input type="range" id="sc" min="0.4" max="2.6" step="0.1" value="1.5">
+          <span class="val" id="scV">×1.5</span>
+        </div>
+        <div class="row">
+          <label>걷기 속도</label>
+          <input type="range" id="spd" min="0.2" max="1.2" step="0.05" value="0.5">
+          <span class="val" id="spdV">0.50s</span>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn go" id="applyChar">🎮 게임에 적용</button>
+          <button class="btn" id="resetChar">기본값으로</button>
+        </div>
+        <div class="row"><span class="save-msg" id="charMsg"></span></div>
+        <textarea class="paste" id="charPaste" readonly></textarea>
       </div>
     </div>
   </div>
 
-  <div class="panel">
-    <div class="card">
-      <h2>진영</h2>
-      <div class="row" id="nationRow"></div>
-      <h2 style="margin-top:10px">병종</h2>
-      <div class="row" id="typeRow"></div>
-      <h2 style="margin-top:10px">동작</h2>
-      <div class="row" id="stateRow"></div>
-      <div class="row">
-        <button class="btn" id="flipBtn">방향 ← 반전</button>
-        <button class="btn" id="marchBtn">허수아비로 행군</button>
-      </div>
+  <!-- ===== 몹 마당 ===== -->
+  <div id="mobView" class="hide">
+    <div class="yard" style="margin-top:10px">
+      <div class="fence" id="fence2"><b class="r1"></b><b class="r2"></b></div>
+      <div id="mobRow"></div>
     </div>
 
-    <div class="card">
-      <h2>수치 (실시간)</h2>
-      <div class="row">
-        <label>걷기 흔들림</label>
-        <input type="range" id="bob" min="0" max="8" step="0.5" value="3">
-        <span class="val" id="bobV">3px</span>
+    <div class="panel">
+      <div class="card">
+        <h2>무엇을 볼까</h2>
+        <div class="row">
+          <label>몹 종류</label>
+          <select id="mobPick"></select>
+        </div>
+        <div class="row">
+          <button class="btn" id="mobStrikeBtn">반격 한 번 보기</button>
+          <button class="btn" id="mobFlipBtn">방향 ← 반전</button>
+        </div>
+        <div class="note" style="margin-top:8px" id="mobHint"></div>
       </div>
-      <div class="row">
-        <label>캐릭터 크기</label>
-        <input type="range" id="sc" min="0.4" max="2.6" step="0.1" value="1.5">
-        <span class="val" id="scV">×1.5</span>
+
+      <div class="card">
+        <h2>몹 수치 — <b style="color:#ffd98a">양판 일괄</b></h2>
+        <div class="row">
+          <label>몹 크기</label>
+          <input type="range" id="mobH" min="20" max="90" step="1" value="38">
+          <span class="val" id="mobHV">38px</span>
+        </div>
+        <div class="row">
+          <label>우두머리 크기</label>
+          <input type="range" id="mobBossH" min="20" max="120" step="1" value="48">
+          <span class="val" id="mobBossHV">48px</span>
+        </div>
+        <div class="row">
+          <label>걷기 속도</label>
+          <input type="range" id="mobWalk" min="0.2" max="1.6" step="0.02" value="0.62">
+          <span class="val" id="mobWalkV">0.62s</span>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn go" id="applyMob">🎮 게임에 적용 (양판)</button>
+          <button class="btn" id="resetMob">기본값으로</button>
+        </div>
+        <div class="row"><span class="save-msg" id="mobMsg"></span></div>
+        <textarea class="paste" id="mobPaste" readonly></textarea>
       </div>
-      <div class="row">
-        <label>걷기 속도</label>
-        <input type="range" id="spd" min="0.2" max="1.2" step="0.05" value="0.5">
-        <span class="val" id="spdV">0.50s</span>
-      </div>
-      <div class="row soon">
-        <label>아이템</label>
-        <span style="font-size:12px">추후 추가 예정</span>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button class="btn go" id="saveBtn">💾 저장 (병사 전체 적용)</button>
-        <button class="btn" id="resetBtn">기본값으로</button>
-      </div>
-      <div class="row"><span class="save-msg" id="saveMsg"></span></div>
     </div>
   </div>
 
   <div class="note">
     이 페이지는 <code>style.css</code>를 게임과 <b>그대로 공유</b>합니다 — 여기서 보이는 모습이 실제 게임의 모습입니다.
-    마음에 드는 값을 찾으면 <b>저장</b>을 누르세요. 저장값은 <code>localStorage['mapgo_look']</code>에 들어가고 게임은
-    켤 때 1회 읽어 <code>:root</code>에 적용합니다 — 부대 하나가 아니라 <b>병사 전원(전 병종·아군·적군)</b>이 한꺼번에
-    그 모습이 됩니다. <b>기본값으로</b>는 저장을 지우고 <code>style.css :root</code> 값으로 되돌립니다.
-    (아예 기본값을 바꾸려면 style.css <code>:root</code>의 <code>--char-bob</code>·<code>--char-scale</code>·<code>--char-walk</code>를 고칩니다.)
+    <b>[🎮 게임에 적용]</b>은 값을 <code>style.css</code>의 <code>:root</code>에 <b>직접 적어 넣습니다</b>(에셋 툴 8130이 켜져 있어야 합니다).
+    브라우저 저장이 아니라 파일이라 <b>git에도 남고 다른 PC에서도 같은 모습</b>이 됩니다.
+    <b>몹 값은 언제나 두 판 모두</b>에 들어갑니다 — 몹 표(<code>MOB_TYPES</code>)가 두 판의 공유 계약이라 한쪽만 바꾸면 어긋나기 때문입니다.
+    병사 값은 지금 보고 있는 판에만 들어갑니다.
+    적용 뒤에는 <b>게임 창을 Ctrl+F5</b>로 새로고침하세요.
   </div>
 </div>
 
 <!-- 진영 목록은 게임 데이터(KINGDOMS)에서 읽는다 — data.js는 TUNE_DEFAULTS만 있으면 단독 로드된다 -->
 <script src="tune_defaults.js"></script>
+<!-- 판 데이터(구·동 좌표). 판마다 파일 이름이 다르고 **한쪽만 존재**한다 —
+     없는 쪽은 404 로 조용히 지나간다(그래서 파일 하나로 두 판을 다 볼 수 있다).
+     ⚠ data.js 보다 **먼저** 와야 한다. 강남 data.js 는 DONG_CENTER 를 쓰는데,
+       이게 없으면 data.js 가 중간에서 죽어 MOB_TYPES 가 통째로 안 생긴다
+       (그래도 화면은 멀쩡해 보인다 — 진영 목록은 그 위에서 이미 만들어졌기 때문. 실측으로 당했다). -->
+<script src="seoul_gu.js"></script>
+<script src="gangnam_dong.js"></script>
 <script src="js/data.js"></script>
-<!-- 저장·적용 경로를 게임과 공유한다 (readLook/applyLook/saveLook/clearLook/cssDefaultLook) -->
+<!-- 몹 그림을 만드는 함수(mobIconHTML)를 게임과 **그대로** 공유한다.
+     여기서 markup을 베껴 쓰면 게임이 바뀔 때 훈련장만 옛 모습으로 남는다. -->
+<script src="js/mob.js"></script>
+<!-- 저장·적용 경로를 게임과 공유한다 (readLook/applyLook/clearLook/cssDefaultLook) -->
 <script src="js/look.js"></script>
 <script>
 (function(){  // 게임 data.js(전역 TYPES 등)와 이름 충돌 방지 — 훈련장 스크립트를 지역 스코프로 격리
+
+  /* ===== 어느 판을 보고 있나 · 판 바꾸기 =====
+   * 파일은 두 판이 같으므로 '나는 누구인가'를 주소에서 알아낸다.
+   * 스왑은 **옆 판의 같은 페이지로 이동**한다 — 남의 판 CSS를 끌어다 겹쳐 보여주면
+   * 그림 경로·저장 위치가 조용히 섞인다(그러면 여기서 맞춘 값이 게임과 달라진다). */
+  const BOARDS = {
+    map3go:  { ko: '부모 · 서울 점령전', dir: 'map 3go',    port: '8123', btn: 'bMap3go' },
+    gangnam: { ko: '자식 · 강남 대장전', dir: 'gangnam war', port: '8124', btn: 'bGangnam' },
+  };
+  const isFile = location.protocol === 'file:';
+  const BOARD = (() => {
+    if (isFile) return decodeURIComponent(location.pathname).includes('/gangnam war/') ? 'gangnam' : 'map3go';
+    return location.port === BOARDS.gangnam.port ? 'gangnam' : 'map3go';
+  })();
+  const OTHER = BOARD === 'map3go' ? 'gangnam' : 'map3go';
+
+  function boardURL(key) {
+    if (isFile) {
+      const p = decodeURIComponent(location.pathname);
+      return 'file://' + encodeURI(p.replace('/' + BOARDS[BOARD].dir + '/', '/' + BOARDS[key].dir + '/'));
+    }
+    return location.protocol + '//' + location.hostname + ':' + BOARDS[key].port + location.pathname;
+  }
+  for (const [k, b] of Object.entries(BOARDS)) {
+    const el = document.getElementById(b.btn);
+    el.classList.toggle('here', k === BOARD);
+    if (k !== BOARD) el.addEventListener('click', () => { location.href = boardURL(k); });
+  }
+  document.getElementById('title').textContent = '🏹 훈련장 — ' + BOARDS[BOARD].ko;
+  document.title = '훈련장 — ' + BOARDS[BOARD].ko;
+  document.getElementById('boardWhy').textContent =
+    isFile ? '파일로 열림 — 옆 판은 폴더를 바꿔 엽니다'
+           : '옆 판은 ' + BOARDS[OTHER].port + '번 포트입니다 (그 서버가 꺼져 있으면 안 열립니다)';
+
+  /* ===== 탭 ===== */
+  const views = { char: document.getElementById('charView'), mob: document.getElementById('mobView') };
+  const tabs = { char: document.getElementById('tabChar'), mob: document.getElementById('tabMob') };
+  function showTab(k) {
+    for (const [n, v] of Object.entries(views)) v.classList.toggle('hide', n !== k);
+    for (const [n, b] of Object.entries(tabs)) b.classList.toggle('on', n === k);
+  }
+  tabs.char.addEventListener('click', () => showTab('char'));
+  tabs.mob.addEventListener('click', () => showTab('mob'));
+
+  /* ===== 병사 ===== */
   const TYPES = { inf: '보병 ⚔', arc: '궁병 🏹', spear: '창병 🔱' };
   const STATES = { idle: '대기', walking: '걷기', strike: '공격' };
-  // 진영 = KINGDOMS에서 (중립 제외). 부모=고구려/백제/신라, 포크=자기 4국이 자동으로 뜬다(파일은 양판 동일).
+  // 진영 = KINGDOMS에서 (중립 제외). 부모=고구려/백제/신라, 자식=강남 4국이 자동으로 뜬다.
   const NATIONS = {};
   for (const [k, v] of Object.entries(typeof KINGDOMS !== 'undefined' ? KINGDOMS : {})) {
     if (k === 'neutral' || !v.capital) continue;
@@ -248,6 +386,7 @@
   });
 
   // 허수아비 앞까지 걸어갔다 돌아오기 (걷기 애니메이션을 이동과 함께 보기)
+  let marchTimer = null;
   document.getElementById('marchBtn').addEventListener('click', (e) => {
     marching = !marching;
     e.target.classList.toggle('on', marching);
@@ -270,57 +409,175 @@
       render();
     }
   });
-  let marchTimer = null;
 
-  /* ===== 실시간 수치 + 저장 =====
-   * 게임과 똑같은 경로를 쓴다: 슬라이더 → look.js applyLook() → :root CSS 변수.
-   * 그래서 '훈련장에서 보이는 모습 = 저장 후 게임에서 보이는 모습'이 자동으로 맞는다.
-   * ⚠ 舊 방식은 --us(줌 배율)와 .char-png 인라인 스타일을 건드려서 게임으로 옮길 수가 없었다.
-   *   크기는 --char-scale(고정 배율), 속도는 --char-walk로 바꿨다 — 둘 다 :root 변수라 전 부대 일괄. */
-  const SLIDER = {
-    bob:   { id: 'bob', valId: 'bobV', fmt: x => (+x) + 'px' },
-    scale: { id: 'sc',  valId: 'scV',  fmt: x => '×' + (+x).toFixed(1) },
-    walk:  { id: 'spd', valId: 'spdV', fmt: x => (+x).toFixed(2) + 's' },
-  };
-  const msg = (t) => { document.getElementById('saveMsg').textContent = t; };
-  const current = () => Object.fromEntries(
-    Object.entries(SLIDER).map(([k, s]) => [k, +document.getElementById(s.id).value]));
-  const showAll = () => {
-    for (const s of Object.values(SLIDER)) {
-      document.getElementById(s.valId).textContent = s.fmt(document.getElementById(s.id).value);
+  /* ===== 몹 마당 =====
+   * 크기 조절의 목적은 '병사 옆에 뒀을 때 어떤가'이므로 **병사를 같이 세운다**.
+   * 몹은 게임에서 늘 배회하므로 걷기 애니메이션이 항상 돌아간다(상태 버튼이 없다). */
+  const mobRow = document.getElementById('mobRow');
+  const mobPick = document.getElementById('mobPick');
+  const MOBS = (typeof MOB_TYPES !== 'undefined') ? MOB_TYPES : {};
+  const hasIcon = typeof mobIconHTML === 'function';
+  let mobFlip = false;
+
+  for (const [k, t] of Object.entries(MOBS)) {
+    const o = document.createElement('option');
+    o.value = k;
+    o.textContent = t.name + (t.sheet ? ' (그림)' : ' (이모지)');
+    mobPick.appendChild(o);
+  }
+  // 그림이 있는 종을 먼저 보여준다 — 크기를 맞추려고 들어온 화면이므로
+  mobPick.value = Object.keys(MOBS).find(k => MOBS[k].sheet) || Object.keys(MOBS)[0] || '';
+
+  function peg(caption, html) {
+    const d = document.createElement('div');
+    d.className = 'peg';
+    d.innerHTML = html + '<span class="cap">' + caption + '</span>';
+    return d;
+  }
+  function mobMarker(t, boss) {
+    // 게임(spawnMob)과 같은 DOM. 그림은 mobIconHTML 이 만든다 — 여기서 베끼지 않는다.
+    const el = document.createElement('div');
+    el.className = 'mob-marker mob-' + (t.kind || 'beast') + (boss ? ' mob-boss' : '');
+    el.classList.toggle('face-left', mobFlip);
+    el.innerHTML = '<div class="mob-inner">' + (hasIcon ? mobIconHTML(t, boss) : '') + '</div>'
+      + '<span class="mob-label">' + (boss ? '👑' : '') + (boss ? (t.boss || t.name) : t.name) + '</span>';
+    return el;
+  }
+  function drawMobs() {
+    mobRow.innerHTML = '';
+    const t = MOBS[mobPick.value];
+    if (!t) return;
+    // 비교용 병사 — 게임과 같은 구조를 그대로 쓴다(크기 기준이 되어야 하므로)
+    const u = document.createElement('div');
+    u.className = 'unit p-player walking' + (nation ? ' f-' + nation : '');
+    u.innerHTML = '<div class="unit-inner"><div class="char-wrap"><div class="char-png c-inf"></div></div></div>';
+    const uw = document.createElement('div');
+    uw.className = 'peg'; uw.appendChild(u);
+    uw.insertAdjacentHTML('beforeend', '<span class="cap">병사 (비교용)</span>');
+    mobRow.appendChild(uw);
+
+    mobRow.appendChild(peg('일반', mobMarker(t, false).outerHTML));
+    if (!t.noBoss) mobRow.appendChild(peg('우두머리', mobMarker(t, true).outerHTML));
+
+    document.getElementById('mobHint').innerHTML = t.sheet
+      ? '이 종은 <b>그림 시트</b>로 걷습니다 (' + t.sheet.vars.join(' · ') + '). 새로 고를 때마다 변종이 무작위로 바뀝니다.'
+      : '이 종은 아직 <b>이모지</b>입니다 — 크기 슬라이더는 이모지에도 똑같이 듣습니다. '
+        + '그림으로 바꾸려면 <code>js/data.js</code>의 <code>MOB_TYPES.' + mobPick.value
+        + '</code>에 <code>sheet: { fam, vars }</code>를 답니다.';
+  }
+  mobPick.addEventListener('change', drawMobs);
+  document.getElementById('mobFlipBtn').addEventListener('click', (e) => {
+    mobFlip = !mobFlip;
+    e.target.textContent = mobFlip ? '방향 → 반전' : '방향 ← 반전';
+    drawMobs();
+  });
+  document.getElementById('mobStrikeBtn').addEventListener('click', () => {
+    for (const m of mobRow.querySelectorAll('.mob-marker')) {
+      m.classList.remove('striking');
+      void m.offsetWidth;
+      m.classList.add('striking');
+      setTimeout(() => m.classList.remove('striking'), 320);
     }
-    applyLook(current());
-  };
+  });
 
-  // 저장값이 있으면 슬라이더를 그 값에 맞춘다 — 훈련장이 '지금 게임의 모습'에서 시작하게
+  /* ===== 수치 =====
+   * 슬라이더 → look.js applyLook() → :root 변수. 게임과 똑같은 경로다.
+   * [게임에 적용]은 그 값을 에셋 툴(8130)로 보내 **style.css :root 에 직접 적는다** —
+   * 브라우저 저장(localStorage)은 판마다 갈라져 있어 '몹은 양판 일괄'이 원리상 불가능하다. */
+  const TOOL = 'http://127.0.0.1:8130';
+  const SLIDER = {
+    bob:      { id: 'bob',      fmt: x => (+x) + 'px',              group: 'char' },
+    scale:    { id: 'sc',       fmt: x => '×' + (+x).toFixed(1),    group: 'char' },
+    walk:     { id: 'spd',      fmt: x => (+x).toFixed(2) + 's',    group: 'char' },
+    mobH:     { id: 'mobH',     fmt: x => (+x) + 'px',              group: 'mob'  },
+    mobBossH: { id: 'mobBossH', fmt: x => (+x) + 'px',              group: 'mob'  },
+    mobWalk:  { id: 'mobWalk',  fmt: x => (+x).toFixed(2) + 's',    group: 'mob'  },
+  };
+  const CSS_VAR = { bob: '--char-bob', scale: '--char-scale', walk: '--char-walk',
+                    mobH: '--mob-h', mobBossH: '--mob-boss-h', mobWalk: '--mob-walk' };
+  const UNIT = { bob: 'px', scale: '', walk: 's', mobH: 'px', mobBossH: 'px', mobWalk: 's' };
+  const el = id => document.getElementById(id);
+  const keysOf = g => Object.keys(SLIDER).filter(k => SLIDER[k].group === g);
+  const valsOf = g => Object.fromEntries(keysOf(g).map(k => [k, +el(SLIDER[k].id).value]));
+
+  function showAll() {
+    for (const [k, s] of Object.entries(SLIDER)) el(s.id + 'V').textContent = s.fmt(el(s.id).value);
+    applyLook(Object.assign(valsOf('char'), valsOf('mob')));
+  }
+  function msg(group, text, bad) {
+    const m = el(group === 'char' ? 'charMsg' : 'mobMsg');
+    m.textContent = text; m.classList.toggle('bad', !!bad);
+  }
+  function paste(group, text) {
+    const t = el(group === 'char' ? 'charPaste' : 'mobPaste');
+    t.value = text; t.style.display = text ? 'block' : 'none';
+  }
+
+  // 시작값 = 저장된 값이 있으면 그것, 없으면 style.css 에 적힌 값(=파일에 박힌 진짜 값)
   const savedLook = readLook();
   for (const [k, s] of Object.entries(SLIDER)) {
-    const el = document.getElementById(s.id);
-    if (savedLook[k] !== undefined && isFinite(+savedLook[k])) el.value = savedLook[k];
-    el.addEventListener('input', () => { showAll(); msg(''); });
+    const input = el(s.id);
+    const start = (savedLook[k] !== undefined && isFinite(+savedLook[k]))
+      ? +savedLook[k] : cssDefaultLook(k);
+    if (isFinite(start)) input.value = start;
+    input.addEventListener('input', () => { showAll(); msg(s.group, ''); paste(s.group, ''); });
   }
   showAll();
-  if (Object.keys(savedLook).length) msg('저장된 값을 불러왔습니다.');
+  drawMobs();
+  if (Object.keys(savedLook).length) {
+    msg('char', '이 브라우저에 임시 저장된 값이 있어 그것으로 시작합니다. [게임에 적용]을 누르면 파일에 박고 임시 저장은 지웁니다.');
+  }
 
-  document.getElementById('saveBtn').addEventListener('click', () => {
-    msg(saveLook(current())
-      ? '저장 완료 — 게임을 새로고침하면 병사 전원에 적용됩니다.'
-      : '저장 실패 — 브라우저 저장공간(localStorage) 오류');
-  });
-  document.getElementById('resetBtn').addEventListener('click', () => {
-    clearLook();                                    // 저장 삭제 + 인라인 덮어쓰기 제거
-    for (const [k, s] of Object.entries(SLIDER)) {  // 슬라이더를 style.css :root 기본값으로
+  async function applyToGame(group) {
+    const vals = valsOf(group);
+    const btn = el(group === 'char' ? 'applyChar' : 'applyMob');
+    btn.disabled = true;
+    msg(group, '적용 중…');
+    try {
+      const r = await fetch(TOOL + '/api/look', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ look: vals, boards: [BOARD] }),
+      });
+      const j = await r.json();
+      if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
+      // 파일이 정본이 되도록 브라우저 임시 저장을 지운다 — 안 지우면 옛 저장값이 계속 이긴다.
+      // 지우면 :root 덮어쓰기도 사라지므로, 방금 맞춘 모습을 다시 얹어 화면이 튀지 않게 한다.
+      clearLook();
+      showAll();
+      msg(group, (j.lines || []).join('\n'), !j.ok);
+      paste(group, '');
+    } catch (e) {
+      msg(group, '에셋 툴(8130)에 못 닿았습니다: ' + e.message
+        + '\n툴 창(캐릭터만들기)이 켜져 있는지 보세요. 아래 줄을 style.css 의 :root 에 직접 넣어도 됩니다'
+        + (group === 'mob' ? ' (몹은 두 판 모두에).' : ' (지금 판에만).'), true);
+      paste(group, keysOf(group).map(k => '  ' + CSS_VAR[k] + ': ' + vals[k] + UNIT[k] + ';').join('\n'));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  el('applyChar').addEventListener('click', () => applyToGame('char'));
+  el('applyMob').addEventListener('click', () => applyToGame('mob'));
+
+  function resetGroup(group) {
+    clearLook();                                   // 저장 삭제 + 인라인 덮어쓰기 제거
+    for (const k of Object.keys(SLIDER)) {         // 슬라이더를 style.css :root 값으로
       const d = cssDefaultLook(k);
-      if (isFinite(d)) document.getElementById(s.id).value = d;
+      if (isFinite(d)) el(SLIDER[k].id).value = d;
     }
     showAll();
-    msg('기본값으로 되돌렸습니다 (저장 삭제).');
-  });
+    msg(group, '파일(style.css)에 적힌 값으로 되돌렸습니다. 임시 저장도 지웠습니다.');
+    paste(group, '');
+  }
+  el('resetChar').addEventListener('click', () => resetGroup('char'));
+  el('resetMob').addEventListener('click', () => resetGroup('mob'));
+  el('charScope').textContent = BOARDS[BOARD].ko;
 
-  // 울타리 기둥 자동 배치
-  const fence = document.getElementById('fence');
-  for (let x = 0; x < 900; x += 46) {
-    const i = document.createElement('i'); i.style.left = x + 'px'; fence.appendChild(i);
+  // 울타리 기둥 자동 배치 (두 마당 모두)
+  for (const id of ['fence', 'fence2']) {
+    const fence = document.getElementById(id);
+    for (let x = 0; x < 900; x += 46) {
+      const i = document.createElement('i'); i.style.left = x + 'px'; fence.appendChild(i);
+    }
   }
   render();
 })();

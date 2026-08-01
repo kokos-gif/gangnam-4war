@@ -11,6 +11,13 @@
   /* 걷기 한 걸음의 주기(s) — 프레임 교체와 상하 흔들림이 같은 박자로 돌아야 하므로 한 변수로 묶는다.
    * 훈련장(test.html)에서 맞춘 값은 js/look.js가 이 변수를 덮어써 전 부대에 일괄 적용한다. */
   --char-walk: .5s;
+  /* ── 몹 외형 (훈련장 test.html 의 [👹 몹] 탭에서 맞춘다) ──────────────
+   * 몹 표(MOB_TYPES)는 두 판이 같은 계약이므로 이 값들도 **양판 일괄**이다.
+   * 이모지 몹과 시트 몹이 한 슬라이더로 같이 커지도록, 이모지 글자 크기도
+   * 아래 높이에서 비례로 만든다(21/38 · 27/48 = 지금 보던 크기 그대로). */
+  --mob-h: 38px;        /* 일반 몹 높이 */
+  --mob-boss-h: 48px;   /* 우두머리 */
+  --mob-walk: .62s;     /* 몹 걷기 한 걸음 주기 */
 }
 html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 #map { position: absolute; inset: 0; }
@@ -523,12 +530,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .mob-inner { transform: scale(var(--us, 1)); transform-origin: 50% 100%; }
 .mob-marker.face-left .mob-inner { transform: scale(var(--us, 1)) scaleX(-1); }
 .mob-emoji {
-  display: inline-block; font-size: 21px; line-height: 1;
+  display: inline-block; font-size: calc(var(--mob-h, 38px) * .553); line-height: 1;
   filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
   animation: mobIdle 1.9s ease-in-out infinite;
 }
 .mob-png {
-  width: 38px; height: 38px; background: center bottom / contain no-repeat;
+  width: var(--mob-h, 38px); height: var(--mob-h, 38px); background: center bottom / contain no-repeat;
   filter: drop-shadow(0 2px 3px rgba(0,0,0,.45));
   animation: mobIdle 1.9s ease-in-out infinite;
 }
@@ -542,8 +549,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .mob-marker.aggro .mob-label { background: rgba(196,42,32,.92); }   /* 교전 중 = 붉은 이름표 */
 /* 우두머리 — 같은 종류의 강화 변종. 아이콘을 키우고 이름표를 금색으로
  * (크기는 font-size로만 — transform은 mobIdle 애니메이션이 덮어써서 무효) */
-.mob-marker.mob-boss .mob-emoji { font-size: 27px; }
-.mob-marker.mob-boss .mob-png { width: 48px; height: 48px; }
+.mob-marker.mob-boss .mob-emoji { font-size: calc(var(--mob-boss-h, 48px) * .5625); }
+.mob-marker.mob-boss .mob-png { width: var(--mob-boss-h, 48px); height: var(--mob-boss-h, 48px); }
 .mob-marker.mob-boss .mob-label {
   background: rgba(120,80,10,.9); color: #ffe9a8; border: 1px solid rgba(255,214,110,.75);
 }
@@ -577,25 +584,25 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  * ⚠ data.js · mob.js · 이 규칙 셋이 다 있어야 그림이 나온다. 하나만 빠지면 조용히 이모지다. */
 .mob-png.sheet8 {
   --mf-ratio: 1.3;                              /* 260 / 200 — 툴의 배포 캔버스 비율(고정 계약) */
-  --mf-h: 38px;                                 /* 기존 .mob-png 높이를 그대로 이어받는다 */
+  --mf-h: var(--mob-h, 38px);                   /* :root 에서 온다 — 훈련장 슬라이더가 여기를 민다 */
   --mf-n: 8;
   --mf-w: calc(var(--mf-h) * var(--mf-ratio));
   width: var(--mf-w); height: var(--mf-h);      /* 정사각형이 아니다 — 옆으로 넓어진다 */
   background-repeat: no-repeat;
-  background-image: var(--mob-walk);
+  background-image: var(--mob-sheet-walk);        /* 그림은 mob.js 가 인라인으로 꽂는다 */
   background-size: calc(var(--mf-w) * var(--mf-n)) var(--mf-h);
   background-position: 0 0;
   /* 몹은 늘 배회하므로 '걷는 중' 상태가 따로 없다 — 항상 돌린다.
    * mobIdle 은 transform, 칸 넘기기는 background-position 이라 서로 안 겹친다. */
   animation: mobIdle 1.9s ease-in-out infinite,
-             mobSheetWalk var(--mob-walk-dur, .62s) steps(8) infinite;
+             mobSheetWalk var(--mob-walk, .62s) steps(8) infinite;
 }
 /* 아래 둘은 원본 규칙(.mob-marker.mob-boss .mob-png · .mob-marker.striking .mob-png)이
  * 클래스 3개라 그냥 두면 진다 — 클래스를 하나 더 얹어 이긴다. */
-.mob-marker.mob-boss .mob-png.sheet8 { --mf-h: 48px; width: var(--mf-w); height: var(--mf-h); }
+.mob-marker.mob-boss .mob-png.sheet8 { --mf-h: var(--mob-boss-h, 48px); width: var(--mf-w); height: var(--mf-h); }
 .mob-marker.striking .mob-png.sheet8 {
   --mf-n: 4;
-  background-image: var(--mob-atk, var(--mob-walk));
+  background-image: var(--mob-sheet-atk, var(--mob-sheet-walk));
   background-size: calc(var(--mf-w) * var(--mf-n)) var(--mf-h);
   animation: mobStrike .3s ease-out, mobSheetAtk .3s steps(4) 1 both;
 }

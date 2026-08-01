@@ -17,6 +17,14 @@ const LOOK_VARS = {
   bob:   { css: '--char-bob',   unit: 'px' }, // 걷기 상하 흔들림 폭
   scale: { css: '--char-scale', unit: '' },   // 캐릭터 표시 배율 (줌 배율 --us와는 별개)
   walk:  { css: '--char-walk',  unit: 's' },  // 걷기 프레임·흔들림 주기
+  /* ── 몹 (2026-08-01) ──
+   * 몹은 진영이 없고 표(MOB_TYPES)가 두 판의 공유 계약이라 **양판이 같은 값**이어야 한다.
+   * 그런데 localStorage 는 판마다(포트마다) 갈라져 있어 여기 저장만으로는 한쪽만 바뀐다 —
+   * 그래서 훈련장의 [게임 적용]은 이 값을 에셋 툴로 보내 양판 style.css :root 에 박는다.
+   * 여기 저장은 '그 창에서 미리보기' 용이다. */
+  mobH:     { css: '--mob-h',      unit: 'px' },
+  mobBossH: { css: '--mob-boss-h', unit: 'px' },
+  mobWalk:  { css: '--mob-walk',   unit: 's' },
 };
 
 function readLook() {
