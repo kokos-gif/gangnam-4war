@@ -15,9 +15,9 @@
    * 몹 표(MOB_TYPES)는 두 판이 같은 계약이므로 이 값들도 **양판 일괄**이다.
    * 이모지 몹과 시트 몹이 한 슬라이더로 같이 커지도록, 이모지 글자 크기도
    * 아래 높이에서 비례로 만든다(21/38 · 27/48 = 지금 보던 크기 그대로). */
-  --mob-h: 38px;        /* 일반 몹 높이 */
-  --mob-boss-h: 48px;   /* 우두머리 */
-  --mob-walk: .62s;     /* 몹 걷기 한 걸음 주기 */
+  --mob-h: 60px;        /* 일반 몹 높이 */
+  --mob-boss-h: 82px;   /* 우두머리 */
+  --mob-walk: 1.38s;     /* 몹 걷기 한 걸음 주기 */
 }
 html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 #map { position: absolute; inset: 0; }
@@ -702,6 +702,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  * map3go와 동일 엔진. 키프레임은 나라 무관 1세트, 아래 var(그림 URL)만 나라별로 갈아끼운다.
  * 기본(.unit) = 반포(고구려 go). 대치(jin)는 전용 아트가 없어 go 재사용 + 노랑 색조(아래 .unit.f-jin, 임시). */
 .unit {
+  --arc-sheet: url('img/sheet/army/ko_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
+  --spr-sheet: url('img/sheet/army/ko_spearman_walking_sheet_A.png'); /* 창병 걷기 8프레임 */
   --arc-wa: url('img/png/ko/go_bow_walk_A.png');   --arc-wb: url('img/png/ko/go_bow_walk_B.png');
   --arc-aa: url('img/png/ko/go_bow_atk_A.png');    --arc-ab: url('img/png/ko/go_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/ko_footman_walking_sheet_A.png'); /* 반포 보병 걷기 8프레임 */
@@ -710,6 +712,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --spr-aa: url('img/png/ko/go_spear_atk_A.png');  --spr-ab: url('img/png/ko/go_spear_atk_B.png');
 }
 .unit.f-shu {   /* 잠실 = 백제(bak) */
+  --arc-sheet: url('img/sheet/army/bak_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
+  --spr-sheet: url('img/sheet/army/bak_spearman_walking_sheet_A.png'); /* 창병 걷기 8프레임 */
   --arc-wa: url('img/png/ko/bak_bow_walk_A.png');   --arc-wb: url('img/png/ko/bak_bow_walk_B.png');
   --arc-aa: url('img/png/ko/bak_bow_atk_A.png');    --arc-ab: url('img/png/ko/bak_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/bak_footman_walking_sheet_A.png'); /* 잠실 */
@@ -718,6 +722,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
 }
 .unit.f-wu {    /* 압구정 = 신라(shin) */
+  --arc-sheet: url('img/sheet/army/shin_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
+  --spr-sheet: url('img/sheet/army/shin_spearman_walking_sheet_A.png'); /* 창병 걷기 8프레임 */
   --arc-wa: url('img/png/ko/shin_bow_walk_A.png');   --arc-wb: url('img/png/ko/shin_bow_walk_B.png');
   --arc-aa: url('img/png/ko/shin_bow_atk_A.png');    --arc-ab: url('img/png/ko/shin_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/shin_footman_walking_sheet_A.png'); /* 압구정 */
@@ -726,6 +732,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --spr-aa: url('img/png/ko/shin_spear_atk_A.png');  --spr-ab: url('img/png/ko/shin_spear_atk_B.png');
 }
 .unit.f-jin {   /* 대치 = 전용 아트(dae) */
+  --arc-sheet: url('img/sheet/army/dae_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
+  --spr-sheet: url('img/sheet/army/dae_spearman_walking_sheet_A.png'); /* 창병 걷기 8프레임 */
   --arc-wa: url('img/png/ko/dae_bow_walk_A.png');   --arc-wb: url('img/png/ko/dae_bow_walk_B.png');
   --arc-aa: url('img/png/ko/dae_bow_atk_A.png');    --arc-ab: url('img/png/ko/dae_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/dae_footman_walking_sheet_A.png'); /* 대치 전용 */
@@ -744,9 +752,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  * ※ 아트를 발 맞춰 다시 뽑으면 이 값들은 전부 0에 수렴한다 — 그때는 0으로 두면 끝.
  *   교체 시 재측정법은 STARTSESSION 참조 */
 /* 발끝 보정 = 0 (center bottom): 새 아트는 발끝이 캔버스 바닥에 정렬돼 있어 舊 보정값이 오히려 발을 잘랐다 */
-.char-png.c-arc   { background-image: var(--arc-wa); background-position: center bottom; }
+.char-png.c-arc   { background-image: var(--arc-sheet); background-size: auto 53px; background-position: 0 bottom; }
 .char-png.c-inf   { background-image: var(--inf-sheet); background-size: auto 53px; background-position: 0 bottom; }
-.char-png.c-spear { background-image: var(--spr-wa); background-position: center bottom; }
+.char-png.c-spear { background-image: var(--spr-sheet); background-size: auto 53px; background-position: 0 bottom; }
 .unit.flip .char-png { transform: scaleX(-1); }
 .unit.p-enemy .char-png { filter: drop-shadow(0 0 3px rgba(220,50,40,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
 /* 4국 전부 전용 아트로 구분 (반포=go · 잠실=bak · 압구정=shin · 대치=dae) — 색조(hue-rotate) 없음. */
@@ -754,17 +762,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  * step-end: 두 프레임이 '툭' 바뀌게(보간하면 미끄러지듯 흔들려 오히려 지저분하다).
  * 흔들림 폭은 :root의 --char-bob 하나로 전 병종 동시 조절. flip(서진)일 땐 scaleX(-1)을 유지해야
  * 하므로 SVG 캐릭터의 walk/walkFlip과 같은 방식으로 키프레임을 한 벌 더 둔다. */
-.unit.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) step-end infinite, pngBob var(--char-walk, .5s) step-end infinite; }
+.unit.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
 .unit.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
-.unit.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) step-end infinite, pngBob var(--char-walk, .5s) step-end infinite; }
-.unit.flip.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) step-end infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
+.unit.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
+.unit.flip.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
 .unit.flip.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
-.unit.flip.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) step-end infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
+.unit.flip.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
 @keyframes pngBob     { 0% { transform: translateY(0); }             50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); } }
 @keyframes pngBobFlip { 0% { transform: scaleX(-1) translateY(0); }  50% { transform: scaleX(-1) translateY(calc(-1 * var(--char-bob, 2px))); } }
+/* 궁병 걷기 = 8프레임 시트. 보병(pngWalkInf)과 같은 산수 — 높이 53px 표시 → 한 칸 68.9px · 8칸 551.2px */
 @keyframes pngWalkArc {
-  0%  { background-image: var(--arc-wa); background-position: center bottom; }
-  50% { background-image: var(--arc-wb); background-position: center bottom; }
+  from { background-position-x: 0; }
+  to   { background-position-x: -551.2px; }
 }
 /* 보병 걷기 = 8프레임 워킹시트(2080x200, 프레임 260x200). 높이 53px 표시 → 시트 폭 551.2px·프레임 68.9px.
  * steps(8)로 -68.9px씩 8칸 이동(0~7프레임). Y는 c-inf 규칙의 bottom 유지(X만 애니메이트). */
@@ -772,12 +781,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   from { background-position-x: 0; }
   to   { background-position-x: -551.2px; }
 }
+/* 창병 걷기 = 8프레임 시트 (궁병·보병과 같다) */
 @keyframes pngWalkSpear {
-  0%  { background-image: var(--spr-wa); background-position: center bottom; }
-  50% { background-image: var(--spr-wb); background-position: center bottom; }
+  from { background-position-x: 0; }
+  to   { background-position-x: -551.2px; }
 }
 /* 공격 2프레임 (걷기보다 우선 — 뒤에 선언) */
-.unit .char-wrap.strike .char-png.c-arc   { animation: pngAtkArc .35s step-end; }
+.unit .char-wrap.strike .char-png.c-arc   { animation: pngAtkArc .35s step-end; background-size: auto 53px; }
 /* 보병 공격 — 나라가 --inf-atk-sheet(4칸 시트)를 선언하면 그 나라만 시트로 재생한다.
  * 선언 안 한 나라는 그대로 옛 2프레임(pngAtkInf). 공격 시트는 나라마다 따로 채택되는 중이라
  * 한 판 안에서 두 방식이 섞여도 되게 만든 것이다. 나라 블록에 두 줄만 넣으면 바뀐다:
