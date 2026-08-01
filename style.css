@@ -16,8 +16,11 @@
    *   걷기 8칸 시트 = 캔버스의 90~94%  ·  옛 2프레임 공격 = 75~79%  → 공격 때만 15~20% 작아 보인다.
    * ⚠ 근본 해결은 배율이 아니라 **4칸 공격 시트**다 — 시트는 걷기와 오차 1px 이내로 이미 맞는다
    *   (에셋 툴 char_make_tool 산출물). 그 병종이 시트로 바뀌면 이 값을 1 로 되돌린다.
+   * ✅ 2026-08-01: **보병은 4칸 시트로 전환 완료**(전 나라 --inf-atk-sheet 선언). 그래서 이 값은 1 이다.
+   *   남은 것은 궁병·창병 — 공격 시트가 아직 없어 옛 2프레임(pngAtkArc/Spear)으로 돈다.
+   *   그 둘까지 시트가 나오면 이 변수 자체가 필요 없어진다.
    * ⚠ 검병 옛 그림은 A(90%)·B(79%)가 서로 달라 한 번 공격하는 동안에도 크기가 흔들린다 —
-   *   그건 배율로 못 잡는다(그림 교체만이 답). */
+   *   그건 배율로 못 잡는다(그림 교체만이 답 — 보병은 위 시트 전환으로 해결됐다). */
   --char-atk-k: 1;
   /* ── 몹 외형 (훈련장 test.html 의 [👹 몹] 탭에서 맞춘다) ──────────────
    * 몹 표(MOB_TYPES)는 두 판이 같은 계약이므로 이 값들도 **양판 일괄**이다.
@@ -725,6 +728,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --arc-wa: url('img/png/ko/go_bow_walk_A.png');   --arc-wb: url('img/png/ko/go_bow_walk_B.png');
   --arc-aa: url('img/png/ko/go_bow_atk_A.png');    --arc-ab: url('img/png/ko/go_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/ko_footman_walking_sheet_A.png'); /* 반포 보병 걷기 8프레임 */
+  --inf-atk-sheet: url('img/sheet/army/ko_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
+  --inf-atk-anim: sheetAtkInf;
   --inf-aa: url('img/png/ko/go_sword_atk_A.png');  --inf-ab: url('img/png/ko/go_sword_atk_B.png');
   --spr-wa: url('img/png/ko/go_spear_walk_A.png'); --spr-wb: url('img/png/ko/go_spear_walk_B.png');
   --spr-aa: url('img/png/ko/go_spear_atk_A.png');  --spr-ab: url('img/png/ko/go_spear_atk_B.png');
@@ -735,6 +740,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --arc-wa: url('img/png/ko/bak_bow_walk_A.png');   --arc-wb: url('img/png/ko/bak_bow_walk_B.png');
   --arc-aa: url('img/png/ko/bak_bow_atk_A.png');    --arc-ab: url('img/png/ko/bak_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/bak_footman_walking_sheet_A.png'); /* 잠실 */
+  --inf-atk-sheet: url('img/sheet/army/bak_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
+  --inf-atk-anim: sheetAtkInf;
   --inf-aa: url('img/png/ko/bak_sword_atk_A.png');  --inf-ab: url('img/png/ko/bak_sword_atk_B.png');
   --spr-wa: url('img/png/ko/bak_spear_walk_A.png'); --spr-wb: url('img/png/ko/bak_spear_walk_B.png');
   --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
@@ -745,6 +752,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --arc-wa: url('img/png/ko/shin_bow_walk_A.png');   --arc-wb: url('img/png/ko/shin_bow_walk_B.png');
   --arc-aa: url('img/png/ko/shin_bow_atk_A.png');    --arc-ab: url('img/png/ko/shin_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/shin_footman_walking_sheet_A.png'); /* 압구정 */
+  --inf-atk-sheet: url('img/sheet/army/shin_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
+  --inf-atk-anim: sheetAtkInf;
   --inf-aa: url('img/png/ko/shin_sword_atk_A.png');  --inf-ab: url('img/png/ko/shin_sword_atk_B.png');
   --spr-wa: url('img/png/ko/shin_spear_walk_A.png'); --spr-wb: url('img/png/ko/shin_spear_walk_B.png');
   --spr-aa: url('img/png/ko/shin_spear_atk_A.png');  --spr-ab: url('img/png/ko/shin_spear_atk_B.png');
@@ -755,6 +764,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --arc-wa: url('img/png/ko/dae_bow_walk_A.png');   --arc-wb: url('img/png/ko/dae_bow_walk_B.png');
   --arc-aa: url('img/png/ko/dae_bow_atk_A.png');    --arc-ab: url('img/png/ko/dae_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/dae_footman_walking_sheet_A.png'); /* 대치 전용 */
+  --inf-atk-sheet: url('img/sheet/army/dae_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
+  --inf-atk-anim: sheetAtkInf;
   --inf-aa: url('img/png/ko/dae_sword_atk_A.png');  --inf-ab: url('img/png/ko/dae_sword_atk_B.png');
   --spr-wa: url('img/png/ko/dae_spear_walk_A.png'); --spr-wb: url('img/png/ko/dae_spear_walk_B.png');
   --spr-aa: url('img/png/ko/dae_spear_atk_A.png');  --spr-ab: url('img/png/ko/dae_spear_atk_B.png');
@@ -810,7 +821,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  * 선언 안 한 나라는 그대로 옛 2프레임(pngAtkInf). 공격 시트는 나라마다 따로 채택되는 중이라
  * 한 판 안에서 두 방식이 섞여도 되게 만든 것이다. 나라 블록에 두 줄만 넣으면 바뀐다:
  *     --inf-atk-sheet: url('img/sheet/army/shin_footman_atk_sheet_A.png');
- *     --inf-atk-anim: sheetAtkInf; */
+ *     --inf-atk-anim: sheetAtkInf;
+ * ✅ 2026-08-01: 이 판의 **전 나라가 선언 완료** — 지금 폴백(pngAtkInf)으로 도는 나라는 없다.
+ *   그래도 폴백은 남겨 둔다(새 나라를 열었는데 시트가 아직 없을 때의 안전망). */
 .unit .char-wrap.strike .char-png.c-inf   { animation: var(--inf-atk-anim, pngAtkInf) .35s step-end; }
 .unit .char-wrap.strike .char-png.c-spear { animation: pngAtkSpear .35s step-end; background-size: auto 53px; }
 @keyframes pngAtkArc {

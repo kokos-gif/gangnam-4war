@@ -53,8 +53,13 @@ function mobIconHTML(t, boss) {
     // ⚠ 이름을 --mob-walk 로 하지 말 것. :root 의 --mob-walk 는 걷기 **속도**(초)이고,
     //   여기서 같은 이름을 쓰면 이 요소에서만 속도가 url(...) 로 덮여 애니메이션이 통째로
     //   죽는다. 그림은 --mob-sheet-*, 속도는 --mob-walk 로 갈라 둔다(실측으로 당했다).
-    return `<div class="mob-png sheet8" style="--mob-sheet-walk:url('${p('walking')}');`
-         + `--mob-sheet-atk:url('${p('atk')}')"></div>`;
+    // ⚠ 공격 시트를 아직 안 뽑은 종은 --mob-sheet-atk 을 **아예 안 꽂는다**(atk: false).
+    //   빈 값이라도 꽂으면 변수가 '정의됨'이 되어 style.css 의 폴백
+    //   var(--mob-sheet-atk, var(--mob-sheet-walk)) 가 원리상 발동하지 못하고,
+    //   반격하는 순간 404 로 몹이 통째로 사라진다(그림도 이모지도 없는 빈 칸).
+    //   곰처럼 둘 다 채택한 종은 아무것도 안 적으면 된다(기본 = 공격 시트 있음).
+    const atk = s.atk === false ? '' : `--mob-sheet-atk:url('${p('atk')}')`;
+    return `<div class="mob-png sheet8" style="--mob-sheet-walk:url('${p('walking')}');${atk}"></div>`;
   }
   return t.png
     ? `<div class="mob-png" style="background-image:url('${t.png}')"></div>`
