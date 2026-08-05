@@ -90,6 +90,7 @@
 <div class="wrap" id="wrap"></div>
 
 <script src="tune_defaults.js"></script>
+<script src="tune_override.js"></script><!-- 에셋 툴이 고정한 값 — 아래에서 경고를 띄우려고 읽는다 -->
 <script>
   const KEY = 'mapgo_tune';
   const FOLD_KEY = 'mapgo_admin_fold';   // 접어 둔 패널 (다음 방문에도 유지)
@@ -244,6 +245,20 @@
     `기본값과 다른 항목만 저장돼(파란 표시) 기본 밸런스 변경도 자동 반영됩니다.<br>` +
     `<b>주의</b>: 클라이언트 값이라 콘솔로도 조작 가능 — 정식 잠금은 서버 권위 도입 후. ` +
     `이 페이지는 <code>npm run dev</code>로 띄웠을 때만 열립니다(<code>npm start</code>에서는 404).`;
+
+  /* ⚠ 이 화면은 localStorage 에 쓴다. 그런데 게임의 loadTune 은
+   *   **파일(tune_override.js)을 나중에** 적용한다 — 즉 파일이 이긴다.
+   *   그래서 파일에 값이 있는 항목은 여기서 고쳐도 안 먹는다.
+   *   말을 안 해 주면 '저장했는데 왜 안 바뀌지' 로 영영 헤맨다. */
+  (() => {
+    const f = (window.TUNE_OVERRIDE && Object.keys(window.TUNE_OVERRIDE)) || [];
+    if (!f.length) return;
+    document.getElementById('topnote').insertAdjacentHTML('beforeend',
+      `<br><b>⚠ 에셋 툴이 파일로 고정한 값 ${f.length}개가 있습니다</b>`
+      + ` (<code>tune_override.js</code>): <code>${f.join('</code> <code>')}</code><br>`
+      + `이 항목은 <b>여기서 고쳐도 게임에 안 먹습니다</b> — 파일이 나중에 적용되기 때문입니다.`
+      + ` 고치려면 에셋 툴(게임제작테스터)의 <b>밸런스</b> 버튼을 쓰세요.`);
+  })();
 
   buildFilters();
   build();

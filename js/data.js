@@ -15,8 +15,17 @@
 function loadTune() {
   let over = {};
   try { over = JSON.parse(localStorage.getItem('mapgo_tune') || '{}') || {}; } catch (e) {}
+  /* ⬆ 예전 방식(이 판의 admin.html) — 브라우저마다·오리진마다 갈라져
+   *   두 판을 같이 맞춤 수 없었고, 새 PC 에선 값이 통째 안 따라왔다.
+   * ⬇ 새 방식 — 에셋 툴(char_make_tool)의 관리자가 tune_override.js 파일에 적는다.
+   *   파일이라 git 에 남고, 양판을 한 번에 같은 값으로 맞출 수 있다
+   *   (훈련장 값을 style.css 에 직접 적는 js/look.js 와 같은 이유다).
+   * ⚠ 파일이 이긴다. 안 그랬면 예전 localStorage 값이 남은 브라우저에서만
+   *   툴이 고친 값이 조용히 안 먹는다 — 원인을 찾을 수 없는 종류의 고장이다. */
+  const fileOver = (typeof window !== 'undefined' && window.TUNE_OVERRIDE) || {};
   const t = Object.assign({}, TUNE_DEFAULTS);
-  for (const k in over) if (k in TUNE_DEFAULTS && typeof over[k] === 'number' && isFinite(over[k])) t[k] = over[k];
+  for (const src of [over, fileOver])
+    for (const k in src) if (k in TUNE_DEFAULTS && typeof src[k] === 'number' && isFinite(src[k])) t[k] = src[k];
   return t;
 }
 const TUNE = loadTune();
