@@ -38,12 +38,35 @@ const TUNE_DEFAULTS = {
   INVINCIBLE: 0,
   // 국제무역상 = 떠도는 기회. 주기마다 한 번 내 영토 랜덤 동에 나타나 잠깐 머문다(게임초)
   WORLD_CYCLE: 1800, WORLD_STAY: 300,
-  // 병참기지
-  DEPOT_MUL: 1.3, DEPOT_DEF_BONUS: 0.1, DEPOT_BUFF: 600, DEPOT_DWELL: 10, DEPOT_RADIUS: 160,
-  // 훈련도감
-  TRAIN_DEF_BONUS: 0.30, TRAIN_BUFF: 900, TRAIN_DWELL: 10,
-  // 치료소
-  CLINIC_BONUS: 0.10, CLINIC_BUFF: 600,
+  /* ---------- 거점 건물 연구 (2026-08-05) — 병참·훈련도감·치료소가 3트랙 Lv.3 연구를 갖는다 ----------
+   * 기본값이 예전보다 훨씬 낮은 것은 **의도다**: 공짜로 주던 큰 버프를 거두고 투자로 되찾게 한다.
+   * (옛값 병참 1.3/+10% · 훈련도감 +30% · 치료소 +10%)
+   * ⚠ AI 는 이 버프를 아예 못 받는다(tick* 이 전부 플레이어 전용) — 그래서 이 하향은 전역
+   *   리밸런스가 아니라 **플레이어만** 약해지는 변경이다. 밀리면 아래 기본값부터 올릴 것.
+   * BUILDING_MODE — 버프가 언제 켜지나. ⚠ 문자열이 아니라 숫자다(tune_override 는 숫자만 싣는다).
+   *   0 지속형 10초 주둔 → 지속시간 동안 어디서든 · 1 범위형 건물 반경 안에서만 · 2 영구형 항상 */
+  BUILDING_MODE: 0,
+  RESEARCH_TIME: 180,                                            // 연구 소요(게임초) — 학당과 같다
+  RESEARCH_COST_1: 15, RESEARCH_COST_2: 20, RESEARCH_COST_3: 25, // Lv.1/2/3 연구비(냥)
+  // 병참기지 — 신속보급(병력) · 갑옷수선(방어) · 병기수선(유지력: 모드에 따라 지속/반경/이속)
+  DEPOT_MUL: 1.1,        DEPOT_MUL_1: 1.15,   DEPOT_MUL_2: 1.2,    DEPOT_MUL_3: 1.25,
+  DEPOT_DEF_BONUS: 0.03, DEPOT_DEF_1: 0.035,  DEPOT_DEF_2: 0.04,   DEPOT_DEF_3: 0.05,
+  DEPOT_BUFF: 600,       DEPOT_BUFF_1: 660,   DEPOT_BUFF_2: 720,   DEPOT_BUFF_3: 780,   // 지속형
+  DEPOT_RADIUS: 160,     DEPOT_RADIUS_1: 180, DEPOT_RADIUS_2: 200, DEPOT_RADIUS_3: 220, // 범위형
+  DEPOT_SPD_1: 0.005,    DEPOT_SPD_2: 0.01,   DEPOT_SPD_3: 0.015,                       // 영구형
+  DEPOT_SPD_TOP: 0.01,   // 지속·범위형에서 병기수선 Lv.3 이 얹어 주는 이동속도 덤
+  DEPOT_DWELL: 10,
+  // 훈련도감 — 체력강화(방어) · 전투훈련(공격) · 진법훈련(치명타 확률)
+  TRAIN_DEF_BONUS: 0.03, TRAIN_DEF_1: 0.04, TRAIN_DEF_2: 0.05, TRAIN_DEF_3: 0.07,
+  TRAIN_ATK_BONUS: 0.03, TRAIN_ATK_1: 0.04, TRAIN_ATK_2: 0.05, TRAIN_ATK_3: 0.07,
+  /* ⚠ 진법훈련은 치명타 확률 상한(CRIT_CHANCE_MAX)을 **넘는 유일한 길**이다(사용자 결정).
+   *   상한 안에 넣으면 아이템으로 이미 20% 인 사람에게 180냥이 아무 일도 안 한다. %p 덧셈. */
+  TRAIN_CRIT: 0.02, TRAIN_CRIT_1: 0.03, TRAIN_CRIT_2: 0.04, TRAIN_CRIT_3: 0.05,
+  TRAIN_BUFF: 900, TRAIN_DWELL: 10,
+  // 치료소 — 탕약연구(해금·Lv.1뿐) · 약재강화(복용비) · 의서보급(공/방)
+  CLINIC_BONUS: 0.03, CLINIC_AD_1: 0.045, CLINIC_AD_2: 0.06, CLINIC_AD_3: 0.075,
+  TONIC_COST: 5,      TONIC_COST_1: 4,     TONIC_COST_2: 3,    TONIC_COST_3: 2,
+  CLINIC_BUFF: 600,
   // 보급 아이템
   COIN_GOLD: 3, MED_BUFF: 600, // (COIN_MUL·COIN_BUFF 폐기 — 동전은 금만 준다)
   ITEM_SPAWN_INTERVAL: 150, ITEM_LIFETIME: 180, ITEM_PICKUP_RADIUS: 130,
@@ -245,20 +268,43 @@ const TUNE_GROUPS = [
   ]},
 
   /* ═══════════ 거점 건물 ═══════════ */
+  { cat: 'build', title: '🏗 건물 공통 (연구)', items: [
+    ['BUILDING_MODE', '버프 발동 방식', '', 'enum', ['지속형 — 10초 주둔 → 지속시간 동안 어디서든',
+      '범위형 — 건물 반경 안에 있는 동안만', '영구형 — 연구만 끝나면 항상']],
+    ['RESEARCH_TIME', '연구 소요', '게임초 — 학당과 같은 180'],
+    ['RESEARCH_COST_1', 'Lv.1 연구비', '냥'],
+    ['RESEARCH_COST_2', 'Lv.2 연구비', '냥'],
+    ['RESEARCH_COST_3', 'Lv.3 연구비', '냥'],
+  ]},
   { cat: 'build', title: '📦 병참기지', items: [
-    ['DEPOT_MUL', '병력 배수', '1.3 = +30%'],
-    ['DEPOT_DEF_BONUS', '방어 보너스', '0.1 = +10%'],
-    ['DEPOT_BUFF', '버프 지속', '게임초'],
+    ['DEPOT_MUL', '신속보급 · 병력 (기본)', '1.1 = +10%'],
+    ['DEPOT_MUL_1', '└ Lv.1', ''], ['DEPOT_MUL_2', '└ Lv.2', ''], ['DEPOT_MUL_3', '└ Lv.3', ''],
+    ['DEPOT_DEF_BONUS', '갑옷수선 · 방어 (기본)', '0.03 = +3%'],
+    ['DEPOT_DEF_1', '└ Lv.1', ''], ['DEPOT_DEF_2', '└ Lv.2', ''], ['DEPOT_DEF_3', '└ Lv.3', ''],
+    ['DEPOT_BUFF', '병기수선 · 지속 (기본)', '게임초 — 지속형에서만 쓰인다'],
+    ['DEPOT_BUFF_1', '└ Lv.1', ''], ['DEPOT_BUFF_2', '└ Lv.2', ''], ['DEPOT_BUFF_3', '└ Lv.3', ''],
+    ['DEPOT_RADIUS', '병기수선 · 반경 (기본)', 'm — 범위형에서 병기수선이 이걸 올린다'],
+    ['DEPOT_RADIUS_1', '└ Lv.1', ''], ['DEPOT_RADIUS_2', '└ Lv.2', ''], ['DEPOT_RADIUS_3', '└ Lv.3', ''],
+    ['DEPOT_SPD_1', '병기수선 · 이속 Lv.1', '영구형에서만 — 0.005 = +0.5%'],
+    ['DEPOT_SPD_2', '└ Lv.2', ''], ['DEPOT_SPD_3', '└ Lv.3', ''],
+    ['DEPOT_SPD_TOP', '병기수선 Lv.3 이속 덤', '지속·범위형 — 0.01 = +1%'],
     ['DEPOT_DWELL', '발동 주둔시간', '게임초'],
-    ['DEPOT_RADIUS', '판정 반경', 'm'],
   ]},
   { cat: 'build', title: '🏟 훈련도감', items: [
-    ['TRAIN_DEF_BONUS', '방어 보너스', '0.3 = +30%'],
+    ['TRAIN_DEF_BONUS', '체력강화 · 방어 (기본)', '0.03 = +3%'],
+    ['TRAIN_DEF_1', '└ Lv.1', ''], ['TRAIN_DEF_2', '└ Lv.2', ''], ['TRAIN_DEF_3', '└ Lv.3', ''],
+    ['TRAIN_ATK_BONUS', '전투훈련 · 공격 (기본)', '0.03 = +3%'],
+    ['TRAIN_ATK_1', '└ Lv.1', ''], ['TRAIN_ATK_2', '└ Lv.2', ''], ['TRAIN_ATK_3', '└ Lv.3', ''],
+    ['TRAIN_CRIT', '진법훈련 · 치명타 확률 (기본)', '0.02 = +2%p — 20% 상한을 넘는 유일한 길'],
+    ['TRAIN_CRIT_1', '└ Lv.1', ''], ['TRAIN_CRIT_2', '└ Lv.2', ''], ['TRAIN_CRIT_3', '└ Lv.3', ''],
     ['TRAIN_BUFF', '버프 지속', '게임초'],
     ['TRAIN_DWELL', '발동 주둔시간', '게임초'],
   ]},
   { cat: 'build', title: '🏥 치료소', items: [
-    ['CLINIC_BONUS', '공/방 보너스', '0.1 = +10%'],
+    ['CLINIC_BONUS', '의서보급 · 공/방 (기본)', '0.03 = +3%'],
+    ['CLINIC_AD_1', '└ Lv.1', ''], ['CLINIC_AD_2', '└ Lv.2', ''], ['CLINIC_AD_3', '└ Lv.3', ''],
+    ['TONIC_COST', '탕약 복용비 (기본)', '냥 — 약재강화가 이걸 깎는다'],
+    ['TONIC_COST_1', '└ Lv.1', ''], ['TONIC_COST_2', '└ Lv.2', ''], ['TONIC_COST_3', '└ Lv.3', ''],
     ['CLINIC_BUFF', '버프 지속', '게임초'],
   ]},
   { cat: 'build', title: '📚 학당 (영구 연구)', items: [

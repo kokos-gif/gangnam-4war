@@ -229,6 +229,9 @@ function initUI() {
     });
   });
 
+  document.getElementById('tonic-btn').addEventListener('click', () => {
+    if (player && player.drinkTonic()) updateTonicBtn();
+  });
   document.getElementById('promote-btn').addEventListener('click', () => {
     const nr = nextRank();
     if (!nr || wins < nr.need) return;
@@ -325,6 +328,7 @@ function initUI() {
       char: {
         type: player.type, rankIdx: player.rankIdx, rank: player.rank, elite: player.elite, mounted: player.mounted,
         baseMax: player.baseMax, troops: Math.min(Math.max(0, player.troops), player.baseMax), injured: player.injured, permaLost: player.permaLost,
+        research: bResearchSnapshot(), researchPending: buildingSnapshot(),
       },
       // 골드 · 무기 · 아이템
       gold: player.gold, weaponTier: player.weaponTier,
@@ -346,6 +350,8 @@ function initUI() {
     player.elite = c.elite; player.mounted = c.mounted;
     // 저장본의 baseMax 는 배수를 얹기 전 숫자다 — 그대로 넣고 recalcMax 로 다시 얹는다.
     // (여기서 배수를 또 곱하면 저장/불러오기를 반복할수록 병력이 불어난다)
+    bResearchRestore(c.research); buildingRestore(c.researchPending);
+    // ⚠ 연구를 **먼저** 복원한 뒤 recalcMax — 순서가 바뀌면 신속보급 단계가 병력에 안 실린다
     player.baseMax = c.baseMax; player.recalcMax(); player.troops = Math.min(c.troops, player.maxTroops);
     player.injured = c.injured || 0; player.permaLost = c.permaLost || 0;
     player.gold = s.gold;

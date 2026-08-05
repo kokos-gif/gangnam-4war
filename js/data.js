@@ -307,6 +307,80 @@ const CLINIC_RADIUS = 160;      // 치료소 판정 반경(m)
 const CLINIC_DWELL = 10;        // 버프 발동 주둔 시간(게임초)
 const CLINIC_BUFF = TUNE.CLINIC_BUFF;        // 공/방 버프 지속(게임초)
 const CLINIC_BONUS = TUNE.CLINIC_BONUS;      // 공격력·방어력 보너스
+
+/* ==================== 거점 건물 연구 (2026-08-05) ====================
+ * 학당(ACADEMY_RESEARCH)과 **같은 계약**이다: 연구는 플레이어에게 쌓이고(player[key]),
+ * 건물은 '여기서 시작할 수 있다' 는 문일 뿐이다. 그래서 서울판 병참 25곳을 따로 연구할
+ * 일이 없고, 동을 적에게 뺏겨도 투자가 날아가지 않는다.
+ * ⚠ 학당과 다른 점 둘 —
+ *   1) 학당은 bonusKey 에 '누적 비율' 을 넣지만 여기는 **레벨(0~3)** 을 넣는다. 값이 등차가
+ *      아니라서(3 → 3.5 → 4 → 5%) 비율 누적으로는 표현이 안 된다.
+ *   2) 학당 효과는 항상 켜져 있지만 이 연구는 **버프를 세게 만들 뿐**이다 — 받으려면 여전히
+ *      건물에 가야 한다. 그 조건이 BUILDING_MODE 다.
+ * vals 가 함수인 이유: 병기수선은 모드에 따라 올리는 것이 달라진다(지속시간·반경·이속). */
+const BUILDING_MODE_NAMES = ['지속형', '범위형', '영구형'];
+function buildingMode() { return Math.max(0, Math.min(2, Math.round(TUNE.BUILDING_MODE || 0))); }
+const pct = v => `${(v * 100).toFixed(1).replace(/\.0$/, '')}%`;
+const BUILDING_RESEARCH = {
+  depot: { name: '병참기지', icon: '📦', tracks: {
+    supply: { name: '신속보급', icon: '📦', stat: '병력', key: 'depotSupplyLv',
+      vals: () => [TUNE.DEPOT_MUL, TUNE.DEPOT_MUL_1, TUNE.DEPOT_MUL_2, TUNE.DEPOT_MUL_3],
+      fmt: v => `×${(+v).toFixed(2)}` },
+    armor: { name: '갑옷수선', icon: '🛡', stat: '방어', key: 'depotArmorLv',
+      vals: () => [TUNE.DEPOT_DEF_BONUS, TUNE.DEPOT_DEF_1, TUNE.DEPOT_DEF_2, TUNE.DEPOT_DEF_3],
+      fmt: v => `+${pct(v)}` },
+    // 모드가 바뀌면 이 트랙이 올리는 대상도 바뀐다 — 안 그러면 지속형이 아닐 때 60냥이 헛된다
+    upkeep: { name: '병기수선', icon: '🔧', key: 'depotUpkeepLv',
+      get stat() { return ['지속시간', '효과 반경', '이동속도'][buildingMode()]; },
+      vals: () => [
+        [TUNE.DEPOT_BUFF, TUNE.DEPOT_BUFF_1, TUNE.DEPOT_BUFF_2, TUNE.DEPOT_BUFF_3],
+        [TUNE.DEPOT_RADIUS, TUNE.DEPOT_RADIUS_1, TUNE.DEPOT_RADIUS_2, TUNE.DEPOT_RADIUS_3],
+        [0, TUNE.DEPOT_SPD_1, TUNE.DEPOT_SPD_2, TUNE.DEPOT_SPD_3],
+      ][buildingMode()],
+      fmt(v) { return [`${Math.round(v / 6) / 10}분`, `${Math.round(v)}m`, `+${pct(v)}`][buildingMode()]; } },
+  } },
+  train: { name: '훈련도감', icon: '🏟', tracks: {
+    stamina: { name: '체력강화', icon: '💪', stat: '방어', key: 'trainDefLv',
+      vals: () => [TUNE.TRAIN_DEF_BONUS, TUNE.TRAIN_DEF_1, TUNE.TRAIN_DEF_2, TUNE.TRAIN_DEF_3],
+      fmt: v => `+${pct(v)}` },
+    combat: { name: '전투훈련', icon: '⚔️', stat: '공격', key: 'trainAtkLv',
+      vals: () => [TUNE.TRAIN_ATK_BONUS, TUNE.TRAIN_ATK_1, TUNE.TRAIN_ATK_2, TUNE.TRAIN_ATK_3],
+      fmt: v => `+${pct(v)}` },
+    tactics: { name: '진법훈련', icon: '📐', stat: '치명타 확률', key: 'trainCritLv',
+      note: '치명타 상한을 넘는 유일한 길',
+      vals: () => [TUNE.TRAIN_CRIT, TUNE.TRAIN_CRIT_1, TUNE.TRAIN_CRIT_2, TUNE.TRAIN_CRIT_3],
+      fmt: v => `+${pct(v)}p` },
+  } },
+  clinic: { name: '치료소', icon: '🏥', tracks: {
+    // 단계가 하나뿐인 트랙 — 해금이라 2·3단계가 없다. max 로 표에 명시한다(화면이 이걸 읽는다)
+    tonic: { name: '탕약연구', icon: '🏥', stat: '탕약 복용', key: 'clinicTonicLv', max: 1,
+      note: '어디서든 부상병을 즉시 일괄 치료하는 버튼이 생긴다',
+      vals: () => [0, 1], fmt: v => (v ? '해금' : '잠김') },
+    herb: { name: '약재강화', icon: '🌿', stat: '탕약 복용비', key: 'clinicHerbLv',
+      vals: () => [TUNE.TONIC_COST, TUNE.TONIC_COST_1, TUNE.TONIC_COST_2, TUNE.TONIC_COST_3],
+      fmt: v => `${v}냥` },
+    book: { name: '의서보급', icon: '📖', stat: '공/방', key: 'clinicAdLv',
+      vals: () => [TUNE.CLINIC_BONUS, TUNE.CLINIC_AD_1, TUNE.CLINIC_AD_2, TUNE.CLINIC_AD_3],
+      fmt: v => `+${pct(v)}` },
+  } },
+};
+function bTrack(b, t) { return BUILDING_RESEARCH[b].tracks[t]; }
+function bMax(b, t) { return bTrack(b, t).max || 3; }
+/** 지금 이 트랙의 연구 단계 (0 = 미연구) */
+function bLv(b, t) { return player ? Math.min(player[bTrack(b, t).key] || 0, bMax(b, t)) : 0; }
+/** 지금 이 트랙이 내는 **실제로 쓰이는 값** — 레벨을 반영한다 */
+function bVal(b, t) { const v = bTrack(b, t).vals(); return v[Math.min(bLv(b, t), v.length - 1)]; }
+/** 연구 1회 비용 — 올리려는 단계(1~3)의 값 */
+function bCost(lv) { return [TUNE.RESEARCH_COST_1, TUNE.RESEARCH_COST_2, TUNE.RESEARCH_COST_3][lv - 1] || 0; }
+/** 건물 판정 반경 — 범위형에서는 병참만 병기수선으로 넓어진다 */
+function buildingRadius(kind) {
+  if (kind === 'train') return TRAIN_RADIUS;
+  if (kind === 'clinic') return CLINIC_RADIUS;
+  return buildingMode() === 1 ? bVal('depot', 'upkeep') : TUNE.DEPOT_RADIUS;
+}
+/** 탕약 복용 1회 비용(냥) — 약재강화가 깎는다 */
+function tonicCost() { return bVal('clinic', 'herb'); }
+function tonicUnlocked() { return bLv('clinic', 'tonic') >= 1; }
 // 각 구 상급종합병원(없으면 대표 종합병원) 실제 위치 { 좌표, 병원명(툴팁 참고용) }
 // 라벨은 병원명이 아니라 'OO성 치료소'로 표기
 /* 좌표 전량 OSM Overpass(amenity=hospital) 실측 → 구 경계 판정으로 교차검증 (2026-07-24).

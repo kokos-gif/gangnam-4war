@@ -66,6 +66,7 @@
   </div>
   <!-- 먹는 아이템 단축창 — 인삼(배속) / 홍삼(이동속도) / 육포(공격속도) -->
   <div class="hud-row quick-row">
+    <button id="tonic-btn" class="mini-btn quick-btn hidden">🏥 탕약</button>
     <button id="ginseng-btn" class="mini-btn quick-btn" disabled>🌿 인삼 0</button>
     <button id="q-red" class="mini-btn quick-btn" disabled>🫚 홍삼 0</button>
     <button id="q-jerky" class="mini-btn quick-btn" disabled>🥓 육포 0</button>
@@ -108,6 +109,14 @@
   <div id="academy-head"><span>📚 학당 · 영구 연구</span><span id="academy-close">✕</span></div>
   <div id="academy-goldrow">💰 <b id="academy-gold">0</b>냥</div>
   <div id="academy-items"></div>
+</div>
+
+<!-- 거점 건물 연구창 — 병참·훈련도감·치료소가 **같은 창**을 쓴다(건물마다 창을 만들면
+     같은 코드가 세 벌로 갈라져 한 곳만 고치는 사고가 난다). 제목·항목만 갈아 끼운다. -->
+<div id="building" class="hidden">
+  <div id="building-head"><span id="building-title">🏗 건물</span><span id="building-close">✕</span></div>
+  <div id="building-goldrow">💰 <b id="building-gold">0</b>냥 <span id="building-mode"></span></div>
+  <div id="building-items"></div>
 </div>
 
 <!-- 우클릭 부대 정보창 -->

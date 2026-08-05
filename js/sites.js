@@ -790,6 +790,10 @@ function openAcademy() {
 }
 /* 연구 단계 — 상한(max) 판정용. 누적 보너스를 1회 증가분으로 나눠 역산한다
  * (대치 오버라이드로 inc가 달라도 자기 진영 기준 단계가 나온다) */
+document.addEventListener('DOMContentLoaded', () => {
+  const x = document.getElementById('building-close');
+  if (x) x.addEventListener('click', () => document.getElementById('building').classList.add('hidden'));
+});
 function academyLevel(key) {
   const r = academySpec(key);
   if (!player || !r.inc) return 0;
@@ -805,6 +809,88 @@ function startResearch(key) {
   academyPending[key] = { done: gameTime + r.time, inc: r.inc, bonusKey: r.bonusKey };
   log(`${r.icon} [${r.name}] 연구 시작! ${Math.round(r.time / 60 * 10) / 10}분 후 ${r.stat} +${(r.inc * 100).toFixed(2)}% (영구)`, 't-win');
   updateHUD(); openAcademy(); // 패널 갱신
+}
+/* ==================== 거점 건물 연구 (병참·훈련도감·치료소) ====================
+ * 학당과 같은 계약이라 코드도 같은 모양으로 간다 — 연구는 플레이어에게 쌓이고(레벨),
+ * 진행 중인 연구는 buildingPending 에 남아 시간이 지나면 완성된다.
+ * ⚠ 학당의 academyPending 과 **따로** 둔 이유: 키가 겹칠 수 있고(둘 다 'tactics' 를 쓴다),
+ *   섞으면 학당 연구가 건물 연구를 덮어쓴다. */
+const buildingPending = {};   // "건물.트랙" → { done, b, t }
+function bKey(b, t) { return `${b}.${t}`; }
+function buildingSnapshot() {
+  const o = {};
+  for (const [k, p] of Object.entries(buildingPending)) o[k] = Math.max(0, Math.round(p.done - gameTime));
+  return o;
+}
+function buildingRestore(saved) {
+  for (const k of Object.keys(buildingPending)) delete buildingPending[k]; // 직전 판의 잔재 제거
+  for (const [k, remain] of Object.entries(saved || {})) {
+    const [b, t] = k.split('.');
+    if (!BUILDING_RESEARCH[b] || !BUILDING_RESEARCH[b].tracks[t]) continue; // 표에서 없어진 항목 무시
+    buildingPending[k] = { done: gameTime + Math.max(0, +remain || 0), b, t };
+  }
+}
+let openBuildingKind = null;
+function openBuilding(kind) {
+  openBuildingKind = kind;
+  const B = BUILDING_RESEARCH[kind];
+  const box = document.getElementById('building-items'); box.innerHTML = '';
+  document.getElementById('building').classList.remove('hidden');
+  document.getElementById('building-title').textContent = `${B.icon} ${B.name} · 연구`;
+  document.getElementById('building-gold').textContent = player ? player.gold : 0;
+  document.getElementById('building-mode').textContent =
+    `· 버프 발동 ${BUILDING_MODE_NAMES[buildingMode()]}`;
+  for (const t of Object.keys(B.tracks)) {
+    const tr = B.tracks[t], lv = bLv(kind, t), max = bMax(kind, t), pend = buildingPending[bKey(kind, t)];
+    const row = document.createElement('div');
+    row.className = 'shop-item';
+    const maxed = lv >= max;
+    const next = tr.vals()[Math.min(lv + 1, tr.vals().length - 1)];
+    const state = pend
+      ? `⏳ 연구중 — ${Math.max(0, Math.ceil(pend.done - gameTime))}초 후 완성`
+      : maxed
+        ? `<span style="color:#4fc98a;font-weight:700">✔ 최대 단계</span>`
+        : `<button class="mini-btn gold" data-t="${t}">Lv.${lv + 1} ${bCost(lv + 1)}냥 · ${Math.round(TUNE.RESEARCH_TIME / 60 * 10) / 10}분</button>`;
+    row.innerHTML = `<span>${tr.icon} <b>${tr.name}</b> — ${tr.stat} <b style="color:#ffcf3a">${tr.fmt(bVal(kind, t))}</b>`
+      + ` <i style="color:#8b95a8">(Lv.${lv}/${max}${maxed ? '' : ` → ${tr.fmt(next)}`})</i>`
+      + (tr.note ? `<br><i style="color:#8b95a8;font-size:11px">${tr.note}</i>` : '')
+      + `</span><span>${state}</span>`;
+    box.appendChild(row);
+  }
+  box.querySelectorAll('button[data-t]').forEach(b =>
+    b.addEventListener('click', () => startBuildingResearch(kind, b.dataset.t)));
+}
+function startBuildingResearch(kind, t) {
+  if (!player) return;
+  const key = bKey(kind, t);
+  if (buildingPending[key]) return;
+  const lv = bLv(kind, t), max = bMax(kind, t);
+  const tr = BUILDING_RESEARCH[kind].tracks[t];
+  if (lv >= max) { log(`${tr.icon} [${tr.name}]은 이미 최대 단계(Lv.${max})입니다`, 't-info'); return; }
+  const cost = bCost(lv + 1);
+  if (player.gold < cost) { log(`💰 연구 비용 ${cost}냥이 부족합니다 (보유 ${player.gold}냥)`, 't-info'); return; }
+  player.gold -= cost;
+  buildingPending[key] = { done: gameTime + TUNE.RESEARCH_TIME, b: kind, t };
+  log(`${tr.icon} [${tr.name}] Lv.${lv + 1} 연구 시작! ${Math.round(TUNE.RESEARCH_TIME / 60 * 10) / 10}분 후 완성`, 't-win');
+  updateHUD(); openBuilding(kind);
+}
+function tickBuildingResearch() {
+  if (!player) return;
+  for (const key of Object.keys(buildingPending)) {
+    const p = buildingPending[key];
+    if (!p || gameTime < p.done) continue;
+    delete buildingPending[key];
+    const tr = BUILDING_RESEARCH[p.b].tracks[p.t];
+    player[tr.key] = (player[tr.key] || 0) + 1;
+    /* ⚠ 병참 신속보급은 **최대 병력**을 바꾼다 — 연구가 끝난 순간 다시 계산하지 않으면
+     *   다음에 병참을 밟을 때까지 옛 상한이 남는다(돈은 냈는데 안 오르는 조용한 고장). */
+    player.recalcMax(); player.renderGauge();
+    floatText(player.pos, `${tr.icon} ${tr.name} Lv.${player[tr.key]}!`, true);
+    log(`${tr.icon} [${tr.name}] 연구 완료 — Lv.${player[tr.key]}/${bMax(p.b, p.t)} · ${tr.stat} ${tr.fmt(bVal(p.b, p.t))}`, 't-win');
+    if (!document.getElementById('building').classList.contains('hidden') && openBuildingKind === p.b)
+      openBuilding(p.b);
+    updateHUD();
+  }
 }
 function tickAcademy() {
   if (!player) return;

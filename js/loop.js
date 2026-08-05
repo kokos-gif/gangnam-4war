@@ -44,6 +44,7 @@ function tick() {
   tickCaravan(gdt);
   tickWorldPost(); // 국제무역상 등장/철수 (주기 이벤트 — gameTime만 보므로 dt 불필요)
   if (typeof tickAcademy === 'function') tickAcademy(); // 학당 연구 완료 판정 (학당 없는 판은 미정의 → no-op)
+  if (typeof tickBuildingResearch === 'function') tickBuildingResearch(); // 거점 건물 연구 완료 판정
   tickSupport();
   tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
   tickGinseng();
@@ -51,6 +52,26 @@ function tick() {
   updateHUD();
   perfAcc.tickMs += performance.now() - t0;
   perfAcc.frames++;
+}
+/* 건물 연구 단계 저장/복원 — 표(BUILDING_RESEARCH)에 트랙을 추가해도 이 둘은 그대로 돈다.
+ * ⚠ 표에서 없어진 옛 트랙은 조용히 버린다(구 저장본 호환). 학당 academySnapshot 과 같은 규칙. */
+function bResearchSnapshot() {
+  const o = {};
+  if (!player || typeof BUILDING_RESEARCH === 'undefined') return o;
+  for (const b of Object.keys(BUILDING_RESEARCH))
+    for (const t of Object.keys(BUILDING_RESEARCH[b].tracks)) {
+      const k = BUILDING_RESEARCH[b].tracks[t].key;
+      if (player[k]) o[k] = player[k];
+    }
+  return o;
+}
+function bResearchRestore(saved) {
+  if (!player || typeof BUILDING_RESEARCH === 'undefined') return;
+  for (const b of Object.keys(BUILDING_RESEARCH))
+    for (const t of Object.keys(BUILDING_RESEARCH[b].tracks)) {
+      const tr = BUILDING_RESEARCH[b].tracks[t];
+      player[tr.key] = Math.min(+((saved || {})[tr.key]) || 0, bMax(b, t)); // 상한 넘게 저장된 값도 깎는다
+    }
 }
 function startLoop() {
   // rAF는 탭이 백그라운드일 때 멈추므로 setInterval 사용
@@ -80,6 +101,8 @@ async function startGame(addrName, pos, keepStats, join) {
     type: player.type, troops: Math.min(player.troops, player.baseMax), maxT: player.baseMax, rank: player.rank,
     rankIdx: player.rankIdx, elite: player.elite, mounted: player.mounted, injured: player.injured, permaLost: player.permaLost,
     gold: player.gold, weaponTier: player.weaponTier,
+    // 건물 연구는 **플레이어에게 붙은 것**이라 판이 바뀌어도 따라간다(학당과 같은 규칙)
+    research: bResearchSnapshot(), researchPending: (typeof buildingSnapshot === 'function' ? buildingSnapshot() : {}),
     // 소모품도 소지금과 같은 규칙으로 이관 (예전엔 인삼 30개가 주소 변경으로 10개가 되는 모순)
     ginseng: player.ginseng, redGinseng: player.redGinseng, jerky: player.jerky,
     // 학당 영구 연구(병법=이속·진법=공속)도 이관 — '영구'이므로 (학당 없는 판은 늘 0)
@@ -105,6 +128,9 @@ async function startGame(addrName, pos, keepStats, join) {
   player.troops = Math.min(keep ? keep.troops : startTroops, player.maxTroops);
   player.injured = keep ? keep.injured : 0;
   player.permaLost = keep ? keep.permaLost : 0;
+  bResearchRestore(keep ? keep.research : null);
+  if (typeof buildingRestore === 'function') buildingRestore(keep ? keep.researchPending : null);
+  player.recalcMax(); // 병참 신속보급 단계가 복원됐으면 최대 병력도 다시 계산한다
   player.gold = keep ? keep.gold : START_GOLD;
   player.weaponTier = keep ? keep.weaponTier : 1;
   if (keep) { player.ginseng = keep.ginseng; player.redGinseng = keep.redGinseng; player.jerky = keep.jerky; }

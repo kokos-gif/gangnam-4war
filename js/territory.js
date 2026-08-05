@@ -182,6 +182,7 @@ async function loadKingdomLayers() {
         guState[name].depEl = dep.querySelector('.dep-sprite');
         setSprite(guState[name].depEl, 'bldg', 1, guFaction(name));
         new maplibregl.Marker({ element: dep, anchor: 'bottom' }).setLngLat(depotPos(name)).addTo(map);
+        bindResearch(dep, 'depot', depotPos(name));
         addTip(dep, `📦 ${depotName(name)} (${depotPlace(name)})\n10초 주둔 → 10분간 병력 +30% + 방어 +10% + 완전 충원`, depotPos(name));
       }
       // 훈련도감 마커 (운동장) — 실좌표 있는 동에만
@@ -192,6 +193,7 @@ async function loadKingdomLayers() {
         guState[name].trainEl = tc.querySelector('.train-sprite');
         setSprite(guState[name].trainEl, 'boat', 2, guFaction(name));
         new maplibregl.Marker({ element: tc, anchor: 'bottom' }).setLngLat(trainPos(name)).addTo(map);
+        bindResearch(tc, 'train', trainPos(name));
         addTip(tc, `🏟️ ${guShort(name)} 훈련도감 (${trainPlace(name)})\n10초 주둔 → 15분간 방어력 +30%`, trainPos(name));
       }
       // 치료소 마커 (종합병원) — 실좌표 있는 동에만
@@ -202,6 +204,7 @@ async function loadKingdomLayers() {
         guState[name].clinicEl = cl.querySelector('.clinic-sprite');
         setSprite(guState[name].clinicEl, 'boat', 1, guFaction(name));
         new maplibregl.Marker({ element: cl, anchor: 'bottom' }).setLngLat(clinicPos(name)).addTo(map);
+        bindResearch(cl, 'clinic', clinicPos(name));
         addTip(cl, `🏥 ${clinicName(name)} (${clinicHospital(name)})\n부상병 즉시 일괄치료 · 10초 주둔 → 공/방 +10% 10분`, clinicPos(name));
       }
       // 무역지점 마커 (각 구 최대 지하철역) — 클릭 시 상점
@@ -327,6 +330,21 @@ function updateLegend() {
     log(`👑 서열 변동! ${KINGDOMS[order[0]].label.split(' ')[0]}이(가) 강남 대장에 올랐습니다 (${points[order[0]]}★)`, 't-win');
   }
   legendPrevTop = order[0];
+}
+
+/* 거점 건물을 클릭하면 연구창 — 학당과 **같은 규칙**이다(반경 밖이면 진군, 안이면 창).
+ * ⚠ 적국·중립 건물에서는 못 연다. '적진에서는 모든 행동 금지'(2026-08-05) 와 같은 결이고,
+ *   여기만 빠지면 적진 한복판에서 연구를 시작하는 구멍이 남는다. */
+function bindResearch(el, kind, pos) {
+  el.style.cursor = 'pointer';
+  el.addEventListener('click', ev => {
+    ev.stopPropagation();
+    if (!player) return;
+    if (!onOwnLand(pos)) { log(`${BUILDING_RESEARCH[kind].icon} 적국·중립 시설에서는 연구할 수 없습니다`, 't-info'); return; }
+    if (haversine(player.pos, pos) <= buildingRadius(kind)) { openBuilding(kind); return; }
+    commandMove(pos.slice());
+    log(`${BUILDING_RESEARCH[kind].icon} ${BUILDING_RESEARCH[kind].name}으로 이동 — 도착 후 다시 클릭하면 연구`, 't-info');
+  });
 }
 
 /* ==================== 구 점령 (거점+영향력) ==================== */

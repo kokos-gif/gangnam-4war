@@ -7,11 +7,26 @@
 'use strict';
 
 /* ==================== HUD ==================== */
+/* 탕약 버튼 — 치료소 [탕약연구] 를 마쳐야 나타난다. 부상병이 없거나 돈이 모자라면 잠긴다.
+ * ⚠ 잠글 때 **이유를 버튼에 적는다.** 회색으로만 두면 '고장인가?' 로 읽힌다. */
+function updateTonicBtn() {
+  const btn = document.getElementById('tonic-btn');
+  if (!btn || !player) return;
+  if (typeof tonicUnlocked !== 'function' || !tonicUnlocked()) { btn.classList.add('hidden'); return; }
+  btn.classList.remove('hidden');
+  const heal = Math.floor(player.injured), cost = tonicCost();
+  const ok = heal >= 1 && player.gold >= cost;
+  btn.disabled = !ok;
+  btn.textContent = heal < 1 ? '🏥 탕약 (부상 없음)'
+    : player.gold < cost ? `🏥 탕약 ${cost}냥 (돈 부족)`
+    : `🏥 탕약 ${heal}명 · ${cost}냥`;
+}
 function updateHUD() {
   if (!player) return;
   const pct = Math.max(0, player.troops / player.maxTroops * 100);
   document.getElementById('hud-gauge-fill').style.width = pct + '%';
   const inj = Math.floor(player.injured), lost = Math.round(player.permaLost);
+  if (typeof updateTonicBtn === 'function') updateTonicBtn();
   let troopsTxt = `${Math.max(0, player.troops)} / ${player.maxTroops}`;
   if (inj > 0 || lost > 0) troopsTxt += ` (부상 ${inj} · 손실 ${lost})`;
   document.getElementById('hud-troops').textContent = troopsTxt;
@@ -69,6 +84,7 @@ function addGold(n) {
 function setSpeed(s) {
   timescale = s;
   document.querySelectorAll('.speed-btn').forEach(x => x.classList.toggle('active', +x.dataset.s === s));
+  updateTonicBtn();
 }
 function ginsengCapMs() { return TUNE.GINSENG_DURATION * TUNE.GINSENG_STACK_MAX * 1000; }
 function useGinseng() {

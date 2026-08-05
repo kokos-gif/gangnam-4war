@@ -112,7 +112,33 @@ class Squad {
   get weapon() { return weaponOf(this.weaponTier); }
   get weaponName() { return weaponNameOf(this.weaponTier, this.type); }
   // 전투 배수 — 특임대 공/방 ×1.25, 기병 공격 +30%, 무기 등급(1~8), 훈련도감 방 +30%
-  get clinicOn() { return this.clinicUntil && gameTime < this.clinicUntil; }
+  /* 건물 버프가 켜져 있나 — **판정은 여기 한 곳뿐이다.**
+   * 예전엔 같은 모양의 판정이 네 군데(clinicOn·trained·depotOn·recalcMax)에 흩어져 있었다.
+   * 모드를 바꿀 수 있게 되면 흩어진 판정은 반드시 한 곳을 빠뜨린다.
+   *   0 지속형 — 10초 주둔 → 만료시각까지 어디서든 (예전 방식)
+   *   1 범위형 — 건물 반경 안에 있는 동안만. 단 **타이머도 함께 본다** — 봇짐(의약품)처럼
+   *              건물과 무관하게 주는 시한부 버프가 조용히 사라지지 않게 하기 위해서다.
+   *   2 영구형 — 항상. 이 모드에선 연구를 안 해도 기본 버프가 늘 켜져 있다.
+   * ⚠ AI 는 어느 모드에서도 건물 버프를 못 받는다(기존 규칙 — tick* 이 플레이어 전용이었다). */
+  buffOn(kind) {
+    if (this.faction !== 'player') return false;
+    const mode = buildingMode();
+    if (mode === 2) return true;
+    const until = { depot: 'buffUntil', train: 'trainUntil', clinic: 'clinicUntil' }[kind];
+    const timed = !!(this[until] && gameTime < this[until]);
+    return mode === 1 ? (timed || this.inBuildingRange(kind)) : timed;
+  }
+  /** 범위형 판정 — 아군 땅에 있는 그 건물의 반경 안인가 */
+  inBuildingRange(kind) {
+    const gu = this.guName || guAt(this.pos);
+    if (!gu || gu === '용산구' || !onOwnLand(this.pos, gu)) return false;
+    // ⚠ 표에 실좌표가 있는 구역만 — 없으면 폴백 좌표(중심 오프셋)로 '유령 건물'이 발동한다
+    const table = { depot: DEPOT_POS, train: TRAIN_POS, clinic: CLINIC_POS }[kind];
+    if (!table || !table[gu]) return false;
+    const at = { depot: depotPos, train: trainPos, clinic: clinicPos }[kind](gu);
+    return haversine(this.pos, at) < buildingRadius(kind);
+  }
+  get clinicOn() { return this.buffOn('clinic'); }
   get villageOn() { return this.villageUntil && gameTime < this.villageUntil; }              // 아군 성 버프
   get villageDebuffOn() { return this.villageDebuffUntil && gameTime < this.villageDebuffUntil; } // 적국 성 디버프
   get villageMul() { // 성 보정: 아군 +BONUS / 적국 -DEBUFF (둘 다 걸리면 곱해짐)
@@ -120,13 +146,23 @@ class Squad {
   }
   get atkMul() {
     return (this.elite ? ELITE_MUL : 1) * (this.mounted ? 1 + MOUNT_ATK_BONUS : 1)
-      * this.weapon.atk * (this.clinicOn ? 1 + CLINIC_BONUS : 1) * this.villageMul;
+      * this.weapon.atk * (this.clinicOn ? 1 + bVal('clinic', 'book') : 1)
+      * (this.buffOn('train') ? 1 + bVal('train', 'combat') : 1)   // 훈련도감 전투훈련 (신설)
+      * this.villageMul;
   }
   // 기병 이동 배수 (경로 지시 시점에 고정) × 학당 병법 영구 보너스(tacticsBonus — 학당 없는 판은 0)
   get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)); }
   /* 이동속도(홍삼) — 행군 도중 먹어도 즉시 반영되게 tick에서 매번 곱한다.
    * 배속(인삼)과 다른 축: 배속은 세상 전체가 빨라지고, 이쪽은 내 행군만 빨라진다. */
   get moveBoost() { return this.faction === 'player' && redUntil > Date.now() ? TUNE.REDGINSENG_MOVE_MUL : 1; }
+  /* 병참 병기수선이 주는 이동속도 — 영구형에서는 이 트랙 자체가 이속을 담당하고,
+   * 지속·범위형에서는 Lv.3 을 찍었을 때만 덤(DEPOT_SPD_TOP)이 붙는다.
+   * ⚠ 모드가 바뀌면 이 트랙이 올리는 대상이 바뀐다 — 안 그러면 지속형이 아닐 때 60냥이 헛된다. */
+  get depotSpeedBonus() {
+    if (!this.buffOn('depot')) return 0;
+    if (buildingMode() === 2) return bVal('depot', 'upkeep');
+    return bLv('depot', 'upkeep') >= 3 ? TUNE.DEPOT_SPD_TOP : 0;
+  }
   /* 공격속도(육포) — 때리는 빈도만 올린다. 피해량(atkMul)과 무관.
    * × 학당 진법 영구 보너스(formationBonus — 학당 없는 판은 0) */
   get atkSpeedMul() { return (this.faction === 'player' && jerkyUntil > Date.now() ? TUNE.JERKY_ATK_SPEED : 1) * (1 + (this.formationBonus || 0)); }
@@ -138,8 +174,12 @@ class Squad {
    * ⚠ 상한(TUNE.CRIT_*_MAX)은 **여기 한 곳**에서만 건다. 아이템 쪽에서 걸면
    *   아이템이 늘 때마다 상한 검사가 흩어지고, 하나를 빠뜨리면 조용히 뚫린다. */
   get critChance() {
-    return Math.min(TUNE.CRIT_CHANCE_MAX,
+    const base = Math.min(TUNE.CRIT_CHANCE_MAX,
       TUNE.CRIT_CHANCE * typeMod(this.type).critC * (1 + (this.critChanceBonus || 0)));
+    /* ⚠ 훈련도감 진법훈련은 **상한 밖**에서 더한다 — 상한을 넘는 유일한 길이다(사용자 결정).
+     *   상한 안에 넣으면 아이템으로 이미 20% 인 사람에게 진법훈련 180냥이 아무 일도 안 하고,
+     *   조용히 버려진다. 버프라 15분이면 꺼지므로 영구 인플레도 아니다. */
+    return base + (this.buffOn('train') ? bVal('train', 'tactics') : 0);
   }
   get critMul() {
     return Math.min(TUNE.CRIT_MUL_MAX,
@@ -152,10 +192,10 @@ class Squad {
     return { dmg: Math.max(1, Math.round(n * this.critMul)), crit: true };
   }
   get defMul() {
-    const trained = this.trainUntil && gameTime < this.trainUntil;
-    const depotOn = this.buffUntil && gameTime < this.buffUntil; // 병참 버프 = 방어 +10% 동반
-    return (this.elite ? ELITE_MUL : 1) * (trained ? 1 + TRAIN_DEF_BONUS : 1)
-      * (this.clinicOn ? 1 + CLINIC_BONUS : 1) * (depotOn ? 1 + DEPOT_DEF_BONUS : 1)
+    return (this.elite ? ELITE_MUL : 1)
+      * (this.buffOn('train') ? 1 + bVal('train', 'stamina') : 1)   // 훈련도감 체력강화
+      * (this.clinicOn ? 1 + bVal('clinic', 'book') : 1)            // 치료소 의서보급
+      * (this.buffOn('depot') ? 1 + bVal('depot', 'armor') : 1)     // 병참 갑옷수선
       * this.villageMul;
   }
   /* 최대 병력 재계산 — **병력 상한을 바꾸는 길은 여기 하나뿐이다.**
@@ -166,8 +206,8 @@ class Squad {
    *   인자로 받으면 병종 변경처럼 '버프와 무관한 호출' 에서 버프가 조용히 날아간다.
    * ⚠ 생성자에서도 불린다. 그때 buffUntil 은 0 이라 gameTime 을 아예 안 읽는다(단축평가). */
   recalcMax() {
-    const buffOn = this.buffUntil && gameTime < this.buffUntil;
-    const mul = buffOn ? (this.buffMul || 1) : 1;
+    // 병참 버프 배수는 이제 연구 단계에서 나온다(buffMul 은 화면 표시용으로만 남는다)
+    const mul = this.buffOn('depot') ? bVal('depot', 'supply') : 1;
     this.maxTroops = Math.max(1, Math.round(this.baseMax * typeMod(this.type).hp * mul));
     if (this.troops > this.maxTroops) this.troops = this.maxTroops; // 줄어든 상한 밖으로 새지 않게
   }
@@ -283,7 +323,8 @@ class Squad {
       // ⚠ 병종 이동속도는 **여기**서 곱한다. moveMul 에 넣으면 이동명령 인자로만 들어가는데
       //   적 AI 는 전부 moveTo(목적지, 1) 로 불러서 적 궁병만 안 빨라진다(실측).
       this.progress += BASE_SPEED * gdt * this.speedMul * this.moveBoost
-        * typeMod(this.type).speed * (this.state === 'retreat' ? 3 : 1);
+        * typeMod(this.type).speed * (1 + this.depotSpeedBonus)
+        * (this.state === 'retreat' ? 3 : 1);
       this.pos = pointAlong(this.path, this.progress).slice();
       this.marker.setLngLat(this.pos);
       this.shadowMarker.setLngLat(this.pos);
@@ -356,6 +397,25 @@ class Squad {
       floatText(this.pos, '+1', true);
     }
   }
+  /* 탕약 복용 — 치료소 '탕약연구' 를 끝내면 **어디서든** 부상병을 즉시 일괄 치료한다.
+   * 기존 무료 치료(아군 성·치료소 도착·봇짐)는 그대로 남는다 — 파는 것은 '치료' 가 아니라
+   * **그 자리까지 돌아가는 시간**이다. 적진 깊이 들어갔을 때 값을 한다. */
+  drinkTonic() {
+    if (this.faction !== 'player') return false;
+    if (!tonicUnlocked()) { log('🏥 탕약은 치료소에서 [탕약연구] 를 마쳐야 씁니다', 't-info'); return false; }
+    const heal = Math.floor(this.injured);
+    if (heal < 1) { log('🏥 치료할 부상병이 없습니다', 't-info'); return false; }
+    const cost = tonicCost();
+    if (this.gold < cost) { log(`💰 탕약 ${cost}냥이 부족합니다 (보유 ${this.gold}냥)`, 't-info'); return false; }
+    this.gold -= cost;
+    this.troops = Math.min(this.maxTroops, this.troops + heal);
+    this.injured -= heal;
+    this.renderGauge();
+    floatText(this.pos, `🏥 +${heal} 치료`, true);
+    log(`🏥 탕약 복용 — 부상병 ${heal}명 즉시 회복 (−${cost}냥, 남은 ${this.gold}냥)`, 't-win');
+    updateHUD();
+    return true;
+  }
   applyBuff(mul, duration, label) { // 병력 배수 버프 (병참·동전 공용, 최신 버프로 대체)
     this.buffMul = mul;
     this.buffUntil = gameTime + duration;   // recalcMax 가 이 값을 읽으므로 **먼저** 세운다
@@ -365,30 +425,45 @@ class Squad {
     this.renderGauge();
     floatText(this.pos, label, true);
   }
-  tickDepot(gdt) { // 병참기지 주둔 → 병력 2배 버프 (플레이어 전용)
+  tickDepot(gdt) { // 병참기지 (플레이어 전용)
     if (this.faction !== 'player') return;
-    // 버프 만료 처리
-    if (this.buffUntil && gameTime > this.buffUntil) {
+    if (this.buffUntil && gameTime > this.buffUntil) {   // 지속형에서만 타이머가 돈다
       this.buffUntil = 0; this.buffMul = 1;
-      this.recalcMax();                      // 병종 배수는 남기고 버프만 걷는다
-      this.renderGauge();
       log('⏳ 보급 효과 종료 — 병력 원상 복귀', 't-info');
     }
+    /* 켜짐/꺼짐이 바뀌면 최대 병력을 다시 계산한다.
+     * ⚠ 범위형에서는 **걸어 다니기만 해도** 켜졌다 꺼졌다 하는데, 아무도 recalcMax 를
+     *   불러 주지 않으면 병력 상한이 옛 값으로 남는다(조용한 고장). 여기가 그 유일한 감시자다. */
+    const on = this.buffOn('depot');
+    if (on !== this._depotWas) { this._depotWas = on; this.recalcMax(); this.renderGauge(); }
     if (['dead', 'retreat'].includes(this.state)) { this.depotDwell = 0; this.depotGu = null; return; }
     const gu = this.guName || guAt(this.pos);
     // DEPOT_POS에 실좌표가 있는 구역만 — 테이블에 없는 구역에서 폴백 좌표(중심 오프셋)로
     // 마커 없는 '유령 병참'이 발동하는 결함 방지 (강남판 감사에서 발견, 양판 공통 패치)
     // 적국 병참에서는 보급받지 못한다 (아군 지역에서만) — 판정은 onOwnLand 한 곳뿐
-    const atDepot = gu && DEPOT_POS[gu] && haversine(this.pos, depotPos(gu)) < DEPOT_RADIUS
-      && (this.faction !== 'player' || onOwnLand(this.pos, gu));
+    const atDepot = gu && DEPOT_POS[gu] && haversine(this.pos, depotPos(gu)) < buildingRadius('depot')
+      && onOwnLand(this.pos, gu);
     if (!atDepot) { this.depotDwell = 0; this.depotGu = null; return; }
     if (this.depotGu !== gu) { this.depotGu = gu; this.depotDwell = 0; }
-    if (this.buffUntil) return; // 이미 버프 중이면 재발동 안 함
+    /* 주둔 완료의 의미는 모드마다 다르다:
+     *   지속형 — 버프 타이머를 켠다 + 완전 충원
+     *   범위형·영구형 — 버프는 이미 조건으로 켜지므로 **완전 충원만** 한다.
+     * 충원을 끝까지 발동형으로 남기는 이유: 영구형에서도 병참에 갈 이유가 남아야 하고,
+     * 영구손실을 되돌리는 사실상 유일한 수단이 이것이기 때문이다(사용자 결정). */
+    if (buildingMode() === 0 && this.buffUntil) return;  // 지속형: 버프 중이면 재발동 안 함
+    if (buildingMode() !== 0 && this.injured < 1 && this.troops >= this.maxTroops) return; // 충원할 게 없다
     this.depotDwell += gdt;
-    if (this.depotDwell >= DEPOT_DWELL) {
-      this.depotDwell = 0;
-      this.applyBuff(DEPOT_MUL, DEPOT_BUFF, '병력+30% 방어+10%!');
-      log(`${DEPOT_ICON} [${depotName(gu)}] 보급 완료! 10분간 병력 +30%(${this.maxTroops}명) + 방어 +10%`, 't-win');
+    if (this.depotDwell < DEPOT_DWELL) return;
+    this.depotDwell = 0;
+    if (buildingMode() === 0) {
+      this.applyBuff(bVal('depot', 'supply'), bVal('depot', 'upkeep'), '보급 완료!');
+      log(`${DEPOT_ICON} [${depotName(gu)}] 보급 완료! ${Math.round(bVal('depot', 'upkeep') / 60)}분간`
+        + ` 병력 ×${bVal('depot', 'supply')}(${this.maxTroops}명) + 방어 +${(bVal('depot', 'armor') * 100).toFixed(1)}%`, 't-win');
+    } else {
+      this.recalcMax();
+      this.troops = this.maxTroops; this.injured = 0; this.renderGauge();
+      floatText(this.pos, '완전 충원!', true);
+      log(`${DEPOT_ICON} [${depotName(gu)}] 완전 충원 — 병력 ${this.maxTroops}명`, 't-win');
     }
   }
   tickTrain(gdt) { // 훈련도감 10초 주둔 → 15분간 방어력 +30% (플레이어 전용)
@@ -403,17 +478,20 @@ class Squad {
     let atCamp = null;
     for (const gu of Object.keys(TRAIN_POS)) {
       if (gu === '용산구') continue; // 중립 — 시설 좌표가 있어도 사용 불가
-      if (haversine(this.pos, trainPos(gu)) < TRAIN_RADIUS
-          && (this.faction !== 'player' || onOwnLand(this.pos, gu))) { atCamp = gu; break; }
+      if (haversine(this.pos, trainPos(gu)) < buildingRadius('train')
+          && onOwnLand(this.pos, gu)) { atCamp = gu; break; }
     }
     if (!atCamp) { this.trainDwell = 0; return; }
+    if (buildingMode() !== 0) return; // 범위·영구형은 훈련 타이머가 없다 — 조건만으로 켜진다
     if (this.trainUntil) return; // 이미 방어 버프 중이면 재발동 안 함
     this.trainDwell += gdt;
     if (this.trainDwell >= TRAIN_DWELL) {
       this.trainDwell = 0;
       this.trainUntil = gameTime + TRAIN_BUFF;
-      floatText(this.pos, '방어 +30%!', true);
-      log(`🏟️ [${guShort(atCamp)} 훈련도감 · ${trainPlace(atCamp)}] 훈련 완료! 15분간 방어력 +30%`, 't-win');
+      const d = (bVal('train', 'stamina') * 100).toFixed(1), a = (bVal('train', 'combat') * 100).toFixed(1);
+      floatText(this.pos, `방어 +${d}% 공격 +${a}%!`, true);
+      log(`🏟️ [${guShort(atCamp)} 훈련도감 · ${trainPlace(atCamp)}] 훈련 완료! ${Math.round(TRAIN_BUFF / 60)}분간`
+        + ` 방어 +${d}% · 공격 +${a}% · 치명타 +${(bVal('train', 'tactics') * 100).toFixed(0)}%p`, 't-win');
     }
   }
   tickClinic(gdt) { // 치료소(종합병원): 즉시 부상병 치료 + 10초 주둔 시 공/방 +10% (플레이어 전용)
@@ -426,8 +504,8 @@ class Squad {
     let atClinic = null;
     for (const gu of Object.keys(CLINIC_POS)) { // 실존 치료소만 — 폴백 유령 방지
       if (gu === '용산구') continue; // 중립 (현 데이터엔 없음 — 훈련도감과 규칙 통일)
-      if (haversine(this.pos, clinicPos(gu)) < CLINIC_RADIUS
-          && (this.faction !== 'player' || onOwnLand(this.pos, gu))) { atClinic = gu; break; }
+      if (haversine(this.pos, clinicPos(gu)) < buildingRadius('clinic')
+          && onOwnLand(this.pos, gu)) { atClinic = gu; break; }
     }
     if (!atClinic) { this.clinicDwell = 0; return; }
     // 부상병은 도착 즉시 일괄 치료
@@ -437,13 +515,15 @@ class Squad {
       floatText(this.pos, `+${heal} 치료`, true);
       log(`🏥 [${clinicName(atClinic)}] 부상병 ${heal}명 일괄 치료!`, 't-win');
     }
+    if (buildingMode() !== 0) return; // 범위·영구형은 치료소 타이머가 없다 — 조건만으로 켜진다
     if (this.clinicUntil) return; // 이미 버프 중이면 재발동 안 함
     this.clinicDwell += gdt;
     if (this.clinicDwell >= CLINIC_DWELL) {
       this.clinicDwell = 0;
       this.clinicUntil = gameTime + CLINIC_BUFF;
-      floatText(this.pos, '공/방 +10%!', true);
-      log(`🏥 [${clinicName(atClinic)}] 10분간 공격력·방어력 +10%`, 't-win');
+      const b = (bVal('clinic', 'book') * 100).toFixed(1);
+      floatText(this.pos, `공/방 +${b}%!`, true);
+      log(`🏥 [${clinicName(atClinic)}] ${Math.round(CLINIC_BUFF / 60)}분간 공격력·방어력 +${b}%`, 't-win');
     }
   }
   tickStable(gdt) { // 기마훈련소: 특임대가 10초 주둔 → 기병 전직 (이동 5배·공격 +30%, 플레이어 전용)
