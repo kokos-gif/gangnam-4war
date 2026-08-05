@@ -49,7 +49,14 @@ function mobIconHTML(t, boss) {
     const s = t.sheet;
     // 변종(흑곰·불곰…)은 **한 번만** 뽑아 걷기·공격에 같이 쓴다. 두 번 뽑으면 때릴 때 색이 바뀐다
     const v = s.vars[Math.floor(Math.random() * s.vars.length)];
-    const p = a => `img/sheet/mob/${s.fam}/${boss ? 'boss_' : ''}${v}_${s.fam}_${a}_sheet_A.png`;
+    // ⚠ 변종이 없는 종이 있다(표범·도적) — vars 에 빈 문자열이 온다. 그때 파일 이름엔
+    //   변종 토막이 아예 없다(leopard_atk_sheet_A.png · 실제로 그렇게 깔려 있다).
+    //   빈 토막을 걸러 내지 않으면 _leopard_… 을 찾아 404 가 난다.
+    // ⚠ 우두머리 그림이 없는 종이 있다(도적) — boss:false 가 그 뜻이다.
+    //   없는데 boss_ 를 붙이면 404 라 목이 **빈 칸**이 된다(이모지보다 나쁘다).
+    //   일반 그림을 그대로 쓰면 CSS 가 --mob-boss-h 로 크게 그려 '큰 도적' 이 된다.
+    const bossPfx = (boss && s.boss !== false) ? 'boss' : '';
+    const p = a => `img/sheet/mob/${s.fam}/${[bossPfx, v, s.fam].filter(Boolean).join('_')}_${a}_sheet_A.png`;
     // ⚠ 이름을 --mob-walk 로 하지 말 것. :root 의 --mob-walk 는 걷기 **속도**(초)이고,
     //   여기서 같은 이름을 쓰면 이 요소에서만 속도가 url(...) 로 덮여 애니메이션이 통째로
     //   죽는다. 그림은 --mob-sheet-*, 속도는 --mob-walk 로 갈라 둔다(실측으로 당했다).
