@@ -593,6 +593,9 @@ function changeUnitType(t) {
   if (!player || player.type === t || !TYPES[t] || player.gold < TUNE.UNIT_CHANGE_COST || player.state === 'battle') return;
   player.gold -= TUNE.UNIT_CHANGE_COST;
   player.type = t;
+  // ⚠ 병종이 바뀌면 최대 병력도 다시 계산해야 한다. 안 하면 창병(240)으로 병력을 채우고
+  //   궁병으로 갈아타 240명짜리 궁병을 만드는 구멍이 생긴다(5냥이면 된다).
+  player.recalcMax();  // 병종이 바뀌면 체력 배수도 바뀐다
   player.renderChar(); player.renderGauge(); updateHUD();
   floatText(player.pos, `🛠 ${TYPES[t].name} 전환!`, true);
   log(`🛠 병종 변경 완료! → ${player.typeName} (−${TUNE.UNIT_CHANGE_COST}냥, 남은 ${player.gold}냥)`, 't-win');

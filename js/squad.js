@@ -100,6 +100,8 @@ class Squad {
     this.unique = null;              // 유니크 아이템 (군영 보급 — 추후 지정)
     this.villageUntil = 0;           // 아군 지방성 버프 만료(gameTime) — 공/방 +VILLAGE_BUFF_BONUS
     this.villageDebuffUntil = 0;     // 적국 지방성 디버프 만료(gameTime) — 공/방 -VILLAGE_DEBUFF
+    this.recalcMax();                // 병종 체력 배수 반영 (창병 ×1.2 · 궁병 ×0.9)
+    this.troops = this.maxTroops;    // 시작은 만원 — 배수를 얹은 **뒤라야** 맞는다
     this.buildMarker();
   }
   get typeName() {
@@ -136,10 +138,12 @@ class Squad {
    * ⚠ 상한(TUNE.CRIT_*_MAX)은 **여기 한 곳**에서만 건다. 아이템 쪽에서 걸면
    *   아이템이 늘 때마다 상한 검사가 흩어지고, 하나를 빠뜨리면 조용히 뚫린다. */
   get critChance() {
-    return Math.min(TUNE.CRIT_CHANCE_MAX, TUNE.CRIT_CHANCE * (1 + (this.critChanceBonus || 0)));
+    return Math.min(TUNE.CRIT_CHANCE_MAX,
+      TUNE.CRIT_CHANCE * typeMod(this.type).critC * (1 + (this.critChanceBonus || 0)));
   }
   get critMul() {
-    return Math.min(TUNE.CRIT_MUL_MAX, TUNE.CRIT_MUL + (this.critMulBonus || 0));
+    return Math.min(TUNE.CRIT_MUL_MAX,
+      TUNE.CRIT_MUL * typeMod(this.type).critM + (this.critMulBonus || 0));
   }
   /** 이 부대가 n 만큼 때릴 때 — 치명타를 굴려 {dmg, crit} 을 돌려준다.
       때리는 쪽이 굴린다(맞는 쪽 loseTroop 이 아니다) — 아이템은 공격자의 것이다. */
@@ -153,6 +157,19 @@ class Squad {
     return (this.elite ? ELITE_MUL : 1) * (trained ? 1 + TRAIN_DEF_BONUS : 1)
       * (this.clinicOn ? 1 + CLINIC_BONUS : 1) * (depotOn ? 1 + DEPOT_DEF_BONUS : 1)
       * this.villageMul;
+  }
+  /* 최대 병력 재계산 — **병력 상한을 바꾸는 길은 여기 하나뿐이다.**
+   * ⚠ baseMax 는 언제나 '병종 배수를 얹기 전' 계급표의 숫자다(100·150·200).
+   *   배수를 얹은 값을 baseMax 에 넣으면 저장→복원·부활 때마다 다시 곱해져 병력이
+   *   끝없이 불어난다. 실제로 loop.js 가 baseMax = maxTroops 로 덮어쓰고 있었다.
+   * ⚠ 병참 버프는 인자로 받지 않고 자기 상태(buffUntil·buffMul)를 직접 읽는다 —
+   *   인자로 받으면 병종 변경처럼 '버프와 무관한 호출' 에서 버프가 조용히 날아간다.
+   * ⚠ 생성자에서도 불린다. 그때 buffUntil 은 0 이라 gameTime 을 아예 안 읽는다(단축평가). */
+  recalcMax() {
+    const buffOn = this.buffUntil && gameTime < this.buffUntil;
+    const mul = buffOn ? (this.buffMul || 1) : 1;
+    this.maxTroops = Math.max(1, Math.round(this.baseMax * typeMod(this.type).hp * mul));
+    if (this.troops > this.maxTroops) this.troops = this.maxTroops; // 줄어든 상한 밖으로 새지 않게
   }
   get retreatThreshold() { return Math.ceil(this.maxTroops * 0.3); }
   get engageRange() { return TYPES[this.type].range || ENGAGE_RANGE; }
@@ -263,7 +280,10 @@ class Squad {
     if (this.path && (this.state === 'moving' || this.state === 'retreat')) {
       const prev = this.pos.slice();
       // 인삼은 이동속도가 아니라 게임 배속(timescale)을 올린다 → gdt에 이미 반영돼 별도 배수 없음
-      this.progress += BASE_SPEED * gdt * this.speedMul * this.moveBoost * (this.state === 'retreat' ? 3 : 1);
+      // ⚠ 병종 이동속도는 **여기**서 곱한다. moveMul 에 넣으면 이동명령 인자로만 들어가는데
+      //   적 AI 는 전부 moveTo(목적지, 1) 로 불러서 적 궁병만 안 빨라진다(실측).
+      this.progress += BASE_SPEED * gdt * this.speedMul * this.moveBoost
+        * typeMod(this.type).speed * (this.state === 'retreat' ? 3 : 1);
       this.pos = pointAlong(this.path, this.progress).slice();
       this.marker.setLngLat(this.pos);
       this.shadowMarker.setLngLat(this.pos);
@@ -338,10 +358,10 @@ class Squad {
   }
   applyBuff(mul, duration, label) { // 병력 배수 버프 (병참·동전 공용, 최신 버프로 대체)
     this.buffMul = mul;
-    this.maxTroops = Math.round(this.baseMax * mul);
+    this.buffUntil = gameTime + duration;   // recalcMax 가 이 값을 읽으므로 **먼저** 세운다
+    this.recalcMax();
     this.troops = this.maxTroops;   // 완전 충원 (부상병도 합류)
     this.injured = 0;
-    this.buffUntil = gameTime + duration;
     this.renderGauge();
     floatText(this.pos, label, true);
   }
@@ -350,8 +370,7 @@ class Squad {
     // 버프 만료 처리
     if (this.buffUntil && gameTime > this.buffUntil) {
       this.buffUntil = 0; this.buffMul = 1;
-      this.maxTroops = this.baseMax;
-      this.troops = Math.min(this.troops, this.maxTroops);
+      this.recalcMax();                      // 병종 배수는 남기고 버프만 걷는다
       this.renderGauge();
       log('⏳ 보급 효과 종료 — 병력 원상 복귀', 't-info');
     }

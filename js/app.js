@@ -234,10 +234,10 @@ function initUI() {
     if (!nr || wins < nr.need) return;
     const oldRank = player.rank;
     player.rankIdx++;
-    player.maxTroops = nr.troops;
-    player.baseMax = nr.troops;      // 버프 기준선도 갱신
+    player.baseMax = nr.troops;      // 버프 기준선 = **병종 배수를 얹기 전** 계급표 숫자
     player.buffUntil = 0;            // 승급 시 병참 버프 초기화
-    player.troops = nr.troops;       // 신병 충원 — 부상/영구손실 리셋
+    player.recalcMax();              // 병종 체력 배수 반영 (창병 200 → 240)
+    player.troops = player.maxTroops; // 신병 충원 — 부상/영구손실 리셋
     player.injured = 0; player.permaLost = 0; player.healTimer = 0;
     if (nr.elite) {
       player.elite = true;
@@ -344,7 +344,9 @@ function initUI() {
     const c = s.char;
     player.type = c.type; player.rankIdx = c.rankIdx; player.rank = c.rank;
     player.elite = c.elite; player.mounted = c.mounted;
-    player.baseMax = c.baseMax; player.maxTroops = c.baseMax; player.troops = c.troops;
+    // 저장본의 baseMax 는 배수를 얹기 전 숫자다 — 그대로 넣고 recalcMax 로 다시 얹는다.
+    // (여기서 배수를 또 곱하면 저장/불러오기를 반복할수록 병력이 불어난다)
+    player.baseMax = c.baseMax; player.recalcMax(); player.troops = Math.min(c.troops, player.maxTroops);
     player.injured = c.injured || 0; player.permaLost = c.permaLost || 0;
     player.gold = s.gold;
     // 구 저장본 호환: 불리언 2개(강화/철제) → 등급제. 철제=3등급, 강화=2등급으로 승계

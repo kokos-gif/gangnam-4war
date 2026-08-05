@@ -184,9 +184,23 @@ const DECAY_RATE = 0.15;     // 공격 세력 없을 때 초당 감소
 
 const TYPES = {
   inf:   { name: '보병', eliteName: '특임보병', mountName: '기병',   icon: '⚔️', beats: 'arc'   },
-  arc:   { name: '궁병', eliteName: '특임궁병', mountName: '마궁수', icon: '🏹', beats: 'spear', frail: true, range: ARCHER_RANGE },
+  arc:   { name: '궁병', eliteName: '특임궁병', mountName: '마궁수', icon: '🏹', beats: 'spear', range: ARCHER_RANGE },
   spear: { name: '창병', eliteName: '특임창병', mountName: '마창병', icon: '🔱', beats: 'inf'   },
 };
+/* ---------- 병종 개성 (2026-08-05) — 보병이 기준, 궁병=덱스, 창병=몸빵 ----------
+ * 상성이 '승률'을 정하고 이 표는 '체감'을 정한다. 그래서 공격력·방어력은 일부러
+ * 안 건드린다 — 그쪽을 건드리면 상성과 곱해져서 나중에 어디가 틀어졌는지 못 찾는다.
+ *   hp     최대 병력 배수 (recalcMax 한 곳에서만 쓴다)
+ *   critC  치명타 확률 배수 · critM 치명타 피해 배수
+ *   speed  이동속도 배수 (tick 에서 곱한다 — moveMul 에 넣으면 플레이어만 빨라진다)
+ * ⚠ 궁병 사거리 2배(ARCHER_RANGE)는 이 25% 규칙 밖의 기존 예외다. 재보니 부대전에선
+ *   선제사격 1명뿐이고 진짜 값은 몹 사냥 리치(mobEngageRange)에 있다 — 그래서 남긴다. */
+const TYPE_MOD = {
+  inf:   { hp: 1,           critC: 1,               critM: 1,               speed: 1 },
+  arc:   { hp: TUNE.ARC_HP, critC: TUNE.ARC_CRIT_C, critM: TUNE.ARC_CRIT_M, speed: TUNE.ARC_SPEED },
+  spear: { hp: TUNE.SPR_HP, critC: TUNE.SPR_CRIT_C, critM: TUNE.SPR_CRIT_M, speed: TUNE.SPR_SPEED },
+};
+function typeMod(t) { return TYPE_MOD[t] || TYPE_MOD.inf; } // 모르는 병종은 보병 취급(설치 실패로 게임이 멎지 않게)
 // 상성: 보병 > 궁병 > 창병 > 보병
 // 특임대(전직): 공격/방어 ×1.25. 기병(기마훈련소): 이동 5배속 + 공격 +30% (특임대만 가능)
 // [테스트] 궁병만 등장 — PNG 캐릭터 스프라이트 검증용. 테스트 완료 → false(창·검·활 3병종 복귀)

@@ -98,8 +98,11 @@ async function startGame(addrName, pos, keepStats, join) {
   player.rank = keep ? keep.rank : RANKS[0].name;
   player.elite = keep ? keep.elite : false;
   player.mounted = keep ? keep.mounted : false;
-  player.troops = keep ? keep.troops : startTroops;
-  player.baseMax = player.maxTroops;
+  // ⚠ 옛 코드는 baseMax = maxTroops 였다. 병종 배수가 생긴 뒤로는 그러면 배수가 baseMax 에
+  //   섞여 부활할 때마다 다시 곱해진다(창병 120 → 144 → 173…). 생성자가 이미 keep.maxT 로
+  //   baseMax 를 세웠으므로 여기선 다시 계산만 한다.
+  player.recalcMax();  // baseMax 는 생성자가 세운 '배수 얹기 전' 값 그대로 둔다
+  player.troops = Math.min(keep ? keep.troops : startTroops, player.maxTroops);
   player.injured = keep ? keep.injured : 0;
   player.permaLost = keep ? keep.permaLost : 0;
   player.gold = keep ? keep.gold : START_GOLD;

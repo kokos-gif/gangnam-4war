@@ -148,12 +148,9 @@ function duel(a, b) {
   if (c1.crit && (winner.faction === 'player' || loser.faction === 'player'))
     log(`💥 [${winner.name}] 치명타! 피해 ×${winner.critMul.toFixed(2).replace(/0$/, '')}`, 't-battle');
   loser.loseTroop(c1.dmg, c1.crit);
-  // 궁병은 체력이 약함 → 패배 시 추가 사상 확률
-  if (loser.state !== 'dead' && TYPES[loser.type].frail && Math.random() < 0.35) {
-    log(`💔 [${loser.name}] 궁병은 체력이 약하다! 추가 피해`, 't-battle');
-    const c2 = winner.critRoll(DUEL_DAMAGE);
-    loser.loseTroop(c2.dmg, c2.crit);
-  }
+  /* 옛 '궁병 추가 사상'(frail 은 2026-08-05 에 폐지) — 여기 있던 35% 추가피해는
+   * 유효 체력 -26% 짜리였는데, 그 대가인 선제사격은 1명이라 부대전에서 약 1% 였다.
+   * 숨은 확률 굴리기 대신 눈에 보이는 병력 숫자(TYPE_MOD.arc.hp)로 옮겼다. */
 }
 function nextRank() {
   return player && player.rankIdx < RANKS.length - 1 ? RANKS[player.rankIdx + 1] : null;
