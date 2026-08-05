@@ -174,9 +174,11 @@ function mobStrikeFx(mob) {
   mob.el.classList.add('striking');
   setTimeout(() => mob.el && mob.el.classList.remove('striking'), 320);
 }
-function damageMob(mob, n) {
+function damageMob(mob, n, crit = false) {
   mob.hp -= n;
-  floatText(mob.pos, `-${n}`);
+  // 치명타여도 **새 글자를 하나 더 만들지 않는다** — 원래 뜨던 숫자의 모양만 바꾼다
+  // (20배속에서 타격마다 DOM 이 늘면 화면이 멈춘다. 무적 표시로 실측했다.)
+  floatText(mob.pos, crit ? `💥 -${n}` : `-${n}`);
   renderMobHp(mob);
   if (mob.hp > 0) return false;
   killMob(mob);
@@ -267,7 +269,9 @@ function tickMobFight(gdt, dt) {
   if (mob.myTimer >= TUNE.MOB_DUEL_INTERVAL) {
     mob.myTimer = 0;
     player.strike(mob.pos); // 대상 쪽으로 몸을 돌리고 공격 모션 (궁병은 화살)
-    damageMob(mob, Math.max(1, Math.round(TUNE.MOB_PLAYER_DMG * player.atkMul)));
+    const c = player.critRoll(Math.max(1, Math.round(TUNE.MOB_PLAYER_DMG * player.atkMul)));
+    if (c.crit) log(`💥 치명타! [${mob.name}] 에게 피해 ${c.dmg}`, 't-battle');
+    damageMob(mob, c.dmg, c.crit);
   }
 }
 /* 몹의 물기 — 화난(aggro) 몹은 내가 딴 데를 보고 있어도 사거리 안이면 문다.

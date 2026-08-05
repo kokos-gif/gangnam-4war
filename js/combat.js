@@ -60,7 +60,8 @@ function startBattle(a, b) {
     const target = ar === a ? b : a;
     if (pvp) log(`🏹 [${ar.name}] 궁병 선제 사격!`, 't-battle');
     ar.strike(target.pos); // 발사 모션 + 화살
-    target.loseTroop(1);
+    const c = ar.critRoll(1);
+    target.loseTroop(c.dmg, c.crit);
   }
   if (pvp) {
     b.reveal(); // 대면 → 적 병종 공개
@@ -117,7 +118,10 @@ function tickBattles(gdt) {
       s.extraTimer = 0;
       const foe = s === b.a ? b.b : b.a;
       s.strike(foe.pos);
-      if (Math.random() < winProb(s, foe)) foe.loseTroop(DUEL_DAMAGE);
+      if (Math.random() < winProb(s, foe)) {
+        const c = s.critRoll(DUEL_DAMAGE);
+        foe.loseTroop(c.dmg, c.crit);
+      }
     }
   }
 }
@@ -137,11 +141,18 @@ function duel(a, b) {
   b.strike(a.pos);
   const pa = winProb(a, b);
   const loser = Math.random() < pa ? b : a;
-  loser.loseTroop(DUEL_DAMAGE);
+  // 치명타는 **이긴 쪽**이 굴린다. 아이템 보정은 공격자의 것이라 맞는 쪽에서 굴리면
+  // 내 아이템으로 적의 피해가 커지는 거꾸로 된 일이 벌어진다.
+  const winner = loser === a ? b : a;
+  const c1 = winner.critRoll(DUEL_DAMAGE);
+  if (c1.crit && (winner.faction === 'player' || loser.faction === 'player'))
+    log(`💥 [${winner.name}] 치명타! 피해 ×${winner.critMul.toFixed(2).replace(/0$/, '')}`, 't-battle');
+  loser.loseTroop(c1.dmg, c1.crit);
   // 궁병은 체력이 약함 → 패배 시 추가 사상 확률
   if (loser.state !== 'dead' && TYPES[loser.type].frail && Math.random() < 0.35) {
     log(`💔 [${loser.name}] 궁병은 체력이 약하다! 추가 피해`, 't-battle');
-    loser.loseTroop(DUEL_DAMAGE);
+    const c2 = winner.critRoll(DUEL_DAMAGE);
+    loser.loseTroop(c2.dmg, c2.crit);
   }
 }
 function nextRank() {

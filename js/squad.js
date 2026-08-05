@@ -128,6 +128,25 @@ class Squad {
   /* 공격속도(육포) — 때리는 빈도만 올린다. 피해량(atkMul)과 무관.
    * × 학당 진법 영구 보너스(formationBonus — 학당 없는 판은 0) */
   get atkSpeedMul() { return (this.faction === 'player' && jerkyUntil > Date.now() ? TUNE.JERKY_ATK_SPEED : 1) * (1 + (this.formationBonus || 0)); }
+  /* ---------- 치명타 ----------
+   * 아이템 보정은 두 칸(critChanceBonus·critMulBonus)에만 들어온다. 기본값 0이면
+   * 아무 일도 안 일어나므로, 아이템이 아직 없어도 이 코드는 그대로 돌아간다.
+   *   critChanceBonus  곱연산 — 1.0 이면 '확률 +100%' = 10번에 2번
+   *   critMulBonus     덧셈   — 0.1 이면 1.5배 → 1.6배
+   * ⚠ 상한(TUNE.CRIT_*_MAX)은 **여기 한 곳**에서만 건다. 아이템 쪽에서 걸면
+   *   아이템이 늘 때마다 상한 검사가 흩어지고, 하나를 빠뜨리면 조용히 뚫린다. */
+  get critChance() {
+    return Math.min(TUNE.CRIT_CHANCE_MAX, TUNE.CRIT_CHANCE * (1 + (this.critChanceBonus || 0)));
+  }
+  get critMul() {
+    return Math.min(TUNE.CRIT_MUL_MAX, TUNE.CRIT_MUL + (this.critMulBonus || 0));
+  }
+  /** 이 부대가 n 만큼 때릴 때 — 치명타를 굴려 {dmg, crit} 을 돌려준다.
+      때리는 쪽이 굴린다(맞는 쪽 loseTroop 이 아니다) — 아이템은 공격자의 것이다. */
+  critRoll(n) {
+    if (Math.random() >= this.critChance) return { dmg: n, crit: false };
+    return { dmg: Math.max(1, Math.round(n * this.critMul)), crit: true };
+  }
   get defMul() {
     const trained = this.trainUntil && gameTime < this.trainUntil;
     const depotOn = this.buffUntil && gameTime < this.buffUntil; // 병참 버프 = 방어 +10% 동반
@@ -263,7 +282,7 @@ class Squad {
       }
     }
   }
-  loseTroop(n = 1) {
+  loseTroop(n = 1, crit = false) {
     /* 테스트용 무적 — 플레이어 부대만. 병력 감소·부상·후퇴·전멸을 통째로 건너뛴다.
      * 여기 한 곳이면 되는 이유: 결투(combat.js)·몹 반격(mob.js)·수비 피해가
      * 전부 loseTroop 으로 모인다(실측: 호출 5곳 전부). 길목이 하나라 새는 데가 없다.
@@ -286,7 +305,9 @@ class Squad {
       this.injured += n * (1 - PERMA_RATE);
     }
     this.renderGauge();
-    floatText(this.pos, `-${n}`);
+    // ⚠ 치명타를 **따로 띄우지 않는다**. 원래 뜨던 피해 숫자의 모양만 바꾼다 —
+    //   20배속에서 타격마다 DOM 을 하나 더 만들면 화면이 멈춘다(무적 표시로 실측했다).
+    floatText(this.pos, crit ? `💥 -${n}` : `-${n}`);
     if (this.troops <= 0) { this.die(); return; }
     if (this.troops <= this.retreatThreshold && this.state !== 'retreat') this.startRetreat();
   }
