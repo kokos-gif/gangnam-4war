@@ -33,7 +33,9 @@ function activeShop() {
     return { kind: 'caravan', title: '떠돌이 상단', tier: CARAVAN_TIER };
   }
   const st = nearestTradeStation();
-  if (st) return { kind: 'trade', title: tradeName(st.name), tier: TRADE_TIER };
+  // 적국 무역지점에서는 사지 못한다 (아군 지역에서만). 떠돌이 상단·국제무역상은
+  // 머무는 동이 적에게 넘어가면 이미 닫히므로 여기서 또 막지 않는다.
+  if (st && onOwnLand(st.pos || player.pos)) return { kind: 'trade', title: tradeName(st.name), tier: TRADE_TIER };
   return null;
 }
 function renderShop() {
@@ -537,7 +539,11 @@ function initSubBuildings() {
     el.innerHTML = `<div class="market-sprite"></div><span class="market-label">${m.name}</span>`;
     el.addEventListener('click', ev => {
       ev.stopPropagation();
-      if (player && haversine(player.pos, pos) <= MARKET_RADIUS) log(`🏪 ${m.name} — 아이템 판매 준비 중(추후 등록)`, 't-info');
+      if (player && haversine(player.pos, pos) <= MARKET_RADIUS) {
+        // 적국 시장에서는 사고팔 수 없다 (아군 지역에서만)
+        if (!onOwnLand(pos)) log(`🏪 ${m.name} — 적국 시설은 이용할 수 없습니다`, 't-info');
+        else log(`🏪 ${m.name} — 아이템 판매 준비 중(추후 등록)`, 't-info');
+      }
       else commandMove(pos.slice(), '🏪');
     });
     new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(pos).addTo(map);
@@ -551,7 +557,11 @@ function initSubBuildings() {
     el.addEventListener('click', ev => {
       ev.stopPropagation();
       if (!player) return;
-      if (haversine(player.pos, o.pos) <= MARKET_RADIUS) openArmory();
+      if (haversine(player.pos, o.pos) <= MARKET_RADIUS) {
+        // 적국 무기창고에서는 병종을 바꿀 수 없다 (아군 지역에서만)
+        if (!onOwnLand(o.pos)) { log(`🛠 ${guShort(gu)} 무기창고 — 적국 시설은 이용할 수 없습니다`, 't-info'); return; }
+        openArmory();
+      }
       else { commandMove(o.pos.slice(), '🛠'); log(`🛠 ${guShort(gu)} 무기창고로 이동 — 도착 후 클릭하면 병종 변경`, 't-info'); }
     });
     new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(o.pos).addTo(map);

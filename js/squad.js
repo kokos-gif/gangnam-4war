@@ -359,7 +359,9 @@ class Squad {
     const gu = this.guName || guAt(this.pos);
     // DEPOT_POS에 실좌표가 있는 구역만 — 테이블에 없는 구역에서 폴백 좌표(중심 오프셋)로
     // 마커 없는 '유령 병참'이 발동하는 결함 방지 (강남판 감사에서 발견, 양판 공통 패치)
-    const atDepot = gu && DEPOT_POS[gu] && haversine(this.pos, depotPos(gu)) < DEPOT_RADIUS;
+    // 적국 병참에서는 보급받지 못한다 (아군 지역에서만) — 판정은 onOwnLand 한 곳뿐
+    const atDepot = gu && DEPOT_POS[gu] && haversine(this.pos, depotPos(gu)) < DEPOT_RADIUS
+      && (this.faction !== 'player' || onOwnLand(this.pos, gu));
     if (!atDepot) { this.depotDwell = 0; this.depotGu = null; return; }
     if (this.depotGu !== gu) { this.depotGu = gu; this.depotDwell = 0; }
     if (this.buffUntil) return; // 이미 버프 중이면 재발동 안 함
@@ -382,7 +384,8 @@ class Squad {
     let atCamp = null;
     for (const gu of Object.keys(TRAIN_POS)) {
       if (gu === '용산구') continue; // 중립 — 시설 좌표가 있어도 사용 불가
-      if (haversine(this.pos, trainPos(gu)) < TRAIN_RADIUS) { atCamp = gu; break; }
+      if (haversine(this.pos, trainPos(gu)) < TRAIN_RADIUS
+          && (this.faction !== 'player' || onOwnLand(this.pos, gu))) { atCamp = gu; break; }
     }
     if (!atCamp) { this.trainDwell = 0; return; }
     if (this.trainUntil) return; // 이미 방어 버프 중이면 재발동 안 함
@@ -404,7 +407,8 @@ class Squad {
     let atClinic = null;
     for (const gu of Object.keys(CLINIC_POS)) { // 실존 치료소만 — 폴백 유령 방지
       if (gu === '용산구') continue; // 중립 (현 데이터엔 없음 — 훈련도감과 규칙 통일)
-      if (haversine(this.pos, clinicPos(gu)) < CLINIC_RADIUS) { atClinic = gu; break; }
+      if (haversine(this.pos, clinicPos(gu)) < CLINIC_RADIUS
+          && (this.faction !== 'player' || onOwnLand(this.pos, gu))) { atClinic = gu; break; }
     }
     if (!atClinic) { this.clinicDwell = 0; return; }
     // 부상병은 도착 즉시 일괄 치료

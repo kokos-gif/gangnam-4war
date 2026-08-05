@@ -35,6 +35,14 @@ function resetGuOwnership() {
   updateLegend();
 }
 
+/* 아군 땅인가 — '적진에서는 시설을 못 쓴다' 규칙을 여기 한 곳에 둔다.
+ * ⚠ 시설마다 따로 적으면 시설이 늘 때마다 하나씩 빠뜨린다. 실제로 병참·훈련도감·
+ *   의원·무기창고·전통시장·고정 무역지점이 전부 적국 땅에서도 그냥 됐다(2026-08-05 실측).
+ * 중립(용산 등)도 아군 땅이 아니다 — 요청이 '아군 지역에서만' 이었다. */
+function onOwnLand(pos, guName) {
+  const gu = guName || guAt(pos);
+  return !!gu && guFaction(gu) === playerKingdom;
+}
 /* ---------- 영토 판정 (point-in-polygon) ---------- */
 function pointInRing(pt, ring) {
   let inside = false;

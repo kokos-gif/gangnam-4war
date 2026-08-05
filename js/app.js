@@ -63,7 +63,10 @@ function initMap() {
     center: [127.0450, 37.5070], // 강남 3구 중심 (역삼·대치 사이)
     zoom: 12.9,
     pitch: 45,      // 3D 기울이기
-    bearing: -10,
+    /* 한강을 위에 두는 것이 이 게임의 기본 구도다(2026-08-05). 예전 -10 은 한강을
+     * 등지는 쪽이라, 앞뒤로 겹친 캐릭터가 어느 쪽이 앞인지 헷갈렸다. 180도 돌린다.
+     * ⚠ 캐릭터 좌우반전은 map.project 기준이라(util.js facesLeft) 회전을 바꿔도 그대로 맞는다. */
+    bearing: 170,
     attributionControl: { compact: true },
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
