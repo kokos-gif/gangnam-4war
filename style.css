@@ -32,7 +32,7 @@
   /* 반격할 때의 크기 배율 (1 = 걷기와 같다). 몹은 병사와 **반대 방향**으로 어긋난다 —
    * 걷기 시트는 네발 자세(캔버스의 80~91%)인데 공격 시트는 선 자세(87~95%)라 때릴 때 커진다
    * (실측 2026-08-01, 곰 4종). 눌러 주려면 1 보다 작게 준다. */
-  --mob-atk-k: 1;
+  --mob-atk-k: 1.3;
 }
 html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI', 'Malgun Gothic', sans-serif; }
 #map { position: absolute; inset: 0; }
