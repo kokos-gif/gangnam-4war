@@ -47,25 +47,30 @@ function mobIconHTML(t, boss) {
    * 재생 규칙은 style.css 의 .mob-png.sheet8 — 셋 중 하나만 빠져도 조용히 이모지로 돌아간다. */
   if (t.sheet) {
     const s = t.sheet;
+    /* 목록은 전부 **실제로 있는 파일**의 변종 이름이다(에셋 툴 pipeline/wire.py 가 적는다).
+     *   vars    걷기 시트가 있는 변종 — 여기서 하나를 고른다
+     *   atk     일반 공격 시트가 있는 변종 · boss/bossAtk 우두머리 쪽
+     * 이름 규칙은 툴의 config.game_sheet_rel 과 같은 계약이다:
+     *   img/sheet/mob/{종}/[boss_]{변종}_{종}_{walking|atk}_sheet_A.png
+     * ⚠ 종 단위 참/거짓이 아니라 **변종 단위 목록**인 이유: 한 종의 변종끼리 가진 것이
+     *   다르다. 패잔병은 몽둥이만 공격 시트를 채택했는데 종 단위로 '공격 있음' 을 적었더니
+     *   검 패잔병이 반격하는 순간 404 로 빈 칸이 됐다(2026-08-05 실측).
+     *   없는 파일을 가리키면 이모지 폴백도 못 하고 그냥 사라진다 — 목록이 유일한 안전장치다. */
+    const has = (k, v) => Array.isArray(s[k]) && s[k].includes(v);
+    const pool = Array.isArray(s.vars) ? s.vars : [];
+    if (!pool.length) return `<span class="mob-emoji">${t.icon}</span>`;
     // 변종(흑곰·불곰…)은 **한 번만** 뽑아 걷기·공격에 같이 쓴다. 두 번 뽑으면 때릴 때 색이 바뀐다
-    const v = s.vars[Math.floor(Math.random() * s.vars.length)];
-    // ⚠ 변종이 없는 종이 있다(표범·도적) — vars 에 빈 문자열이 온다. 그때 파일 이름엔
-    //   변종 토막이 아예 없다(leopard_atk_sheet_A.png · 실제로 그렇게 깔려 있다).
-    //   빈 토막을 걸러 내지 않으면 _leopard_… 을 찾아 404 가 난다.
-    // ⚠ 우두머리 그림이 없는 종이 있다(도적) — boss:false 가 그 뜻이다.
-    //   없는데 boss_ 를 붙이면 404 라 목이 **빈 칸**이 된다(이모지보다 나쁘다).
-    //   일반 그림을 그대로 쓰면 CSS 가 --mob-boss-h 로 크게 그려 '큰 도적' 이 된다.
-    const bossPfx = (boss && s.boss !== false) ? 'boss' : '';
-    const p = a => `img/sheet/mob/${s.fam}/${[bossPfx, v, s.fam].filter(Boolean).join('_')}_${a}_sheet_A.png`;
-    // ⚠ 이름을 --mob-walk 로 하지 말 것. :root 의 --mob-walk 는 걷기 **속도**(초)이고,
-    //   여기서 같은 이름을 쓰면 이 요소에서만 속도가 url(...) 로 덮여 애니메이션이 통째로
-    //   죽는다. 그림은 --mob-sheet-*, 속도는 --mob-walk 로 갈라 둔다(실측으로 당했다).
-    // ⚠ 공격 시트를 아직 안 뽑은 종은 --mob-sheet-atk 을 **아예 안 꽂는다**(atk: false).
-    //   빈 값이라도 꽂으면 변수가 '정의됨'이 되어 style.css 의 폴백
-    //   var(--mob-sheet-atk, var(--mob-sheet-walk)) 가 원리상 발동하지 못하고,
-    //   반격하는 순간 404 로 몹이 통째로 사라진다(그림도 이모지도 없는 빈 칸).
-    //   곰처럼 둘 다 채택한 종은 아무것도 안 적으면 된다(기본 = 공격 시트 있음).
-    const atk = s.atk === false ? '' : `--mob-sheet-atk:url('${p('atk')}')`;
+    const v = pool[Math.floor(Math.random() * pool.length)];
+    // 우두머리 그림이 없는 변종은 일반 그림을 쓴다 — CSS 가 --mob-boss-h 로 크게 그리므로
+    // 화면에선 '큰 도적' 으로 제대로 보인다(빈 칸보다 훨씬 낫다).
+    const useBoss = boss && has('boss', v);
+    const p = a => `img/sheet/mob/${s.fam}/${[useBoss ? 'boss' : '', v, s.fam].filter(Boolean).join('_')}_${a}_sheet_A.png`;
+    // ⚠ 이름을 --mob-walk 로 하지 말 것. :root 의 --mob-walk 는 걷기 **속도**(초)라
+    //   같은 이름을 쓰면 이 요소에서만 속도가 url(...) 로 덮여 애니메이션이 죽는다.
+    // ⚠ 공격 시트가 없으면 --mob-sheet-atk 을 **아예 안 꽂는다**. 빈 값이라도 꽂으면 변수가
+    //   '정의됨'이 되어 style.css 의 폴백 var(--mob-sheet-atk, var(--mob-sheet-walk)) 가
+    //   원리상 발동하지 못하고, 반격하는 순간 404 로 몹이 통째로 사라진다.
+    const atk = has(useBoss ? 'bossAtk' : 'atk', v) ? `--mob-sheet-atk:url('${p('atk')}')` : '';
     return `<div class="mob-png sheet8" style="--mob-sheet-walk:url('${p('walking')}');${atk}"></div>`;
   }
   return t.png

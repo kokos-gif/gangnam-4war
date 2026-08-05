@@ -458,20 +458,26 @@ let lastTs = null;
  * weight = 종류 안 상대 출현빈도(기본 1). zone = 서식 구역 제한(mobZoneOk가 판정). */
 const MOB_TYPES = {
   dog:      { name: '들개',   boss: '우두머리 들개',   icon: '🐕', kind: 'beast',  hp: 'MOB_HP_DOG',      png: null },
-  wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5 },
+  wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5,
+            // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
+            sheet: { fam: 'wolf', vars: [''], atk: [], boss: [], bossAtk: [] } },
   // 신규 야수 3종 — 인삼 대신 홍삼(🫚 이동속도)을 문다. 곰·표범은 드물고 아프다
-  fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 0, redGinseng: 1 },
+  fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 0, redGinseng: 1,
+            // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
+            sheet: { fam: 'fox', vars: [''], atk: [], boss: [], bossAtk: [] } },
   bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 2.5, gold: 3, ginseng: 0, redGinseng: 2, weight: 0.5,
             // 에셋 툴(char_make_tool) 시트로 그린다 — 없으면 icon 이모지로 돌아간다.
             // vars = 그 종의 변종들. 스폰할 때 하나를 무작위로 골라 걷기·공격에 같이 쓴다.
-            sheet: { fam: 'bear', vars: ['black', 'brown'] } },
+            sheet: { fam: 'bear', vars: ['black', 'brown'], atk: ['black', 'brown'], boss: ['black', 'brown'], bossAtk: ['black', 'brown'] } },
   leopard:  { name: '표범',   boss: '우두머리 표범',   icon: '🐆', kind: 'beast',  hp: 35, png: null, dmg: 3,   gold: 3, ginseng: 0, redGinseng: 3, weight: 0.25, zone: 'ally',
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
-            sheet: { fam: 'leopard', vars: [''] } },
+            sheet: { fam: 'leopard', vars: [''], atk: [''], boss: [''], bossAtk: [''] } },
   bandit:   { name: '도적',   boss: '도적 우두머리',   icon: '🥷', kind: 'bandit', hp: 'MOB_HP_BANDIT',   png: null,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
-            sheet: { fam: 'bandit', vars: ['', 'fat'], boss: false } },
-  deserter: { name: '패잔병', boss: '패잔병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null },
+            sheet: { fam: 'bandit', vars: ['', 'fat'], atk: ['', 'fat'], boss: [], bossAtk: [] } },
+  deserter: { name: '패잔병', boss: '패잔병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null,
+            // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
+            sheet: { fam: 'deserter', vars: ['', 'sword'], atk: [''], boss: [], bossAtk: [] } },
   // 좀도둑 — 때리면 반격 대신 도망친다. 놓치면 사라짐(황금고블린 계열). 체력은 도적과 동일
   thief:    { name: '좀도둑', icon: '🦹', kind: 'thief',  hp: 'MOB_HP_BANDIT',   png: null, noBoss: true },
 };

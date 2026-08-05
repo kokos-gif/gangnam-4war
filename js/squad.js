@@ -264,6 +264,14 @@ class Squad {
     }
   }
   loseTroop(n = 1) {
+    /* 테스트용 무적 — 플레이어 부대만. 병력 감소·부상·후퇴·전멸을 통째로 건너뛴다.
+     * 여기 한 곳이면 되는 이유: 결투(combat.js)·몹 반격(mob.js)·수비 피해가
+     * 전부 loseTroop 으로 모인다(실측: 호출 5곳 전부). 길목이 하나라 새는 데가 없다.
+     * 적·몹은 그대로 죽는다 — 그림을 보려고 켜는 값이지 이기려고 켜는 값이 아니다. */
+    if (TUNE.INVINCIBLE && this.faction === 'player') {
+      floatText(this.pos, '무적');     // 켜져 있다는 걸 화면이 말해야 한다. 안 그러면
+      return;                          // '적이 약한가?' 로 착각하고 밸런스를 잘못 읽는다
+    }
     this.troops -= n;
     // 피해의 20%는 영구 손실, 80%는 부상병 (부상병은 시간/구청 회복 가능)
     if (this.faction === 'player') {

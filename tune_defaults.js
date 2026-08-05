@@ -17,6 +17,9 @@ const TUNE_DEFAULTS = {
   WEAPON_T2_PRICE: 10, WEAPON_T3_PRICE: 15, WEAPON_T4_PRICE: 25,
   WEAPON_T5_PRICE: 40, WEAPON_T6_PRICE: 60, WEAPON_T7_PRICE: 90, WEAPON_T8_PRICE: 130,
   WORLD_RADIUS: 150, START_GOLD: 10,
+  // 테스트용 무적 — 1이면 내 부대가 병력을 잃지 않는다(적·몹은 그대로 죽는다).
+  // 밸런스가 아니라 '보려고' 켜는 값이라 기본은 반드시 0이다.
+  INVINCIBLE: 0,
   // 국제무역상 = 떠도는 기회. 주기마다 한 번 내 영토 랜덤 동에 나타나 잠깐 머문다(게임초)
   WORLD_CYCLE: 1800, WORLD_STAY: 300,
   // 병참기지
@@ -162,6 +165,9 @@ const TUNE_GROUPS = [
     ['DUEL_INTERVAL', '결투 간격', '게임초 — 작을수록 전투 빠름'],
     ['DUEL_DAMAGE', '결투 1회 사상자', '명'],
     ['HUNT_RANGE', '적 추격 거리', 'm'],
+    // 네 번째 칸 'bool' = 에셋 툴의 관리자가 켜기/끄기 스위치로 그린다.
+    // 이 판의 admin.html 은 네 번째 칸을 무시하고 숫자칸(0/1)으로 그린다 — 둘 다 동작한다.
+    ['INVINCIBLE', '무적모드 (테스트)', '내 부대가 병력을 잃지 않음 — 새로고침 후 적용', 'bool'],
     ['BASE_SPEED', '기준 이동속도', 'm/s(내부값, 1분=1km≈16.67)'],
     ['RETREAT_COST', '후퇴 비용', '냥 — 임의 후퇴 시 소모'],
   ]},
