@@ -8,3 +8,6 @@ tools/seoul_dong.json
 # (실제로 오기본/촉기본 psd 4개가 한 번 staged돼 .git에 112MB 고아 객체로 남았음)
 # 게임은 png만 쓰므로 psd는 버전관리 대상이 아니다.
 *.psd
+
+# 압축 묶음 — 저장소에 넣을 물건이 아니다 (2026-08-05: img/png/ko.zip 9.3MB)
+*.zip
