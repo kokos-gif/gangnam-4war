@@ -83,13 +83,14 @@ class Squad {
     this.depotDwell = 0;             // 병참기지 주둔 누적(게임초)
     this.depotGu = null;             // 현재 주둔 중인 병참기지 구
     this.buffUntil = 0;              // 병력 배수 버프 만료 시각(gameTime)
-    this.buffMul = 1;                // 현재 버프 배수
+    // (buffMul 폐기 2026-08-05 — 배수는 연구 단계에서 나온다. 같은 값을 두 곳에 두면 어긋난다)
     this.horseCharge = false;        // 말 아이템: 점령지 내 즉시 이동 1회
     this.gold = START_GOLD;          // 소지금(냥)
     this.weaponTier = 1;             // 무기 등급 1~8 (1=연습용). 이름은 병종에 따라 자동
     this.trainUntil = 0;             // 훈련도감 방어 버프 만료(gameTime)
     this.trainDwell = 0;             // 훈련도감 주둔 누적(게임초)
     this.clinicUntil = 0;            // 치료소 공/방 버프 만료(gameTime)
+    this.medUntil = 0;               // 봇짐(의약품) 공/방 버프 만료 — 치료소와 **따로** 센다
     this.clinicDwell = 0;            // 치료소 주둔 누적(게임초)
     this.garrison = null;            // 수비대 소속 구 (null=일반 부대)
     this.baseMax = troops;           // 버프 전 최대 병력 (버프 해제 시 복귀 기준)
@@ -116,8 +117,9 @@ class Squad {
    * 예전엔 같은 모양의 판정이 네 군데(clinicOn·trained·depotOn·recalcMax)에 흩어져 있었다.
    * 모드를 바꿀 수 있게 되면 흩어진 판정은 반드시 한 곳을 빠뜨린다.
    *   0 지속형 — 10초 주둔 → 만료시각까지 어디서든 (예전 방식)
-   *   1 범위형 — 건물 반경 안에 있는 동안만. 단 **타이머도 함께 본다** — 봇짐(의약품)처럼
-   *              건물과 무관하게 주는 시한부 버프가 조용히 사라지지 않게 하기 위해서다.
+   *   1 범위형 — 건물 반경 안에 있는 동안만. 단 **타이머도 함께 본다** — 지속형에서 켜 둔 채
+   *              모드를 바꿨거나, 앞으로 건물 밖에서 받은 시한부 버프가 조용히 죽지 않게.
+   *              (봇짐은 이제 medUntil 로 따로 센다 — 아래 medOn)
    *   2 영구형 — 항상. 이 모드에선 연구를 안 해도 기본 버프가 늘 켜져 있다.
    * ⚠ AI 는 어느 모드에서도 건물 버프를 못 받는다(기존 규칙 — tick* 이 플레이어 전용이었다). */
   buffOn(kind) {
@@ -139,6 +141,10 @@ class Squad {
     return haversine(this.pos, at) < buildingRadius(kind);
   }
   get clinicOn() { return this.buffOn('clinic'); }
+  /* 봇짐 버프 — 건물이 아니라 아이템이라 buffOn(모드 판정)을 타지 않는다.
+   * ⚠ 예전엔 clinicUntil 을 재활용했는데, 그러면 치료소 '의서보급' 연구 단계가 봇짐의
+   *   효과까지 정해 버린다(건물 하향이 아이템 하향으로 새는 길). 채널을 갈랐다. */
+  get medOn() { return !!(this.medUntil && gameTime < this.medUntil); }
   get villageOn() { return this.villageUntil && gameTime < this.villageUntil; }              // 아군 성 버프
   get villageDebuffOn() { return this.villageDebuffUntil && gameTime < this.villageDebuffUntil; } // 적국 성 디버프
   get villageMul() { // 성 보정: 아군 +BONUS / 적국 -DEBUFF (둘 다 걸리면 곱해짐)
@@ -147,6 +153,7 @@ class Squad {
   get atkMul() {
     return (this.elite ? ELITE_MUL : 1) * (this.mounted ? 1 + MOUNT_ATK_BONUS : 1)
       * this.weapon.atk * (this.clinicOn ? 1 + bVal('clinic', 'book') : 1)
+      * (this.medOn ? 1 + MED_BONUS : 1)                          // 봇짐 (아이템 · 건물과 별개)
       * (this.buffOn('train') ? 1 + bVal('train', 'combat') : 1)   // 훈련도감 전투훈련 (신설)
       * this.villageMul;
   }
@@ -196,17 +203,18 @@ class Squad {
       * (this.buffOn('train') ? 1 + bVal('train', 'stamina') : 1)   // 훈련도감 체력강화
       * (this.clinicOn ? 1 + bVal('clinic', 'book') : 1)            // 치료소 의서보급
       * (this.buffOn('depot') ? 1 + bVal('depot', 'armor') : 1)     // 병참 갑옷수선
+      * (this.medOn ? 1 + MED_BONUS : 1)                            // 봇짐 (아이템 · 건물과 별개)
       * this.villageMul;
   }
   /* 최대 병력 재계산 — **병력 상한을 바꾸는 길은 여기 하나뿐이다.**
    * ⚠ baseMax 는 언제나 '병종 배수를 얹기 전' 계급표의 숫자다(100·150·200).
    *   배수를 얹은 값을 baseMax 에 넣으면 저장→복원·부활 때마다 다시 곱해져 병력이
    *   끝없이 불어난다. 실제로 loop.js 가 baseMax = maxTroops 로 덮어쓰고 있었다.
-   * ⚠ 병참 버프는 인자로 받지 않고 자기 상태(buffUntil·buffMul)를 직접 읽는다 —
+   * ⚠ 병참 버프는 인자로 받지 않고 자기 상태(buffUntil)를 직접 읽는다 —
    *   인자로 받으면 병종 변경처럼 '버프와 무관한 호출' 에서 버프가 조용히 날아간다.
    * ⚠ 생성자에서도 불린다. 그때 buffUntil 은 0 이라 gameTime 을 아예 안 읽는다(단축평가). */
   recalcMax() {
-    // 병참 버프 배수는 이제 연구 단계에서 나온다(buffMul 은 화면 표시용으로만 남는다)
+    // 병참 버프 배수는 연구 단계(bVal)에서 나온다 — buffMul 이라는 사본은 두지 않는다
     const mul = this.buffOn('depot') ? bVal('depot', 'supply') : 1;
     this.maxTroops = Math.max(1, Math.round(this.baseMax * typeMod(this.type).hp * mul));
     if (this.troops > this.maxTroops) this.troops = this.maxTroops; // 줄어든 상한 밖으로 새지 않게
@@ -416,8 +424,9 @@ class Squad {
     updateHUD();
     return true;
   }
-  applyBuff(mul, duration, label) { // 병력 배수 버프 (병참·동전 공용, 최신 버프로 대체)
-    this.buffMul = mul;
+  /* 병참 버프 켜기(지속형 전용). 배수는 인자로 받지 않는다 — 연구 단계에서 나오므로
+   * (bVal) 여기로 들고 오면 같은 값이 두 곳에 생겨 반드시 어긋난다. */
+  applyBuff(duration, label) {
     this.buffUntil = gameTime + duration;   // recalcMax 가 이 값을 읽으므로 **먼저** 세운다
     this.recalcMax();
     this.troops = this.maxTroops;   // 완전 충원 (부상병도 합류)
@@ -428,7 +437,7 @@ class Squad {
   tickDepot(gdt) { // 병참기지 (플레이어 전용)
     if (this.faction !== 'player') return;
     if (this.buffUntil && gameTime > this.buffUntil) {   // 지속형에서만 타이머가 돈다
-      this.buffUntil = 0; this.buffMul = 1;
+      this.buffUntil = 0;
       log('⏳ 보급 효과 종료 — 병력 원상 복귀', 't-info');
     }
     /* 켜짐/꺼짐이 바뀌면 최대 병력을 다시 계산한다.
@@ -456,7 +465,7 @@ class Squad {
     if (this.depotDwell < DEPOT_DWELL) return;
     this.depotDwell = 0;
     if (buildingMode() === 0) {
-      this.applyBuff(bVal('depot', 'supply'), bVal('depot', 'upkeep'), '보급 완료!');
+      this.applyBuff(bVal('depot', 'upkeep'), '보급 완료!');
       log(`${DEPOT_ICON} [${depotName(gu)}] 보급 완료! ${Math.round(bVal('depot', 'upkeep') / 60)}분간`
         + ` 병력 ×${bVal('depot', 'supply')}(${this.maxTroops}명) + 방어 +${(bVal('depot', 'armor') * 100).toFixed(1)}%`, 't-win');
     } else {

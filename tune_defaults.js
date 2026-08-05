@@ -69,6 +69,10 @@ const TUNE_DEFAULTS = {
   CLINIC_BUFF: 600,
   // 보급 아이템
   COIN_GOLD: 3, MED_BUFF: 600, // (COIN_MUL·COIN_BUFF 폐기 — 동전은 금만 준다)
+  /* 봇짐(의약품) 공/방 보너스. ⚠ 예전엔 치료소 버프 칸(clinicUntil)을 재활용했는데,
+   * 2026-08-05 건물 연구로 치료소 기본값이 10%→3% 가 되면서 **봇짐까지 조용히 깎였다**.
+   * 아이템 밸런스가 건물 연구에 딸려 움직이면 안 되므로 제 값을 따로 갖는다. */
+  MED_BONUS: 0.10,
   ITEM_SPAWN_INTERVAL: 150, ITEM_LIFETIME: 180, ITEM_PICKUP_RADIUS: 130,
   // 점령·수비대
   CAPTURE_RATE: 0.09, OFFICE_RADIUS: 300, // 강남판: 동 단위(구보다 좁음) — 반경 축소·점령 가속
@@ -383,6 +387,7 @@ const TUNE_GROUPS = [
   { cat: 'item', title: '🪙 필드 보급품 (동전·봇짐)', items: [
     ['COIN_GOLD', '동전 획득 금', '냥'],
     ['MED_BUFF', '봇짐 공/방 버프 지속', '게임초'],
+    ['MED_BONUS', '봇짐 공/방 보너스', '0.1 = +10% (치료소 연구와 무관한 아이템 자체 값)'],
     ['ITEM_SPAWN_INTERVAL', '아이템 생성 주기', '게임초'],
     ['ITEM_LIFETIME', '아이템 소멸', '게임초'],
     ['ITEM_PICKUP_RADIUS', '자동 획득 반경', 'm'],

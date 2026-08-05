@@ -231,6 +231,9 @@ const STABLE_POS = {
 const HEAL_INTERVAL = 10;   // 부상병 1명 회복 주기 (게임초)
 const PERMA_RATE = 0.2;     // 피해 중 영구 손실 비율 (나머지 80%는 부상병)
 
+/* (DEPOT_MUL·DEPOT_DEF_BONUS·DEPOT_BUFF·DEPOT_RADIUS·TRAIN_DEF_BONUS·CLINIC_BONUS 는
+ * 2026-08-05 삭제 — 건물 연구표(BUILDING_RESEARCH)가 TUNE 을 직접 읽어 사본이 죽었다.
+ * ⚠ TRAIN_RADIUS·CLINIC_RADIUS 는 buildingRadius() 가 맨이름으로 쓰므로 남겨 둔다) */
 /* ---------- 병참기지 (백화점/시장) — 10초 주둔 시 10분간 병력 +30% + 방어 +10% ---------- */
 // 병참기지 라벨은 'OO성 병참기지'(치료소와 동일 규칙). 아래는 실제 소재지(툴팁 표시용)
 const DEPOT_NAMES = {
@@ -240,11 +243,7 @@ const DEPOT_NAMES = {
   '신천동': '롯데월드몰',             // 잠실
   '대치동': '롯데백화점 강남점',       // 대치
 };
-const DEPOT_RADIUS = TUNE.DEPOT_RADIUS;    // 병참기지 주둔 판정 반경(m)
 const DEPOT_DWELL = TUNE.DEPOT_DWELL;      // 버프 발동 주둔 시간(게임초)
-const DEPOT_BUFF = TUNE.DEPOT_BUFF;        // 버프 지속(게임초)
-const DEPOT_MUL = TUNE.DEPOT_MUL;          // 병참 버프 병력 배수
-const DEPOT_DEF_BONUS = TUNE.DEPOT_DEF_BONUS; // 병참 버프 방어력
 const DEPOT_ICON = '📦';     // [아이콘 교체 지점] 병참기지 아이콘
 // 병참기지 실좌표 — 서울판 OSM 실측값 재활용, 소속 동 폴리곤 교차검증 (2026-07-25)
 const DEPOT_POS = {
@@ -264,6 +263,7 @@ const ITEM_TYPES = {
   med:  { name: '봇짐', icon: '🎒', desc: '부상병 완전 충원 + 공/방 +10%' },
 };
 const MED_BUFF = TUNE.MED_BUFF;   // 봇짐 공/방 버프 지속(게임초)
+const MED_BONUS = TUNE.MED_BONUS; // 봇짐 공/방 보너스 (치료소 연구와 **별개**)
 const COIN_GOLD = TUNE.COIN_GOLD;             // 동전 획득 시 소지금
 const ITEM_SPAWN_INTERVAL = TUNE.ITEM_SPAWN_INTERVAL; // 생성 주기(게임초)
 const ITEM_LIFETIME = TUNE.ITEM_LIFETIME;       // 소멸까지(게임초)
@@ -284,7 +284,6 @@ function itemIconHTML(type) {
 
 /* ---------- 훈련도감 — 각 구 구립운동장, 머물면 방어력 +30% ---------- */
 const TRAIN_RADIUS = 160;       // 훈련도감 판정 반경(m)
-const TRAIN_DEF_BONUS = TUNE.TRAIN_DEF_BONUS;   // 방어력 보너스
 const TRAIN_DWELL = TUNE.TRAIN_DWELL;         // 버프 발동 주둔 시간(게임초)
 const TRAIN_BUFF = TUNE.TRAIN_BUFF;         // 방어 버프 지속(게임초)
 /* 실제 운동장 좌표 — OSM Overpass(leisure=stadium|track|pitch|sports_centre) 실측 후
@@ -306,7 +305,6 @@ function trainPlace(gu) { return TRAIN_POS[gu] ? TRAIN_POS[gu].name : '구립운
 const CLINIC_RADIUS = 160;      // 치료소 판정 반경(m)
 const CLINIC_DWELL = 10;        // 버프 발동 주둔 시간(게임초)
 const CLINIC_BUFF = TUNE.CLINIC_BUFF;        // 공/방 버프 지속(게임초)
-const CLINIC_BONUS = TUNE.CLINIC_BONUS;      // 공격력·방어력 보너스
 
 /* ==================== 거점 건물 연구 (2026-08-05) ====================
  * 학당(ACADEMY_RESEARCH)과 **같은 계약**이다: 연구는 플레이어에게 쌓이고(player[key]),
@@ -320,7 +318,9 @@ const CLINIC_BONUS = TUNE.CLINIC_BONUS;      // 공격력·방어력 보너스
  * vals 가 함수인 이유: 병기수선은 모드에 따라 올리는 것이 달라진다(지속시간·반경·이속). */
 const BUILDING_MODE_NAMES = ['지속형', '범위형', '영구형'];
 function buildingMode() { return Math.max(0, Math.min(2, Math.round(TUNE.BUILDING_MODE || 0))); }
-const pct = v => `${(v * 100).toFixed(1).replace(/\.0$/, '')}%`;
+// ⚠ 이름을 pct 로 두지 말 것 — hud/squad/sites 가 지역변수 pctOf(숫자)를 쓰고 있어
+//   그 함수 안에서 조용히 가려진다(2026-08-05 TypeError 로 실측).
+const pctOf = v => `${(v * 100).toFixed(1).replace(/\.0$/, '')}%`;
 const BUILDING_RESEARCH = {
   depot: { name: '병참기지', icon: '📦', tracks: {
     supply: { name: '신속보급', icon: '📦', stat: '병력', key: 'depotSupplyLv',
@@ -328,7 +328,7 @@ const BUILDING_RESEARCH = {
       fmt: v => `×${(+v).toFixed(2)}` },
     armor: { name: '갑옷수선', icon: '🛡', stat: '방어', key: 'depotArmorLv',
       vals: () => [TUNE.DEPOT_DEF_BONUS, TUNE.DEPOT_DEF_1, TUNE.DEPOT_DEF_2, TUNE.DEPOT_DEF_3],
-      fmt: v => `+${pct(v)}` },
+      fmt: v => `+${pctOf(v)}` },
     // 모드가 바뀌면 이 트랙이 올리는 대상도 바뀐다 — 안 그러면 지속형이 아닐 때 60냥이 헛된다
     upkeep: { name: '병기수선', icon: '🔧', key: 'depotUpkeepLv',
       get stat() { return ['지속시간', '효과 반경', '이동속도'][buildingMode()]; },
@@ -337,19 +337,19 @@ const BUILDING_RESEARCH = {
         [TUNE.DEPOT_RADIUS, TUNE.DEPOT_RADIUS_1, TUNE.DEPOT_RADIUS_2, TUNE.DEPOT_RADIUS_3],
         [0, TUNE.DEPOT_SPD_1, TUNE.DEPOT_SPD_2, TUNE.DEPOT_SPD_3],
       ][buildingMode()],
-      fmt(v) { return [`${Math.round(v / 6) / 10}분`, `${Math.round(v)}m`, `+${pct(v)}`][buildingMode()]; } },
+      fmt(v) { return [`${Math.round(v / 6) / 10}분`, `${Math.round(v)}m`, `+${pctOf(v)}`][buildingMode()]; } },
   } },
   train: { name: '훈련도감', icon: '🏟', tracks: {
     stamina: { name: '체력강화', icon: '💪', stat: '방어', key: 'trainDefLv',
       vals: () => [TUNE.TRAIN_DEF_BONUS, TUNE.TRAIN_DEF_1, TUNE.TRAIN_DEF_2, TUNE.TRAIN_DEF_3],
-      fmt: v => `+${pct(v)}` },
+      fmt: v => `+${pctOf(v)}` },
     combat: { name: '전투훈련', icon: '⚔️', stat: '공격', key: 'trainAtkLv',
       vals: () => [TUNE.TRAIN_ATK_BONUS, TUNE.TRAIN_ATK_1, TUNE.TRAIN_ATK_2, TUNE.TRAIN_ATK_3],
-      fmt: v => `+${pct(v)}` },
+      fmt: v => `+${pctOf(v)}` },
     tactics: { name: '진법훈련', icon: '📐', stat: '치명타 확률', key: 'trainCritLv',
       note: '치명타 상한을 넘는 유일한 길',
       vals: () => [TUNE.TRAIN_CRIT, TUNE.TRAIN_CRIT_1, TUNE.TRAIN_CRIT_2, TUNE.TRAIN_CRIT_3],
-      fmt: v => `+${pct(v)}p` },
+      fmt: v => `+${pctOf(v)}p` },
   } },
   clinic: { name: '치료소', icon: '🏥', tracks: {
     // 단계가 하나뿐인 트랙 — 해금이라 2·3단계가 없다. max 로 표에 명시한다(화면이 이걸 읽는다)
@@ -361,7 +361,7 @@ const BUILDING_RESEARCH = {
       fmt: v => `${v}냥` },
     book: { name: '의서보급', icon: '📖', stat: '공/방', key: 'clinicAdLv',
       vals: () => [TUNE.CLINIC_BONUS, TUNE.CLINIC_AD_1, TUNE.CLINIC_AD_2, TUNE.CLINIC_AD_3],
-      fmt: v => `+${pct(v)}` },
+      fmt: v => `+${pctOf(v)}` },
   } },
 };
 function bTrack(b, t) { return BUILDING_RESEARCH[b].tracks[t]; }
@@ -548,11 +548,11 @@ const MOB_TYPES = {
   dog:      { name: '들개',   boss: '우두머리 들개',   icon: '🐕', kind: 'beast',  hp: 'MOB_HP_DOG',      png: null },
   wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
-            sheet: { fam: 'wolf', vars: [''], atk: [], boss: [], bossAtk: [] } },
+            sheet: { fam: 'wolf', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   // 신규 야수 3종 — 인삼 대신 홍삼(🫚 이동속도)을 문다. 곰·표범은 드물고 아프다
   fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 0, redGinseng: 1,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
-            sheet: { fam: 'fox', vars: [''], atk: [], boss: [], bossAtk: [] } },
+            sheet: { fam: 'fox', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 2.5, gold: 3, ginseng: 0, redGinseng: 2, weight: 0.5,
             // 에셋 툴(char_make_tool) 시트로 그린다 — 없으면 icon 이모지로 돌아간다.
             // vars = 그 종의 변종들. 스폰할 때 하나를 무작위로 골라 걷기·공격에 같이 쓴다.
@@ -565,7 +565,7 @@ const MOB_TYPES = {
             sheet: { fam: 'bandit', vars: ['', 'fat'], atk: ['', 'fat'], boss: [], bossAtk: [] } },
   deserter: { name: '패잔병', boss: '패잔병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
-            sheet: { fam: 'deserter', vars: ['', 'sword'], atk: [''], boss: [], bossAtk: [] } },
+            sheet: { fam: 'deserter', vars: ['', 'sword'], atk: ['', 'sword'], boss: [], bossAtk: [] } },
   // 좀도둑 — 때리면 반격 대신 도망친다. 놓치면 사라짐(황금고블린 계열). 체력은 도적과 동일
   thief:    { name: '좀도둑', icon: '🦹', kind: 'thief',  hp: 'MOB_HP_BANDIT',   png: null, noBoss: true },
 };

@@ -183,7 +183,11 @@ async function loadKingdomLayers() {
         setSprite(guState[name].depEl, 'bldg', 1, guFaction(name));
         new maplibregl.Marker({ element: dep, anchor: 'bottom' }).setLngLat(depotPos(name)).addTo(map);
         bindResearch(dep, 'depot', depotPos(name));
-        addTip(dep, `📦 ${depotName(name)} (${depotPlace(name)})\n10초 주둔 → 10분간 병력 +30% + 방어 +10% + 완전 충원`, depotPos(name));
+        // ⚠ 문자열이 아니라 **함수**로 넘긴다 — 연구로 값이 바뀌므로 열 때마다 다시 계산해야 한다
+        addTip(dep, () => `📦 ${depotName(name)} (${depotPlace(name)})\n`
+          + `${DEPOT_DWELL}초 주둔 → 병력 ×${bVal('depot', 'supply')} · 방어 +${pctOf(bVal('depot', 'armor'))} · 완전 충원\n`
+          + `${['지속 ' + Math.round(bVal('depot', 'upkeep') / 60) + '분', '반경 ' + Math.round(bVal('depot', 'upkeep')) + 'm 안에서만', '연구 완료 시 항상'][buildingMode()]}\n`
+          + `클릭 → 연구창`, depotPos(name));
       }
       // 훈련도감 마커 (운동장) — 실좌표 있는 동에만
       if (TRAIN_POS[name]) {
@@ -194,7 +198,9 @@ async function loadKingdomLayers() {
         setSprite(guState[name].trainEl, 'boat', 2, guFaction(name));
         new maplibregl.Marker({ element: tc, anchor: 'bottom' }).setLngLat(trainPos(name)).addTo(map);
         bindResearch(tc, 'train', trainPos(name));
-        addTip(tc, `🏟️ ${guShort(name)} 훈련도감 (${trainPlace(name)})\n10초 주둔 → 15분간 방어력 +30%`, trainPos(name));
+        addTip(tc, () => `🏟️ ${guShort(name)} 훈련도감 (${trainPlace(name)})\n`
+          + `${TRAIN_DWELL}초 주둔 → 방어 +${pctOf(bVal('train', 'stamina'))} · 공격 +${pctOf(bVal('train', 'combat'))}`
+          + ` · 치명타 +${(bVal('train', 'tactics') * 100).toFixed(0)}%p\n클릭 → 연구창`, trainPos(name));
       }
       // 치료소 마커 (종합병원) — 실좌표 있는 동에만
       if (CLINIC_POS[name]) {
@@ -205,7 +211,9 @@ async function loadKingdomLayers() {
         setSprite(guState[name].clinicEl, 'boat', 1, guFaction(name));
         new maplibregl.Marker({ element: cl, anchor: 'bottom' }).setLngLat(clinicPos(name)).addTo(map);
         bindResearch(cl, 'clinic', clinicPos(name));
-        addTip(cl, `🏥 ${clinicName(name)} (${clinicHospital(name)})\n부상병 즉시 일괄치료 · 10초 주둔 → 공/방 +10% 10분`, clinicPos(name));
+        addTip(cl, () => `🏥 ${clinicName(name)} (${clinicHospital(name)})\n`
+          + `부상병 즉시 일괄치료 · ${CLINIC_DWELL}초 주둔 → 공/방 +${pctOf(bVal('clinic', 'book'))}\n`
+          + `클릭 → 연구창`, clinicPos(name));
       }
       // 무역지점 마커 (각 구 최대 지하철역) — 클릭 시 상점
       if (TRADE_STATIONS[name]) {
@@ -403,12 +411,15 @@ function tickCapture(gdt, dt) {
     // 점령 판정을 화면에 상시 표시 — 게이지(progress>1)보다 먼저 뜬다.
     // 수비대를 없앴는데도 안 된다는 신고 진단용: 여기 뜨는 수비 숫자가 0이 아니면
     // 순찰·재편성 중인 다른 부대가 남아있다는 뜻이다 — 조용히 넘어가지 않는다.
+    /* ⚠ 값이 **바뀔 때만** 쓴다. 예전엔 프레임마다 성 25~30곳에 textContent 를 대입해
+     *   레이아웃을 계속 건드렸다 — 무적 표시가 20배속에서 화면을 멈추게 했던 것과 같은 계열이다.
+     *   숫자는 0.5초마다(guScanCd) 갱신되므로 대부분의 프레임은 쓸 일이 없다. */
     if (st.capLabelEl) {
-      if (atkW > 0 || defW > 0) {
-        st.capLabelEl.textContent = `수비 ${defW} · 공격 ${atkW}`;
-        st.capLabelEl.classList.add('show');
-      } else {
-        st.capLabelEl.classList.remove('show');
+      const txt = (atkW > 0 || defW > 0) ? `수비 ${defW} · 공격 ${atkW}` : '';
+      if (txt !== st.capLabelTxt) {
+        st.capLabelTxt = txt;
+        st.capLabelEl.textContent = txt;
+        st.capLabelEl.classList.toggle('show', !!txt);
       }
     }
   }
@@ -519,13 +530,16 @@ function pickupItem(it) {
     const got = addGold(COIN_GOLD);
     log(`🪙 동전 획득! +${got}냥 (총 ${player.gold}냥)`, 't-win');
   } else if (it.type === 'med') {
-    // 봇짐 = 의약품: 부상병 완전 충원 + 공/방 +10% (clinicUntil 재활용)
+    /* 봇짐 = 의약품: 부상병 완전 충원 + 공/방 +MED_BONUS.
+     * ⚠ 예전엔 clinicUntil 을 재활용했는데, 건물 연구 도입으로 치료소 기본값이 3% 가 되자
+     *   봇짐 효과까지 10%→3% 로 조용히 깎였다(문구는 여전히 +10% 였다). 채널을 갈랐다. */
     const heal = Math.floor(player.injured);
     player.troops = Math.min(player.maxTroops, player.troops + heal);
     player.injured = 0; player.renderGauge();
-    player.clinicUntil = gameTime + MED_BUFF;
+    player.medUntil = gameTime + MED_BUFF;
     player.ginseng = Math.min(TUNE.GINSENG_MAX, (player.ginseng || 0) + 1); // 봇짐에 인삼 1개 동봉 (최대 GINSENG_MAX)
-    log(`🎒 봇짐 획득! 부상병 ${heal}명 충원 + 공/방 +10% + 🌿인삼 1개 (총 ${player.ginseng}/${TUNE.GINSENG_MAX})`, 't-win');
+    log(`🎒 봇짐 획득! 부상병 ${heal}명 충원 + 공/방 +${Math.round(MED_BONUS * 100)}%`
+      + ` + 🌿인삼 1개 (총 ${player.ginseng}/${TUNE.GINSENG_MAX})`, 't-win');
     updateHUD();
   }
   removeItem(it);

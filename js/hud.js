@@ -34,11 +34,18 @@ function updateHUD() {
   let typeTxt = `${player.mounted ? '🐎' : ''}${TYPES[player.type].icon} ${player.typeName}`;
   if (player.mounted) typeTxt += ' 🐎5배·+30%';
   if (player.weaponTier > 1) typeTxt += ` ⚔${pctUp(player.weapon.atk)}`;
-  if (player.trainUntil && gameTime < player.trainUntil) typeTxt += ' 🛡+30%';
-  if (player.clinicOn) typeTxt += ' 🏥+10%';
+  /* ⚠ 여기 숫자를 글자로 박지 말 것. 2026-08-05 건물 연구로 값이 3~7.5% 로 바뀌었는데
+   *   칩은 옛 '+30%'·'+10%' 를 그대로 말하고 있었다 — 밸런스를 잘못 읽게 하는 종류다.
+   *   조건도 buffOn 으로 통일한다(옛 조건은 지속형 전용이라 범위·영구형에선 안 떴다). */
+  if (player.buffOn('train')) typeTxt += ` 🛡+${pctOf(bVal('train', 'stamina'))}`
+    + ` ⚔+${pctOf(bVal('train', 'combat'))} 💥+${(bVal('train', 'tactics') * 100).toFixed(0)}%p`;
+  if (player.clinicOn) typeTxt += ` 🏥+${pctOf(bVal('clinic', 'book'))}`;
+  if (player.medOn) typeTxt += ` 🎒+${Math.round(MED_BONUS * 100)}%`;
   if (player.villageOn) typeTxt += ` 🏯+${Math.round(TUNE.VILLAGE_BUFF_BONUS * 100)}% ${Math.ceil((player.villageUntil - gameTime) / 60)}분`;
   if (player.villageDebuffOn) typeTxt += ` ⚠-${Math.round(TUNE.VILLAGE_DEBUFF * 100)}% ${Math.ceil((player.villageDebuffUntil - gameTime) / 60)}분`;
-  if (player.buffUntil) typeTxt += ` ⚡×${player.buffMul} ${Math.ceil((player.buffUntil - gameTime) / 60)}분`;
+  // 병참 칩 — 조건이 buffUntil(지속형 전용)이라 범위·영구형에선 켜져 있어도 안 떴다.
+  if (player.buffOn('depot')) typeTxt += ` ⚡×${bVal('depot', 'supply')}`
+    + (player.buffUntil ? ` ${Math.ceil((player.buffUntil - gameTime) / 60)}분` : '');
   if (player.horseCharge) typeTxt += ' 🐴';
   if (ginsengUntil) typeTxt += ` 🌿배속×${TUNE.GINSENG_TIMESCALE} ${Math.ceil((ginsengUntil - Date.now()) / 1000)}초`;
   if (player.state === 'ferry') typeTxt += ' ⛵승선중';
