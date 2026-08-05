@@ -150,7 +150,7 @@ async function loadKingdomLayers() {
       // 성곽은 전 구 공통 큰 PNG 스프라이트. 용산(중립)은 진영 칸이 없어 0열 사용 + CSS 회색 처리(neutral-gu)
       const fortHTML = `<div class="bldg-sprite fort-sprite"></div>`;
       el.innerHTML = `
-        <div class="gu-cap-bar"><div class="gu-cap-fill"></div></div>
+        <div class="gu-cap-bar"><div class="gu-cap-fill"></div></div><div class="gu-cap-label"></div>
         ${fortHTML}
         <span class="gu-office-label">${name === '용산구' ? '용산 중립' : dongShort(name) + (isAlly(name) ? ' 동맹성' : '성' + '★'.repeat(GU_POINTS[name] || 0))}</span>`;
       // 용산(중립)은 Boat_Bcasl-900.png의 성 부분을 CSS(.neutral-gu .fort-sprite)에서 크롭 → 시트 지정 생략
@@ -163,6 +163,7 @@ async function loadKingdomLayers() {
       guState[name] = {
         owner, attacker: null, progress: 0, frontlineAdded: false,
         marker, el, fortEl, fillEl: el.querySelector('.gu-cap-fill'), barEl: el.querySelector('.gu-cap-bar'),
+        capLabelEl: el.querySelector('.gu-cap-label'),
       };
       addTip(el, () => {
         const K = KINGDOMS[guFaction(name)];
@@ -380,6 +381,17 @@ function tickCapture(gdt, dt) {
       st.fillEl.style.background = st.attacker ? KINGDOMS[st.attacker].color : '#888';
     } else {
       st.barEl.classList.remove('contested');
+    }
+    // 점령 판정을 화면에 상시 표시 — 게이지(progress>1)보다 먼저 뜬다.
+    // 수비대를 없앴는데도 안 된다는 신고 진단용: 여기 뜨는 수비 숫자가 0이 아니면
+    // 순찰·재편성 중인 다른 부대가 남아있다는 뜻이다 — 조용히 넘어가지 않는다.
+    if (st.capLabelEl) {
+      if (atkW > 0 || defW > 0) {
+        st.capLabelEl.textContent = `수비 ${defW} · 공격 ${atkW}`;
+        st.capLabelEl.classList.add('show');
+      } else {
+        st.capLabelEl.classList.remove('show');
+      }
     }
   }
 }
