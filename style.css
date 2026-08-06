@@ -448,7 +448,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 }
 /* 지방성(vill.png 1000×346)·지방군영(vill_barr.png 1200×410) — 진영 시트(0=고구려·1=백제·2=신라).
  * 소속 진영 칸을 크롭(지붕색이 진영색과 일치). 서울 성보다 작은 격 → 기준 크기 35% 축소(×0.65).
- * 줌 스케일은 전용 --bsv(줌아웃 더 가파른 축소)를 쓴다 — .bldg-sprite의 --bs를 덮어씀 */
+ * 줌 스케일은 전용 --bsv(줌아웃 더 가파른 축소)를 쓴다 — .bldg-sprite의 --bs를 덮어씀
+ * ⚠ 이 판(강남)에는 **그림 파일이 없다.** 지원거점이 0개라(supportSites) 마커가 아예
+ *   안 만들어지므로 404 도 안 난다 — 고장이 아니라 안 쓰는 것이다(2026-08-06 실측).
+ *   규칙은 남겨 둔다: style.css 는 양판 공유 계약이고 서울판에서는 살아 있다.
+ *   강남에 지원거점이 생기면 서울판의 vill.png·vill_barr.png 를 그때 복사해 오면 된다. */
 .vill-sprite { background-image: url('img/png/vill.png'); transform: scale(var(--bsv, 1)); transform-origin: bottom center; }
 .barr-sprite { background-image: url('img/png/vill_barr.png'); transform: scale(var(--bsv, 1)); transform-origin: bottom center; }
 .vill-sprite.v0 { width: 70px; height: 63px; background-size: 229px 79px; background-position: -4px -7px; }
@@ -897,13 +901,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .unit {
   --arc-sheet: url('img/sheet/army/ko_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
   --spr-sheet: url('img/sheet/army/ko_spearman_walking_sheet_A.png'); /* 창병 걷기 8프레임 */
-  --arc-wa: url('img/png/ko/go_bow_walk_A.png');   --arc-wb: url('img/png/ko/go_bow_walk_B.png');
   --arc-aa: url('img/png/ko/go_bow_atk_A.png');    --arc-ab: url('img/png/ko/go_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/ko_footman_walking_sheet_A.png'); /* 반포 보병 걷기 8프레임 */
   --inf-atk-sheet: url('img/sheet/army/ko_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
   --inf-aa: url('img/png/ko/go_sword_atk_A.png');  --inf-ab: url('img/png/ko/go_sword_atk_B.png');
-  --spr-wa: url('img/png/ko/go_spear_walk_A.png'); --spr-wb: url('img/png/ko/go_spear_walk_B.png');
   --spr-aa: url('img/png/ko/go_spear_atk_A.png');  --spr-ab: url('img/png/ko/go_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/ko_spearman_atk_sheet_A.png');
   --spr-atk-anim: sheetAtkSpr;
@@ -911,13 +913,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .unit.f-shu {   /* 잠실 = 백제(bak) */
   --arc-sheet: url('img/sheet/army/bak_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
   --spr-sheet: url('img/sheet/army/bak_spearman_walking_sheet_A.png'); /* 창병 걷기 8프레임 */
-  --arc-wa: url('img/png/ko/bak_bow_walk_A.png');   --arc-wb: url('img/png/ko/bak_bow_walk_B.png');
   --arc-aa: url('img/png/ko/bak_bow_atk_A.png');    --arc-ab: url('img/png/ko/bak_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/bak_footman_walking_sheet_A.png'); /* 잠실 */
   --inf-atk-sheet: url('img/sheet/army/bak_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
   --inf-aa: url('img/png/ko/bak_sword_atk_A.png');  --inf-ab: url('img/png/ko/bak_sword_atk_B.png');
-  --spr-wa: url('img/png/ko/bak_spear_walk_A.png'); --spr-wb: url('img/png/ko/bak_spear_walk_B.png');
   --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
   --spr-atk-sheet: url('img/sheet/army/bak_spearman_atk_sheet_A.png');
@@ -925,13 +925,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .unit.f-wu {    /* 압구정 = 신라(shin) */
   --arc-sheet: url('img/sheet/army/shin_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
   --spr-sheet: url('img/sheet/army/shin_spearman_walking_sheet_A.png'); /* 창병 걷기 8프레임 */
-  --arc-wa: url('img/png/ko/shin_bow_walk_A.png');   --arc-wb: url('img/png/ko/shin_bow_walk_B.png');
   --arc-aa: url('img/png/ko/shin_bow_atk_A.png');    --arc-ab: url('img/png/ko/shin_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/shin_footman_walking_sheet_A.png'); /* 압구정 */
   --inf-atk-sheet: url('img/sheet/army/shin_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
   --inf-aa: url('img/png/ko/shin_sword_atk_A.png');  --inf-ab: url('img/png/ko/shin_sword_atk_B.png');
-  --spr-wa: url('img/png/ko/shin_spear_walk_A.png'); --spr-wb: url('img/png/ko/shin_spear_walk_B.png');
   --spr-aa: url('img/png/ko/shin_spear_atk_A.png');  --spr-ab: url('img/png/ko/shin_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/shin_spearman_atk_sheet_A.png');
   --spr-atk-anim: sheetAtkSpr;
@@ -939,13 +937,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .unit.f-jin {   /* 대치 = 전용 아트(dae) */
   --arc-sheet: url('img/sheet/army/dae_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
   --spr-sheet: url('img/sheet/army/dae_spearman_walking_sheet_A.png'); /* 창병 걷기 8프레임 */
-  --arc-wa: url('img/png/ko/dae_bow_walk_A.png');   --arc-wb: url('img/png/ko/dae_bow_walk_B.png');
   --arc-aa: url('img/png/ko/dae_bow_atk_A.png');    --arc-ab: url('img/png/ko/dae_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/dae_footman_walking_sheet_A.png'); /* 대치 전용 */
   --inf-atk-sheet: url('img/sheet/army/dae_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
   --inf-aa: url('img/png/ko/dae_sword_atk_A.png');  --inf-ab: url('img/png/ko/dae_sword_atk_B.png');
-  --spr-wa: url('img/png/ko/dae_spear_walk_A.png'); --spr-wb: url('img/png/ko/dae_spear_walk_B.png');
   --spr-aa: url('img/png/ko/dae_spear_atk_A.png');  --spr-ab: url('img/png/ko/dae_spear_atk_B.png');
   --spr-atk-anim: pngAtkSpear;
 }
