@@ -46,12 +46,16 @@ function guShort(gu) { return gu.replace(/[동구]$/, ''); }
 
 function log(msg, cls = 't-info') {
   const el = document.getElementById('log');
+  if (!el) return;
   const p = document.createElement('p');
   p.className = cls;
   p.textContent = msg;
   el.appendChild(p);
   while (el.children.length > 40) el.removeChild(el.firstChild);
   el.scrollTop = el.scrollHeight;
+  // 로그는 이제 통합 패널 [기록] 탭 안이라 평소엔 안 보인다 —
+  // 중요한 줄만 상시 띠의 티커로 흘리고, 안 읽은 수는 탭 배지로 알린다.
+  if (typeof tickerPush === 'function') tickerPush(msg, cls);
 }
 
 function fireArrow(from, to) { // 궁병 화살 투사체 (화면 좌표 기반 fx)

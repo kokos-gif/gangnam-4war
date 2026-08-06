@@ -79,16 +79,111 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .aux-btn:hover { filter: brightness(1.12); }
 .hint { color: #97a0b3; font-size: 12px; margin-top: 14px; line-height: 1.7; }
 
-/* ===== HUD ===== */
+/* ===== 통합 정보 패널 (舊 HUD·로그·부대정보·서열) =====
+ * ┌──────────────────────────────────────────────────────────────┐
+ * │ 에셋을 갈아끼우는 곳 — 아래 --panel-* 네 줄이 전부다.         │
+ * │ 그림이 준비되면                                              │
+ * │   ① 아래 네 url 을 채우고                                    │
+ * │   ② index.html 의 <div id="hud" class="panel skin-fallback"> │
+ * │      에서 `skin-fallback` 만 지운다.                          │
+ * │ js 와 html 은 한 글자도 안 고친다.                            │
+ * │                                                              │
+ * │ 그림 규격(@2x · 알파 PNG · 글자/칸 그리지 말 것):             │
+ * │   top 680x120 · mid 680x120(세로 반복) · bot 680x120          │
+ * │   slot 96x96 · 좌우 테두리 각 52px · 안쪽은 비울 것           │
+ * └──────────────────────────────────────────────────────────────┘ */
+:root {
+  --panel-top:  none;   /* url('img/ui/panel/top.png')  — 위 액자 마감 */
+  --panel-mid:  none;   /* url('img/ui/panel/mid.png')  — 세로로 반복되는 옆 기둥 */
+  --panel-bot:  none;   /* url('img/ui/panel/bot.png')  — 아래 액자 마감 */
+  --panel-slot: none;   /* url('img/ui/panel/slot.png') — 인벤 칸 재질 */
+
+  --panel-w: 340px;       /* 패널 폭 (그림 폭 ÷ 2) */
+  --panel-edge-x: 26px;   /* 좌우 테두리 두께 — 글자가 피해야 할 폭 */
+  --panel-cap-h: 60px;    /* 위·아래 액자 높이 */
+  --panel-paper: #f4efe2; /* 한지색 — 그림이 없을 때의 바탕 */
+  --panel-ink: #22304a;   /* 먹색 글자 */
+  --panel-gold: #c9a45c;
+}
+
 #hud {
   position: absolute; top: 12px; left: 12px; z-index: 600;
-  background: rgba(255,255,255,.94); border-radius: 14px; padding: 14px 16px;
-  box-shadow: 0 6px 24px rgba(0,0,0,.18); min-width: 250px; font-size: 14px;
+  width: var(--panel-w); font-size: 14px; color: var(--panel-ink);
+  /* 세로로 늘어나는 몸통 — 그림이 있으면 세로로 반복된다 */
+  background-color: var(--panel-paper);
+  background-image: var(--panel-mid);
+  background-repeat: repeat-y; background-size: 100% auto;
+  filter: drop-shadow(0 6px 20px rgba(0,0,0,.28));
 }
-.hud-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; flex-wrap: wrap; }
-.rank-row { font-size: 16px; font-weight: 700; color: #1e2a45; }
+/* 위·아래 액자. 그림이 없으면 높이 0 으로 접혀 자리를 안 먹는다 */
+.panel-cap {
+  height: var(--panel-cap-h); background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.panel-cap.top { background-image: var(--panel-top); }
+.panel-cap.bot { background-image: var(--panel-bot); }
+.skin-fallback .panel-cap { height: 0; }
+.panel-inner { padding: 12px var(--panel-edge-x); }
+.skin-fallback .panel-inner { padding: 12px 14px; }
+/* 에셋 도착 전 임시 외피 — 그림이 들어오면 class 하나 지워 사라진다 */
+.skin-fallback {
+  border: 2px solid var(--panel-ink); border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--panel-gold);
+}
+
+.hud-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.rank-row { font-size: 16px; font-weight: 800; justify-content: space-between; margin-bottom: 4px; }
+.gold-chip { font-size: 14px; font-weight: 700; color: #8a6d1f; }
+.type-row { font-size: 12px; line-height: 1.5; min-height: 18px; }
+.buff-row { min-height: 14px; margin-bottom: 4px; }
 .hud-gauge { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.gauge.big { width: 150px; height: 14px; }
+.gauge.big { width: 190px; height: 15px; }
+.speed-row { margin-bottom: 6px; }
+
+/* ---- 로그 티커 — ⚔전투·🏆승리 한 줄만 흐른다 ---- */
+#panel-ticker {
+  height: 20px; overflow: hidden; margin: 2px 0 6px;
+  border-top: 1px solid rgba(34,48,74,.18); padding-top: 4px;
+}
+#ticker-line {
+  display: block; font-size: 11.5px; line-height: 16px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; color: #5c6580;
+}
+#ticker-line.t-battle { color: #b23a26; font-weight: 700; }
+#ticker-line.t-win { color: #1e7a45; font-weight: 800; }
+#ticker-line.flash { animation: tickerIn .28s ease-out; }
+@keyframes tickerIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---- 탭 머리 ---- */
+#panel-tabs {
+  display: flex; align-items: center; gap: 4px;
+  border-top: 1px solid rgba(34,48,74,.18); padding-top: 6px;
+}
+.ptab {
+  position: relative; flex: 1; padding: 5px 4px; font-size: 12px; font-weight: 700;
+  border: 1px solid transparent; border-radius: 6px 6px 0 0; cursor: pointer;
+  background: transparent; color: #6b7591;
+}
+.ptab:hover { background: rgba(34,48,74,.06); color: var(--panel-ink); }
+.ptab.active { background: rgba(201,164,92,.22); border-color: var(--panel-gold); color: var(--panel-ink); }
+#panel-toggle { cursor: pointer; padding: 0 6px; color: #6b7591; font-size: 12px; user-select: none; }
+#panel-toggle:hover { color: var(--panel-ink); }
+.pbadge {
+  margin-left: 4px; background: #d62b2b; color: #fff; font-size: 10px; font-weight: 800;
+  border-radius: 8px; padding: 0 5px; vertical-align: top;
+}
+
+/* ---- 탭 본문 ---- */
+#panel-body {
+  max-height: 320px; overflow-y: auto; overflow-x: hidden;
+  border: 1px solid var(--panel-gold); border-top: none; border-radius: 0 0 6px 6px;
+  background: rgba(255,255,255,.35);
+}
+#panel-body.collapsed { display: none; }
+.ptab-page { display: none; padding: 8px 10px; }
+.ptab-page.on { display: block; }
+.btn-row { gap: 5px; }
+.addr-row { font-size: 12px; }
 .mini-btn {
   padding: 4px 10px; font-size: 12px; border: 1px solid #cdd5e4; background: #f4f7fc;
   border-radius: 7px; cursor: pointer; color: #333;
@@ -117,20 +212,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   background: rgba(255,255,255,.94); box-shadow: 0 3px 10px rgba(0,0,0,.2); cursor: pointer;
 }
 
-/* ===== 로그 ===== */
-#log {
-  position: absolute; bottom: 14px; left: 12px; z-index: 600; width: 320px;
-  max-height: 160px; overflow-y: auto; font-size: 12px;
-  background: rgba(20, 26, 40, .78); color: #dfe6f2; border-radius: 10px; padding: 8px 12px;
-}
+/* ===== 로그 — 통합 패널 [기록] 탭 안 (더 이상 화면에 따로 떠 있지 않다) ===== */
+#log { max-height: 280px; overflow-y: auto; font-size: 11.5px; }
 #log p { margin: 3px 0; line-height: 1.45; }
-#log .t-battle { color: #ffb3a1; }
-#log .t-win { color: #9be69b; font-weight: 700; }
-#log .t-info { color: #a9c4ef; }
+#log .t-battle { color: #a8341f; }
+#log .t-win { color: #17683a; font-weight: 700; }
+#log .t-info { color: #4a5a7a; }
 
 /* ===== 채팅 ===== */
 #chat {
-  position: absolute; bottom: 14px; left: 344px; z-index: 600; width: 280px;
+  /* 로그가 패널로 들어가 좌하단이 비었다 — 왼쪽 끝으로 당겼다 (2026-08-06 통합) */
+  position: absolute; bottom: 14px; left: 12px; z-index: 600; width: 280px;
   background: rgba(20, 26, 40, .82); border-radius: 10px; overflow: hidden;
   font-size: 12px; color: #dfe6f2; display: flex; flex-direction: column;
 }
@@ -147,13 +239,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 }
 #chat-input::placeholder { color: #8a93a8; }
 
-/* ===== 삼국 범례 / 수도 마커 ===== */
-#legend {
-  position: absolute; bottom: 14px; right: 12px; z-index: 600;
-  background: rgba(255,255,255,.94); border-radius: 10px; padding: 10px 14px;
-  box-shadow: 0 4px 16px rgba(0,0,0,.18); font-size: 12.5px;
-}
-.legend-row { display: flex; align-items: center; gap: 7px; margin: 3px 0; color: #333; }
+/* ===== 4국 서열 / 수도 마커 =====
+ * 서열은 통합 패널 [전황] 탭 안이다 — #legend 상자는 없어졌고 .legend-row 만 남는다. */
+.legend-row { display: flex; align-items: center; gap: 7px; margin: 3px 0; color: #3a465e; }
 .legend-row.top-rank { font-weight: 800; } /* 현 강남 대장 (승점 1위) 강조 */
 .swatch { width: 14px; height: 14px; border-radius: 4px; display: inline-block; opacity: .75; }
 .capital-marker {
@@ -757,7 +845,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --inf-aa: url('img/png/ko/bak_sword_atk_A.png');  --inf-ab: url('img/png/ko/bak_sword_atk_B.png');
   --spr-wa: url('img/png/ko/bak_spear_walk_A.png'); --spr-wb: url('img/png/ko/bak_spear_walk_B.png');
   --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
-  --spr-atk-anim: pngAtkSpear;
+  --spr-atk-anim: sheetAtkSpr;
+  --spr-atk-sheet: url('img/sheet/army/bak_spearman_atk_sheet_A.png');
 }
 .unit.f-wu {    /* 압구정 = 신라(shin) */
   --arc-sheet: url('img/sheet/army/shin_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
@@ -918,42 +1007,31 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 }
 @keyframes targetSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-/* ===== 우클릭 부대 정보창 ===== */
-#info-pop {
-  position: absolute; z-index: 800; width: 280px;
-  background: rgba(255,255,255,.97); border-radius: 12px; overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0,0,0,.35); font-size: 13px;
-}
-#info-head {
-  padding: 8px 12px; font-weight: 800; background: #1e2a45; color: #fff;
-  display: flex; justify-content: space-between;
-}
-#info-close { cursor: pointer; opacity: .8; }
-#info-close:hover { opacity: 1; }
-#info-body { padding: 10px 14px; color: #333; }
-#info-body p { margin: 5px 0; line-height: 1.5; }
+/* ===== 부대 정보 — 통합 패널 [부대] 탭 안 (舊 우클릭 팝업) ===== */
+#info-body { color: var(--panel-ink); font-size: 12px; }
+#info-body p { margin: 4px 0; line-height: 1.5; }
 .elite-tag {
   background: linear-gradient(135deg, #f5c33b, #e09b1a); color: #fff;
   font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 6px;
 }
 
-/* ===== 인벤토리 (부대 정보창 하단 20칸) ===== */
+/* ===== 인벤토리 (통합 패널 [부대] 탭 하단 10칸) =====
+ * 칸은 CSS 가 그린다 — 그림에 칸을 그려 넣으면 INV_SLOTS 를 못 바꾸고 클릭도 못 받는다.
+ * --panel-slot 이 채워지면 칸 하나하나가 그 재질을 쓴다. */
 #inv-head {
-  padding: 6px 14px; font-size: 12px; font-weight: 800;
-  color: #2b3550; background: #eef1f7; border-top: 1px solid #d7dceb;
+  margin-top: 6px; padding: 5px 0; font-size: 12px; font-weight: 800;
+  color: var(--panel-ink); border-top: 1px solid rgba(34,48,74,.18);
   display: flex; justify-content: space-between; align-items: center;
 }
 #inv-count { font-weight: 700; color: #6b7591; font-size: 11px; }
-#inv-grid {
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
-  padding: 8px 12px; background: #f7f8fc;
-}
+#inv-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .inv-slot {
-  position: relative; aspect-ratio: 1 / 1; border-radius: 6px;
-  background: #e6e9f2; border: 1px solid #d2d8e8;
+  position: relative; aspect-ratio: 1 / 1; border-radius: 4px;
+  background-color: rgba(34,48,74,.08); background-image: var(--panel-slot);
+  background-size: 100% 100%; border: 1px solid rgba(34,48,74,.18);
   display: flex; align-items: center; justify-content: center;
 }
-.inv-slot.filled { background: linear-gradient(160deg, #fffdf2, #f0e7cc); border-color: #c9b784; }
+.inv-slot.filled { background-color: rgba(201,164,92,.28); border-color: var(--panel-gold); }
 .inv-slot.usable { cursor: pointer; }
 .inv-slot.usable:hover { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.3); }
 .inv-icon { font-size: 17px; line-height: 1; }
@@ -961,7 +1039,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   position: absolute; right: 1px; bottom: 0; font-size: 10px; font-weight: 800;
   color: #fff; background: rgba(30,42,69,.85); border-radius: 5px; padding: 0 3px;
 }
-#inv-hint { padding: 0 14px 9px; font-size: 10.5px; color: #7c869e; line-height: 1.4; }
+#inv-hint { padding: 6px 0 2px; font-size: 10.5px; color: #7c869e; line-height: 1.4; }
 
 /* ===== 전투/전선 이펙트 ===== */
 .battle-marker { font-size: 26px; } /* 루트 무변형(헌법 1조) */

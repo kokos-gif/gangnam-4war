@@ -123,7 +123,7 @@ function initMap() {
     if (document.getElementById('hud').classList.contains('hidden')) return;
     commandMove([ev.lngLat.lng, ev.lngLat.lat]);
   });
-  // 우클릭(드래그 회전 아님) → 부대 정보창
+  // 우클릭(드래그 회전 아님) → 통합 패널 [부대] 탭 (舊 우클릭 팝업 자리)
   let rcDown = null;
   const cont = map.getContainer();
   cont.addEventListener('mousedown', ev => { if (ev.button === 2) rcDown = [ev.clientX, ev.clientY]; });
@@ -131,7 +131,7 @@ function initMap() {
     ev.preventDefault();
     if (rcDown && Math.hypot(ev.clientX - rcDown[0], ev.clientY - rcDown[1]) < 6
         && !document.getElementById('hud').classList.contains('hidden')) {
-      toggleInfoPop(ev.clientX, ev.clientY);
+      togglePanel('unit');
     }
     rcDown = null;
   });
@@ -262,9 +262,7 @@ function initUI() {
   document.getElementById('ginseng-btn').addEventListener('click', useGinseng);
   document.getElementById('q-red').addEventListener('click', () => useTimedItem('red'));
   document.getElementById('q-jerky').addEventListener('click', () => useTimedItem('jerky'));
-  document.getElementById('info-close').addEventListener('click', () => {
-    document.getElementById('info-pop').classList.add('hidden');
-  });
+  initPanel(); // 통합 정보 패널 탭·접기 배선 (hud.js)
   document.getElementById('shop-close').addEventListener('click', () => {
     document.getElementById('shop').classList.add('hidden');
   });

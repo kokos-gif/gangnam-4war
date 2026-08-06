@@ -75,7 +75,9 @@ function updateHUD() {
   }
   const qb = document.getElementById('quick-buffs');
   if (qb) qb.textContent = quick.length ? quick.join(' · ') : '(클릭해 복용 — 배속/이동속도/공격속도는 각각 별개)';
-  if (!document.getElementById('info-pop').classList.contains('hidden')) renderInventory();
+  // 펼쳐진 탭만 갱신한다. 접혀 있으면 아무것도 안 그린다 — 안 보이는 DOM 을 매 프레임
+  // 쓰는 것이 2026-08-05 감사에서 잡힌 종류의 낭비다(점령 라벨 건과 같은 교훈).
+  if (panelTab === 'unit' && panelOpen()) { renderUnitInfo(); renderInventory(); }
 }
 
 /* ---------- 금 (상한 GOLD_MAX) ---------- */
@@ -211,10 +213,14 @@ function inventoryItems() {
   }
   return list;
 }
+let invSig = ''; // 마지막으로 그린 인벤 내용 — 안 바뀌었으면 DOM 을 다시 쓰지 않는다
 function renderInventory() {
   const grid = document.getElementById('inv-grid');
   if (!grid) return;
   const list = inventoryItems();
+  const sig = list.map(i => `${i.icon}${i.name}${i.count || ''}`).join('|');
+  if (sig === invSig && grid.children.length === INV_SLOTS) return;
+  invSig = sig;
   grid.innerHTML = '';
   for (let i = 0; i < INV_SLOTS; i++) {
     const slot = document.createElement('div');
@@ -240,23 +246,99 @@ function renderInventory() {
   if (cnt) cnt.textContent = `${list.length} / ${INV_SLOTS}`;
 }
 
-/* ---------- 우클릭 부대 정보창 ---------- */
-function toggleInfoPop(x, y) {
-  const pop = document.getElementById('info-pop');
-  if (!pop.classList.contains('hidden')) { pop.classList.add('hidden'); return; }
-  if (!player) return;
+/* ==================== 통합 정보 패널 ====================
+ * 舊 HUD·로그·부대정보·서열 네 창이 여기로 합쳐졌다(2026-08-06).
+ * 구조는 2층이다 — 상시 띠는 절대 안 접히고, 탭 본문만 접힌다.
+ *   [부대] 무기·부상·승급·인벤   [전황] 4국 서열   [기록] 로그 전문
+ * ⚠ 그림(액자)은 CSS 변수가 갖는다. 여기서 이미지 경로를 다루지 말 것 —
+ *   에셋 교체가 style.css 네 줄로 끝나야 한다는 것이 이 설계의 계약이다. */
+let panelTab = 'unit';   // 마지막으로 본 탭
+let logUnread = 0;       // [기록] 을 안 보는 동안 쌓인 줄 수
+
+function panelOpen() {
+  const body = document.getElementById('panel-body');
+  return !!body && !body.classList.contains('collapsed');
+}
+function setPanelTab(tab) {
+  panelTab = tab;
+  document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.ptab-page').forEach(p => p.classList.toggle('on', p.dataset.page === tab));
+  if (tab === 'unit') { renderUnitInfo(true); renderInventory(); }
+  if (tab === 'log') clearLogBadge();
+}
+function openPanel(tab) {
+  const body = document.getElementById('panel-body');
+  if (!body) return;
+  body.classList.remove('collapsed');
+  document.getElementById('panel-toggle').textContent = '▴';
+  setPanelTab(tab || panelTab);
+  try { localStorage.setItem('panelTab', panelTab); } catch (e) {}
+}
+function collapsePanel() {
+  const body = document.getElementById('panel-body');
+  if (!body) return;
+  body.classList.add('collapsed');
+  document.getElementById('panel-toggle').textContent = '▾';
+}
+/* 같은 탭을 다시 누르면 접힌다 — 열기와 닫기가 같은 버튼이라 손이 헤매지 않는다 */
+function togglePanel(tab) {
+  if (panelOpen() && panelTab === tab) collapsePanel();
+  else openPanel(tab);
+}
+
+/* ---------- [부대] 탭 본문 ----------
+ * ⚠ 매 프레임 불린다. 내용이 그대로면 innerHTML 을 건드리지 않는다. */
+let unitSig = '';
+function renderUnitInfo(force) {
+  const el = document.getElementById('info-body');
+  if (!el || !player) return;
   const nr = nextRank();
   const remain = nr ? Math.max(0, nr.need - wins) : null;
-  document.getElementById('info-body').innerHTML = `
+  const html = `
     <p><b>🎖 ${player.rank}</b> · ${player.mounted ? '🐎' : ''}${TYPES[player.type].icon} ${player.typeName}${player.mounted ? ' <span class="elite-tag">기병</span>' : player.elite ? ' <span class="elite-tag">특임</span>' : ''}</p>
     <p>병력 ${Math.max(0, player.troops)} / ${player.maxTroops}
        (부상 ${Math.floor(player.injured)} · 영구손실 ${Math.round(player.permaLost)})</p>
     <p>💰 ${player.gold}냥 · ${player.weaponName}(${player.weaponTier}등급 ${pctUp(player.weapon.atk)})${player.mounted ? ' · 기병(이동5배·공+30%)' : ''}</p>
-    <p>처치(퇴각시킨) 부대: <b>${wins}</b></p>
     <p>${nr ? `다음 승급 [${nr.elite ? TYPES[player.type].eliteName + ' 전직' : nr.name}]까지 <b>${remain}부대</b> 남음`
         : player.elite && !player.mounted ? '🐎 기마훈련소에서 기병 전직 가능' : '최고 계급 달성 🏆'}</p>`;
-  renderInventory();
-  pop.style.left = Math.min(x, innerWidth - 300) + 'px';
-  pop.style.top = Math.max(8, Math.min(y, innerHeight - 400)) + 'px'; // 인벤토리 높이만큼 여유
-  pop.classList.remove('hidden');
+  if (!force && html === unitSig) return;
+  unitSig = html;
+  el.innerHTML = html;
+}
+
+/* ---------- 로그 티커 ----------
+ * log() 가 부른다. ⚔전투·🏆승리만 띠에 흘린다 — 로그 호출부가 136곳이라
+ * 전부 흘리면 ×20 배속에서 글자가 스쳐 지나가 읽을 수 없다. */
+function tickerPush(msg, cls) {
+  if (cls === 't-battle' || cls === 't-win') {
+    const t = document.getElementById('ticker-line');
+    if (t) {
+      t.textContent = msg;
+      t.className = cls;
+      t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); // 애니메이션 재시작
+    }
+  }
+  if (panelOpen() && panelTab === 'log') return; // 보고 있으면 배지 안 올린다
+  logUnread++;
+  const b = document.getElementById('log-badge');
+  if (b) { b.textContent = logUnread > 99 ? '99+' : logUnread; b.classList.remove('hidden'); }
+}
+function clearLogBadge() {
+  logUnread = 0;
+  const b = document.getElementById('log-badge');
+  if (b) b.classList.add('hidden');
+}
+
+/* 패널 조작 배선 — app.js 의 initUI 에서 한 번 부른다 */
+function initPanel() {
+  document.querySelectorAll('.ptab').forEach(b => {
+    b.addEventListener('click', () => togglePanel(b.dataset.tab));
+  });
+  const tg = document.getElementById('panel-toggle');
+  if (tg) tg.addEventListener('click', () => (panelOpen() ? collapsePanel() : openPanel()));
+  try {
+    const saved = localStorage.getItem('panelTab');
+    if (saved) panelTab = saved;
+  } catch (e) {}
+  setPanelTab(panelTab); // 접힌 채로 탭만 표시해 둔다
 }

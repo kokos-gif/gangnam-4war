@@ -271,7 +271,7 @@ async function loadKingdomLayers() {
       addTip(el, `🐎 ${st.name} 역참 (${KINGDOMS[k].label})\n강남 3구 밖 객장(용병)이 이곳에서 집결·출정`, st.pos);
     }
 
-    document.getElementById('legend').classList.remove('hidden');
+    // 서열판은 통합 패널 [전황] 탭 안이다 — 따로 켤 상자가 없다 (2026-08-06 통합)
   } catch (e) {
     console.error('구 경계 로드 실패', e);
   }

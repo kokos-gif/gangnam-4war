@@ -90,7 +90,7 @@ async function startGame(addrName, pos, keepStats, join) {
   document.getElementById('start-overlay').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
   document.getElementById('view-btns').classList.remove('hidden');
-  document.getElementById('log').classList.remove('hidden');
+  // 로그는 통합 패널 [기록] 탭 안이라 따로 켤 것이 없다 (2026-08-06 통합)
   document.getElementById('chat').classList.remove('hidden');
   document.getElementById('hud-addr').textContent = addrName;
 
