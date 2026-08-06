@@ -63,10 +63,13 @@ function initMap() {
     center: [127.0450, 37.5070], // 강남 3구 중심 (역삼·대치 사이)
     zoom: 12.9,
     pitch: 45,      // 3D 기울이기
-    /* 한강을 위에 두는 것이 이 게임의 기본 구도다(2026-08-05). 예전 -10 은 한강을
-     * 등지는 쪽이라, 앞뒤로 겹친 캐릭터가 어느 쪽이 앞인지 헷갈렸다. 180도 돌린다.
+    /* 한강을 등지는 구도가 기본이다 — 강남이 강 아래(남쪽)에 있는 대로 보여야 한다.
+     * 170 은 판을 180도 돌려 압구정이 강북처럼 보이게 만들었다(2026-08-06 되돌림).
+     * ⚠ 2026-08-05 에 "겹친 캐릭터가 헷갈린다"는 이유로 돌렸었는데, 그 원인은 회전이
+     *   아니라 마커에 깊이가 없던 것이었다(310개 중 39%가 앞뒤 반대). 지금은
+     *   util.js sortMarkerDepth 가 매 프레임 z 를 매기므로 회전과 무관하게 맞는다.
      * ⚠ 캐릭터 좌우반전은 map.project 기준이라(util.js facesLeft) 회전을 바꿔도 그대로 맞는다. */
-    bearing: 170,
+    bearing: -10,
     attributionControl: { compact: true },
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
@@ -222,8 +225,7 @@ function initUI() {
 
   document.querySelectorAll('.speed-btn').forEach(b => {
     b.addEventListener('click', () => {
-      // 수동 배속 변경이 인삼 부스트보다 우선 — 효과는 즉시 종료(남은 시간 소멸)
-      if (ginsengUntil) { ginsengUntil = 0; log('🌿 인삼 효과 해제 (배속을 직접 변경)', 't-info'); }
+      // 2026-08-06: 인삼이 배속을 안 건드리므로 여기서 아이템 효과를 해제할 일이 없다
       setSpeed(+b.dataset.s);
       updateHUD();
     });
@@ -259,9 +261,11 @@ function initUI() {
   });
 
   document.getElementById('retreat-btn').addEventListener('click', manualRetreat);
-  document.getElementById('ginseng-btn').addEventListener('click', useGinseng);
-  document.getElementById('q-red').addEventListener('click', () => useTimedItem('red'));
-  document.getElementById('q-jerky').addEventListener('click', () => useTimedItem('jerky'));
+  // 단축 버튼은 표에서 만든다 — 표에 줄이 늘면 여기는 그대로 둔다
+  for (const key of Object.keys(TIMED_ITEMS)) {
+    const b = document.getElementById('q-' + key);
+    if (b) b.addEventListener('click', () => useTimedItem(key));
+  }
   initPanel(); // 통합 정보 패널 탭·접기 배선 (hud.js)
   document.getElementById('shop-close').addEventListener('click', () => {
     document.getElementById('shop').classList.add('hidden');
@@ -330,7 +334,7 @@ function initUI() {
       },
       // 골드 · 무기 · 아이템
       gold: player.gold, weaponTier: player.weaponTier,
-      ginseng: player.ginseng, redGinseng: player.redGinseng, jerky: player.jerky,
+      ginseng: player.ginseng, jerky: player.jerky, // 🫚홍삼은 2026-08-06 개편에서 인삼에 흡수
       armor: player.armor, unique: player.unique,
       // 학당 영구 연구(병법=이속·진법=공속) — 영구 자산이므로 저장 대상
       tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
@@ -357,7 +361,9 @@ function initUI() {
     player.gold = s.gold;
     // 구 저장본 호환: 불리언 2개(강화/철제) → 등급제. 철제=3등급, 강화=2등급으로 승계
     player.weaponTier = s.weaponTier || (s.ironWeapon ? 3 : s.weaponPlus ? 2 : 1);
-    player.ginseng = s.ginseng; player.redGinseng = s.redGinseng; player.jerky = s.jerky;
+    // 구 저장본 호환: 남아 있던 홍삼은 인삼으로 환산해 돌려준다(버리면 재산이 증발한다)
+    player.ginseng = Math.min(TUNE.GINSENG_MAX, (s.ginseng || 0) + (s.redGinseng || 0));
+    player.jerky = s.jerky;
     player.armor = s.armor || null; player.unique = s.unique || null;
     player.tacticsBonus = s.tacticsBonus || 0; player.formationBonus = s.formationBonus || 0;
     academyRestore(s.academy); // 진행 중 연구 복원 (구 저장본은 빈 값 → 잔재만 정리)

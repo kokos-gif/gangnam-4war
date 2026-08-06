@@ -35,6 +35,43 @@ function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
  * map.project로 화면 x를 비교하면 회전·기울임을 바꿔도 항상 보이는 대로 맞는다. */
 function screenXOf(pos) { return map.project(pos).x; }
 function facesLeft(from, to) { return screenXOf(to) < screenXOf(from); }
+
+/* ---------- 마커 앞뒤(깊이) 정렬 ----------
+ * MapLibre 의 DOM 마커에는 z 개념이 없다. 그린 순서(=DOM 순서)가 곧 앞뒤라서
+ * 화면 아래(가까운) 유닛이 위(먼) 유닛 **뒤로** 들어간다. 이름표가 남의 몸을 덮고,
+ * 뭉친 부대에서 누가 앞인지 안 보인다. 2026-08-06 실측: 마커 310개 · 47,895쌍 중
+ * 18,893쌍(39%)이 뒤집힘.
+ * ⚠ 이건 지도 회전으로 못 고친다. 2026-08-05 에 bearing 을 180도 돌린 것은 어느 쪽이
+ *   덜 어색한지 고른 것일 뿐이고, 되돌리면 그대로 다시 꼬인다. 원인은 z 가 없는 것이다.
+ *
+ * 화면 Y 는 **MapLibre 가 이미 인라인 transform 에 써 둔 값**을 읽는다.
+ *   translate(-50%,-100%) translate(796px, 683px) rotateX(45deg)...
+ * 두 번째 translate 의 px 가 화면 좌표다(회전·기울임이 이미 반영돼 있다).
+ * ⚠ getBoundingClientRect 로 재지 말 것 — 마커 수만큼 레이아웃을 강제한다.
+ * ⚠ z 는 **바뀐 것만** 쓴다. 매 프레임 310개를 쓰는 것이 2026-08-05 감사에서 잡힌
+ *   종류의 낭비다. 보통 프레임에서는 쓰기가 거의 0이다. */
+const MARKER_XY_RE = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/;
+const markerDepthZ = new WeakMap(); // el → 마지막으로 써 넣은 z
+let depthBuf = [];
+function sortMarkerDepth() {
+  const els = document.getElementsByClassName('maplibregl-marker');
+  const n = els.length;
+  if (!n) return;
+  depthBuf.length = 0;
+  for (let i = 0; i < n; i++) {
+    const el = els[i];
+    const m = MARKER_XY_RE.exec(el.style.transform);
+    depthBuf.push({ el, y: m ? +m[2] : 0 });
+  }
+  depthBuf.sort((a, b) => a.y - b.y); // 화면 위(먼 것)부터
+  for (let i = 0; i < n; i++) {
+    const el = depthBuf[i].el;
+    const z = i + 1; // 1부터 — 0 이면 지도 캔버스와 같은 층이 된다
+    if (markerDepthZ.get(el) === z) continue;
+    markerDepthZ.set(el, z);
+    el.style.zIndex = z;
+  }
+}
 /* 한글 조사 자동 선택 — '패잔병와(과)' 같은 표기를 없앤다 */
 function josa(word, withJong, noJong) {
   const c = word.charCodeAt(word.length - 1);

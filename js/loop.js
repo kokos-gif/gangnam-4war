@@ -47,9 +47,9 @@ function tick() {
   if (typeof tickBuildingResearch === 'function') tickBuildingResearch(); // 거점 건물 연구 완료 판정
   tickSupport();
   tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
-  tickGinseng();
-  tickTimedItems(); // 홍삼(이동속도)·육포(공격속도) 만료 처리
+  tickTimedItems(); // 인삼(이동속도)·육포(공격속도) 만료 처리
   tickMp(gdt);      // 공력 회복 (스킬 자원 — 게임시간 기준이라 배속을 따라간다)
+  sortMarkerDepth(); // 마커 앞뒤 z — 유닛이 다 움직인 뒤에 한 번(util.js)
   updateHUD();
   perfAcc.tickMs += performance.now() - t0;
   perfAcc.frames++;
@@ -105,7 +105,7 @@ async function startGame(addrName, pos, keepStats, join) {
     // 건물 연구는 **플레이어에게 붙은 것**이라 판이 바뀌어도 따라간다(학당과 같은 규칙)
     research: bResearchSnapshot(), researchPending: (typeof buildingSnapshot === 'function' ? buildingSnapshot() : {}),
     // 소모품도 소지금과 같은 규칙으로 이관 (예전엔 인삼 30개가 주소 변경으로 10개가 되는 모순)
-    ginseng: player.ginseng, redGinseng: player.redGinseng, jerky: player.jerky,
+    ginseng: player.ginseng, jerky: player.jerky,
     // 학당 영구 연구(병법=이속·진법=공속)도 이관 — '영구'이므로 (학당 없는 판은 늘 0)
     tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
   } : null;
@@ -113,9 +113,8 @@ async function startGame(addrName, pos, keepStats, join) {
   if (destMarker) { destMarker.remove(); destMarker = null; } // 이전 이동 깃발 잔재 제거
   clearTargetRing();
   if (!keepStats) { // 새 게임만 효과 초기화 — 주소 변경(이관)은 남은 효과가 그대로 이어진다
-    redUntil = 0; jerkyUntil = 0;
+    ginsengUntil = 0; jerkyUntil = 0;
     playerMp = TUNE.MP_START; // 공력은 새 게임에만 초기화 — 주소 변경은 그대로 이어진다
-    if (ginsengUntil) { ginsengUntil = 0; setSpeed(ginsengPrevSpeed); }
   }
   const startTroops = RANKS[0].troops; // 백인대 100명으로 시작
   player = new Squad('player', keep ? keep.type : (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES))), pos, '아군 백인대', keep ? keep.maxT : startTroops);
@@ -135,7 +134,7 @@ async function startGame(addrName, pos, keepStats, join) {
   player.recalcMax(); // 병참 신속보급 단계가 복원됐으면 최대 병력도 다시 계산한다
   player.gold = keep ? keep.gold : START_GOLD;
   player.weaponTier = keep ? keep.weaponTier : 1;
-  if (keep) { player.ginseng = keep.ginseng; player.redGinseng = keep.redGinseng; player.jerky = keep.jerky; }
+  if (keep) { player.ginseng = keep.ginseng; player.jerky = keep.jerky; }
   if (keep) { player.tacticsBonus = keep.tacticsBonus || 0; player.formationBonus = keep.formationBonus || 0; }
   if (player.elite || player.mounted) player.renderChar();
   player.renderGauge();
