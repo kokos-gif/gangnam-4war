@@ -98,6 +98,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --panel-bot:  none;   /* url('img/ui/panel/bot.png')  — 아래 액자 마감 */
   --panel-slot: none;   /* url('img/ui/panel/slot.png') — 인벤 칸 재질 */
 
+  /* 프로필 그림 — 위와 같은 규약이다. 규격은 img/ui/panel/README.md */
+  --prof-frame: none;   /* url('img/ui/panel/portrait_frame.png') 144x144 @2x */
+  --prof-face:  none;   /* url('img/ui/panel/face.png')           128x128 @2x */
+  --bar-track:  none;   /* url('img/ui/panel/bar_track.png')      416x32  @2x — 빨강·파랑 공용 */
+  --bar-hp:     none;   /* url('img/ui/panel/bar_hp.png')         416x32  @2x — 가로 무늬 금지 */
+  --bar-mp:     none;   /* url('img/ui/panel/bar_mp.png')         416x32  @2x — 가로 무늬 금지 */
+  --buff-slot:  none;   /* url('img/ui/panel/buff_slot.png')      56x56   @2x */
+
+  --prof-size: 72px;      /* 초상 한 변 */
+  --bar-h: 16px;          /* 바 높이 */
   --panel-w: 340px;       /* 패널 폭 (그림 폭 ÷ 2) */
   --panel-edge-x: 26px;   /* 좌우 테두리 두께 — 글자가 피해야 할 폭 */
   --panel-cap-h: 60px;    /* 위·아래 액자 높이 */
@@ -108,7 +118,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 
 #hud {
   position: absolute; top: 12px; left: 12px; z-index: 600;
-  width: var(--panel-w); font-size: 14px; color: var(--panel-ink);
+  /* box-sizing 고정 — 임시 외피의 2px 테두리가 폭을 340 밖으로 밀어내면
+     지금 보는 배치와 에셋이 온 뒤의 배치가 달라진다 */
+  width: var(--panel-w); box-sizing: border-box;
+  font-size: 14px; color: var(--panel-ink);
   /* 세로로 늘어나는 몸통 — 그림이 있으면 세로로 반복된다 */
   background-color: var(--panel-paper);
   background-image: var(--panel-mid);
@@ -123,21 +136,78 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .panel-cap.top { background-image: var(--panel-top); }
 .panel-cap.bot { background-image: var(--panel-bot); }
 .skin-fallback .panel-cap { height: 0; }
+/* 여백은 임시 외피에서도 같다 — 지금 보는 배치가 에셋이 온 뒤와 어긋나면 안 된다 */
 .panel-inner { padding: 12px var(--panel-edge-x); }
-.skin-fallback .panel-inner { padding: 12px 14px; }
 /* 에셋 도착 전 임시 외피 — 그림이 들어오면 class 하나 지워 사라진다 */
+/* outline 은 폭을 안 먹는다 — border 로 그리면 임시 외피가 내용 폭을 4px 줄여
+ * 지금 배치와 에셋이 온 뒤의 배치가 어긋난다(바 205px vs 208px). */
 .skin-fallback {
-  border: 2px solid var(--panel-ink); border-radius: 4px;
-  box-shadow: inset 0 0 0 1px var(--panel-gold);
+  outline: 2px solid var(--panel-ink); outline-offset: -2px; border-radius: 4px;
+  box-shadow: inset 0 0 0 3px var(--panel-gold);
 }
+
+/* ---- 프로필 (초상 + 병력/공력 바) ---- */
+#profile { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
+#prof-portrait {
+  position: relative; flex: 0 0 var(--prof-size);
+  width: var(--prof-size); height: var(--prof-size);
+}
+#prof-face {
+  position: absolute; inset: 6px; border-radius: 3px;
+  background-color: rgba(34,48,74,.14);
+  background-image: var(--prof-face); background-size: cover; background-position: center;
+}
+/* 액자는 얼굴 **위에** 얹는다 — 액자 안쪽 구멍으로 얼굴이 보이는 구조 */
+#prof-portrait::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background-image: var(--prof-frame); background-size: 100% 100%;
+}
+.skin-fallback #prof-portrait::after { border: 2px solid var(--panel-gold); border-radius: 4px; }
+#prof-level {
+  position: absolute; right: -4px; bottom: -4px; min-width: 20px; height: 20px;
+  padding: 0 4px; border-radius: 10px; background: var(--panel-ink); color: #f6e7bd;
+  font-size: 12px; font-weight: 800; line-height: 20px; text-align: center;
+  border: 1px solid var(--panel-gold);
+}
+#prof-stats { flex: 1 1 auto; min-width: 0; }
+/* 바 폭은 초상을 뺀 나머지 전부 = 208px 고정(패널 288 − 초상 72 − 간격 8).
+ * 그림(416x32 @2x)이 이 폭에 1:1 로 맞는다. */
+.bar {
+  position: relative; height: var(--bar-h); overflow: hidden; margin-bottom: 4px;
+  border-radius: 3px; background-color: rgba(20,16,10,.55);
+  background-image: var(--bar-track); background-size: 100% 100%;
+}
+/* 채움은 왼쪽부터 차오른다. 그림은 가로로 잘리므로 세로 그라데이션만 안전하다 */
+.bar-fill {
+  position: absolute; left: 0; top: 0; height: 100%; width: 100%;
+  background-size: auto 100%; transition: width .3s;
+}
+.bar.hp .bar-fill { background-color: #c8331f; background-image: var(--bar-hp); }
+.bar.mp .bar-fill { background-color: #2f6fd0; background-image: var(--bar-mp); }
+/* 숫자는 바 위에 얹는다(참조한 디아블로식 배치) — 바 폭을 숫자에 뺏기지 않는다 */
+.bar-txt {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 800; color: #fff; letter-spacing: .2px;
+  text-shadow: 0 1px 2px rgba(0,0,0,.85);
+}
+
+/* ---- 버프 4칸 ---- */
+#buff-slots { display: flex; gap: 5px; margin-bottom: 6px; }
+.buff-slot {
+  width: 28px; height: 28px; border-radius: 4px; opacity: .32;
+  display: flex; align-items: center; justify-content: center;
+  background-color: rgba(34,48,74,.10); background-image: var(--buff-slot);
+  background-size: 100% 100%; border: 1px solid rgba(34,48,74,.22);
+  cursor: help; transition: opacity .2s;
+}
+.buff-slot.on { opacity: 1; border-color: var(--panel-gold); box-shadow: 0 0 6px rgba(201,164,92,.7); }
+.buff-icon { font-size: 15px; line-height: 1; }
 
 .hud-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
 .rank-row { font-size: 16px; font-weight: 800; justify-content: space-between; margin-bottom: 4px; }
 .gold-chip { font-size: 14px; font-weight: 700; color: #8a6d1f; }
 .type-row { font-size: 12px; line-height: 1.5; min-height: 18px; }
 .buff-row { min-height: 14px; margin-bottom: 4px; }
-.hud-gauge { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.gauge.big { width: 190px; height: 15px; }
 .speed-row { margin-bottom: 6px; }
 
 /* ---- 로그 티커 — ⚔전투·🏆승리 한 줄만 흐른다 ---- */

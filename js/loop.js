@@ -49,6 +49,7 @@ function tick() {
   tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
   tickGinseng();
   tickTimedItems(); // 홍삼(이동속도)·육포(공격속도) 만료 처리
+  tickMp(gdt);      // 공력 회복 (스킬 자원 — 게임시간 기준이라 배속을 따라간다)
   updateHUD();
   perfAcc.tickMs += performance.now() - t0;
   perfAcc.frames++;
@@ -113,6 +114,7 @@ async function startGame(addrName, pos, keepStats, join) {
   clearTargetRing();
   if (!keepStats) { // 새 게임만 효과 초기화 — 주소 변경(이관)은 남은 효과가 그대로 이어진다
     redUntil = 0; jerkyUntil = 0;
+    playerMp = TUNE.MP_START; // 공력은 새 게임에만 초기화 — 주소 변경은 그대로 이어진다
     if (ginsengUntil) { ginsengUntil = 0; setSpeed(ginsengPrevSpeed); }
   }
   const startTroops = RANKS[0].troops; // 백인대 100명으로 시작

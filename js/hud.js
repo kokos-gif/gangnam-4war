@@ -25,6 +25,15 @@ function updateHUD() {
   if (!player) return;
   const pct = Math.max(0, player.troops / player.maxTroops * 100);
   document.getElementById('hud-gauge-fill').style.width = pct + '%';
+  // 공력(파란 바) — 스킬 자원. 소모처가 생기기 전까지는 가득 찬 채로 있다.
+  const mpFill = document.getElementById('hud-mp-fill');
+  if (mpFill) mpFill.style.width = Math.max(0, playerMp / mpMax() * 100) + '%';
+  const mpTxt = document.getElementById('hud-mp');
+  if (mpTxt) mpTxt.textContent = `${Math.floor(playerMp)} / ${mpMax()}`;
+  // 계급 단계 — 디아블로의 레벨 자리. 계급 이름은 글자라 원 안에 안 들어간다.
+  const lv = document.getElementById('prof-level');
+  if (lv) lv.textContent = (player.rankIdx || 0) + 1;
+  renderBuffSlots();
   const inj = Math.floor(player.injured), lost = Math.round(player.permaLost);
   if (typeof updateTonicBtn === 'function') updateTonicBtn();
   let troopsTxt = `${Math.max(0, player.troops)} / ${player.maxTroops}`;
@@ -78,6 +87,98 @@ function updateHUD() {
   // 펼쳐진 탭만 갱신한다. 접혀 있으면 아무것도 안 그린다 — 안 보이는 DOM 을 매 프레임
   // 쓰는 것이 2026-08-05 감사에서 잡힌 종류의 낭비다(점령 라벨 건과 같은 교훈).
   if (panelTab === 'unit' && panelOpen()) { renderUnitInfo(); renderInventory(); }
+}
+
+/* ==================== 공력 (스킬 자원 · 프로필의 파란 바) ====================
+ * 스킬 시스템이 오면 **여기 말고 spendMp() 를 부르면 된다** — 바·수치·상한은 이미 붙어 있다.
+ * 지금은 소모처가 없어 늘 가득 찬다. 미완이 아니라 예정된 상태다(사용자 결정 2026-08-06). */
+function mpMax() { return TUNE.MP_MAX; }
+function tickMp(gdt) {
+  if (!player || player.state === 'dead') return;
+  playerMp = Math.min(mpMax(), playerMp + TUNE.MP_REGEN * gdt);
+}
+function canSpendMp(n) { return playerMp >= n; }
+/* 스킬이 부를 창구. 모자라면 아무것도 안 쓰고 false 를 준다(부분 차감 금지). */
+function spendMp(n) {
+  if (!canSpendMp(n)) return false;
+  playerMp -= n;
+  return true;
+}
+function addMp(n) { playerMp = Math.max(0, Math.min(mpMax(), playerMp + n)); }
+
+/* ==================== 버프 4칸 (프로필 바 아래) ====================
+ * 축 하나 = 칸 하나. 새 축이 생기면 **이 표에 한 줄만** 넣으면 칸·툴팁·켜짐표시가 따라온다
+ * (소비템의 TIMED_ITEMS 와 같은 방식).
+ * ⚠ 지금 게임에 실제로 있는 값만 읽는다. "아이템 예정"인 방어·치명도 건물 연구로
+ *   이미 값이 들어오므로 빈 칸이 아니다. 아이템이 생기면 sources 에 줄만 더한다. */
+const BUFF_SLOTS = [
+  {
+    key: 'speed', icon: '🌿', name: '속도',
+    sources: () => {
+      const s = [];
+      if (redUntil > Date.now()) s.push(`🫚 이동 ×${TUNE.REDGINSENG_MOVE_MUL} ${Math.ceil((redUntil - Date.now()) / 1000)}초`);
+      if (ginsengUntil) s.push(`🌿 배속 ×${TUNE.GINSENG_TIMESCALE} ${Math.ceil((ginsengUntil - Date.now()) / 1000)}초`);
+      if (player && player.mounted) s.push('🐎 기병 이동 5배');
+      return s;
+    },
+  },
+  {
+    key: 'atk', icon: '⚔', name: '공격',
+    sources: () => {
+      const s = [];
+      if (jerkyUntil > Date.now()) s.push(`🥓 공격속도 ×${TUNE.JERKY_ATK_SPEED} ${Math.ceil((jerkyUntil - Date.now()) / 1000)}초`);
+      if (player && player.buffOn('train')) s.push(`🏫 훈련도감 공격 +${pctOf(bVal('train', 'combat'))}`);
+      if (player && player.medOn) s.push(`🎒 봇짐 +${Math.round(MED_BONUS * 100)}%`);
+      if (player && player.mounted) s.push(`🐎 기병 +${Math.round(TUNE.MOUNT_ATK_BONUS * 100)}%`);
+      return s;
+    },
+  },
+  {
+    key: 'def', icon: '🛡', name: '방어',
+    sources: () => {
+      const s = [];
+      if (player && player.buffOn('train')) s.push(`🏫 훈련도감 방어 +${pctOf(bVal('train', 'stamina'))}`);
+      if (player && player.clinicOn) s.push(`🏥 치료소 +${pctOf(bVal('clinic', 'book'))}`);
+      if (player && player.medOn) s.push(`🎒 봇짐 +${Math.round(MED_BONUS * 100)}%`);
+      if (player && player.villageDebuffOn) s.push(`⚠ 적진 -${Math.round(TUNE.VILLAGE_DEBUFF * 100)}%`);
+      return s;
+    },
+  },
+  {
+    key: 'crit', icon: '💥', name: '치명',
+    sources: () => {
+      const s = [];
+      if (player && player.buffOn('train')) s.push(`🏫 진법훈련 +${(bVal('train', 'tactics') * 100).toFixed(0)}%p`);
+      return s;
+    },
+  },
+];
+/* 칸 4개를 한 번 만들고, 이후에는 켜짐/꺼짐과 툴팁만 바꾼다 — 매 프레임 다시 만들지 않는다. */
+let buffSig = '';
+function renderBuffSlots() {
+  const box = document.getElementById('buff-slots');
+  if (!box) return;
+  if (box.children.length !== BUFF_SLOTS.length) {
+    box.innerHTML = '';
+    for (const b of BUFF_SLOTS) {
+      const el = document.createElement('div');
+      el.className = 'buff-slot';
+      el.dataset.key = b.key;
+      el.innerHTML = `<span class="buff-icon">${b.icon}</span>`;
+      box.appendChild(el);
+    }
+    buffSig = '';
+  }
+  const states = BUFF_SLOTS.map(b => b.sources());
+  const sig = states.map(s => s.join(',')).join('|');
+  if (sig === buffSig) return; // 안 바뀌었으면 DOM 을 안 건드린다
+  buffSig = sig;
+  BUFF_SLOTS.forEach((b, i) => {
+    const el = box.children[i];
+    const on = states[i].length > 0;
+    el.classList.toggle('on', on);
+    el.title = `${b.icon} ${b.name}\n` + (on ? states[i].join('\n') : '(효과 없음)');
+  });
 }
 
 /* ---------- 금 (상한 GOLD_MAX) ---------- */

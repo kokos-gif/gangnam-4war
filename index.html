@@ -56,15 +56,29 @@
   <div class="panel-inner">
 
     <!-- ① 상시 띠 — 여기 있는 것은 전투 중 절대 사라지지 않는다 -->
-    <div class="hud-row rank-row">
-      <span id="hud-rank">🎖 백인대</span>
-      <span class="gold-chip">💰<b id="hud-gold">10</b>냥</span>
+
+    <!-- 프로필: 초상 + 병력(빨강) + 공력(파랑). 그림은 전부 CSS 변수로만 참조한다.
+         ⚠ 바 채움은 가로로 잘려 나간다(100%→0%) — 채움 그림에 가로 무늬를 넣으면
+           병력이 줄 때 무늬가 반토막 난다. 세로 그라데이션만 쓸 것. -->
+    <div id="profile">
+      <div id="prof-portrait">
+        <div id="prof-face"></div>
+        <span id="prof-level">1</span>
+      </div>
+      <div id="prof-stats">
+        <div class="hud-row rank-row">
+          <span id="hud-rank">🎖 백인대</span>
+          <span class="gold-chip">💰<b id="hud-gold">10</b>냥</span>
+        </div>
+        <div class="bar hp"><div id="hud-gauge-fill" class="bar-fill"></div>
+          <span class="bar-txt" id="hud-troops">10 / 10</span></div>
+        <div class="bar mp"><div id="hud-mp-fill" class="bar-fill"></div>
+          <span class="bar-txt" id="hud-mp">100 / 100</span></div>
+      </div>
     </div>
+    <!-- 버프 4칸 (속도·공격·방어·치명) — 축이 늘면 hud.js 의 BUFF_SLOTS 에 한 줄만 더한다 -->
+    <div id="buff-slots"></div>
     <div class="hud-row type-row"><span id="hud-type"></span></div>
-    <div class="hud-gauge">
-      <div class="gauge big"><div id="hud-gauge-fill" class="gauge-fill"></div></div>
-      <span id="hud-troops">10 / 10</span>
-    </div>
     <!-- 먹는 아이템 단축창 — 인삼(배속) / 홍삼(이동속도) / 육포(공격속도) -->
     <div class="hud-row quick-row">
       <button id="tonic-btn" class="mini-btn quick-btn hidden">🏥 탕약</button>

@@ -535,6 +535,10 @@ let ginsengPrevSpeed = 1;
  * 만료 시각은 전부 실시간 ms — 배속을 바꿔도 남은 시간이 흔들리지 않게. */
 let redUntil = 0;        // 홍삼(이동속도) 만료
 let jerkyUntil = 0;      // 육포(공격속도) 만료
+/* 공력 — 프로필 창의 파란 바. 스킬을 쓰는 자원이다(스킬 시스템은 예정).
+ * ⚠ 이름을 `mp` 로 하지 않았다. 짧고 흔한 이름을 전역에 두면 어느 함수의 지역변수에
+ *   가려져 엉뚱한 값을 읽는다 — 2026-08-05 에 전역 `pct` 가 정확히 그렇게 터졌다. */
+let playerMp = 0;
 let addressChangeUsed = false;
 let wins = 0;
 let destMarker = null;
