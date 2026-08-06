@@ -524,16 +524,14 @@ let items = [];          // {type, pos, gu, expire(게임초), marker}
 let itemSpawnCd = 15;    // 첫 아이템은 15초 뒤 (게임초)
 let gameTime = 0;        // 게임 누적 시간(초)
 let timescale = 1; // 기본 배속 ×1 (×20은 테스트용)
-/* 인삼(🌿): 복용하면 게임 배속을 GINSENG_TIMESCALE(1.5)로 올린다 — 실시간 GINSENG_DURATION초.
- * 만료되면 복용 직전 배속으로 되돌린다. 배속 버튼을 직접 누르면 효과는 즉시 종료(수동 우선). */
-let ginsengUntil = 0;    // 부스트 만료 (실시간 ms — 배속이 바뀌어도 흔들리지 않게)
-let ginsengPrevSpeed = 1;
-/* 먹는 아이템 3종은 서로 완전히 다른 축을 올린다 — 겹쳐 먹으면 셋 다 동시에 적용된다.
- *   🌿인삼  = 게임 배속 (세상 전체가 빨라짐)      → timescale
- *   🫚홍삼  = 이동속도  (행군만 빨라짐)           → Squad.moveBoost
+/* 먹는 아이템 2종은 서로 다른 축을 올린다 — 겹쳐 먹으면 둘 다 동시에 적용된다.
+ *   🌿인삼  = 이동속도  (행군만 빨라짐)           → Squad.moveBoost
  *   🥓육포  = 공격속도  (때리는 빈도만 빨라짐)     → Squad.atkSpeedMul
- * 만료 시각은 전부 실시간 ms — 배속을 바꿔도 남은 시간이 흔들리지 않게. */
-let redUntil = 0;        // 홍삼(이동속도) 만료
+ * 만료 시각은 전부 실시간 ms — 배속을 바꿔도 남은 시간이 흔들리지 않게.
+ * ⚠ 2026-08-06 개편: 옛 인삼의 '배속(timescale)' 축과 홍삼(🫚)이 사라졌다.
+ *   인삼이 홍삼의 이동속도를 물려받았고, 배속은 ×1/×20 버튼만 바꾼다.
+ *   홍삼은 다른 축으로 되살릴 예정이라 이름만 비워 뒀다(redUntil 은 지웠다). */
+let ginsengUntil = 0;    // 인삼(이동속도) 만료
 let jerkyUntil = 0;      // 육포(공격속도) 만료
 /* 공력 — 프로필 창의 파란 바. 스킬을 쓰는 자원이다(스킬 시스템은 예정).
  * ⚠ 이름을 `mp` 로 하지 않았다. 짧고 흔한 이름을 전역에 두면 어느 함수의 지역변수에
@@ -553,15 +551,16 @@ const MOB_TYPES = {
   wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'wolf', vars: [''], atk: [''], boss: [], bossAtk: [] } },
-  // 신규 야수 3종 — 인삼 대신 홍삼(🫚 이동속도)을 문다. 곰·표범은 드물고 아프다
-  fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 0, redGinseng: 1,
+  // 신규 야수 3종 — 인삼(🌿 이동속도)을 문다. 곰·표범은 드물고 아프다
+  // ⚠ 2026-08-06 개편으로 홍삼이 인삼에 흡수돼 옛 redGinseng 수치가 ginseng 으로 옮겨왔다
+  fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 1,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'fox', vars: [''], atk: [''], boss: [], bossAtk: [] } },
-  bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 2.5, gold: 3, ginseng: 0, redGinseng: 2, weight: 0.5,
+  bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 2.5, gold: 3, ginseng: 2, weight: 0.5,
             // 에셋 툴(char_make_tool) 시트로 그린다 — 없으면 icon 이모지로 돌아간다.
             // vars = 그 종의 변종들. 스폰할 때 하나를 무작위로 골라 걷기·공격에 같이 쓴다.
             sheet: { fam: 'bear', vars: ['black', 'brown'], atk: ['black', 'brown'], boss: ['black', 'brown'], bossAtk: ['black', 'brown'] } },
-  leopard:  { name: '표범',   boss: '우두머리 표범',   icon: '🐆', kind: 'beast',  hp: 35, png: null, dmg: 3,   gold: 3, ginseng: 0, redGinseng: 3, weight: 0.25, zone: 'ally',
+  leopard:  { name: '표범',   boss: '우두머리 표범',   icon: '🐆', kind: 'beast',  hp: 35, png: null, dmg: 3,   gold: 3, ginseng: 3, weight: 0.25, zone: 'ally',
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'leopard', vars: [''], atk: [''], boss: [''], bossAtk: [''] } },
   bandit:   { name: '도적',   boss: '도적 우두머리',   icon: '🥷', kind: 'bandit', hp: 'MOB_HP_BANDIT',   png: null,

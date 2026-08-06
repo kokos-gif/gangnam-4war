@@ -94,9 +94,8 @@ class Squad {
     this.clinicDwell = 0;            // 치료소 주둔 누적(게임초)
     this.garrison = null;            // 수비대 소속 구 (null=일반 부대)
     this.baseMax = troops;           // 버프 전 최대 병력 (버프 해제 시 복귀 기준)
-    this.ginseng = faction === 'player' ? TUNE.START_GINSENG : 0; // 인삼 (시작 지급 + 봇짐·지원품)
-    this.redGinseng = faction === 'player' ? TUNE.START_REDGINSENG : 0; // 홍삼 (이동속도)
-    this.jerky = faction === 'player' ? TUNE.START_JERKY : 0;           // 육포 (공격속도)
+    this.ginseng = faction === 'player' ? TUNE.START_GINSENG : 0; // 인삼 (이동속도 — 舊 홍삼 흡수)
+    this.jerky = faction === 'player' ? TUNE.START_JERKY : 0;     // 육포 (공격속도)
     this.armor = null;               // 갑옷 (인벤토리 슬롯 — 아이템 추후 등록)
     this.unique = null;              // 유니크 아이템 (군영 보급 — 추후 지정)
     this.villageUntil = 0;           // 아군 지방성 버프 만료(gameTime) — 공/방 +VILLAGE_BUFF_BONUS
@@ -159,9 +158,10 @@ class Squad {
   }
   // 기병 이동 배수 (경로 지시 시점에 고정) × 학당 병법 영구 보너스(tacticsBonus — 학당 없는 판은 0)
   get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)); }
-  /* 이동속도(홍삼) — 행군 도중 먹어도 즉시 반영되게 tick에서 매번 곱한다.
-   * 배속(인삼)과 다른 축: 배속은 세상 전체가 빨라지고, 이쪽은 내 행군만 빨라진다. */
-  get moveBoost() { return this.faction === 'player' && redUntil > Date.now() ? TUNE.REDGINSENG_MOVE_MUL : 1; }
+  /* 이동속도(인삼) — 행군 도중 먹어도 즉시 반영되게 tick에서 매번 곱한다.
+   * 배속(×1/×20 버튼)과 다른 축: 배속은 세상 전체가 빨라지고, 이쪽은 내 행군만 빨라진다.
+   * ⚠ 2026-08-06 개편으로 이 축의 주인이 홍삼 → 인삼으로 바뀌었다. */
+  get moveBoost() { return this.faction === 'player' && ginsengUntil > Date.now() ? TUNE.GINSENG_MOVE_MUL : 1; }
   /* 병참 병기수선이 주는 이동속도 — 영구형에서는 이 트랙 자체가 이속을 담당하고,
    * 지속·범위형에서는 Lv.3 을 찍었을 때만 덤(DEPOT_SPD_TOP)이 붙는다.
    * ⚠ 모드가 바뀌면 이 트랙이 올리는 대상이 바뀐다 — 안 그러면 지속형이 아닐 때 60냥이 헛된다. */

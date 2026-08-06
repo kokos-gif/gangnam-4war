@@ -555,7 +555,7 @@ window.dbgState = function () {
     ginsengLeft: Math.max(0, Math.round((ginsengUntil - Date.now()) / 1000)),
     redLeft: Math.round(timedRemainMs('red') / 1000),
     jerkyLeft: Math.round(timedRemainMs('jerky') / 1000),
-    have: player ? { ginseng: player.ginseng, red: player.redGinseng, jerky: player.jerky } : null,
+    have: player ? { ginseng: player.ginseng, jerky: player.jerky } : null,
     mobs: mobs.map(m => ({ n: m.name, boss: !!m.boss, hp: Math.max(0, Math.ceil(m.hp)), max: m.maxHp, aggro: m.aggro })),
   };
 };

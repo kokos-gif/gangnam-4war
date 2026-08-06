@@ -103,17 +103,15 @@ const TUNE_DEFAULTS = {
   // 무역상 이용 반경 · 후퇴 비용 · 인삼(봇짐 획득) (신규)
   TRADE_RADIUS: 300,        // 무역상 상점 이용 반경(m) — 클수록 열기 쉬움
   RETREAT_COST: 2,          // 임의 후퇴 시 소모 금(냥)
-  GINSENG_TIMESCALE: 1.5,   // 인삼 복용 시 배속 (기본 ×1 → ×1.5)
+  /* 인삼(🌿) — 이동속도만 올린다. 2026-08-06 개편으로 홍삼(🫚)을 흡수했다.
+   * ⚠ 옛 인삼의 '배속(timescale)' 효과는 폐지됐다. 배속은 이제 ×1/×20 버튼만이 바꾼다 —
+   *   아이템이 세상 전체의 시간을 건드리면 다른 모든 지속시간이 같이 왜곡됐다.
+   * 🫚 홍삼은 아이템 자체를 없앤 게 아니라 **비워 둔 것**이다(추후 다른 축으로 부활 예정). */
+  GINSENG_MOVE_MUL: 2,      // 인삼 복용 시 이동속도 배수 (舊 홍삼 값 — "속도는 홍삼급으로 통일")
   GINSENG_DURATION: 60,     // 인삼 1개당 지속(실시간 초)
   GINSENG_STACK_MAX: 5,     // 누적 최대 개수 → 최대 지속 = DURATION × STACK_MAX (60×5=5분)
   GINSENG_MAX: 30,          // 인삼 최대 보유 수
-  START_GINSENG: 10,        // 시작 시 지급 인삼
-  // 홍삼(🫚) — 이동속도만 올린다. 인삼(배속)·육포(공격속도)와 완전히 별개 계통
-  REDGINSENG_MOVE_MUL: 2,   // 홍삼 복용 시 이동속도 배수
-  REDGINSENG_DURATION: 60,  // 홍삼 1개당 지속(실시간 초)
-  REDGINSENG_STACK_MAX: 5,  // 누적 최대 개수 (60×5=5분)
-  REDGINSENG_MAX: 30,       // 최대 보유 수
-  START_REDGINSENG: 5,      // 시작 지급
+  START_GINSENG: 15,        // 시작 지급 (舊 인삼 10 + 홍삼 5 를 합친 값)
   // 육포(🥓) — 공격속도만 올린다 (때리는 빈도. 이동속도와 무관)
   JERKY_ATK_SPEED: 1.5,     // 육포 복용 시 공격속도 배수
   JERKY_DURATION: 60,       // 육포 1개당 지속(실시간 초)
@@ -378,19 +376,16 @@ const TUNE_GROUPS = [
     ['JERKY_MAX', '보유 최대', '개'],
     ['START_JERKY', '시작 지급', '개'],
   ]},
-  { cat: 'item', title: '🫚 아이템 · 이동속도 (홍삼)', items: [
-    ['REDGINSENG_MOVE_MUL', '이동속도 배수', '× — 배속이 아니라 행군 속도만'],
-    ['REDGINSENG_DURATION', '1개 지속', '실시간 초'],
-    ['REDGINSENG_STACK_MAX', '누적 최대', '개'],
-    ['REDGINSENG_MAX', '보유 최대', '개'],
-    ['START_REDGINSENG', '시작 지급', '개'],
-  ]},
-  { cat: 'item', title: '🌿 아이템 · 배속 (인삼)', items: [
-    ['GINSENG_TIMESCALE', '게임 배속', '× — 세상 전체가 빨라진다'],
+  { cat: 'item', title: '🌿 아이템 · 이동속도 (인삼)', items: [
+    ['GINSENG_MOVE_MUL', '이동속도 배수', '× — 배속이 아니라 행군 속도만'],
     ['GINSENG_DURATION', '1개 지속', '실시간 초'],
     ['GINSENG_STACK_MAX', '누적 최대', '개 — 60초×5=최대 5분'],
     ['GINSENG_MAX', '보유 최대', '개'],
     ['START_GINSENG', '시작 지급', '개'],
+  ]},
+  { cat: 'item', title: '🫚 아이템 · 홍삼 (축 미정)', items: [
+    /* (비워 둠) 2026-08-06 개편에서 이동속도를 인삼에 넘기고 아이템을 회수했다.
+     * 다른 축으로 부활시킬 때 여기에 키를 넣는다 — 자리를 지워 버리면 잊는다. */
   ]},
   { cat: 'item', title: '➕ 아이템 · 예약 슬롯', items: [
     /* (추가 예정) 새 효과 축이 생기면 이 그룹의 title을 바꿔 쓴다 */

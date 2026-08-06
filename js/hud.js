@@ -1,5 +1,5 @@
 /* ===================================================================
- * 서울 점령전 — hud.js (5/10): HUD·금(addGold)·인삼/홍삼/육포(TIMED_ITEMS)·인벤토리·부대 정보창
+ * 서울 점령전 — hud.js (5/10): HUD·금(addGold)·인삼/육포(TIMED_ITEMS)·인벤토리·부대 정보창
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
  *   data → util → squad → combat → hud → loop → territory → mob → sites → app
@@ -56,7 +56,6 @@ function updateHUD() {
   if (player.buffOn('depot')) typeTxt += ` ⚡×${bVal('depot', 'supply')}`
     + (player.buffUntil ? ` ${Math.ceil((player.buffUntil - gameTime) / 60)}분` : '');
   if (player.horseCharge) typeTxt += ' 🐴';
-  if (ginsengUntil) typeTxt += ` 🌿배속×${TUNE.GINSENG_TIMESCALE} ${Math.ceil((ginsengUntil - Date.now()) / 1000)}초`;
   if (player.state === 'ferry') typeTxt += ' ⛵승선중';
   document.getElementById('hud-type').textContent = typeTxt;
   document.getElementById('hud-gold').textContent = player.gold;
@@ -64,16 +63,11 @@ function updateHUD() {
   const rbtn = document.getElementById('retreat-btn');
   if (rbtn) rbtn.disabled = player.state !== 'battle' || player.gold < TUNE.RETREAT_COST;
   // 먹는 아이템 단축창: 보유 수 표시, 0이면 비활성 + 남은 효과 시간 요약
-  const gbtn = document.getElementById('ginseng-btn');
-  if (gbtn) {
-    gbtn.textContent = `🌿 인삼 ${player.ginseng || 0}`;
-    gbtn.disabled = !(player.ginseng > 0) || player.state === 'dead';
-    gbtn.classList.toggle('on', !!ginsengUntil);
-  }
+  // ⚠ 버튼 id 는 표의 key 에서 만든다(q-ginseng · q-jerky). 표에 줄을 더하면 버튼도
+  //   index.html 에 같은 규칙으로 하나 넣으면 된다 — key 별 분기를 다시 만들지 말 것.
   const quick = [];
-  if (ginsengUntil) quick.push(`🌿×${TUNE.GINSENG_TIMESCALE} ${Math.ceil((ginsengUntil - Date.now()) / 1000)}초`);
   for (const [key, c] of Object.entries(TIMED_ITEMS)) {
-    const btn = document.getElementById(key === 'red' ? 'q-red' : 'q-jerky');
+    const btn = document.getElementById('q-' + key);
     const remain = timedRemainMs(key);
     if (btn) {
       btn.textContent = `${c.icon} ${c.name} ${player[c.field] || 0}`;
@@ -116,8 +110,8 @@ const BUFF_SLOTS = [
     key: 'speed', icon: '🌿', name: '속도',
     sources: () => {
       const s = [];
-      if (redUntil > Date.now()) s.push(`🫚 이동 ×${TUNE.REDGINSENG_MOVE_MUL} ${Math.ceil((redUntil - Date.now()) / 1000)}초`);
-      if (ginsengUntil) s.push(`🌿 배속 ×${TUNE.GINSENG_TIMESCALE} ${Math.ceil((ginsengUntil - Date.now()) / 1000)}초`);
+      const r = timedRemainMs('ginseng');
+      if (r > 0) s.push(`🌿 이동 ×${TUNE.GINSENG_MOVE_MUL} ${Math.ceil(r / 1000)}초`);
       if (player && player.mounted) s.push('🐎 기병 이동 5배');
       return s;
     },
@@ -190,49 +184,26 @@ function addGold(n) {
   return player.gold - before;
 }
 
-/* ---------- 인삼(🌿): 배속 부스트 (최대 GINSENG_STACK_MAX개 누적) ---------- */
+/* ---------- 배속 (×1 / ×20 버튼) ----------
+ * ⚠ 2026-08-06 개편 이후 **배속을 바꾸는 것은 이 버튼뿐이다.** 옛 인삼이 배속을 건드렸는데,
+ *   아이템이 세상의 시간을 바꾸면 다른 모든 지속시간이 함께 왜곡돼 읽을 수 없었다. */
 function setSpeed(s) {
   timescale = s;
   document.querySelectorAll('.speed-btn').forEach(x => x.classList.toggle('active', +x.dataset.s === s));
   updateTonicBtn();
 }
-function ginsengCapMs() { return TUNE.GINSENG_DURATION * TUNE.GINSENG_STACK_MAX * 1000; }
-function useGinseng() {
-  if (!player || !(player.ginseng > 0) || player.state === 'dead') return;
-  const now = Date.now();
-  const remain = ginsengUntil > now ? ginsengUntil - now : 0;
-  const cap = ginsengCapMs();
-  // 누적 상한(5분)에 닿았으면 복용하지 않는다 — 인삼이 그냥 소모되는 낭비 방지.
-  // 1초 여유: 직전 복용으로 remain이 cap에 딱 찼어도 경과 밀리초 때문에 통과하던 문제 방지
-  if (remain >= cap - 1000) {
-    log(`🌿 인삼 효과가 이미 최대 누적(${TUNE.GINSENG_STACK_MAX}개 · ${Math.round(cap / 60000)}분)입니다`, 't-info');
-    return;
-  }
-  player.ginseng--;
-  if (!ginsengUntil) ginsengPrevSpeed = timescale; // 첫 복용분만 원래 배속 기억(추가 복용은 시간 누적)
-  ginsengUntil = now + Math.min(cap, remain + TUNE.GINSENG_DURATION * 1000);
-  setSpeed(TUNE.GINSENG_TIMESCALE);
-  const left = Math.ceil((ginsengUntil - now) / 1000);
-  floatText(player.pos, `🌿 인삼! 배속 ×${TUNE.GINSENG_TIMESCALE}`, true);
-  log(`🌿 인삼 복용! 배속 ×${TUNE.GINSENG_TIMESCALE} — 남은 효과 ${left}초 (보유 ${player.ginseng}개)`, 't-win');
-  updateHUD(); renderInventory();
-}
-function tickGinseng() {
-  if (!ginsengUntil || Date.now() < ginsengUntil) return;
-  ginsengUntil = 0;
-  setSpeed(ginsengPrevSpeed);
-  log(`🌿 인삼 효과 종료 — 배속 ×${ginsengPrevSpeed} 복귀`, 't-info');
-  updateHUD();
-}
 
-/* ---------- 홍삼(🫚 이동속도) · 육포(🥓 공격속도) ----------
- * 인삼과 같은 '누적형 소모품'이지만 올리는 축이 다르다(배속/이동속도/공격속도).
- * 새 소모품을 추가할 때는 이 표에 한 줄만 넣으면 인벤토리·단축창·툴팁이 자동으로 따라온다. */
+/* ---------- 인삼(🌿 이동속도) · 육포(🥓 공격속도) ----------
+ * 누적형 소모품 표 — 여기 한 줄이 인벤토리·단축창·툴팁·버프칸을 전부 만든다.
+ * ⚠ 2026-08-06 개편: 홍삼(🫚)이 인삼에 흡수됐다. 인삼은 이제 배속이 아니라 **이동속도**다.
+ *   그래서 인삼도 특수 취급을 그만두고 이 표로 들어왔다(useGinseng·tickGinseng·
+ *   ginsengPrevSpeed 가 통째로 사라졌다 — 축이 같으면 코드도 같아야 한다).
+ *   홍삼은 표에서 빠졌을 뿐 폐기가 아니다 — 다른 축으로 부활할 때 여기 한 줄로 돌아온다. */
 const TIMED_ITEMS = {
-  red: {
-    icon: '🫚', name: '홍삼', field: 'redGinseng', axis: '이동속도',
-    mul: 'REDGINSENG_MOVE_MUL', dur: 'REDGINSENG_DURATION', stack: 'REDGINSENG_STACK_MAX', max: 'REDGINSENG_MAX',
-    get: () => redUntil, set: v => { redUntil = v; },
+  ginseng: {
+    icon: '🌿', name: '인삼', field: 'ginseng', axis: '이동속도',
+    mul: 'GINSENG_MOVE_MUL', dur: 'GINSENG_DURATION', stack: 'GINSENG_STACK_MAX', max: 'GINSENG_MAX',
+    get: () => ginsengUntil, set: v => { ginsengUntil = v; },
   },
   jerky: {
     icon: '🥓', name: '육포', field: 'jerky', axis: '공격속도',
@@ -280,9 +251,11 @@ function addTimedItem(key, n) {
   return player[c.field] - before;
 }
 
-/* ---------- 인벤토리 (부대 정보창 하단 10칸) ----------
- * 슬롯 구성: 무기 · 갑옷(추후) · 버프템(인삼). 소모품은 클릭하면 사용된다. */
-const INV_SLOTS = 10;
+/* ---------- 인벤토리 (부대 정보창 하단 6칸) ----------
+ * 슬롯 구성: 무기 · 갑옷(추후) · 유니크 · 버프템(인삼·육포). 소모품은 클릭하면 사용된다.
+ * ⚠ 2026-08-06: 홍삼을 인삼에 합치면서 10칸 → 6칸. 지금 실제로 찰 수 있는 것은
+ *   무기·유니크·인삼·육포 넷이고 나머지 둘은 앞으로 채울 자리다(빈 칸이 정상). */
+const INV_SLOTS = 6;
 function inventoryItems() {
   if (!player) return [];
   const list = [];
@@ -294,15 +267,7 @@ function inventoryItems() {
   });
   if (player.armor) list.push({ icon: '🛡', name: player.armor.name, kind: '갑옷', desc: player.armor.desc || '' });
   if (player.unique) list.push({ icon: player.unique.icon || '💠', name: player.unique.name, kind: '유니크', desc: player.unique.desc || '' });
-  if (player.ginseng > 0) {
-    list.push({
-      icon: '🌿', name: '인삼', kind: '버프템', count: player.ginseng,
-      desc: `클릭하면 복용 — 1개당 ${TUNE.GINSENG_DURATION}초 · 배속 ×${TUNE.GINSENG_TIMESCALE}`
-        + `\n최대 ${TUNE.GINSENG_STACK_MAX}개 누적(${Math.round(TUNE.GINSENG_DURATION * TUNE.GINSENG_STACK_MAX / 60)}분) · 보유 최대 ${TUNE.GINSENG_MAX}개`,
-      use: useGinseng,
-    });
-  }
-  // 홍삼·육포 (표에 등록된 순서대로 자동 노출)
+  // 인삼·육포 (표에 등록된 순서대로 자동 노출)
   for (const [key, c] of Object.entries(TIMED_ITEMS)) {
     if (!(player[c.field] > 0)) continue;
     list.push({

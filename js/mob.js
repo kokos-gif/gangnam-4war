@@ -144,7 +144,6 @@ function spawnMob(kind) {
               : `⚠ 반격 ${+mobDmg(t, kind).toFixed(1)}명/타\n`)
     + `드롭: ${mobDrop(mob, 'gold')}냥`
     + (mobDrop(mob, 'ginseng') ? ` · 🌿인삼 ${mobDrop(mob, 'ginseng')}개` : '')
-    + (mobDrop(mob, 'redGinseng') ? ` · 🫚홍삼 ${mobDrop(mob, 'redGinseng')}개` : '')
     + (t.zone === 'ally' ? `\n🏰 동맹성 주변에만 나타난다` : '')
     + (boss ? `\n👑 우두머리 — 체력 ×${TUNE.MOB_BOSS_HP_MUL} · 드롭 ×${TUNE.MOB_BOSS_DROP_MUL}` : ''));
   mobs.push(mob);
@@ -188,16 +187,13 @@ function damageMob(mob, n, crit = false) {
 function killMob(mob) {
   const K = MOB_KIND[mob.kind];
   const gold = addGold(mobDrop(mob, 'gold'));
+  // 인삼 드롭 — 2026-08-06 개편으로 홍삼 계통(여우·곰·표범)도 인삼을 문다
   const before = player.ginseng || 0;
   player.ginseng = Math.min(TUNE.GINSENG_MAX, before + mobDrop(mob, 'ginseng'));
   const gin = player.ginseng - before;
-  // 홍삼(이동속도 계통) 드롭 — 개체별 표에 redGinseng이 있는 몹만 준다
-  const rBefore = player.redGinseng || 0;
-  player.redGinseng = Math.min(TUNE.REDGINSENG_MAX, rBefore + mobDrop(mob, 'redGinseng'));
-  const red = player.redGinseng - rBefore;
   floatText(mob.pos, `${mob.type.icon} 처치! +${gold}냥`, true);
   log(`${mob.boss ? '👑 ' : ''}${mob.type.icon} ${mob.name} 처치! +${gold}냥`
-    + (gin ? ` · 🌿인삼 +${gin}개` : '') + (red ? ` · 🫚홍삼 +${red}개` : ''), 't-win');
+    + (gin ? ` · 🌿인삼 +${gin}개` : ''), 't-win');
   if (K.flee || mob.boss) mobLootDrop(mob);
   removeMob(mob);
   mobRespawn.push({ kind: mob.kind, at: gameTime + TUNE[K.respawn || 'MOB_RESPAWN'] });

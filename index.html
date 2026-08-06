@@ -79,11 +79,12 @@
     <!-- 버프 4칸 (속도·공격·방어·치명) — 축이 늘면 hud.js 의 BUFF_SLOTS 에 한 줄만 더한다 -->
     <div id="buff-slots"></div>
     <div class="hud-row type-row"><span id="hud-type"></span></div>
-    <!-- 먹는 아이템 단축창 — 인삼(배속) / 홍삼(이동속도) / 육포(공격속도) -->
+    <!-- 먹는 아이템 단축창 — 인삼(이동속도) / 육포(공격속도) -->
     <div class="hud-row quick-row">
       <button id="tonic-btn" class="mini-btn quick-btn hidden">🏥 탕약</button>
-      <button id="ginseng-btn" class="mini-btn quick-btn" disabled>🌿 인삼 0</button>
-      <button id="q-red" class="mini-btn quick-btn" disabled>🫚 홍삼 0</button>
+      <!-- 단축 버튼 id 는 TIMED_ITEMS 의 key 를 그대로 쓴다(q-{key}) — 표에 줄을 더하면
+           여기에 같은 규칙으로 버튼 하나만 넣으면 된다. hud.js 에 분기를 만들지 말 것. -->
+      <button id="q-ginseng" class="mini-btn quick-btn" disabled>🌿 인삼 0</button>
       <button id="q-jerky" class="mini-btn quick-btn" disabled>🥓 육포 0</button>
     </div>
     <div class="hud-row buff-row"><span class="tiny" id="quick-buffs"></span></div>
