@@ -336,6 +336,8 @@ function initUI() {
       tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
       academy: academySnapshot(), // 진행 중 연구(남은 초) — 비용을 선불로 냈으므로 반드시 함께 저장
       wins, // 전적
+      mp: Math.round(playerMp), // 공력 — 지금은 소모처가 없지만, 스킬이 온 뒤 이게 빠져 있으면
+                                // 저장/불러오기가 공짜 공력 리필이 된다(감사 2026-08-06)
     };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { log('저장 실패 — 브라우저 저장공간 오류', 't-battle'); return; }
     floatText(player.pos, '💾 저장!', true);
@@ -359,6 +361,8 @@ function initUI() {
     player.armor = s.armor || null; player.unique = s.unique || null;
     player.tacticsBonus = s.tacticsBonus || 0; player.formationBonus = s.formationBonus || 0;
     academyRestore(s.academy); // 진행 중 연구 복원 (구 저장본은 빈 값 → 잔재만 정리)
+    // 공력 복원 — mp 필드가 없는 구 저장본은 가득 채워 준다(불이익 없음)
+    playerMp = typeof s.mp === 'number' ? Math.max(0, Math.min(TUNE.MP_MAX, s.mp)) : TUNE.MP_MAX;
     wins = s.wins || 0;
     document.getElementById('hud-wins').textContent = wins;
     player.renderChar(); player.renderGauge(); updateHUD(); updatePromoteBtn();

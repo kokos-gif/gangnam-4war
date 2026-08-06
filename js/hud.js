@@ -365,7 +365,13 @@ function setPanelTab(tab) {
   document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.ptab-page').forEach(p => p.classList.toggle('on', p.dataset.page === tab));
   if (tab === 'unit') { renderUnitInfo(true); renderInventory(); }
-  if (tab === 'log') clearLogBadge();
+  if (tab === 'log') {
+    clearLogBadge();
+    // 숨겨진 동안 쌓인 줄은 스크롤이 0 에 머문다(display:none 이면 scrollHeight 가 0 이라
+    // log() 의 자동 스크롤이 헛돈다) — 여는 순간 맨 아래(최신)로 내린다. 감사 2026-08-06.
+    const lg = document.getElementById('log');
+    if (lg) lg.scrollTop = lg.scrollHeight;
+  }
 }
 function openPanel(tab) {
   const body = document.getElementById('panel-body');
@@ -439,7 +445,9 @@ function initPanel() {
   if (tg) tg.addEventListener('click', () => (panelOpen() ? collapsePanel() : openPanel()));
   try {
     const saved = localStorage.getItem('panelTab');
-    if (saved) panelTab = saved;
+    // 아는 탭 이름만 받는다 — 낯선 값이 들어오면(옛 버전·오타) 어느 탭도 active 가 안 돼
+    // 패널을 열어도 본문이 빈 채로 남는다
+    if (saved && ['unit', 'war', 'log'].includes(saved)) panelTab = saved;
   } catch (e) {}
   setPanelTab(panelTab); // 접힌 채로 탭만 표시해 둔다
 }
