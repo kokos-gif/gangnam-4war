@@ -41,7 +41,11 @@ function updateHUD() {
   document.getElementById('hud-troops').textContent = troopsTxt;
   document.getElementById('hud-rank').textContent = `🎖 ${player.rank}`;
   let typeTxt = `${player.mounted ? '🐎' : ''}${TYPES[player.type].icon} ${player.typeName}`;
-  if (player.mounted) typeTxt += ' 🐎5배·+30%';
+  // ⚠ 아래 주석의 경고가 정작 이 줄에 안 지켜져 있었다(2026-08-07 감사): '5배' 는 전선급행(×3)이
+  //   겹칠 때 얘기고 평상시 이동은 MOUNT_SPEED_MUL = ×1.67 이다. 3곳이 다 거짓말하고 있었다.
+  // ⚠ MOUNT_ATK_BONUS 는 배수(1.3)가 아니라 보너스분(0.3)이라 pctOf 를 쓴다.
+  //   pctUp 을 쓰면 (0.3-1)*100 = "+-70%" 가 나온다(2026-08-07 실측으로 잡음).
+  if (player.mounted) typeTxt += ` 🐎×${MOUNT_SPEED_MUL.toFixed(2).replace(/0$/, '')}·+${pctOf(MOUNT_ATK_BONUS)}`;
   if (player.weaponTier > 1) typeTxt += ` ⚔${pctUp(player.weapon.atk)}`;
   /* ⚠ 여기 숫자를 글자로 박지 말 것. 2026-08-05 건물 연구로 값이 3~7.5% 로 바뀌었는데
    *   칩은 옛 '+30%'·'+10%' 를 그대로 말하고 있었다 — 밸런스를 잘못 읽게 하는 종류다.
@@ -112,7 +116,7 @@ const BUFF_SLOTS = [
       const s = [];
       const r = timedRemainMs('ginseng');
       if (r > 0) s.push(`🌿 이동 ×${TUNE.GINSENG_MOVE_MUL} ${Math.ceil(r / 1000)}초`);
-      if (player && player.mounted) s.push('🐎 기병 이동 5배');
+      if (player && player.mounted) s.push(`🐎 기병 이동 ×${MOUNT_SPEED_MUL.toFixed(2).replace(/0$/, '')}`);
       return s;
     },
   },
@@ -370,7 +374,7 @@ function renderUnitInfo(force) {
     <p><b>🎖 ${player.rank}</b> · ${player.mounted ? '🐎' : ''}${TYPES[player.type].icon} ${player.typeName}${player.mounted ? ' <span class="elite-tag">기병</span>' : player.elite ? ' <span class="elite-tag">특임</span>' : ''}</p>
     <p>병력 ${Math.max(0, player.troops)} / ${player.maxTroops}
        (부상 ${Math.floor(player.injured)} · 영구손실 ${Math.round(player.permaLost)})</p>
-    <p>💰 ${player.gold}냥 · ${player.weaponName}(${player.weaponTier}등급 ${pctUp(player.weapon.atk)})${player.mounted ? ' · 기병(이동5배·공+30%)' : ''}</p>
+    <p>💰 ${player.gold}냥 · ${player.weaponName}(${player.weaponTier}등급 ${pctUp(player.weapon.atk)})${player.mounted ? ` · 기병(이동 ×${MOUNT_SPEED_MUL.toFixed(2).replace(/0$/, '')}·공 +${pctOf(MOUNT_ATK_BONUS)})` : ''}</p>
     <p>${nr ? `다음 승급 [${nr.elite ? TYPES[player.type].eliteName + ' 전직' : nr.name}]까지 <b>${remain}부대</b> 남음`
         : player.elite && !player.mounted ? '🐎 기마훈련소에서 기병 전직 가능' : '최고 계급 달성 🏆'}</p>`;
   if (!force && html === unitSig) return;
