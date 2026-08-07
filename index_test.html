@@ -278,8 +278,11 @@ const SUITES = [
         let o = 0, wt = 0, fb = 0, t = 0;
         for (let k = 0; k < N; k++) {
           const base = Math.random() * 360;
-          for (let i = 0; i < TB.GARRISON_PER_GU; i++) {
-            const p = w.garrisonSpot(gu, base + i * (360 / TB.GARRISON_PER_GU));
+          // 배치 '자리'의 기하만 보는 검사라 최대 편성 수(★3+ = 6)로 고르게 훑는다.
+          // 실제 부대 수는 성급이 정하므로 TUNE 상수가 아니다(2026-08-07 GARRISON_PER_GU 제거).
+          const SPOTS = 6;
+          for (let i = 0; i < SPOTS; i++) {
+            const p = w.garrisonSpot(gu, base + i * (360 / SPOTS));
             t++;
             if (w.guAt(p) !== gu) o++;
             if (w.nearHanRiver(p)) wt++;
@@ -578,7 +581,9 @@ function askGarrison(w, q) {
   // 2026-07-30부터 아군 동에도 수비대가 선다 — '내 영토라 없다'는 답은 옛 규칙이다
   if (g.length) L.push('→ 있습니다. 거점 반경 안을 순찰 중입니다(교전·강물·이웃 동 회피).');
   else if (owner === 'neutral') L.push('→ 이유: 중립 지역이라 수비대가 없습니다.');
-  else if (stars < 2) L.push(`→ 이유: 1★ 동은 무방비입니다. 2★부터 ${t.GARRISON_PER_GU}부대가 지킵니다.`);
+  // ⚠ 옛 답변은 "1★ 동은 무방비"였다 — 서울판 규칙이고 이 판에선 거짓이다.
+  //   강남은 성급별 편성이라 ★1 에도 2부대가 서고, 승점 0(맵 밖)만 무방비다.
+  else if (stars < 1) L.push('→ 이유: 승점 0 인 땅이라 수비대가 없습니다.');
   else L.push(`→ 전멸한 상태입니다. ${t.TUNE.GARRISON_RESPAWN}초(게임시간) 뒤 재편성됩니다.`);
   return L.join('\n');
 }

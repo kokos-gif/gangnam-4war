@@ -652,7 +652,8 @@ function removeGarrison(gu) { // 점령 등으로 수비대 해산 (조용히 �
   delete garrisonRespawn[gu];
 }
 /* ---------- 수비대 순찰 ----------
- * 왜 직선 이동인가: 수비대는 양판 합쳐 90/54부대나 되는 상시 존재 부대다. 이들을
+ * 왜 직선 이동인가: 수비대는 상시 존재 부대가 **강남 128** / 서울 54 다(2026-08-07 실측.
+ * 옛 주석의 '90'은 성급별 편성 도입 전 수치였다). 이들을
  * moveTo(=fetchRoute)로 움직이면 공개 OSRM 서버에 라우팅 요청이 폭주한다 —
  * 헌법 3조가 경계하는 바로 그 상황이다. 그래서 몹과 같은 방식(직선 드리프트)을 쓴다.
  * ⚠ 절대 fetchRoute를 부르지 말 것. 순찰은 '분위기'지 이동 정확도가 목적이 아니다.
@@ -706,7 +707,10 @@ function tickGarrison() { // 전멸한 수비대는 30분(게임) 후 리스폰
     } else if (gameTime >= garrisonRespawn[gu]) {
       delete garrisonRespawn[gu];
       spawnGarrison(gu);
-      log(`🛡 ${gu} 수비대가 재편성되었습니다 (${GARRISON_PER_GU}개 부대)`, 't-info');
+      // ⚠ 실제로 선 부대를 센다. 예전엔 TUNE.GARRISON_PER_GU(6)를 그대로 찍었는데,
+      //   성급별 편성(★3+ 6 · ★2 4 · ★1 2 · 동맹성 1) 도입 후로는 대부분의 동에서 거짓말이었다
+      //   — ★1 동에 2부대가 서고도 로그는 "6개 부대"라고 말했다(2026-08-07 감사).
+      log(`🛡 ${dongShort(gu)} 수비대가 재편성되었습니다 (${garrisonSquadsOf(gu).length}개 부대)`, 't-info');
     }
   }
 }

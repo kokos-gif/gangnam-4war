@@ -79,7 +79,10 @@ const TUNE_DEFAULTS = {
   ITEM_SPAWN_INTERVAL: 150, ITEM_LIFETIME: 180, ITEM_PICKUP_RADIUS: 130,
   // 점령·수비대
   CAPTURE_RATE: 0.09, OFFICE_RADIUS: 300, // 강남판: 동 단위(구보다 좁음) — 반경 축소·점령 가속
-  GARRISON_TROOPS: 100, GARRISON_TROOPS_MINOR: 3, GARRISON_PER_GU: 6, GARRISON_RESPAWN: 1800, // 6 = 병종 3종×2 · MINOR = 1★ 동 소규모 1부대
+  // MINOR = ★1 동·동맹성의 소병력. 부대 **수**는 성급이 정한다(★3+ 6 · ★2 4 · ★1 2 · 동맹성 1,
+  // territory.js spawnGarrison) — TUNE 으로는 못 바꾼다. 옛 GARRISON_PER_GU 는 그 사실을 모른 채
+  // admin 에 노출돼 있던 유령 노브라 2026-08-07 에 제거했다(돌려도 게임이 안 바뀌었다).
+  GARRISON_TROOPS: 100, GARRISON_TROOPS_MINOR: 3, GARRISON_RESPAWN: 1800,
   // 수비대 순찰 — 멈춰 있으면 판이 정적으로 보인다. ⚠ 직선 이동 전용(라우팅 금지·헌법 3조)
   GARRISON_PATROL_R: 200,      // 순찰 반경(m) — 배치 지점 기준
   GARRISON_PATROL_SPEED: 0.35, // 순찰 속도 배수 (기준 이동속도 대비 — 느긋하게)
@@ -338,8 +341,7 @@ const TUNE_GROUPS = [
     ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준'],
     ['OFFICE_RADIUS', '거점 영향 반경', 'm(안에서 ×3)'],
     ['GARRISON_TROOPS', '수비대 병력', '명'],
-    ['GARRISON_TROOPS_MINOR', '1★ 동 수비대 병력', '명 — 1★ 동은 1부대만'],
-    ['GARRISON_PER_GU', '거점당 수비대 수', '부대'],
+    ['GARRISON_TROOPS_MINOR', '★1·동맹성 수비대 병력', '명 — 부대 수는 성급이 정한다(★1은 2부대·동맹성 1부대)'],
     ['GARRISON_RESPAWN', '수비대 리스폰', '게임초'],
     ['GARRISON_PATROL_R', '순찰 반경', 'm — 배치 지점 주변'],
     ['GARRISON_PATROL_SPEED', '순찰 속도 배수', '× 기준 이동속도'],

@@ -587,7 +587,12 @@ window.__testbed = function () {
   return {
     SEOUL_GU, KINGDOMS, GU_OFFICE, GU_POINTS, DONG_COORDS, TUNE,
     DEPOT_POS, CLINIC_POS, TRAIN_POS, TRADE_STATIONS, WORLD_POST,
-    GARRISON_PER_GU, MOB_TYPES, MOB_KIND,
+    // ⚠ GARRISON_PER_GU 를 여기서 내보내지 않는다 — 판마다 존재 여부가 다르다.
+    //   서울판은 살아 있는 노브(territory.js 가 배치 수로 직접 쓴다)지만, 강남판은 성급별
+    //   편성(★3+ 6 · ★2 4 · ★1 2 · 동맹성 1) 도입 후 상수 자체를 없앴다. 공유 파일이
+    //   한쪽에만 있는 이름을 참조하면 그 판에서 ReferenceError 로 테스트베드가 통째로 죽는다.
+    //   필요하면 각 판의 index_test.html 이 TUNE 에서 직접 읽는다.
+    MOB_TYPES, MOB_KIND,
     player, playerKingdom, enemies, items, mobs, battles, gameTime, timescale,
     academyPending,
     map, guState, // 최상위 let/const라 window에 없다 — 테스트 서버 지도 대기가 이 경로로 읽는다
