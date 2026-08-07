@@ -75,10 +75,17 @@ const server = http.createServer((req, res) => {
       const evalSrc = DEV_MODE ? " 'unsafe-eval'" : '';
       headers['Content-Security-Policy'] = [
         "default-src 'self'",
-        `script-src 'self' https://unpkg.com${evalSrc}`,
+        // ⚠ 예전엔 `https://unpkg.com` 전체였다. SRI 는 index.html 에 **정적으로 적힌 태그에만**
+        //   걸리므로, HTML 주입이 한 번 생기면 unpkg 의 아무 패키지나 불러올 수 있었다.
+        //   실제로 쓰는 파일 하나만 허용한다 — 버전을 올릴 때 index.html 과 **여기를 같이** 고칠 것.
+        `script-src 'self' https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js${evalSrc}`,
         "style-src 'self' https://unpkg.com 'unsafe-inline'", // 마커 인라인 style 속성 허용
         "img-src 'self' data: blob: https://tiles.openfreemap.org",
-        "connect-src 'self' ws: wss: https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://router.project-osrm.org",
+        // ⚠ 예전엔 `ws: wss:` 였다 — 스킴만 쓰면 **임의 호스트**가 허용된다. XSS 가 한 번 뚫리면
+        //   new WebSocket('wss://공격자') 로 데이터를 실어 내보내는 길이 CSP 를 그대로 통과했다.
+        //   그러면 바로 위 주석("XSS 가 뚫려도 외부 유출을 2차 저지")이 거짓이 된다.
+        //   채팅은 자기 호스트뿐이므로 'self' 로 충분하다(ws/wss 도 'self' 에 포함된다).
+        "connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://router.project-osrm.org",
         "worker-src blob:", // maplibre 웹워커
         "base-uri 'self'",
         "frame-ancestors 'self'", // 외부 사이트 iframe 삽입(클릭재킹) 차단
@@ -94,12 +101,36 @@ const server = http.createServer((req, res) => {
 // maxPayload: ws 기본값은 100MiB — 악성 대용량 프레임을 서버가 통째로 버퍼링하게 됨 → 4KB로 제한
 const wss = new WebSocketServer({ server, path: '/chat', maxPayload: 4096 });
 const MAX_CLIENTS = 200; // 접속 폭주(소켓 고갈) 방어 — 초과분은 1013(busy)으로 즉시 종료
+/* IP 하나가 전체 정원을 삼키는 것 방어. 예전엔 전역 상한(200)뿐이라 **한 명이 소켓 200개**를
+ * 쥐면 정상 유저가 전원 1013 으로 거절당했다 — 방이 "조용히 꽉 차는" 형태의 고장이라
+ * 원인을 못 찾는다. 공용 IP(학교·회사·모바일 NAT)를 고려해 넉넉히 잡는다. */
+const MAX_PER_IP = 8;
+const ipCount = new Map();   // ip → 현재 소켓 수 (close 에서 반드시 되돌린다)
+/* 입장/퇴장 방송 도배 방어. 채팅 메시지엔 토큰 버킷이 있었는데 **접속 자체는 무제한**이라,
+ * 스크립트로 접속↔종료를 반복하면 전원의 채팅창이 입장/퇴장으로 도배돼 실제 대화가
+ * 60줄 캡 밖으로 밀려났다(외부 공개 시 가장 싼 공격). 초당 방송 수를 묶는다. */
+const JOIN_BROADCAST_MS = 3000; // 이 간격 안의 입·퇴장은 합쳐서 한 번만 알린다
+let lastPresenceAt = 0, pendingPresence = null;
 const recent = []; // 최근 메시지 50개 보관 → 새 접속자에게 전달
 
 function broadcast(obj) {
   const s = JSON.stringify(obj);
   for (const c of wss.clients) if (c.readyState === 1) c.send(s);
 }
+/* 입·퇴장 알림 — 잦으면 묶어서 한 줄로 낸다. 사람이 알아야 할 것은 '지금 몇 명인가'지
+ * 누가 몇 번 들락거렸는지가 아니다. 마지막 상태는 타이머로 반드시 한 번 내보낸다
+ * (묶다가 끝내 아무 말도 안 하면 접속자 수가 화면에서 굳는다). */
+function announcePresence() {
+  const now = Date.now();
+  const send = () => {
+    lastPresenceAt = Date.now();
+    pendingPresence = null;
+    broadcast({ type: 'system', text: `현재 ${wss.clients.size}명 접속 중` });
+  };
+  if (now - lastPresenceAt >= JOIN_BROADCAST_MS) { send(); return; }
+  if (!pendingPresence) pendingPresence = setTimeout(send, JOIN_BROADCAST_MS - (now - lastPresenceAt));
+}
+const ipOf = (ws) => (ws._socket && ws._socket.remoteAddress) || '';
 
 wss.on('error', () => {}); // 서버 소켓 오류로 프로세스 전체가 죽는 것 방지
 wss.on('connection', (ws) => {
@@ -107,8 +138,15 @@ wss.on('connection', (ws) => {
   // 리스너가 없으면 uncaught exception → 서버 전체 크래시. 반드시 흡수할 것.
   ws.on('error', () => {});
   if (wss.clients.size > MAX_CLIENTS) { ws.close(1013, 'busy'); return; }
+  // IP 하나가 정원을 삼키지 못하게. ⚠ 여기서 세었으면 close 에서 **반드시** 되돌린다 —
+  // 안 되돌리면 정상 재접속이 쌓여 그 IP 가 스스로 잠긴다.
+  const ip = ipOf(ws);
+  const n = (ipCount.get(ip) || 0) + 1;
+  if (n > MAX_PER_IP) { ws.close(1013, 'too many connections'); return; }
+  ipCount.set(ip, n);
+  ws._ipCounted = ip;
   ws.send(JSON.stringify({ type: 'history', messages: recent }));
-  broadcast({ type: 'system', text: `병사 입장 (현재 ${wss.clients.size}명 접속 중)` });
+  announcePresence();
 
   // 도배 방지: 소켓별 토큰 버킷 (초당 1건 충전, 최대 5건 버스트 — 초과분은 조용히 무시)
   const bucket = { tokens: 5, last: Date.now() };
@@ -135,7 +173,13 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
-    broadcast({ type: 'system', text: `병사 퇴장 (현재 ${wss.clients.size}명 접속 중)` });
+    // IP 카운터 회수 — 0 이 되면 키를 지운다(안 지우면 Map 이 방문 IP 수만큼 영원히 자란다).
+    const key = ws._ipCounted;
+    if (key !== undefined) {
+      const left = (ipCount.get(key) || 1) - 1;
+      if (left > 0) ipCount.set(key, left); else ipCount.delete(key);
+    }
+    announcePresence();
   });
 });
 
