@@ -55,8 +55,17 @@ function sageName(k, i) {
   return `${base} 도사${i > 0 ? ' ' + (i + 1) : ''}`;
 }
 /** 이 진영 영지 안의 설 만한 자리 — 강물이 아니고 실제로 자기 땅인 곳 */
+/** 도사가 살아도 되는 땅 — **본진(본토)만.** 동맹성은 제외한다.
+ *  ⚠ 2026-08-07 사용자 지시: 도사는 본진에만 있어야 한다. 그전에는 자기 땅이면 다 됐고,
+ *    압구정은 12동 중 8동이 동맹성(한남·옥수·금호·행당·응봉·서울숲·성수…)이라 도사가
+ *    한강 북안 동맹성에 서는 일이 잦았다 — 본진이 아니라 변방에 사는 것처럼 보였다.
+ *  ⚠ 배회(sageMove)도 같은 판정을 쓴다. 한쪽만 고치면 스폰만 본진이고 걸어서 나간다. */
+function sageHome(k) {
+  return Object.keys(GU_OFFICE).filter(n => n !== '용산구' && !isAlly(n) && guFaction(n) === k);
+}
+/** 이 진영 본진 안의 설 만한 자리 — 강물이 아니고 실제로 그 동 안인 곳 */
 function sageSpot(k) {
-  const own = Object.keys(GU_OFFICE).filter(n => n !== '용산구' && guFaction(n) === k);
+  const own = sageHome(k);
   if (!own.length) return null;
   for (let t = 0; t < 24; t++) {
     const gu = own[Math.floor(Math.random() * own.length)];
@@ -64,6 +73,12 @@ function sageSpot(k) {
     if (!nearHanRiver(p) && inOwnArea(gu, p)) return p;
   }
   return GU_OFFICE[own[0]].slice(); // 최후 폴백 — 성 자리(물 위는 아니다)
+}
+/** 이 점이 도사가 있어도 되는 땅인가 — 자기 진영 + 동맹성 아님 */
+function sageLandOK(k, p) {
+  if (nearHanRiver(p) || factionAt(p) !== k) return false;
+  const d = typeof guAt === 'function' ? guAt(p) : null;
+  return !d || !isAlly(d);
 }
 function spawnSage(k, i) {
   const pos = sageSpot(k);
@@ -190,10 +205,11 @@ function tickSages(gdt) {
       if (dP < TUNE.SAGE_FLEE_R) s.fleeing = true;
       else if (dP > TUNE.SAGE_FLEE_R * 2.5) s.fleeing = false;
       if (s.fleeing && alive) {
-        // 플레이어 반대 방향 — 단, 자기 영지 안으로만. 밖으로 나가면 영지 안쪽으로 꺾는다
+        // 플레이어 반대 방향 — 단, **본진 안으로만.** 밖으로 나가면 본진 안쪽으로 꺾는다
+        // (도망은 가장 급한 상황이라, 여기가 빠지면 쫓기다 동맹성으로 흘러나간다)
         const away = bearingBetween(player.pos, s.pos);
         let np = offsetPoint(s.pos, flee, away);
-        if (nearHanRiver(np) || factionAt(np) !== s.kingdom) {
+        if (!sageLandOK(s.kingdom, np)) {
           const home = sageSpot(s.kingdom);
           np = home ? offsetPoint(s.pos, flee, bearingBetween(s.pos, home)) : s.pos;
         }
@@ -213,7 +229,7 @@ function tickSages(gdt) {
     if (!s.to) {
       for (let t = 0; t < 12 && !s.to; t++) {
         const p = offsetPoint(s.pos, 60 + Math.random() * TUNE.SAGE_STEP, Math.random() * 360);
-        if (!nearHanRiver(p) && factionAt(p) === s.kingdom) s.to = p;
+        if (sageLandOK(s.kingdom, p)) s.to = p;   // 본진만 — 동맹성으로는 걸어 나가지 않는다
       }
       if (!s.to) { s.wait = TUNE.SAGE_PAUSE; continue; } // 사방이 막힌 자리 — 쉬었다 다시
     }

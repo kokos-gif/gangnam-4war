@@ -94,8 +94,10 @@
       <button class="mini-btn speed-btn" data-s="20">×20</button>
       <span class="tiny">×20은 테스트용</span>
     </div>
-    <!-- 로그 티커 — ⚔전투·🏆승리만 흐른다. ℹ정보는 [기록] 탭에만 쌓인다
-         (136곳에서 부르는 로그를 전부 흘리면 ×20 배속에서 읽을 수 없다) -->
+    <!-- 알림 띠 — **성 공격만** 흐른다(2026-08-07 사용자 결정).
+         전에는 교전·승리까지 흘렸는데, 배속 ×20 에서는 읽기 전에 지나가고
+         지나간 줄을 모아 두는 [기록] 탭은 정보 가치가 없어 통째로 없앴다.
+         남은 기준 하나: **성이 공격받거나 넘어갔는가**(t-siege). -->
     <div id="panel-ticker"><span id="ticker-line"></span></div>
     <div id="front-badge" class="hidden">🔥 전선 급행 ×3</div>
 
@@ -103,7 +105,7 @@
     <div id="panel-tabs">
       <button class="ptab" data-tab="unit">📋 부대</button>
       <button class="ptab" data-tab="war">🏆 전황</button>
-      <button class="ptab" data-tab="log">📜 기록<span id="log-badge" class="pbadge hidden">0</span></button>
+      <button class="ptab" data-tab="power">⚡ 전투력</button>
       <span id="panel-toggle" title="접기 / 펼치기">▾</span>
     </div>
 
@@ -131,8 +133,10 @@
         <div class="legend-row tiny">본 서열은 100% 게임 전적이며 현실과 무관합니다 (아마도)</div>
       </section>
 
-      <section class="ptab-page" data-page="log">
-        <div id="log"></div>
+      <!-- ⚡ 전투력 — 흘러가는 기록 대신 **지금 상태 한 숫자**. 내용은 js/power.js 가 만든다
+           (강남 전용 파일 · 없으면 이 탭이 조용히 비어 있게 hud.js 가 typeof 로 막는다) -->
+      <section class="ptab-page" data-page="power">
+        <div id="power-body"></div>
       </section>
     </div>
 
@@ -218,6 +222,7 @@
 <script src="js/loop.js"></script>
 <script src="js/territory.js"></script>
 <script src="js/npcs.js"></script><!-- 도사(예정: 의원) — 안 싸우는 인물. loop 가 typeof 로 부르므로 territory 뒤 어디든 되지만 mob 앞에 둔다 -->
+<script src="js/power.js"></script><!-- ⚡ 전투력 — 강남 전용. hud 가 typeof 로 부른다(부모판엔 이 파일이 없다) -->
 <script src="js/mob.js"></script>
 <script src="js/sites.js"></script>
 <script src="js/app.js"></script>

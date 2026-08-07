@@ -394,7 +394,7 @@ function tickCapture(gdt, dt) {
       if (!st.frontlineAdded && st.progress > 3) {
         st.frontlineAdded = true;
         addFrontline(GU_OFFICE[name]); // 점령전 발발 → 전선 생성 (전선 급행 ×3 적용)
-        log(`⚔️ ${KINGDOMS[atkK].label.split(' ')[0]}군이 ${name} 점령을 시도합니다!`, 't-battle');
+        log(`⚔️ ${KINGDOMS[atkK].label.split(' ')[0]}군이 ${name} 점령을 시도합니다!`, 't-siege');
       }
       if (st.progress >= 100) captureGu(name, atkK);
     } else {
@@ -438,9 +438,9 @@ function captureGu(name, k) {
   const kn = KINGDOMS[k].label.split(' ')[0];
   const pn = KINGDOMS[prev] ? KINGDOMS[prev].label.split(' ')[0] : '?';
   if (isCapitalGu(name)) {
-    log(`🔥🔥 주요거점 함락!! ${kn}군이 ${pn}의 주요거점 ${name}를 점령했습니다!!`, 't-win');
+    log(`🔥🔥 주요거점 함락!! ${kn}군이 ${pn}의 주요거점 ${name}를 점령했습니다!!`, 't-siege');
   } else {
-    log(`🚩 ${kn}군이 ${name}를 점령! (${pn} → ${kn})`, k === playerKingdom ? 't-win' : 't-battle');
+    log(`🚩 ${kn}군이 ${name}를 점령! (${pn} → ${kn})`, 't-siege');
   }
   floatText(GU_OFFICE[name], name + ' 점령!', k === playerKingdom);
 }

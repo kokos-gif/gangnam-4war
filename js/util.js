@@ -81,18 +81,15 @@ function josa(word, withJong, noJong) {
 // 지역 이름 축약 — '반포동'→'반포', '서초구'→'서초' ('OO성' 표기용)
 function guShort(gu) { return gu.replace(/[동구]$/, ''); }
 
+/* 로그 — **화면에 쌓이는 곳은 이제 없다**(2026-08-07: [기록] 탭 폐지, ⚡전투력이 그 자리).
+ * 남은 일은 둘: ① 알림 띠에 성 공격만 흘린다  ② 개발 중 콘솔 추적.
+ * ⚠ 부르는 곳 140군데는 그대로 둔다 — 지우면 '무슨 일이 일어났나'를 콘솔에서도 못 본다.
+ *   무엇을 띄울지 고르는 판단은 tickerPush 한 곳에만 있다(여기서 또 거르면 두 곳이 된다).
+ * ⚠ 옛 코드는 #log 가 없으면 맨 앞에서 return 해 버려 **띠까지 같이 죽었다.**
+ *   그래서 띠를 먼저 부른다 — 순서가 곧 계약이다. */
 function log(msg, cls = 't-info') {
-  const el = document.getElementById('log');
-  if (!el) return;
-  const p = document.createElement('p');
-  p.className = cls;
-  p.textContent = msg;
-  el.appendChild(p);
-  while (el.children.length > 40) el.removeChild(el.firstChild);
-  el.scrollTop = el.scrollHeight;
-  // 로그는 이제 통합 패널 [기록] 탭 안이라 평소엔 안 보인다 —
-  // 중요한 줄만 상시 띠의 티커로 흘리고, 안 읽은 수는 탭 배지로 알린다.
   if (typeof tickerPush === 'function') tickerPush(msg, cls);
+  if (typeof IS_LOCAL_DEV !== 'undefined' && IS_LOCAL_DEV) console.debug(`[${cls}] ${msg}`);
 }
 
 function fireArrow(from, to) { // 궁병 화살 투사체 (화면 좌표 기반 fx)

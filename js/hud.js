@@ -323,7 +323,6 @@ function renderInventory() {
  * ⚠ 그림(액자)은 CSS 변수가 갖는다. 여기서 이미지 경로를 다루지 말 것 —
  *   에셋 교체가 style.css 네 줄로 끝나야 한다는 것이 이 설계의 계약이다. */
 let panelTab = 'unit';   // 마지막으로 본 탭
-let logUnread = 0;       // [기록] 을 안 보는 동안 쌓인 줄 수
 
 function panelOpen() {
   const body = document.getElementById('panel-body');
@@ -334,13 +333,35 @@ function setPanelTab(tab) {
   document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.ptab-page').forEach(p => p.classList.toggle('on', p.dataset.page === tab));
   if (tab === 'unit') { renderUnitInfo(true); renderInventory(); }
-  if (tab === 'log') {
-    clearLogBadge();
-    // 숨겨진 동안 쌓인 줄은 스크롤이 0 에 머문다(display:none 이면 scrollHeight 가 0 이라
-    // log() 의 자동 스크롤이 헛돈다) — 여는 순간 맨 아래(최신)로 내린다. 감사 2026-08-06.
-    const lg = document.getElementById('log');
-    if (lg) lg.scrollTop = lg.scrollHeight;
-  }
+  if (tab === 'power') renderPower();
+}
+/* ⚡ 전투력 탭 — 계산은 강남 전용 js/power.js 가 한다(부모판엔 없으므로 typeof 로 막는다).
+ * 이 파일은 **그리기만** 한다: 공식이 두 곳에 있으면 반드시 한쪽이 낡는다. */
+function renderPower() {
+  const el = document.getElementById('power-body');
+  if (!el) return;
+  if (typeof powerReport !== 'function') { el.textContent = ''; return; }
+  const r = powerReport();
+  if (!r) { el.textContent = '부대가 없습니다'; return; }
+  const rel = typeof powerRelative === 'function' ? powerRelative() : null;
+  const mul = (n) => '×' + (Math.round(n * 100) / 100);
+  el.innerHTML =
+    `<div class="power-big"><span class="power-num">${r.power.toLocaleString()}</span>` +
+    `<span class="power-unit">전투력</span></div>` +
+    (rel && rel.ratio
+      ? `<div class="power-rel ${rel.ratio >= 1 ? 'up' : 'down'}">적 야전 부대 중앙값의 <b>${(Math.round(rel.ratio * 10) / 10)}배</b>` +
+        ` <span class="tiny">(기준 ${rel.mid.toLocaleString()} · ${rel.n}부대)</span></div>`
+      : '') +
+    `<div class="power-rows">` +
+      `<div class="power-row"><span>👥 병력</span><b>${r.troops.toLocaleString()}명</b></div>` +
+      r.rows.map(x => `<div class="power-row"><span>${x.icon} ${x.name}</span><b>${mul(x.mul)}</b></div>`).join('') +
+    `</div>` +
+    `<div class="power-src">` +
+      (r.sources.length
+        ? r.sources.map(s => `<span class="pchip${s.bad ? ' bad' : ''}">${s.icon} ${s.name}</span>`).join('')
+        : `<span class="tiny">아직 붙은 것이 없습니다 — 무기를 사고 성에 머물면 오릅니다</span>`) +
+    `</div>` +
+    `<div class="tiny">공격·방어·치명타·공격속도는 <b>곱해진다</b> — 한쪽만 올리는 것보다 고루 올리는 편이 크게 오른다.</div>`;
 }
 function openPanel(tab) {
   const body = document.getElementById('panel-body');
@@ -385,24 +406,18 @@ function renderUnitInfo(force) {
 /* ---------- 로그 티커 ----------
  * log() 가 부른다. ⚔전투·🏆승리만 띠에 흘린다 — 로그 호출부가 136곳이라
  * 전부 흘리면 ×20 배속에서 글자가 스쳐 지나가 읽을 수 없다. */
+/* 알림 띠 — **성 공격만** 흐른다(2026-08-07 사용자 결정).
+ * 전에는 교전(t-battle)·승리(t-win)까지 흘렸는데, 로그를 부르는 곳이 140곳이라
+ * ×20 배속에서는 읽기 전에 지나갔다. 지나간 줄을 모아 두던 [기록] 탭도 같이 없앴다
+ * (60줄이 쌓여도 정보가 아니었다 — 그 자리는 이제 ⚡전투력이다).
+ * ⚠ 여기를 다시 넓히지 말 것. 기준이 하나(성)여야 띠가 신호로 남는다. */
 function tickerPush(msg, cls) {
-  if (cls === 't-battle' || cls === 't-win') {
-    const t = document.getElementById('ticker-line');
-    if (t) {
-      t.textContent = msg;
-      t.className = cls;
-      t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); // 애니메이션 재시작
-    }
-  }
-  if (panelOpen() && panelTab === 'log') return; // 보고 있으면 배지 안 올린다
-  logUnread++;
-  const b = document.getElementById('log-badge');
-  if (b) { b.textContent = logUnread > 99 ? '99+' : logUnread; b.classList.remove('hidden'); }
-}
-function clearLogBadge() {
-  logUnread = 0;
-  const b = document.getElementById('log-badge');
-  if (b) b.classList.add('hidden');
+  if (cls !== 't-siege') return;
+  const t = document.getElementById('ticker-line');
+  if (!t) return;
+  t.textContent = msg;
+  t.className = cls;
+  t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); // 애니메이션 재시작
 }
 
 /* 패널 조작 배선 — app.js 의 initUI 에서 한 번 부른다 */
@@ -416,7 +431,8 @@ function initPanel() {
     const saved = localStorage.getItem('panelTab');
     // 아는 탭 이름만 받는다 — 낯선 값이 들어오면(옛 버전·오타) 어느 탭도 active 가 안 돼
     // 패널을 열어도 본문이 빈 채로 남는다
-    if (saved && ['unit', 'war', 'log'].includes(saved)) panelTab = saved;
+    // ⚠ 'log' 는 2026-08-07 에 없어졌다 — 옛 저장값이 남아 있어도 빈 탭이 열리지 않게 뺀다
+    if (saved && ['unit', 'war', 'power'].includes(saved)) panelTab = saved;
   } catch (e) {}
   setPanelTab(panelTab); // 접힌 채로 탭만 표시해 둔다
 }
