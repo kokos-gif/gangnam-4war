@@ -573,13 +573,33 @@ function garrisonSquadsOf(gu) {
  * ⚠ guAt()은 전 폴리곤을 훑어 비싸다(게임 시작 시 수백 번 호출됨) → 자기 영역만 보는
  *   OWN_RINGS로 판정한다. 판정 결과는 guAt()과 같다(한 점이 두 영역에 동시에 들지 않으므로). */
 const OWN_RINGS = {};
+/* 링마다 [minX,minY,maxX,maxY] — 점-다각형 판정 전에 거는 값싼 사전필터.
+ * bbox 는 폴리곤을 반드시 포함하므로 **판정 결과가 바뀌지 않는다**(빠지는 점이 없다).
+ * 영웅 순찰선 검사(heroSegOK)가 표본을 촘촘히 뜨면서 이 함수가 수만 번 불리게 됐다. */
+const OWN_BOX = {};
 for (const f of SEOUL_GU.features) {
   const g = f.geometry;
-  OWN_RINGS[f.properties.name] = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map(poly => poly[0]);
+  const rings = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map(poly => poly[0]);
+  OWN_RINGS[f.properties.name] = rings;
+  OWN_BOX[f.properties.name] = rings.map(r => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of r) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    return [x0, y0, x1, y1];
+  });
 }
 function inOwnArea(name, p) {
   const rings = OWN_RINGS[name];
-  return !!rings && rings.some(r => pointInRing(p, r));
+  if (!rings) return false;
+  const box = OWN_BOX[name];
+  for (let i = 0; i < rings.length; i++) {
+    const b = box[i];
+    if (p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3]) continue; // bbox 밖이면 링을 볼 필요가 없다
+    if (pointInRing(p, rings[i])) return true;
+  }
+  return false;
 }
 function garrisonSpot(gu, ang) {
   // 배치+흔들림(+30m)이 거점 영향 반경(OFFICE_RADIUS)을 넘지 않게 캡 — 넘으면 그 수비대는
@@ -729,7 +749,15 @@ let heroSigCd = 0;        // 영토 변화 재확인 주기(실시간 초) — �
  *   설계가 통째로 죽은 채 조용히 돌아가고 있었다. 이 판의 동은 중심 간 최단 교차거리가
  *   1479m(삼성↔대치)이고, 2500m 에서 27동이 잡힌다(딱 절반 — 국경다운 수). */
 const HERO_NEAR = 2500;
-const HERO_SEG = 160;     // 순찰 구간 표본 간격(m) — 이 간격으로 '내 땅인가'를 재 본다
+/* 순찰 구간 표본 간격(m) — 이 간격으로 '내 땅인가'를 재 본다.
+ * ⚠ 실측으로 정한 값이다(2026-08-07, test/hero_route.js 퍼즈가 찾았다).
+ *   처음엔 160 이었는데 **표본 사이에 낀 40m 남짓한 남의 땅 띠를 통째로 건너뛰었다** —
+ *   무작위 소유권 200회에서 루트 466개 중 16개가 남의 땅을 밟았다(헌법 4조 위반).
+ *   초기 배치에서는 안 나오고 전쟁이 진행돼 영토가 섞여야 나오는 '조용한 실패'였다.
+ *   80·40 으로 낮춰도 2개가 남았고 **20 에서 0** 이 된다. 표본이 늘어난 비용은
+ *   inOwnArea 의 bbox 사전필터가 되돌렸다(위 OWN_BOX 참조).
+ *   ⚠ 이 값을 올리면 test/hero_route.js 가 실패한다. 그게 이 검사의 존재 이유다. */
+const HERO_SEG = 20;
 const HERO_SNAP = 60;     // 순찰선 복귀 판정(m) — 이보다 멀면 걸어서 돌아간다(순간이동 금지)
 
 function heroOwn(k) { return Object.keys(GU_OFFICE).filter(n => n !== '용산구' && guFaction(n) === k); }
