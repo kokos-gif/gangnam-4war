@@ -307,6 +307,44 @@ const ITEM_TYPES = {
   coin: { name: '동전', icon: '🪙', desc: '3냥 획득' },       // [아이콘 교체 지점]
   med:  { name: '봇짐', icon: '🎒', desc: '부상병 완전 충원 + 공/방 +10%' },
 };
+/* ═══════════ 장착 아이템 표 (UNIQUE_ITEMS) — 에셋 툴이 적어 준다 ═══════════
+ * `item_defs.js` 는 char_make_tool 의 [🎮 게임에 넣기] 가 쓴다(tune_override.js 와 같은 방식).
+ * 그림·이름·수치가 거기 있고, 게임은 **읽기만** 한다.
+ *
+ * ⚠ 왜 이 파일에 표를 안 적나 — 아이템은 60개고 계속 는다. 사람이 툴에서 매긴 수치를
+ *   여기 손으로 옮기면 반드시 어긋난다(툴에 5 인데 게임엔 3 인 상태를 아무도 못 본다).
+ * ⚠ 파일이 없어도 게임은 그냥 돈다 — 표가 비면 유니크 드롭이 "추후 지정"으로 남을 뿐이다
+ *   (예전 UNIQUE_ITEMS = [] 와 완전히 같은 상태). 툴 없이 저장소만 받은 사람도 켤 수 있다.
+ * ⚠ 수치 단위는 **툴 화면의 % 를 100 으로 나눈 소수**다. 0.05 = +5%.
+ *   뜻은 축마다 다르다 — 이속·공속·공격·방어는 배수에 곱하고(+5%), 치명타 확률·회피는
+ *   확률에 더하고(+5%p), 치명타 피해는 배수에 더한다(1.5 → 1.55). itemStatText 가 그대로 말한다. */
+const ITEM_STATS = [
+  // 열쇠      이름          단위 표기      쓰는 곳
+  ['move',   '이동속도', '%'],
+  ['atkspd', '공격속도', '%'],
+  ['atk',    '공격력',   '%'],
+  ['def',    '방어력',   '%'],
+  ['critc',  '치명타 확률', '%p'],
+  ['critm',  '치명타 피해', '%p'],
+  ['dodge',  '회피',     '%p'],
+];
+const UNIQUE_ITEMS = (typeof window !== 'undefined' && Array.isArray(window.ITEM_DEFS))
+  ? window.ITEM_DEFS.filter(d => d && d.id) : [];
+/** 아이템 수치 → 사람이 읽는 줄. 숫자를 화면에 하드코딩하지 않기 위한 단일 출처(헌법). */
+function itemStatText(stats) {
+  if (!stats) return '';
+  const out = [];
+  for (const [key, name, unit] of ITEM_STATS) {
+    const v = stats[key];
+    if (!v) continue;                       // 0 은 안 적는다 — 없는 것과 같다
+    const n = Math.round(v * 1000) / 10;    // 0.05 → 5 (소수 첫째자리까지)
+    out.push(`${name} ${n > 0 ? '+' : ''}${n}${unit}`);
+  }
+  return out.join(' · ');
+}
+/** 아이템 그림 자리 — 툴이 png 를 적어 주지만, 없으면 이름 규칙으로 찾는다. */
+function itemPngPath(def) { return def && (def.png || `img/item/${def.id}.png`); }
+
 const MED_BUFF = TUNE.MED_BUFF;   // 봇짐 공/방 버프 지속(게임초)
 const MED_BONUS = TUNE.MED_BONUS; // 봇짐 공/방 보너스 (치료소 연구와 **별개**)
 const COIN_GOLD = TUNE.COIN_GOLD;             // 동전 획득 시 소지금

@@ -270,7 +270,18 @@ function inventoryItems() {
       + (player.weaponTier < WEAPON_MAX_TIER ? `\n다음 등급: ${weaponNameOf(player.weaponTier + 1, player.type)}` : '\n최고 등급'),
   });
   if (player.armor) list.push({ icon: '🛡', name: player.armor.name, kind: '갑옷', desc: player.armor.desc || '' });
-  if (player.unique) list.push({ icon: player.unique.icon || '💠', name: player.unique.name, kind: '유니크', desc: player.unique.desc || '' });
+  /* 유니크 — 그림이 있으면 그림, 없으면 이모지. 수치 줄은 표에서 만든다(하드코딩 금지).
+   * ⚠ itemStatText·itemPngPath 는 판별 파일(data.js)에 산다 — 없는 판에서도 돌게 typeof 로 부른다. */
+  if (player.unique) {
+    const u = player.unique;
+    const stat = (typeof itemStatText === 'function' && itemStatText(u.stats)) || '';
+    list.push({
+      icon: u.icon || '💠',
+      png: (typeof itemPngPath === 'function' ? itemPngPath(u) : u.png) || '',
+      name: u.name, kind: '유니크',
+      desc: (stat || u.desc || '') + (stat ? '\n장착 중 — 이 수치가 지금 부대에 적용되고 있습니다' : ''),
+    });
+  }
   // 인삼·육포 (표에 등록된 순서대로 자동 노출)
   for (const [key, c] of Object.entries(TIMED_ITEMS)) {
     if (!(player[c.field] > 0)) continue;
@@ -288,7 +299,7 @@ function renderInventory() {
   const grid = document.getElementById('inv-grid');
   if (!grid) return;
   const list = inventoryItems();
-  const sig = list.map(i => `${i.icon}${i.name}${i.count || ''}`).join('|');
+  const sig = list.map(i => `${i.icon}${i.png || ''}${i.name}${i.count || ''}`).join('|');
   if (sig === invSig && grid.children.length === INV_SLOTS) return;
   invSig = sig;
   grid.innerHTML = '';
@@ -300,9 +311,17 @@ function renderInventory() {
       slot.classList.add('filled');
       if (it.use) slot.classList.add('usable');
       slot.title = `${it.name} (${it.kind})\n${it.desc}`;
-      const ic = document.createElement('span');
-      ic.className = 'inv-icon'; ic.textContent = it.icon;
-      slot.appendChild(ic);
+      /* 그림이 있으면 그림칸, 없으면 글자칸. 경로는 우리 표에서만 오므로 src 로 안전하다
+       * (사용자 입력이 아니다 — 헌법 5조는 유저 입력 표시에 걸리는 규칙). */
+      if (it.png) {
+        const im = document.createElement('img');
+        im.className = 'inv-icon inv-png'; im.src = it.png; im.alt = it.name;
+        slot.appendChild(im);
+      } else {
+        const ic = document.createElement('span');
+        ic.className = 'inv-icon'; ic.textContent = it.icon;
+        slot.appendChild(ic);
+      }
       if (it.count > 1) {
         const c = document.createElement('span');
         c.className = 'inv-count'; c.textContent = it.count;

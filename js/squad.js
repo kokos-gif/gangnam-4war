@@ -155,19 +155,30 @@ class Squad {
   get villageMul() { // 성 보정: 아군 +BONUS / 적국 -DEBUFF (둘 다 걸리면 곱해짐)
     return (this.villageOn ? 1 + TUNE.VILLAGE_BUFF_BONUS : 1) * (this.villageDebuffOn ? 1 - TUNE.VILLAGE_DEBUFF : 1);
   }
+  /* ---------- 아이템 배수 보정 (이속·공속·공격·방어 네 축 공통) ----------
+   * 장착한 아이템의 수치가 여기로 들어온다. 0.05 = +5%.
+   * ⚠ 상한을 **이 한 곳**에서만 건다 — 축마다 걸면 아이템이 늘 때 하나를 빠뜨리고,
+   *   그 축만 조용히 뚫린다(치명타·회피와 같은 규약).
+   * ⚠ 아래쪽은 -0.9 에서 멈춘다. 아이템이 벌점을 줄 수는 있어야 하지만(무거운 갑옷 =
+   *   이속 -10%), -1 이하가 되면 배수가 0/음수가 돼 부대가 아예 안 움직이거나
+   *   피해가 뒤집힌다. 수치를 잘못 적었을 때 판이 깨지는 대신 세지기만 하게 막는다. */
+  itemMul(bonus) {
+    return 1 + Math.max(-0.9, Math.min(TUNE.ITEM_MUL_MAX, bonus || 0));
+  }
   get atkMul() {
     return (this.elite ? ELITE_MUL : 1) * (this.mounted ? 1 + MOUNT_ATK_BONUS : 1)
       * this.weapon.atk * (this.clinicOn ? 1 + bVal('clinic', 'book') : 1)
       * (this.medOn ? 1 + MED_BONUS : 1)                          // 봇짐 (아이템 · 건물과 별개)
       * (this.buffOn('train') ? 1 + bVal('train', 'combat') : 1)   // 훈련도감 전투훈련 (신설)
       * (this.sageAtk || 1)                                        // 도사 축복 (npcs.js — 없는 판은 undefined→1)
+      * this.itemMul(this.atkBonus)                                // 장착 아이템
       * this.villageMul;
   }
   // 기병 이동 배수 (경로 지시 시점에 고정) × 학당 병법 영구 보너스(tacticsBonus — 학당 없는 판은 0)
   /* ⚠ sage* 는 **TUNE 키를 안 쓴다** — 값은 이 파일 밖(강남 js/npcs.js)에서 계산해 넣고,
    *   여기는 곱하기만 한다. 학당의 tacticsBonus 와 같은 방식이고 같은 이유다: 공유 파일이
    *   새 TUNE 키를 읽기 시작하면 그 키가 없는 부모판이 undefined 곱셈으로 조용히 NaN 이 된다. */
-  get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1); }
+  get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1) * this.itemMul(this.moveBonus); }
   /* 이동속도(인삼) — 행군 도중 먹어도 즉시 반영되게 tick에서 매번 곱한다.
    * 배속(×1/×20 버튼)과 다른 축: 배속은 세상 전체가 빨라지고, 이쪽은 내 행군만 빨라진다.
    * ⚠ 2026-08-06 개편으로 이 축의 주인이 홍삼 → 인삼으로 바뀌었다. */
@@ -182,17 +193,22 @@ class Squad {
   }
   /* 공격속도(육포) — 때리는 빈도만 올린다. 피해량(atkMul)과 무관.
    * × 학당 진법 영구 보너스(formationBonus — 학당 없는 판은 0) */
-  get atkSpeedMul() { return (this.faction === 'player' && jerkyUntil > Date.now() ? TUNE.JERKY_ATK_SPEED : 1) * (1 + (this.formationBonus || 0)); }
+  get atkSpeedMul() { return (this.faction === 'player' && jerkyUntil > Date.now() ? TUNE.JERKY_ATK_SPEED : 1) * (1 + (this.formationBonus || 0)) * this.itemMul(this.atkSpeedBonus); }
   /* ---------- 치명타 ----------
    * 아이템 보정은 두 칸(critChanceBonus·critMulBonus)에만 들어온다. 기본값 0이면
    * 아무 일도 안 일어나므로, 아이템이 아직 없어도 이 코드는 그대로 돌아간다.
-   *   critChanceBonus  곱연산 — 1.0 이면 '확률 +100%' = 10번에 2번
-   *   critMulBonus     덧셈   — 0.1 이면 1.5배 → 1.6배
+   *   critChanceBonus  덧셈 — 0.05 면 10% → 15% (확률에 %p 로 더한다)
+   *   critMulBonus     덧셈 — 0.1 이면 1.5배 → 1.6배
+   * ⚠ **2026-08-08: 확률 보정을 곱연산에서 덧셈으로 바꿨다**(사용자 결정 '1 = 1%').
+   *   곱연산이면 기본 10% 에 +5% 를 줘도 10.5% 라, 사람이 화면에 적은 '5'와 게임에서
+   *   일어나는 일이 어긋난다. 일곱 축을 전부 '적은 % 만큼 그 축에 더해진다'로 통일했다.
+   *   ⚠ 아무도 critChanceBonus 를 채우지 않던 시절에 바꾼 것이라 기존 밸런스는 그대로다
+   *     (부모판도 동일 — 이 값은 여전히 0 이다).
    * ⚠ 상한(TUNE.CRIT_*_MAX)은 **여기 한 곳**에서만 건다. 아이템 쪽에서 걸면
    *   아이템이 늘 때마다 상한 검사가 흩어지고, 하나를 빠뜨리면 조용히 뚫린다. */
   get critChance() {
     const base = Math.min(TUNE.CRIT_CHANCE_MAX,
-      TUNE.CRIT_CHANCE * typeMod(this.type).critC * (1 + (this.critChanceBonus || 0)));
+      TUNE.CRIT_CHANCE * typeMod(this.type).critC + (this.critChanceBonus || 0));
     /* ⚠ 훈련도감 진법훈련은 **상한 밖**에서 더한다 — 상한을 넘는 유일한 길이다(사용자 결정).
      *   상한 안에 넣으면 아이템으로 이미 20% 인 사람에게 진법훈련 180냥이 아무 일도 안 하고,
      *   조용히 버려진다. 버프라 15분이면 꺼지므로 영구 인플레도 아니다. */
@@ -219,6 +235,29 @@ class Squad {
   get dodgeChance() {
     return Math.min(TUNE.DODGE_MAX, TUNE.DODGE_BASE + (this.dodgeBonus || 0));
   }
+  /* ---------- 아이템 장착 ----------
+   * 아이템 하나를 끼우고, 그 수치를 위 보정 칸 일곱 개로 **옮겨 적는다.**
+   *
+   * ⚠ 왜 게터가 아이템을 직접 안 읽나 — 게터는 전투 중 초당 수백 번 돌고, 아이템은
+   *   주울 때만 바뀐다. 바뀔 때 한 번 옮겨 두면 게터는 숫자 한 칸만 보면 된다.
+   *   무엇보다 **보정 칸이 아이템 전용이 아니다** — 도사 축복·학당처럼 다른 출처가
+   *   같은 칸을 쓸 수 있어야 하는데, 게터가 아이템을 직접 읽으면 그 길이 막힌다.
+   * ⚠ 표(ITEM_DEFS)의 열쇠 이름과 보정 칸 이름이 다른 것은 일부러다 — 표는 사람이
+   *   툴에서 적는 이름(atk·def…)이고, 칸은 엔진 이름(atkBonus…)이다. 옮겨 적는 자리가
+   *   여기 하나뿐이라, 표 이름이 바뀌어도 고칠 곳은 이 함수뿐이다.
+   * ⚠ **null 을 주면 전부 0 으로 돌아간다.** 뺐는데 수치가 남는 것이 가장 찾기 어려운
+   *   버그다(아이템을 버렸는데 세다). 그래서 '해제'를 별도 함수로 두지 않는다. */
+  equipItem(def) {
+    this.unique = def || null;
+    const s = (def && def.stats) || {};
+    this.moveBonus = s.move || 0;
+    this.atkSpeedBonus = s.atkspd || 0;
+    this.atkBonus = s.atk || 0;
+    this.defBonus = s.def || 0;
+    this.critChanceBonus = s.critc || 0;
+    this.critMulBonus = s.critm || 0;
+    this.dodgeBonus = s.dodge || 0;
+  }
   get defMul() {
     return (this.elite ? ELITE_MUL : 1)
       * (this.buffOn('train') ? 1 + bVal('train', 'stamina') : 1)   // 훈련도감 체력강화
@@ -226,6 +265,7 @@ class Squad {
       * (this.buffOn('depot') ? 1 + bVal('depot', 'armor') : 1)     // 병참 갑옷수선
       * (this.medOn ? 1 + MED_BONUS : 1)                            // 봇짐 (아이템 · 건물과 별개)
       * (this.sageDef || 1)                                         // 도사 축복 (npcs.js — 없는 판은 undefined→1)
+      * this.itemMul(this.defBonus)                                 // 장착 아이템
       * this.villageMul;
   }
   /* 최대 병력 재계산 — **병력 상한을 바꾸는 길은 여기 하나뿐이다.**

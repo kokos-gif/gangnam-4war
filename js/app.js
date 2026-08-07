@@ -366,7 +366,13 @@ function initUI() {
     // 구 저장본 호환: 남아 있던 홍삼은 인삼으로 환산해 돌려준다(버리면 재산이 증발한다)
     player.ginseng = Math.min(TUNE.GINSENG_MAX, (s.ginseng || 0) + (s.redGinseng || 0));
     player.jerky = s.jerky;
-    player.armor = s.armor || null; player.unique = s.unique || null;
+    player.armor = s.armor || null;
+    /* 불러오기는 **표에서 다시 찾아 끼운다** — 저장본의 수치를 그대로 믿지 않는다.
+     * 밸런스를 고친 뒤 옛 저장본을 열면 옛 수치가 되살아나는데, 그게 지금 표와 다르다는
+     * 것을 아무도 못 본다(툴에서 5 로 바꿨는데 게임은 3 인 상태). 표가 정본이다.
+     * 표에서 사라진 아이템이면 조용히 빈손이 된다 — 없는 수치가 남아 있는 것보다 낫다. */
+    const saved = s.unique;
+    player.equipItem(saved && (UNIQUE_ITEMS.find(d => d.id === saved.id) || null));
     player.tacticsBonus = s.tacticsBonus || 0; player.formationBonus = s.formationBonus || 0;
     academyRestore(s.academy); // 진행 중 연구 복원 (구 저장본은 빈 값 → 잔재만 정리)
     // 공력 복원 — mp 필드가 없는 구 저장본은 가득 채워 준다(불이익 없음)

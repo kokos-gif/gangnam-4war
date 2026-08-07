@@ -223,9 +223,12 @@ function mobLootDrop(mob) {
     log(`✨ ${mob.name}${josa(mob.name, '이', '가')} 보따리를 떨어뜨렸다 — 아이템 목록은 추후 지정 (현재 미획득)`, 't-info');
     return;
   }
-  player.unique = rand(UNIQUE_ITEMS);
+  const had = player.unique;                       // 갈아 끼우는 것이라 **버려지는 것**을 말해 줘야 한다
+  player.equipItem(rand(UNIQUE_ITEMS));            // 수치까지 같이 들어간다(그냥 대입하면 그림만 바뀐다)
   floatText(player.pos, `✨ ${player.unique.name}!`, true);
-  log(`✨ ${mob.name} 전리품 [${player.unique.name}] 획득!`, 't-win');
+  // ⚠ itemStatText 는 판별 파일(data.js)에 산다 — 없는 판에서도 돌게 typeof 로 부른다(sageAtk 와 같은 규약)
+  log(`✨ ${mob.name} 전리품 [${player.unique.name}] 획득! ${(typeof itemStatText === 'function' && itemStatText(player.unique.stats)) || '(수치 없음)'}`
+    + (had && had.id !== player.unique.id ? ` — [${had.name}] 을 대신 내려놓았다` : ''), 't-win');
   renderInventory();
 }
 /* 클릭 = 공격 명령. 멀면 자동 추격(도로 라우팅) → 사거리에 들면 tickMobFight가 공방을 시작한다.

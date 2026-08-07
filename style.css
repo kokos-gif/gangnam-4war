@@ -6,11 +6,11 @@
    * 크롭 좌표(background-size/position)는 발끝을 맞춘 실측 보정값이라 건드리지 않는다.
    * 대신 transform: scale로 키운다 — 보정값이 함께 확대돼 정렬이 유지된다.
    * 1로 되돌리면 이전 크기 그대로. */
-  --char-scale: 2.1;   /* 부대 캐릭터(PNG·SVG 공통) */
+  --char-scale: 1.7;   /* 부대 캐릭터(PNG·SVG 공통) */
   --item-scale: 1.5;   /* 보급 아이템(동전·봇짐) 마커 */
   /* 걷기 한 걸음의 주기(s) — 프레임 교체와 상하 흔들림이 같은 박자로 돌아야 하므로 한 변수로 묶는다.
    * 훈련장(test.html)에서 맞춘 값은 js/look.js가 이 변수를 덮어써 전 부대에 일괄 적용한다. */
-  --char-walk: 1s;
+  --char-walk: .8s;
   /* ── 시트 칸 규격 (2026-08-07: 260x200 → 340x270) ────────────────────────
    * 큰 동작·등에 꽂는 깃발이 칸을 넘지 않도록 사방 여백을 넓혔다.
    * 그림 화소는 그대로고 **투명 여백만 둘렀다** — 화면에 보이는 병사 크기는 전과 같다.
@@ -32,7 +32,7 @@
    *   그 둘까지 시트가 나오면 이 변수 자체가 필요 없어진다.
    * ⚠ 검병 옛 그림은 A(90%)·B(79%)가 서로 달라 한 번 공격하는 동안에도 크기가 흔들린다 —
    *   그건 배율로 못 잡는다(그림 교체만이 답 — 보병은 위 시트 전환으로 해결됐다). */
-  --char-atk-k: 1.2;
+  --char-atk-k: 1.4;
   /* ── 몹 외형 (훈련장 test.html 의 [👹 몹] 탭에서 맞춘다) ──────────────
    * 몹 표(MOB_TYPES)는 두 판이 같은 계약이므로 이 값들도 **양판 일괄**이다.
    * 이모지 몹과 시트 몹이 한 슬라이더로 같이 커지도록, 이모지 글자 크기도
@@ -1249,6 +1249,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .inv-slot.usable { cursor: pointer; }
 .inv-slot.usable:hover { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.3); }
 .inv-icon { font-size: 17px; line-height: 1; }
+/* 아이템 그림칸 — 128x128 정사각(에셋 툴 계약)을 칸에 맞춰 넣는다. contain 이라 안 잘린다 */
+.inv-png { width: 26px; height: 26px; object-fit: contain; display: block; }
 .inv-count {
   position: absolute; right: 1px; bottom: 0; font-size: 10px; font-weight: 800;
   color: #fff; background: rgba(30,42,69,.85); border-radius: 5px; padding: 0 3px;

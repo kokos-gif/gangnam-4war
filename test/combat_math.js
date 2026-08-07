@@ -141,6 +141,93 @@ ok(TUNE.DODGE_MAX < 1, `회피 상한이 ${TUNE.DODGE_MAX} 다 — 1 이면 아�
 ok(TUNE.DODGE_BASE > 0 && TUNE.DODGE_BASE < TUNE.DODGE_MAX, '기본 회피는 0보다 크고 상한보다 작아야 한다');
 
 /* =================================================================
+ * 5. 장착 아이템 — 표의 숫자가 실제로 전투에 닿는가
+ *    여기가 뚫리면 툴에서 수치를 매겨도 게임에서 아무 일도 안 일어난다.
+ *    그 실패는 **화면이 멀쩡해서** 아무도 모른다(60개를 다 매긴 뒤에야 안다).
+ * ================================================================= */
+const mulGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'itemMul');
+ok(typeof Squad.prototype.itemMul === 'function', 'itemMul 이 없다 — 아이템 배수 보정의 단일 창구');
+ok(typeof Squad.prototype.equipItem === 'function', 'equipItem 이 없다 — 표의 수치를 부대로 옮기는 유일한 자리');
+
+const itemMul = (b) => Squad.prototype.itemMul.call({}, b);
+near(itemMul(0), 1, '아이템이 없으면 배수 1 (아무 일도 안 일어난다)');
+near(itemMul(0.05), 1.05, '5%% 를 적으면 배수 1.05');
+finite(itemMul(undefined), '보정 칸이 비어 있을 때');
+near(itemMul(undefined), 1, '칸이 비어도 1 — undefined 가 곱셈에 새면 NaN 피해가 된다');
+// 상한 — 오타 방어선. 여기가 뚫리면 500 을 잘못 친 판이 조용히 무적이 된다
+near(itemMul(999), 1 + TUNE.ITEM_MUL_MAX, `배수 상한 ${TUNE.ITEM_MUL_MAX} 에서 멈춘다`);
+ok(TUNE.ITEM_MUL_MAX > 0, `ITEM_MUL_MAX 가 ${TUNE.ITEM_MUL_MAX} — 0 이하면 아이템이 아무 일도 못 한다`);
+// 아래쪽 — 벌점은 되지만 배수가 0/음수가 되면 안 된다(부대가 멈추거나 피해가 뒤집힌다)
+ok(itemMul(-999) > 0, `벌점이 커도 배수는 0 보다 커야 한다 (실제 ${itemMul(-999)})`);
+near(itemMul(-0.1), 0.9, '벌점 -10%% 는 그대로 0.9');
+// 단조성 — 더 좋은 아이템이 더 세야 한다
+ok(itemMul(0.2) > itemMul(0.1), '보정이 크면 배수도 커야 한다');
+
+// equipItem 이 일곱 칸을 **빠짐없이** 채우는가 (하나라도 빠지면 그 축만 조용히 안 먹는다)
+const dummy = {};
+Squad.prototype.equipItem.call(dummy,
+  { id: 'x', name: '시험검', stats: { move: 0.01, atkspd: 0.02, atk: 0.03, def: 0.04, critc: 0.05, critm: 0.06, dodge: 0.07 } });
+near(dummy.moveBonus, 0.01, 'equipItem: 이동속도');
+near(dummy.atkSpeedBonus, 0.02, 'equipItem: 공격속도');
+near(dummy.atkBonus, 0.03, 'equipItem: 공격력');
+near(dummy.defBonus, 0.04, 'equipItem: 방어력');
+near(dummy.critChanceBonus, 0.05, 'equipItem: 치명타 확률');
+near(dummy.critMulBonus, 0.06, 'equipItem: 치명타 피해');
+near(dummy.dodgeBonus, 0.07, 'equipItem: 회피');
+ok(dummy.unique && dummy.unique.id === 'x', 'equipItem 이 장착물 자체도 들고 있어야 한다(HUD·저장이 읽는다)');
+// 뺐을 때 0 으로 돌아가는가 — '버렸는데 세다' 가 가장 찾기 어려운 버그다
+Squad.prototype.equipItem.call(dummy, null);
+for (const k of ['moveBonus', 'atkSpeedBonus', 'atkBonus', 'defBonus', 'critChanceBonus', 'critMulBonus', 'dodgeBonus'])
+  near(dummy[k], 0, `아이템을 빼면 ${k} 가 0 으로 돌아가야 한다`);
+ok(dummy.unique === null, '아이템을 빼면 장착물도 비어야 한다');
+// 수치가 없는 아이템도 안전한가 (수치를 아직 안 매긴 아이템이 60개 중 대부분이다)
+Squad.prototype.equipItem.call(dummy, { id: 'y', name: '민검' });
+for (const k of ['moveBonus', 'atkBonus', 'dodgeBonus'])
+  near(dummy[k], 0, `수치 없는 아이템의 ${k} 는 0`);
+
+/* ⚠ 여기가 이 절의 **핵심**이다 — itemMul 이 맞게 계산되는 것과, 그 값이 실제 전투 수치에
+ * 닿는 것은 다른 문제다. 처음 쓴 검사는 itemMul·equipItem 만 따로 봤는데, atkMul 에서
+ * 아이템 훅을 통째로 지워도 **전부 통과했다**(2026-08-08 고의 파손에서 잡힘).
+ * 툴에서 수치를 매겨도 게임에서 아무 일도 안 일어나는 바로 그 실패라, 네 축을 다 확인한다.
+ * 게터가 읽는 칸만 채운 가짜 부대로 부른다(Squad 를 만들면 마커·DOM 이 딸려 온다). */
+const AXES = [
+  ['atkMul',      'atkBonus',      '공격력'],
+  ['defMul',      'defBonus',      '방어력'],
+  ['moveMul',     'moveBonus',     '이동속도'],
+  ['atkSpeedMul', 'atkSpeedBonus', '공격속도'],
+];
+for (const [getter, field, label] of AXES) {
+  const get = Object.getOwnPropertyDescriptor(Squad.prototype, getter).get;
+  // faction 을 'enemy' 로 두어 인삼·육포 같은 플레이어 전용 시간 버프를 배제한다
+  const fake = (bonus) => get.call({
+    faction: 'enemy', type: 'inf', elite: false, mounted: false,
+    weapon: { atk: 1 }, clinicOn: false, medOn: false, buffOn: () => false,
+    villageMul: 1, tacticsBonus: 0, formationBonus: 0,
+    itemMul: Squad.prototype.itemMul, [field]: bonus,
+  });
+  const base = fake(0);
+  finite(base, `${label}: 아이템 없을 때`);
+  ok(base > 0, `${label}: 기준값이 0 이하다 (실제 ${base})`);
+  // 10% 를 주면 정확히 1.1 배 — 여기가 끊기면 툴의 숫자가 게임에 안 닿는다
+  near(fake(0.1) / base, 1.1, `${label}: 아이템 +10%% 가 실제 수치에 안 닿는다(훅 누락)`);
+  near(fake(-0.1) / base, 0.9, `${label}: 아이템 벌점 -10%% 가 안 닿는다`);
+  ok(fake(999) / base <= 1 + TUNE.ITEM_MUL_MAX + 1e-9, `${label}: 아이템 상한이 이 축에서 안 걸린다`);
+}
+
+// 치명타 피해도 같은 확인 — 이쪽은 배수에 덧셈이다
+const critMulGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'critMul').get;
+const critMulOf = (b) => critMulGet.call({ type: 'inf', critMulBonus: b });
+near(critMulOf(0.05) - critMulOf(0), 0.05, '치명타 피해 +5%p 가 배수에 그대로 더해져야 한다');
+ok(critMulOf(99) <= TUNE.CRIT_MUL_MAX, `치명타 피해 상한 ${TUNE.CRIT_MUL_MAX} 이 아이템으로 뚫리면 안 된다`);
+
+// 치명타 확률은 **덧셈**이다 (2026-08-08 개편 — 화면의 '5'와 게임의 일이 같아야 한다)
+const critGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'critChance').get;
+const critOf = (bonus, type = 'inf') => critGet.call({ type, critChanceBonus: bonus, buffOn: () => false });
+const critBase = critOf(0);
+near(critOf(0.05) - critBase, 0.05, '치명타 확률 +5%p 는 정확히 5%p 만큼 오른다(곱연산이 아니다)');
+ok(critOf(99) <= TUNE.CRIT_CHANCE_MAX, `치명타 확률 상한 ${TUNE.CRIT_CHANCE_MAX} 이 아이템으로 뚫리면 안 된다`);
+
+/* =================================================================
  * 결과
  * ================================================================= */
 console.log(`\n전투 계산 — 병종 ${COMBAT_TYPES.length}종(${COMBAT_TYPES.join('·')}) · 검사 ${pass + fails.length}건`);

@@ -479,7 +479,8 @@ function claimVillage(s) {
 /* ---------- 아군 지방군영: 보급 (금·인삼 + 유니크 아이템) ---------- */
 /* 유니크 아이템 = 추후 지정(무기 · 랜덤 요소). 여기에 등록만 하면 인벤토리에 자동 노출된다.
  * 형식: { icon, name, desc, atk? } — atk를 넣으면 전투 반영은 별도 연결 필요 */
-const UNIQUE_ITEMS = []; // TODO(추후 지정): 유니크 무기 목록
+/* ⚠ UNIQUE_ITEMS 는 2026-08-08 로 js/data.js 로 옮겼다 — 에셋 툴이 적어 주는 item_defs.js 를
+ *   읽는 표이고, 헌법상 **표는 data.js**다(엔진 파일엔 해석기만). 여기서는 쓰기만 한다. */
 function claimBarracks(city) {
   const gold = addGold(TUNE.BARRACK_GOLD);
   const before = player.ginseng || 0;
@@ -504,9 +505,11 @@ function tryUniqueDrop(city) {
     log(`✨ ${city} 군영에서 유니크 보급품 발견! — 아이템 목록은 추후 지정 (현재 미획득)`, 't-info');
     return;
   }
-  player.unique = rand(UNIQUE_ITEMS);
+  const had = player.unique;
+  player.equipItem(rand(UNIQUE_ITEMS));            // 수치까지 같이 들어간다
   floatText(player.pos, `✨ ${player.unique.name}!`, true);
-  log(`✨ ${city} 군영에서 유니크 [${player.unique.name}] 획득!`, 't-win');
+  log(`✨ ${city} 군영에서 유니크 [${player.unique.name}] 획득! ${itemStatText(player.unique.stats) || '(수치 없음)'}`
+    + (had && had.id !== player.unique.id ? ` — [${had.name}] 을 대신 내려놓았다` : ''), 't-win');
   renderInventory();
 }
 
