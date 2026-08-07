@@ -32,7 +32,13 @@
 
 const FOG = {
   explored: new Set(), // 이미 열린 동 이름
-  kingdom: null,       // 이 안개가 누구 것인가 (진영이 바뀌면 새 판이므로 초기화)
+  /* 이 안개가 **몇 번째 판의 것인가**. loop.js 의 gameEpoch 는 startGame 마다 오른다.
+   * ⚠ 예전엔 playerKingdom 으로 판을 갈랐는데 **조용히 틀렸다**(2026-08-07 감사):
+   *   같은 진영으로 다시 시작하면 진영이 안 바뀌어 초기화가 아예 안 걸렸다 —
+   *   죽고 새 판을 시작해도 전에 열어 둔 52동이 그대로 열린 채였고, 불러오기가 넘긴
+   *   기록(pending)은 영영 안 집혀 다음에 진영을 바꿀 때 엉뚱한 판에 튀어나왔다.
+   *   재시작 판별은 이미 gameEpoch 가 하고 있다(combat.js 예약 스폰 가드와 같은 자리). */
+  epoch: -1,
   pending: null,       // 불러오기가 넘겨 준 탐사 기록
   cd: 0,               // 탐사·마커 갱신 스로틀(실시간 초)
   cv: null, ctx: null,       // 화면 캔버스
@@ -223,9 +229,9 @@ function fogReveal(pos) {
   return opened;
 }
 
-/** 새 판(또는 불러오기) 시작 — 진영이 바뀌면 tickFog 가 알아서 부른다. */
+/** 새 판(또는 불러오기) 시작 — 판이 바뀌면 tickFog 가 알아서 부른다. */
 function fogInit() {
-  FOG.kingdom = playerKingdom;
+  FOG.epoch = gameEpoch;
   if (FOG.pending) {                       // 불러오기: 저장된 탐사 기록을 그대로 잇는다
     FOG.explored = new Set(FOG.pending);
     FOG.pending = null;
@@ -244,7 +250,7 @@ function fogInit() {
 function tickFog(dt) {
   if (typeof map === 'undefined' || !map || !player || !playerKingdom) return;
   if (!fogEnsureCanvas()) return;
-  if (FOG.kingdom !== playerKingdom) fogInit();
+  if (FOG.epoch !== gameEpoch) fogInit();
 
   if (!fogEnabled()) { fogClearCanvas(); fogMarkers(true); return; } // admin 에서 끄면 즉시 걷힌다
 
