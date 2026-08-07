@@ -208,6 +208,17 @@ class Squad {
     if (Math.random() >= this.critChance) return { dmg: n, crit: false };
     return { dmg: Math.max(1, Math.round(n * this.critMul)), crit: true };
   }
+  /* ---------- 회피 ----------
+   * 치명타의 거울이다: 치명타는 **때리는 쪽**이 굴려 피해를 키우고, 회피는 **맞는 쪽**이
+   * 굴려 그 공격을 통째로 없앤다(깎는 게 아니라 0 이다 — '무력화').
+   * 아이템 보정은 dodgeBonus 한 칸에만 들어온다. 기본값 0이면 아무 일도 안 일어나므로
+   * 아이템이 아직 없어도 이 코드는 그대로 돌아간다(critChanceBonus 와 같은 방식).
+   *   dodgeBonus  덧셈 — 0.12 면 기본 3% + 12% = 15%
+   * ⚠ 상한(TUNE.DODGE_MAX)은 **여기 한 곳**에서만 건다. 아이템 쪽에서 걸면 아이템이 늘
+   *   때마다 상한 검사가 흩어지고, 하나를 빠뜨리면 조용히 뚫린다. */
+  get dodgeChance() {
+    return Math.min(TUNE.DODGE_MAX, TUNE.DODGE_BASE + (this.dodgeBonus || 0));
+  }
   get defMul() {
     return (this.elite ? ELITE_MUL : 1)
       * (this.buffOn('train') ? 1 + bVal('train', 'stamina') : 1)   // 훈련도감 체력강화
@@ -378,6 +389,12 @@ class Squad {
       if (now - (this._invinAt || 0) >= 1000) { this._invinAt = now; floatText(this.pos, '무적'); }
       return;
     }
+    /* 회피 — 굴려서 피하면 이 공격은 없던 일이 된다(피해 0 · 부상 0).
+     * ⚠ 여기(loseTroop)에 두는 이유: 결투·궁병 일제사·다구리·몹 반격이 전부 여기로 모인다.
+     *   때리는 쪽마다 넣으면 네 곳이 되고, 나중에 한 곳을 빠뜨리면 그 공격만 조용히 못 피한다.
+     * ⚠ 글자를 **더** 띄우지 않는다 — 원래 뜨던 피해 숫자를 '회피' 로 바꿔 다는 것뿐이다.
+     *   무적 표시가 20배속에서 화면을 멈추게 했던 것과 같은 계열의 사고를 피한다. */
+    if (Math.random() < this.dodgeChance) { floatText(this.pos, '회피'); return; }
     this.troops -= n;
     // 피해의 20%는 영구 손실, 80%는 부상병 (부상병은 시간/구청 회복 가능)
     if (this.faction === 'player') {

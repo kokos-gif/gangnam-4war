@@ -29,11 +29,11 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * expr 안은 게임과 **같은 렉시컬 스코프**라, 최상위 let(battles)도 여기서 바꿀 수 있다.
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
-  TUNE, TYPES, winProb, gangMul, gangDmg, relation,
+  TUNE, TYPES, winProb, gangMul, gangDmg, relation, Squad,
   setBattles: (v) => { battles = v; },
 })`);
 
-const { TUNE, TYPES, winProb, gangMul, gangDmg, relation, setBattles } = G;
+const { TUNE, TYPES, winProb, gangMul, gangDmg, relation, Squad, setBattles } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
 
 /* 검사용 가짜 부대 — winProb 이 실제로 읽는 세 가지만 있으면 된다 */
@@ -114,6 +114,31 @@ for (const t of COMBAT_TYPES) {
 for (const t of COMBAT_TYPES) {
   ok(COMBAT_TYPES.some(x => TYPES[x].beats === t), `${t} 를 이기는 병종이 없다 — 무적이 된다`);
 }
+
+/* =================================================================
+ * 4. 회피 — 맞는 쪽이 굴려 그 공격을 통째로 없앤다 (치명타의 거울)
+ *    Squad 를 통째로 만들면 마커·DOM 이 딸려 오므로 게터만 떼어 부른다.
+ *    게터는 this.dodgeBonus 와 TUNE 만 보므로 이것으로 충분하다.
+ * ================================================================= */
+const dodgeGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'dodgeChance').get;
+const dodgeOf = (bonus) => dodgeGet.call({ dodgeBonus: bonus });
+
+finite(dodgeOf(0), '회피 기본값');
+near(dodgeOf(0), TUNE.DODGE_BASE, '아이템이 없으면 기본 회피 그대로');
+// 사용자 설계: 기본 3% 에서 시작해 아이템으로 올린다 — 12%p 를 얹으면 15%(10번에 1~2번)
+near(dodgeOf(0.12), 0.15, '기본 3% + 아이템 12%p = 15%');
+for (const b of [0, 0.05, 0.2, 0.5, 1, 10]) {
+  const d = dodgeOf(b);
+  finite(d, `회피(보너스 ${b})`);
+  ok(d >= 0 && d <= 1, `회피(보너스 ${b}) 가 확률 범위 밖이다 (실제 ${d})`);
+  ok(d <= TUNE.DODGE_MAX, `회피(보너스 ${b}) 가 상한 ${TUNE.DODGE_MAX} 을 넘었다 (실제 ${d})`);
+}
+// 단조성 — 아이템을 더 끼면 더 피해야 한다(상한에 닿기 전까지)
+ok(dodgeOf(0.1) > dodgeOf(0), '회피 보너스가 늘면 회피 확률도 늘어야 한다');
+// 상한이 실제로 걸리는가 — 여기가 뚫리면 아이템을 쌓아 무적이 된다
+near(dodgeOf(99), TUNE.DODGE_MAX, '아무리 쌓아도 상한에서 멈춘다');
+ok(TUNE.DODGE_MAX < 1, `회피 상한이 ${TUNE.DODGE_MAX} 다 — 1 이면 아무도 못 때리는 무적이 된다`);
+ok(TUNE.DODGE_BASE > 0 && TUNE.DODGE_BASE < TUNE.DODGE_MAX, '기본 회피는 0보다 크고 상한보다 작아야 한다');
 
 /* =================================================================
  * 결과
