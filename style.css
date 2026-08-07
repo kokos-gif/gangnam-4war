@@ -1008,7 +1008,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .unit.flip.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
 .unit.flip.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
 .unit.flip.walking .char-png.c-hero  { animation: pngWalkHero var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
-@keyframes pngBob     { 0% { transform: translateY(0); }             50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); } }
+/* 도사는 게임에선 `.sage-marker`(부대가 아니라)로 서지만, **훈련장에서는 `.unit`** 으로 선다.
+ * 두 자리 다 걸어야 훈련장에서 맞춘 걸음이 곧 게임의 걸음이 된다 — 한쪽만 걸면 훈련장에서
+ * 멀쩡한 것이 게임에선 멈춰 있거나 그 반대가 된다(실측: 여기가 빠져 훈련장만 정지했다). */
+.unit.walking .char-png.c-sage       { animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
+.unit.flip.walking .char-png.c-sage  { animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
+@keyframes pngBob   { 0% { transform: translateY(0); }             50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); } }
 @keyframes pngBobFlip { 0% { transform: scaleX(-1) translateY(0); }  50% { transform: scaleX(-1) translateY(calc(-1 * var(--char-bob, 2px))); } }
 /* 궁병 걷기 = 8프레임 시트. 보병(pngWalkInf)과 같은 산수 — 칸 수만 --sheet-frame 에 곱한다 */
 @keyframes pngWalkArc {
@@ -1099,8 +1104,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .unit.hero-unit { --hero-k: 1.28; }
 .unit.hero-unit .char-png { filter: drop-shadow(0 0 4px rgba(255,215,94,.9)) drop-shadow(0 4px 3px rgba(0,0,0,.4)); }
 .unit.hero-unit .name-tag { box-shadow: 0 0 0 1px rgba(255,215,94,.9); }
-/* ---- 도사 (js/npcs.js · 2026-08-07) — 그림 대기 중이라 이모지. 채택되면 .char-png.c-sage 로 교체 ----
- * 마커 루트에 transform 을 걸지 않는다(헌법 1조) — 반전(flip)은 내부 이모지에만. */
+/* ---- 도사 (js/npcs.js · 2026-08-07 그림 채택) ----
+ * 마커 루트에 transform 을 걸지 않는다(헌법 1조) — 반전(flip)은 내부 요소에만.
+ * ⚠ 도사 마커는 `.unit` 이 **아니다**(부대가 아니므로). 그래서 병사의 `.unit …` 규칙이
+ *   하나도 안 먹는다 — 걷기·반전·시트 배치를 여기서 다시 선언해야 한다.
+ *   시트 산수 자체(--sheet-h/frame/foot)는 :root 에 있어 그대로 쓴다.
+ * ⚠ 그림은 **개체마다 다르다**(진영당 2명). --sage-sheet 는 진영 블록이 아니라
+ *   js/npcs.js 가 마커에 직접 박는다. 여기에 진영별 기본값을 두지 말 것 —
+ *   두면 그림 없는 개체가 남의 그림을 입는다. */
 .sage-marker { cursor: pointer; text-align: center; }
 .sage-marker .name-tag {
   margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
@@ -1113,6 +1124,38 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 /* ⚠ 걷는 중에는 pngBob 이 transform 을 통째로 차지해 위의 정적 scaleX(-1) 이 무효가 된다
  * (병사가 pngBobFlip 을 따로 두는 그 이유 — 2026-08-07 페이블 감사가 잡음). */
 .sage-marker.flip.walking .sage-emoji { animation: pngBobFlip .6s step-end infinite; }
+
+/* 그림 있는 도사 — 병사와 같은 시트 산수(8칸 걷기). 이모지 자리를 .char-png 가 대신한다 */
+.sage-marker .char-wrap { margin-bottom: -4px; }
+.char-png.c-sage { background-image: var(--sage-sheet); background-size: auto var(--sheet-h); background-position: 0 calc(100% + var(--sheet-foot)); }
+.sage-marker.flip .char-png.c-sage { transform: scaleX(-1); }
+.sage-marker.walking .char-png.c-sage {
+  animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite;
+}
+.sage-marker.flip.walking .char-png.c-sage {
+  animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite;
+}
+/* 도사 걷기 = 8칸. 병사와 산수가 같다 — 그림만 --sage-sheet 로 갈린다 */
+@keyframes pngWalkSage {
+  from { background-position-x: 0; }
+  to   { background-position-x: calc(var(--sheet-frame) * -8); }
+}
+/* 치유 = 8칸을 **한 번만** 재생한다(무한 반복 아님 — 축복은 순간이다).
+ * 걷기보다 뒤에 선언해 우선한다. 시트가 바뀌므로 background-image 까지 덮는다.
+ * ⚠ steps(8) 은 마지막 칸에서 끝나므로 forwards 를 쓰지 않는다 — 다 돌면 걷기 그림으로
+ *   자연스럽게 돌아가야 한다(js 가 1초 뒤 클래스를 뗀다). */
+.sage-marker .char-wrap.healing .char-png.c-sage {
+  background-image: var(--sage-heal-sheet);
+  animation: pngWalkSage .9s steps(8) 1;
+}
+.sage-marker.flip .char-wrap.healing .char-png.c-sage { transform: scaleX(-1); }
+/* 축복하는 순간의 금빛 — 그림의 빛과 겹쳐 "뭔가 해줬다"가 눈에 띄게 한다 */
+.sage-marker .char-wrap.healing { animation: sageGlow .9s ease-out; }
+@keyframes sageGlow {
+  0%   { filter: none; }
+  40%  { filter: drop-shadow(0 0 7px rgba(255,225,140,.95)); }
+  100% { filter: none; }
+}
 .unit .name-tag {
   margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
   color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.5); white-space: nowrap;

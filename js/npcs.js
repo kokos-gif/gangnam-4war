@@ -8,17 +8,33 @@
  * 의원이 들어올 자리도 여기다.
  *
  * ⚠ 이동은 직선이다. fetchRoute 금지 — 헌법 3조(공개 OSRM 폭주 방지).
- * ⚠ 그림이 아직 없다(2026-08-07). 지금은 이모지 마커이고, 에셋이 채택되면
- *   `SAGE_ART` 를 켜고 style.css 에 `.char-png.c-sage` 를 넣으면 된다 — 마커 구조를
- *   미리 병사와 같은 모양(.unit > .unit-inner > .char-wrap > .char-png)으로 만들어 두었다.
- *   같은 줄을 js/data.js 의 NPC_LOOKS 에도 넣으면 훈련장(test.html) 버튼이 저절로 생긴다.
  * =================================================================== */
 'use strict';
 
-/* 그림이 생기면 true 로. 그 전에는 이모지가 그 자리에 선다.
- * ⚠ 켜기 전에 반드시 style.css 에 `.char-png.c-sage`(+ 진영별 --sage-sheet)를 넣을 것 —
- *   없는 그림을 가리키면 마커가 **빈 칸**이 된다(이모지보다 나쁘다. 몹에서 겪은 그 일). */
-const SAGE_ART = false;
+/* ---------- 그림 (2026-08-07 채택·설치 완료) ----------
+ * ⚠ **영웅과 방식이 다르다.** 영웅은 진영당 1명이라 진영 CSS 변수(--hero-sheet) 하나로
+ *   끝났지만, 도사는 **진영당 2명이고 둘의 그림이 서로 다르다**(_1 = 뚱뚱 · _2 = 평범).
+ *   진영 클래스로는 못 가르므로 마커를 만들 때 **개체마다** --sage-sheet 를 박는다.
+ *
+ * ⚠ 표에 없는 자리는 이모지로 남는다 — 전역 스위치 하나로 켜면 그림 없는 개체가
+ *   **빈 칸**이 된다(이모지보다 나쁘다. 몹에서 겪은 그 일). 그래서 개체 단위로 판정한다.
+ *   SAGE_PER_KINGDOM 을 3 이상으로 올리면 셋째부터는 자동으로 이모지가 된다. */
+const SAGE_SHEET_DIR = 'img/sheet/npc/sage/';
+const SAGE_SHEETS = {   // 진영 → [1번(뚱뚱), 2번(평범)] 캐릭터 id
+  wei: ['sage_blue_1',   'sage_blue_2'],    // 반포
+  shu: ['sage_green_1',  'sage_green_2'],   // 잠실
+  wu:  ['sage_red_1',    'sage_red_2'],     // 압구정
+  jin: ['sage_yellow_1', 'sage_yellow_2'],  // 대치
+};
+/** 이 진영 i번째 도사의 시트 짝 — 없으면 null(이모지로 떨어진다) */
+function sageArtOf(k, i) {
+  const id = (SAGE_SHEETS[k] || [])[i];
+  if (!id) return null;
+  return {
+    walk: `url('${SAGE_SHEET_DIR}${id}_walking_sheet_A.png')`,
+    heal: `url('${SAGE_SHEET_DIR}${id}_heal_sheet_A.png')`,
+  };
+}
 
 /* 축복 3종 — 무작위로 하나가 걸린다. 값은 TUNE, 곱해지는 자리는 squad.js 의
  * atkMul·moveMul·defMul 이다(거기서는 TUNE 을 안 읽고 이 파일이 넣은 수만 곱한다). */
@@ -53,17 +69,23 @@ function spawnSage(k, i) {
   const pos = sageSpot(k);
   if (!pos) return null;
   const K = KINGDOMS[k] || {};
+  const art = sageArtOf(k, i);
   const el = document.createElement('div');
-  el.className = 'sage-marker' + (k === playerKingdom ? ' sage-ally' : '');
-  // 구조를 병사 마커와 같게 둔다 — 나중에 .char-png 로 갈아끼울 때 CSS 가 그대로 먹는다
+  el.className = 'sage-marker' + (k === playerKingdom ? ' sage-ally' : '') + (art ? ' sage-art' : '');
+  // 구조는 병사 마커와 같다(.unit-inner > .char-wrap > .char-png) — 병사 CSS 산수를 그대로 쓴다
   el.innerHTML =
     `<div class="unit-inner">` +
       `<div class="name-tag"></div>` +
       `<div class="char-wrap">` +
-        (SAGE_ART ? `<div class="char-png c-sage"></div>` : `<div class="sage-emoji">🧙</div>`) +
+        (art ? `<div class="char-png c-sage"></div>` : `<div class="sage-emoji">🧙</div>`) +
       `</div>` +
     `</div>`;
   if (K.color) el.style.setProperty('--sage-color', K.color);
+  // ⚠ 개체마다 다른 그림 — 진영 CSS 변수로는 못 가른다(진영당 2명이라). 여기서 박는다.
+  if (art) {
+    el.style.setProperty('--sage-sheet', art.walk);
+    el.style.setProperty('--sage-heal-sheet', art.heal);
+  }
   const s = {
     kingdom: k, pos: pos.slice(), name: sageName(k, i), el,
     to: null, wait: Math.random() * TUNE.SAGE_PAUSE, metAt: -1e9, talkAt: -1e9, fleeing: false,
@@ -107,6 +129,17 @@ function sageBless(s) {
   const pct = pctUp(1 + TUNE[b.tune]); // ⚠ pctUp 은 **배수**를 받는다 — 0.05 를 그대로 주면 "+-95%"
   log(`${b.icon} [${s.name}]의 축복 — ${b.name} ${pct} (${Math.round(TUNE.SAGE_BUFF_TIME)}초)`, 't-win');
   floatText(player.pos, `${b.icon} ${b.name} ${pct}`, true);
+  sageHealMotion(s);
+}
+/** 치유 동작 1회 재생 — 축복이 **화면에 보이게** 하는 자리. 그림이 없는 개체면 조용히 지나간다.
+ *  병사의 strike 관용구와 같다: 클래스를 뗐다가 리플로우로 애니메이션을 되감아 다시 건다. */
+function sageHealMotion(s) {
+  const w = s.el && s.el.querySelector('.char-wrap');
+  if (!w || !s.el.classList.contains('sage-art')) return;
+  w.classList.remove('healing');
+  void w.offsetWidth;          // 리플로우 — 이게 없으면 연속 축복 때 두 번째가 안 돈다
+  w.classList.add('healing');
+  setTimeout(() => w.classList.remove('healing'), 1000); // CSS 재생시간과 같게 (.9s + 여유)
 }
 function tickSageBuff() { // 만료 처리 — 여기가 축복이 꺼지는 **유일한** 자리다
   if (!sageBuffUntil || gameTime < sageBuffUntil) return;

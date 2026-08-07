@@ -203,8 +203,24 @@ const HERO_NAME = { wei: '반포 대장군', shu: '잠실 대장군', wu: '압�
 /* 훈련장(test.html)에 세울 수 있는 '싸우지 않는' 그림 — 도사·의원처럼 TYPES(병종)에는
  * 못 들어가지만 걸음걸이·크기는 눈으로 맞춰야 하는 것들. 그림이 채택되면 여기 한 줄 +
  * style.css 에 .char-png.c-{키} 규칙을 넣으면 훈련장 버튼이 저절로 생긴다. */
+/* 싸우지 않는 인물의 겉모습 표 — 훈련장(test.html) 갈래 버튼이 이 표에서 생긴다.
+ * ⚠ 여기 한 줄을 넣으면 훈련장에 버튼이 **저절로** 생긴다. 그림이 없는 채로 넣으면
+ *   훈련장이 빈 칸을 보여 준다 — `sheet` 까지 갖춰졌을 때만 넣을 것. */
 const NPC_LOOKS = {
-  // sage: { name: '도사', icon: '🧙' },   // 그림 대기 중 (2026-08-07)
+  sage: {
+    name: '도사', icon: '🧙',
+    /* 진영당 2명이지만 훈련장은 대표 하나(1번=뚱뚱)만 보여 준다 — 걸음걸이·크기를 보는
+     * 자리라 둘의 차이(옷·몸집)는 여기서 확인할 것이 아니다. 게임 안 실제 배정은
+     * js/npcs.js 의 SAGE_SHEETS 가 개체마다 따로 박는다(그쪽이 정본).
+     * ⚠ 키는 **진영 코드**(KINGDOMS 키)다 — 아트 이름(go·bak·shin·dae)이 아니다.
+     *   훈련장이 KINGDOMS 에서 나라 목록을 만들므로 그 키와 같아야 짝이 맞는다. */
+    sheet: {
+      wei: "url('img/sheet/npc/sage/sage_blue_1_walking_sheet_A.png')",   // 반포
+      shu: "url('img/sheet/npc/sage/sage_green_1_walking_sheet_A.png')",  // 잠실
+      wu:  "url('img/sheet/npc/sage/sage_red_1_walking_sheet_A.png')",    // 압구정
+      jin: "url('img/sheet/npc/sage/sage_yellow_1_walking_sheet_A.png')", // 대치
+    },
+  },
 };
 /* ---------- 병종 개성 (2026-08-05) — 보병이 기준, 궁병=덱스, 창병=몸빵 ----------
  * 상성이 '승률'을 정하고 이 표는 '체감'을 정한다. 그래서 공격력·방어력은 일부러
