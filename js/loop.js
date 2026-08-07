@@ -50,6 +50,7 @@ function tick() {
   tickSupport();
   tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
   tickTimedItems(); // 인삼(이동속도)·육포(공격속도) 만료 처리
+  if (typeof tickFog === 'function') tickFog(dt); // 🌫 안개 — 표시 전용(js/fog.js). 실시간 dt 로 스로틀
   tickMp(gdt);      // 공력 회복 (스킬 자원 — 게임시간 기준이라 배속을 따라간다)
   sortMarkerDepth(); // 마커 앞뒤 z — 유닛이 다 움직인 뒤에 한 번(util.js)
   updateHUD();

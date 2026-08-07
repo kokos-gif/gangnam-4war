@@ -1277,3 +1277,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 }
 .float-text.good { color: #6ee66e; }
 @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-36px); opacity: 0; } }
+
+/* ---------- 🌫 전장의 안개 (js/fog.js · 표시 전용) ----------
+   지도 덮개는 MapLibre 레이어(gu-fog)가 그리지만, 마커는 DOM 오버레이라
+   캔버스 위에 있어 덮개로 못 가린다 — 그래서 마커만 이 클래스로 따로 숨긴다.
+   ⚠ visibility 가 아니라 display 다: visibility 로 두면 자리(레이아웃·히트박스)가 남아
+     안 보이는 적을 클릭할 수 있다. */
+.maplibregl-marker.fogged { display: none !important; }

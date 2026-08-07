@@ -11,7 +11,10 @@ const fs = require('fs');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 
-const PORT = 8124;
+/* 기본 8124(서울판 8123과 동시 구동). PORT 환경변수가 있으면 그걸 쓴다 —
+ * 같은 판을 두 개 띄워야 할 때(세션 두 개·미리보기 충돌)와 대부분의 호스팅이
+ * PORT 를 주입하는 방식에 맞추기 위한 것. 안 주면 동작은 전과 똑같다. */
+const PORT = Number(process.env.PORT) || 8124;
 const ROOT = __dirname;
 /* 개발 모드 — `npm run dev`(= node server.js --dev)로만 켜진다.
  * 이때만 admin.html·test.html을 서빙한다. 공개 실행(`npm start`)에서는 항상 404. */

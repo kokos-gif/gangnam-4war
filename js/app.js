@@ -342,6 +342,8 @@ function initUI() {
       wins, // 전적
       mp: Math.round(playerMp), // 공력 — 지금은 소모처가 없지만, 스킬이 온 뒤 이게 빠져 있으면
                                 // 저장/불러오기가 공짜 공력 리필이 된다(감사 2026-08-06)
+      // 🌫 탐사 기록 — 안 넣으면 불러올 때마다 지도가 다시 캄캄해져 걸어 둔 게 전부 사라진다
+      fog: typeof fogSnapshot === 'function' ? fogSnapshot() : undefined,
     };
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) { log('저장 실패 — 브라우저 저장공간 오류', 't-battle'); return; }
     floatText(player.pos, '💾 저장!', true);
@@ -380,6 +382,9 @@ function initUI() {
     // 저장된 주둔지에서 새 전장 시작 → 저장된 캐릭터/재산/전적을 덮어씌운다
     const join = s.homeland ? null : { kingdom: s.kingdom, role: '객장', label: `${s.addr.name} 객장` };
     document.getElementById('start-overlay').classList.add('hidden');
+    // 🌫 탐사 기록은 startGame **전에** 넘긴다 — 첫 tickFog 가 초기화할 때 이걸 집어간다.
+    //   뒤에 넣으면 이미 '새 판'으로 초기화된 뒤라 걸어 둔 기록이 날아간다.
+    if (typeof FOG === 'object' && s.fog) FOG.pending = s.fog;
     await startGame(s.addr.name, s.addr.pos, false, join);
     applySave(s);
     const pend = Object.keys(academyPending).length;
