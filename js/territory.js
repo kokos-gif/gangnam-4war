@@ -655,8 +655,8 @@ function removeGarrison(gu) { // 점령 등으로 수비대 해산 (조용히 �
   delete garrisonRespawn[gu];
 }
 /* ---------- 수비대 순찰 ----------
- * 왜 직선 이동인가: 수비대는 상시 존재 부대가 **강남 128** / 서울 54 다(2026-08-07 실측.
- * 옛 주석의 '90'은 성급별 편성 도입 전 수치였다). 이들을
+ * 왜 직선 이동인가: 수비대는 상시 존재 부대가 **강남 91**(감축 후, GARRISON_SQ_* 기본값 기준)
+ * + 영웅 4 / 서울 54 다. 이들을
  * moveTo(=fetchRoute)로 움직이면 공개 OSRM 서버에 라우팅 요청이 폭주한다 —
  * 헌법 3조가 경계하는 바로 그 상황이다. 그래서 몹과 같은 방식(직선 드리프트)을 쓴다.
  * ⚠ 절대 fetchRoute를 부르지 말 것. 순찰은 '분위기'지 이동 정확도가 목적이 아니다.
@@ -798,15 +798,23 @@ function heroMoveTo(h, to, step) { // 직선 한 걸음. 도착했으면 true
   return d <= step;
 }
 
+/* 루트를 못 만들어도 **실패를 캐시**한다(path:null) — 안 하면 영지가 분절된 진영에서
+ * 매 프레임 buildHeroRoute(포인트-인-폴리곤 다발)가 돌며 조용히 성능을 갉는다(페이블 감사).
+ * 재시도는 checkSig(5초)가 서명 변화를 보고 한다. */
+function heroRouteOf(k) {
+  return heroRoute[k] || (heroRoute[k] = buildHeroRoute(k)
+    || { dongs: [], path: null, sig: heroSig(k), skipped: 0 });
+}
 function spawnHero(k) {
   if (heroes[k] && heroes[k].state !== 'dead') return;
-  const r = heroRoute[k] || (heroRoute[k] = buildHeroRoute(k));
+  const r = heroRouteOf(k);
   const cap = KINGDOMS[k] && KINGDOMS[k].capital;
-  const pos = (r ? pointAlong(r.path, 0) : (GU_OFFICE[cap] || CAPITAL_POS[cap])).slice();
+  const pos = (r.path ? pointAlong(r.path, 0) : (GU_OFFICE[cap] || CAPITAL_POS[cap])).slice();
   const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '대장군', TUNE.HERO_TROOPS, k);
   h.hero = true;
   h.el.classList.add('hero-unit');
   h.heroAt = 0; h.heroDir = 1; h.heroHold = 0; h.heroTo = null; h.heroScan = 0; h.heroTerr = 0;
+  h.heroBack = null;
   h.reveal(true);
   enemies.push(h);
   heroes[k] = h;
@@ -821,19 +829,23 @@ function spawnAllHeroes() {
 /** 지금 손이 필요한 자리 — 내 영지 안에서 가장 가까운 곳 하나.
  *  ① 아군 부대가 교전 중(성 지원)  ② 우리 동에 적 부대가 들어와 있음(감시) */
 function heroThreat(k, h) {
+  // ⚠ 직선으로 **자기 땅만 밟고** 갈 수 있는 위협만 받는다(heroSegOK) — 안 재면 강 건너
+  //   동맹성(이촌 등)의 교전에 끌려 한강 위를 1km 걸어가는 그림이 나온다(페이블 감사).
+  //   segOK 는 싸지 않지만 호출은 HERO_SCAN(2초)마다 + 자기 땅 위의 후보뿐이라 감당된다.
+  const own = heroOwn(k);
   let best = null, bd = TUNE.HERO_RESPOND_R;
   for (const e of enemies) {
     if (e === h || e.state === 'dead') continue;
     if (!e.guName || guFaction(e.guName) !== k) continue;   // 우리 땅에서 벌어지는 일만
     if (e.kingdom === k && e.state !== 'battle') continue;  // 아군은 싸울 때만 부른다
     const d = haversine(h.pos, e.pos);
-    if (d < bd) { bd = d; best = e.pos.slice(); }
+    if (d < bd && heroSegOK(h.pos, e.pos, own)) { bd = d; best = e.pos.slice(); }
   }
   // 플레이어는 enemies 배열에 없다 — 남의 영지에서 싸우는 중이면 따로 센다
   if (k !== playerKingdom && player && player.state === 'battle'
       && player.guName && guFaction(player.guName) === k) {
     const d = haversine(h.pos, player.pos);
-    if (d < bd) { bd = d; best = player.pos.slice(); }
+    if (d < bd && heroSegOK(h.pos, player.pos, own)) { bd = d; best = player.pos.slice(); }
   }
   return best;
 }
@@ -852,8 +864,10 @@ function tickHero(gdt, dt) {
     if (!h || h.state === 'dead') {
       if (!heroRespawn[k]) heroRespawn[k] = gameTime + TUNE.HERO_RESPAWN;
       else if (gameTime >= heroRespawn[k]) {
-        delete heroRespawn[k];
+        // 영지 검사를 delete **앞에** 둔다 — 뒤에 두면 타이머가 새로 걸려, 영지를 되찾은 뒤에도
+        // HERO_RESPAWN 을 또 기다린다(페이블 감사). 지금은 되찾는 즉시 다음 틱에 복귀한다.
         if (!heroOwn(k).length) continue;   // 영지가 통째로 없어졌으면 돌아올 자리가 없다
+        delete heroRespawn[k];
         heroes[k] = null; heroRoute[k] = null;
         spawnHero(k);
         log(`🏵 ${HERO_NAME[k] || '대장군'}이(가) 전열에 복귀했습니다`,
@@ -870,10 +884,10 @@ function tickHero(gdt, dt) {
     if (h.heroTerr <= 0) {
       h.heroTerr = 2;
       if (factionAt(h.pos) !== k) {
-        heroRoute[k] = buildHeroRoute(k);
-        const r0 = heroRoute[k];
-        h.heroTo = r0 ? pointAlong(r0.path, 0).slice() : null;
-        h.heroAt = 0; h.heroDir = 1;
+        heroRoute[k] = null;
+        const r0 = heroRouteOf(k);
+        h.heroTo = r0.path ? pointAlong(r0.path, 0).slice() : null;
+        h.heroAt = 0; h.heroDir = 1; h.heroBack = null;
       }
     }
 
@@ -895,15 +909,37 @@ function tickHero(gdt, dt) {
     if (h.heroHold > 0) { h.heroHold -= gdt; h.el.classList.remove('walking'); continue; }
 
     // ---- 순찰 ----
-    let r = heroRoute[k];
-    if (!r || (checkSig && r.sig !== heroSig(k))) {
-      r = heroRoute[k] = buildHeroRoute(k);
-      if (r) h.heroAt = Math.min(h.heroAt, r.path.total);
+    let r = heroRouteOf(k);
+    if (checkSig && r.sig !== heroSig(k)) {
+      heroRoute[k] = null;
+      r = heroRouteOf(k);
+      h.heroBack = null;
+      if (r.path) h.heroAt = Math.min(h.heroAt, r.path.total);
     }
-    if (!r) { h.el.classList.remove('walking'); continue; }
+    if (!r.path) { h.el.classList.remove('walking'); continue; }
     // 지원을 다녀왔으면 순찰선까지 걸어서 돌아간다 (pointAlong 을 바로 대입하면 순간이동한다)
     const on = pointAlong(r.path, h.heroAt);
-    if (haversine(h.pos, on) > HERO_SNAP) { heroMoveTo(h, on.slice(), BASE_SPEED * TUNE.HERO_RESPOND_SPEED * gdt); continue; }
+    if (haversine(h.pos, on) > HERO_SNAP) {
+      // 복귀 목표는 **한 번만** 고른다(heroBack) — 틱마다 segOK 를 돌리면 그게 새는 비용이다.
+      if (!h.heroBack) {
+        h.heroBack = on.slice();
+        const own = heroOwn(k);
+        if (!heroSegOK(h.pos, h.heroBack, own)) {
+          // 이탈점에서 직선으로 못 돌아가는 자리다(사이에 강·남의 동) — 닿을 수 있는
+          // 가장 가까운 경유지로 방향을 틀고 진행도도 거기에 맞춘다.
+          let bi = -1, bd = Infinity;
+          for (let i = 0; i < r.path.coords.length; i++) {
+            const d = haversine(h.pos, r.path.coords[i]);
+            if (d < bd && heroSegOK(h.pos, r.path.coords[i], own)) { bd = d; bi = i; }
+          }
+          if (bi >= 0) { h.heroBack = r.path.coords[bi].slice(); h.heroAt = r.path.cum[bi]; }
+          // 전부 막혔으면 원래 목표로 그냥 간다 — 어색해도 멈춰 있는 것보다 낫다
+        }
+      }
+      if (heroMoveTo(h, h.heroBack, BASE_SPEED * TUNE.HERO_RESPOND_SPEED * gdt)) h.heroBack = null;
+      continue;
+    }
+    h.heroBack = null;
 
     h.heroAt += BASE_SPEED * TUNE.HERO_PATROL_SPEED * gdt * h.heroDir;
     if (h.heroAt >= r.path.total) { h.heroAt = r.path.total; h.heroDir = -1; h.heroHold = TUNE.HERO_HOLD * 0.5; }

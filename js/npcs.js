@@ -172,11 +172,17 @@ function tickSages(gdt) {
       if (alive && dP < TUNE.SAGE_MEET_R && gameTime - s.metAt >= TUNE.SAGE_MEET_CD) sageBless(s);
     }
 
-    // ③ 배회 — 자기 영지 안의 아무 자리로 느긋하게
+    // ③ 배회 — **지금 자리 근처**(SAGE_STEP 반경)로 느긋하게.
+    //   ⚠ sageSpot(영지 전체에서 뽑기)을 쓰면 목적지가 몇 km 밖 다른 동이 나와, 직선 이동이
+    //     한강·남의 영지를 그대로 밟고 지나간다(페이블 감사). 근처 걸음은 양 끝이 다 자기
+    //     땅이라 그럴 일이 사실상 없다. 영지 전체 뽑기는 스폰·귀환(sageSpot)에만 남긴다.
     if (s.wait > 0) { s.wait -= gdt; s.el.classList.remove('walking'); continue; }
     if (!s.to) {
-      s.to = sageSpot(s.kingdom);
-      if (!s.to) { s.wait = TUNE.SAGE_PAUSE; continue; }
+      for (let t = 0; t < 12 && !s.to; t++) {
+        const p = offsetPoint(s.pos, 60 + Math.random() * TUNE.SAGE_STEP, Math.random() * 360);
+        if (!nearHanRiver(p) && factionAt(p) === s.kingdom) s.to = p;
+      }
+      if (!s.to) { s.wait = TUNE.SAGE_PAUSE; continue; } // 사방이 막힌 자리 — 쉬었다 다시
     }
     if (haversine(s.pos, s.to) <= wander) {
       s.pos = s.to.slice(); s.to = null;

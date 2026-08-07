@@ -296,7 +296,7 @@ const TUNE_GROUPS = [
     ['HERO_CRIT_C', '영웅 치명타 확률 배수', '×'],
     ['HERO_CRIT_M', '영웅 치명타 피해 배수', '×'],
   ]},
-  { cat: 'terr', title: '🧙 도사 (진영당 2)', items: [
+  { cat: 'terr', title: '🧙 도사', items: [  // 제목에 수를 박지 않는다 — SAGE_PER_KINGDOM 이 노브다
     ['SAGE_PER_KINGDOM', '진영당 도사 수', '명 — 0이면 도사 없음'],
     ['SAGE_ATK', '축복 · 공격력', '0.05 = +5%'],
     ['SAGE_MOVE', '축복 · 이동속도', '0.03 = +3%'],
