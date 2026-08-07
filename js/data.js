@@ -187,6 +187,24 @@ const TYPES = {
   inf:   { name: '보병', eliteName: '특임보병', mountName: '기병',   icon: '⚔️', beats: 'arc'   },
   arc:   { name: '궁병', eliteName: '특임궁병', mountName: '마궁수', icon: '🏹', beats: 'spear', range: ARCHER_RANGE },
   spear: { name: '창병', eliteName: '특임창병', mountName: '마창병', icon: '🔱', beats: 'inf'   },
+  /* 영웅 — 진영당 1명의 대장군(2026-08-07). 상성 밖(beats:null)이라 병종 가위바위보에
+   * 끼지 않는다: 대장군이 창병에게 진다는 규칙은 이 판의 감정 설계와 안 맞는다.
+   * ⚠ **npc:true = 플레이어가 될 수 없는 갈래**다. Object.keys(TYPES) 를 도는 곳은
+   *   반드시 `.npc` 를 걸러야 한다 — 안 거르면 적 백인대가 대장군 그림으로 나오고,
+   *   플레이어가 영웅으로 시작하며, 병종 전환 상점에 '영웅'이 팔린다(실제로 4곳이다:
+   *   combat.js 적 스폰 2곳 · loop.js 플레이어 배정 · sites.js 전환 상점). */
+  hero:  { name: '대장군', eliteName: '대장군', mountName: '대장군', icon: '🏵', beats: null, npc: true },
+};
+/* 진영별 영웅 — 이름은 지역명만 쓴다(아파트 실명·상표 금지: 헌법).
+ * 그림은 여기가 아니라 style.css 의 --hero-sheet 가 .f-{진영} 으로 고른다
+ * (병사와 같은 방식 — JS 가 파일 이름을 들면 나중에 아트를 갈 때 두 곳을 고쳐야 한다).
+ *   반포 파랑 · 잠실 초록 · 압구정 빨강 · 대치 노랑(진영색 보라와 다름 — 2026-08-07 사용자 결정) */
+const HERO_NAME = { wei: '반포 대장군', shu: '잠실 대장군', wu: '압구정 대장군', jin: '대치 대장군' };
+/* 훈련장(test.html)에 세울 수 있는 '싸우지 않는' 그림 — 도사·의원처럼 TYPES(병종)에는
+ * 못 들어가지만 걸음걸이·크기는 눈으로 맞춰야 하는 것들. 그림이 채택되면 여기 한 줄 +
+ * style.css 에 .char-png.c-{키} 규칙을 넣으면 훈련장 버튼이 저절로 생긴다. */
+const NPC_LOOKS = {
+  // sage: { name: '도사', icon: '🧙' },   // 그림 대기 중 (2026-08-07)
 };
 /* ---------- 병종 개성 (2026-08-05) — 보병이 기준, 궁병=덱스, 창병=몸빵 ----------
  * 상성이 '승률'을 정하고 이 표는 '체감'을 정한다. 그래서 공격력·방어력은 일부러
@@ -200,6 +218,9 @@ const TYPE_MOD = {
   inf:   { hp: 1,           critC: 1,               critM: 1,               speed: 1 },
   arc:   { hp: TUNE.ARC_HP, critC: TUNE.ARC_CRIT_C, critM: TUNE.ARC_CRIT_M, speed: TUNE.ARC_SPEED },
   spear: { hp: TUNE.SPR_HP, critC: TUNE.SPR_CRIT_C, critM: TUNE.SPR_CRIT_M, speed: TUNE.SPR_SPEED },
+  // 영웅: 병력(HERO_TROOPS)이 이미 크므로 hp 배수는 1로 둔다 — 두 축을 다 키우면
+  // 나중에 세진 원인을 못 찾는다(위 '공격력·방어력은 안 건드린다'와 같은 이유).
+  hero:  { hp: 1, critC: TUNE.HERO_CRIT_C, critM: TUNE.HERO_CRIT_M, speed: 1 },
 };
 function typeMod(t) { return TYPE_MOD[t] || TYPE_MOD.inf; } // 모르는 병종은 보병 취급(설치 실패로 게임이 멎지 않게)
 // 상성: 보병 > 궁병 > 창병 > 보병

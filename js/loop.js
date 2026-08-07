@@ -40,6 +40,8 @@ function tick() {
   tickItems(gdt, dt);
   tickGarrison();
   tickPatrol(gdt); // 수비대 순찰 — 직선 이동(라우팅 0회). tryStartBattles가 교전을 붙인다
+  tickHero(gdt, dt); // 영웅 국경 순찰 + 지원 — 직선 이동. dt(실시간)는 재탐색·영토검사 주기용
+  if (typeof tickSages === 'function') tickSages(gdt); // 도사 배회·축복·도망 (js/npcs.js — 없는 판은 no-op)
   tickFerry(gdt);
   tickCaravan(gdt);
   tickWorldPost(); // 국제무역상 등장/철수 (주기 이벤트 — gameTime만 보므로 dt 불필요)
@@ -117,7 +119,8 @@ async function startGame(addrName, pos, keepStats, join) {
     playerMp = TUNE.MP_START; // 공력은 새 게임에만 초기화 — 주소 변경은 그대로 이어진다
   }
   const startTroops = RANKS[0].troops; // 백인대 100명으로 시작
-  player = new Squad('player', keep ? keep.type : (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES))), pos, '아군 백인대', keep ? keep.maxT : startTroops);
+  // ⚠ .npc 갈래(영웅)는 플레이어가 될 수 없다 — 거르지 않으면 대장군으로 시작하는 판이 나온다
+  player = new Squad('player', keep ? keep.type : (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES).filter(x => !TYPES[x].npc))), pos, '아군 백인대', keep ? keep.maxT : startTroops);
   player.rankIdx = keep ? keep.rankIdx : 0;
   player.rank = keep ? keep.rank : RANKS[0].name;
   player.elite = keep ? keep.elite : false;
@@ -177,25 +180,37 @@ async function startGame(addrName, pos, keepStats, join) {
     clearItems();
     clearMobs(); // 몹은 tickMobs가 새 주둔지 주변에 자동 보충한다
     Object.keys(garrisonRespawn).forEach(k => delete garrisonRespawn[k]);
+    // ⚠ 영웅 장부도 함께 비운다 — enemies 는 위에서 비웠는데 heroes[k] 만 남으면
+    //   spawnAllHeroes 가 '아직 살아 있다'고 보고 건너뛰어 그 진영만 영웅이 영영 안 선다.
+    //   (수비대가 garrisonRespawn 을 비우는 것과 같은 이유·같은 자리)
+    Object.keys(heroes).forEach(k => delete heroes[k]);
+    Object.keys(heroRespawn).forEach(k => delete heroRespawn[k]);
+    Object.keys(heroRoute).forEach(k => delete heroRoute[k]);
     resetGuOwnership(); // 새 게임 → 영토 초기화
     spawnInitialEnemies();
     spawnAllGarrisons(); // 구청 수비대 배치
+    spawnAllHeroes();    // 진영별 영웅 1부대 — 국경 순찰선 위에 선다
+    if (typeof spawnAllSages === 'function') spawnAllSages(); // 진영별 도사 — 영지 배회(js/npcs.js)
   } else {
     log(`📍 주둔지 이동: ${addrName} (변경 기회 소진)`, 't-info');
     // 주소 변경으로 소속국이 바뀐 경우 정리:
     // 1) 같은 나라가 된 기존 '적' 야전 부대만 전열에서 제거 (아군끼리 교전 방지).
     //    ⚠ 수비대는 남긴다 — 2026-07-30부터 아군 동에도 수비대가 서므로, 여기서 지우면
     //      소속을 바꾼 순간 내 성이 통째로 무방비가 된다.
-    const turned = enemies.filter(e => e.kingdom === playerKingdom && !e.garrison && e.state !== 'dead');
+    //    ⚠ 영웅도 남긴다 — 아군이 된 영웅은 '전열에서 물러날' 부대가 아니라 그대로 내 편
+    //      영웅이 된다(수비대와 같은 이유). 지우면 그 진영만 영웅이 영영 없어진다.
+    const turned = enemies.filter(e => e.kingdom === playerKingdom && !e.garrison && !e.hero && e.state !== 'dead');
     for (const e of turned) {
       endBattlesOf(e);
       e.state = 'dead';
       e.marker.remove(); e.shadowMarker.remove();
     }
     if (turned.length) {
-      enemies = enemies.filter(e => !(e.kingdom === playerKingdom && !e.garrison));
+      enemies = enemies.filter(e => !(e.kingdom === playerKingdom && !e.garrison && !e.hero));
       log(`🤝 소속 변경 — 아군이 된 ${turned.length}개 부대가 전열에서 물러납니다`, 't-info');
     }
+    // 1.4) 도사도 아군/적국 판정이 뒤집힌다 — 표식·걸린 축복 재정렬 (js/npcs.js)
+    if (typeof refreshSages === 'function') refreshSages();
     // 1.5) 수비대의 아군 표식(ally-unit) 재정렬 — 소속이 바뀌었으니 공격 커서 대상도 바뀐다
     for (const e of enemies) {
       if (e.state === 'dead') continue;

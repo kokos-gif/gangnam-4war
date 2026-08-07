@@ -862,8 +862,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  *   (기본 높이 58px × (배율-1)) 자리를 비워 이름표·게이지가 머리에 안 가리게 한다. */
 .unit .char-wrap {
   margin-bottom: -4px;
-  margin-top: calc(58px * (var(--char-scale, 1) - 1));
-  transform: scale(var(--char-scale, 1)); transform-origin: 50% 100%;
+  /* --hero-k: 영웅만 1을 넘긴다(.unit.hero-unit). 병사는 1이라 곱해도 값이 안 바뀐다 */
+  margin-top: calc(58px * (var(--char-scale, 1) * var(--hero-k, 1) - 1));
+  transform: scale(calc(var(--char-scale, 1) * var(--hero-k, 1))); transform-origin: 50% 100%;
 }
 /* 공격 모션: 발 고정 런지 (flip은 .char에 걸리므로 래퍼에 걸어 충돌 없음) */
 .unit .char-wrap.strike { animation: strike .35s ease-out; transform-origin: 50% 100%; }
@@ -872,9 +873,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  * --char-atk-k = '공격 그림이 걷기 그림보다 작게 그려진' 만큼을 되돌리는 보정 배율(:root 설명 참조).
  * 발끝(50% 100%)이 원점이라 키워도 발이 안 뜬다. 1.22 는 원래 있던 런지 팽창이고 보정과 곱해진다. */
 @keyframes strike {
-  0% { transform: scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1))); }
-  35% { transform: translateY(-2px) scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * 1.22)); }
-  100% { transform: scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1))); }
+  0% { transform: scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * var(--hero-k, 1))); }
+  35% { transform: translateY(-2px) scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * var(--hero-k, 1) * 1.22)); }
+  100% { transform: scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * var(--hero-k, 1))); }
 }
 /* 궁병 화살 투사체 */
 .arrow-fx {
@@ -924,8 +925,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --spr-aa: url('img/png/ko/go_spear_atk_A.png');  --spr-ab: url('img/png/ko/go_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/ko_spearman_atk_sheet_A.png');
   --spr-atk-anim: sheetAtkSpr;
+  /* 영웅 — 진영당 1명. 병사와 같은 시트 계약(걷기 8칸·공격 4칸 · 340x270)이라 산수도 같다.
+   * ⚠ 이 기본 블록은 곧 반포(wei)다 — 여기 넣은 값은 선언 안 한 진영에 상속된다.
+   *   그래서 아래 세 진영에 전부 명시한다(안 하면 잠실 영웅이 반포 갑옷을 입는다 — wire.py 가
+   *   병사에서 겪은 그 일). 영웅 그림은 진영마다 반드시 다르므로 폴백을 남기지 않는다. */
+  --hero-sheet:     url('img/sheet/npc/hero/hero_blue_walking_sheet_A.png');
+  --hero-atk-sheet: url('img/sheet/npc/hero/hero_blue_atk_sheet_A.png');
+  --hero-k: 1;      /* 영웅 확대 배수 — .hero-unit 만 1을 넘긴다(아래) */
 }
 .unit.f-shu {   /* 잠실 = 백제(bak) */
+  --hero-sheet:     url('img/sheet/npc/hero/hero_green_walking_sheet_A.png');
+  --hero-atk-sheet: url('img/sheet/npc/hero/hero_green_atk_sheet_A.png');
   --arc-sheet: url('img/sheet/army/bak_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
   --spr-sheet: url('img/sheet/army/bak_spearman_walking_sheet_A.png'); /* 창병 걷기 8프레임 */
   --arc-aa: url('img/png/ko/bak_bow_atk_A.png');    --arc-ab: url('img/png/ko/bak_bow_atk_B.png');
@@ -938,6 +948,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --spr-atk-sheet: url('img/sheet/army/bak_spearman_atk_sheet_A.png');
 }
 .unit.f-wu {    /* 압구정 = 신라(shin) */
+  --hero-sheet:     url('img/sheet/npc/hero/hero_red_walking_sheet_A.png');
+  --hero-atk-sheet: url('img/sheet/npc/hero/hero_red_atk_sheet_A.png');
   --arc-sheet: url('img/sheet/army/shin_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
   --spr-sheet: url('img/sheet/army/shin_spearman_walking_sheet_A.png'); /* 창병 걷기 8프레임 */
   --arc-aa: url('img/png/ko/shin_bow_atk_A.png');    --arc-ab: url('img/png/ko/shin_bow_atk_B.png');
@@ -950,6 +962,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   --spr-atk-anim: sheetAtkSpr;
 }
 .unit.f-jin {   /* 대치 = 전용 아트(dae) */
+  /* ⚠ 대치 진영색은 보라인데 영웅 깃털은 노랑이다 — 아트가 그렇게 채택됐다(2026-08-07 사용자 결정).
+   *   진영 판별은 이름표·영토 색이 하고, 영웅 그림은 그대로 둔다. 색을 맞추려 아트를 다시 뽑지 말 것. */
+  --hero-sheet:     url('img/sheet/npc/hero/hero_yellow_walking_sheet_A.png');
+  --hero-atk-sheet: url('img/sheet/npc/hero/hero_yellow_atk_sheet_A.png');
   --arc-sheet: url('img/sheet/army/dae_archer_walking_sheet_A.png');   /* 궁병 걷기 8프레임 */
   --spr-sheet: url('img/sheet/army/dae_spearman_walking_sheet_A.png'); /* 창병 걷기 8프레임 */
   --arc-aa: url('img/png/ko/dae_bow_atk_A.png');    --arc-ab: url('img/png/ko/dae_bow_atk_B.png');
@@ -976,6 +992,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .char-png.c-arc   { background-image: var(--arc-sheet); background-size: auto var(--sheet-h); background-position: 0 calc(100% + var(--sheet-foot)); }
 .char-png.c-inf   { background-image: var(--inf-sheet); background-size: auto var(--sheet-h); background-position: 0 calc(100% + var(--sheet-foot)); }
 .char-png.c-spear { background-image: var(--spr-sheet); background-size: auto var(--sheet-h); background-position: 0 calc(100% + var(--sheet-foot)); }
+.char-png.c-hero  { background-image: var(--hero-sheet); background-size: auto var(--sheet-h); background-position: 0 calc(100% + var(--sheet-foot)); }
 .unit.flip .char-png { transform: scaleX(-1); }
 .unit.p-enemy .char-png { filter: drop-shadow(0 0 3px rgba(220,50,40,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
 /* 4국 전부 전용 아트로 구분 (반포=go · 잠실=bak · 압구정=shin · 대치=dae) — 색조(hue-rotate) 없음. */
@@ -986,9 +1003,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .unit.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
 .unit.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
 .unit.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
+.unit.walking .char-png.c-hero  { animation: pngWalkHero var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
 .unit.flip.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
 .unit.flip.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
 .unit.flip.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
+.unit.flip.walking .char-png.c-hero  { animation: pngWalkHero var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
 @keyframes pngBob     { 0% { transform: translateY(0); }             50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); } }
 @keyframes pngBobFlip { 0% { transform: scaleX(-1) translateY(0); }  50% { transform: scaleX(-1) translateY(calc(-1 * var(--char-bob, 2px))); } }
 /* 궁병 걷기 = 8프레임 시트. 보병(pngWalkInf)과 같은 산수 — 칸 수만 --sheet-frame 에 곱한다 */
@@ -1008,6 +1027,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   from { background-position-x: 0; }
   to   { background-position-x: calc(var(--sheet-frame) * -8); }
 }
+/* 영웅 걷기 = 8프레임 시트. 병사와 산수가 같다 — 그림만 --hero-sheet 로 갈린다 */
+@keyframes pngWalkHero {
+  from { background-position-x: 0; }
+  to   { background-position-x: calc(var(--sheet-frame) * -8); }
+}
 /* 공격 2프레임 (걷기보다 우선 — 뒤에 선언) */
 /* ⚠ 여기 53px 은 낡은 값이 아니라 **옛 2프레임 PNG 전용**이다(캔버스 212·230 짜리).
  * 4칸 시트를 쓰는 나라는 sheetAtk* 키프레임이 --sheet-h 로 덮어쓴다. 궁병은 공격 시트가
@@ -1022,6 +1046,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  *   그래도 폴백은 남겨 둔다(새 나라를 열었는데 시트가 아직 없을 때의 안전망). */
 .unit .char-wrap.strike .char-png.c-inf   { animation: var(--inf-atk-anim, pngAtkInf) .35s step-end; }
 .unit .char-wrap.strike .char-png.c-spear { animation: var(--spr-atk-anim, pngAtkSpear) .35s step-end; background-size: auto 53px; }
+/* 영웅 공격 — 폴백을 일부러 안 둔다. 영웅은 네 진영 모두 4칸 시트가 채택돼 있고(2026-08-07),
+ * 애초에 옛 2프레임 PNG 가 존재하지 않는다. 없는 것을 폴백으로 적으면 빈 칸이 된다. */
+.unit .char-wrap.strike .char-png.c-hero  { animation: sheetAtkHero .35s step-end; }
 @keyframes pngAtkArc {
   0%  { background-image: var(--arc-aa); background-position: center bottom; }
   50% { background-image: var(--arc-ab); background-position: center bottom; }
@@ -1059,6 +1086,30 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   0%  { background-image: var(--spr-aa); background-position: center bottom; }
   50% { background-image: var(--spr-ab); background-position: center bottom; }
 }
+@keyframes sheetAtkHero {
+  from { animation-timing-function: steps(4);
+         background-image: var(--hero-atk-sheet); background-size: auto var(--sheet-h); background-position-x: 0; }
+  to   { background-image: var(--hero-atk-sheet); background-size: auto var(--sheet-h); background-position-x: calc(var(--sheet-frame) * -4); }
+}
+/* ---- 영웅 표시 (2026-08-07) ----
+ * 크기: --hero-k 하나로 준다. .char-wrap 의 static transform 과 strike 키프레임 **양쪽에**
+ * 곱해져 있다 — 한쪽만 곱하면 공격할 때만 원래 크기로 돌아간다(--char-atk-k 가 겪은 그 버그).
+ * ⚠ --char-scale(훈련장 값)을 직접 덮지 않는다. 덮으면 훈련장에서 병사 크기를 조절해도
+ *   영웅만 안 따라온다 — 곱셈으로 얹어야 둘 다 산다. */
+.unit.hero-unit { --hero-k: 1.28; }
+.unit.hero-unit .char-png { filter: drop-shadow(0 0 4px rgba(255,215,94,.9)) drop-shadow(0 4px 3px rgba(0,0,0,.4)); }
+.unit.hero-unit .name-tag { box-shadow: 0 0 0 1px rgba(255,215,94,.9); }
+/* ---- 도사 (js/npcs.js · 2026-08-07) — 그림 대기 중이라 이모지. 채택되면 .char-png.c-sage 로 교체 ----
+ * 마커 루트에 transform 을 걸지 않는다(헌법 1조) — 반전(flip)은 내부 이모지에만. */
+.sage-marker { cursor: pointer; text-align: center; }
+.sage-marker .name-tag {
+  margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  background: rgba(20,24,32,.85); color: var(--sage-color, #cbd5e1); white-space: nowrap; display: inline-block;
+}
+.sage-marker.sage-ally .name-tag { box-shadow: 0 0 0 1px rgba(120,220,150,.8); }
+.sage-marker .sage-emoji { font-size: 26px; filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); transition: transform .2s; }
+.sage-marker.flip .sage-emoji { display: inline-block; transform: scaleX(-1); }
+.sage-marker.walking .sage-emoji { animation: pngBob .6s step-end infinite; display: inline-block; }
 .unit .name-tag {
   margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
   color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.5); white-space: nowrap;

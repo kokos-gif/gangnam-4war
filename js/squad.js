@@ -19,8 +19,10 @@ function charSVG(type, faction, hidden, mounted) {
       <text x="22" y="31" text-anchor="middle" font-size="13" font-weight="900" fill="#ffd75e">?</text>
     </svg>`;
   }
-  // 보병·궁병·창병(기병 전직 전)은 PNG 스프라이트 사용 — 병종별 파일/프레임 전환은 CSS(.c-inf/.c-arc/.c-spear)가 처리
-  if (!mounted && ['inf', 'arc', 'spear'].includes(type)) return `<div class="char-png c-${type}"></div>`;
+  // 보병·궁병·창병(기병 전직 전)·영웅은 PNG 스프라이트 사용 — 파일/프레임 전환은 CSS(.c-inf/.c-arc/.c-spear/.c-hero)가 처리
+  // ⚠ 영웅 그림은 판별 데이터라 이 목록에만 이름이 있고, 실제 그림은 style.css 의 --hero-sheet 가 진영별로 고른다.
+  //   영웅이 없는 판(부모 서울판)은 hero 타입 부대를 아예 안 만들므로 이 줄이 타지 않는다.
+  if (!mounted && ['inf', 'arc', 'spear', 'hero'].includes(type)) return `<div class="char-png c-${type}"></div>`;
   const uid = faction + '-' + type;
   const defs = `<defs>
     <radialGradient id="sk-${uid}" cx="35%" cy="30%"><stop offset="0%" stop-color="#ffe9cf"/><stop offset="100%" stop-color="#f5c99a"/></radialGradient>
@@ -93,6 +95,10 @@ class Squad {
     this.medUntil = 0;               // 봇짐(의약품) 공/방 버프 만료 — 치료소와 **따로** 센다
     this.clinicDwell = 0;            // 치료소 주둔 누적(게임초)
     this.garrison = null;            // 수비대 소속 구 (null=일반 부대)
+    /* 영웅 부대인가 — 수비대도 야전부대도 아닌 제3의 갈래다(진영당 1). 자기 영지 안만 돈다.
+     * ⚠ 이 판(강남)에만 있다. 부모 서울판에선 늘 undefined 라 `!e.hero` 검사가 전부 참이 되어
+     *   기존 동작 그대로다 — 그래서 0-diff 를 깨지 않고 이 파일에 둘 수 있다. */
+    this.hero = false;
     this.baseMax = troops;           // 버프 전 최대 병력 (버프 해제 시 복귀 기준)
     this.ginseng = faction === 'player' ? TUNE.START_GINSENG : 0; // 인삼 (이동속도 — 舊 홍삼 흡수)
     this.jerky = faction === 'player' ? TUNE.START_JERKY : 0;     // 육포 (공격속도)
@@ -154,10 +160,14 @@ class Squad {
       * this.weapon.atk * (this.clinicOn ? 1 + bVal('clinic', 'book') : 1)
       * (this.medOn ? 1 + MED_BONUS : 1)                          // 봇짐 (아이템 · 건물과 별개)
       * (this.buffOn('train') ? 1 + bVal('train', 'combat') : 1)   // 훈련도감 전투훈련 (신설)
+      * (this.sageAtk || 1)                                        // 도사 축복 (npcs.js — 없는 판은 undefined→1)
       * this.villageMul;
   }
   // 기병 이동 배수 (경로 지시 시점에 고정) × 학당 병법 영구 보너스(tacticsBonus — 학당 없는 판은 0)
-  get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)); }
+  /* ⚠ sage* 는 **TUNE 키를 안 쓴다** — 값은 이 파일 밖(강남 js/npcs.js)에서 계산해 넣고,
+   *   여기는 곱하기만 한다. 학당의 tacticsBonus 와 같은 방식이고 같은 이유다: 공유 파일이
+   *   새 TUNE 키를 읽기 시작하면 그 키가 없는 부모판이 undefined 곱셈으로 조용히 NaN 이 된다. */
+  get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1); }
   /* 이동속도(인삼) — 행군 도중 먹어도 즉시 반영되게 tick에서 매번 곱한다.
    * 배속(×1/×20 버튼)과 다른 축: 배속은 세상 전체가 빨라지고, 이쪽은 내 행군만 빨라진다.
    * ⚠ 2026-08-06 개편으로 이 축의 주인이 홍삼 → 인삼으로 바뀌었다. */
@@ -204,6 +214,7 @@ class Squad {
       * (this.clinicOn ? 1 + bVal('clinic', 'book') : 1)            // 치료소 의서보급
       * (this.buffOn('depot') ? 1 + bVal('depot', 'armor') : 1)     // 병참 갑옷수선
       * (this.medOn ? 1 + MED_BONUS : 1)                            // 봇짐 (아이템 · 건물과 별개)
+      * (this.sageDef || 1)                                         // 도사 축복 (npcs.js — 없는 판은 undefined→1)
       * this.villageMul;
   }
   /* 최대 병력 재계산 — **병력 상한을 바꾸는 길은 여기 하나뿐이다.**

@@ -577,7 +577,9 @@ function openArmory() {
 function renderArmory() {
   document.getElementById('armory-gold').textContent = player ? player.gold : 0;
   const box = document.getElementById('armory-items'); box.innerHTML = '';
+  // ⚠ .npc 갈래(영웅)는 상점에 안 판다 — 병종 전환으로 대장군이 될 수는 없다
   for (const [t, info] of Object.entries(TYPES)) {
+    if (info.npc) continue;
     const cur = player && player.type === t;
     const canBuy = player && !cur && player.gold >= TUNE.UNIT_CHANGE_COST && player.state !== 'battle';
     const row = document.createElement('div');

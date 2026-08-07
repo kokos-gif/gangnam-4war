@@ -207,11 +207,13 @@ function onEnemyGone(e) {
     const kk = e.lastFoe.kingdom && KINGDOMS[e.lastFoe.kingdom];
     if (kk) log(`💀 [${e.name}] ${kk.label.split(' ')[0]}군에게 전멸`, 't-info');
     // 전사 보충 — 진영 야전 상한(AI_FIELD_CAP) 내에서만. 전쟁이 계속되도 부대가 증발하지 않는다.
-    if (!e.garrison) {
+    // ⚠ 영웅(e.hero)은 야전부대가 아니다 — 여기서 보충하면 진영당 1명 규칙이 깨진다.
+    //   영웅의 부활은 territory.js tickHero 가 따로 맡는다. (부모판엔 hero 가 없어 늘 undefined)
+    if (!e.garrison && !e.hero) {
       const ep = gameEpoch, k = e.kingdom;
       setTimeout(() => {
         if (ep !== gameEpoch) return;
-        const n = enemies.filter(x => x.kingdom === k && !x.garrison && x.state !== 'dead').length;
+        const n = enemies.filter(x => x.kingdom === k && !x.garrison && !x.hero && x.state !== 'dead').length;
         if (n < TUNE.AI_FIELD_CAP) spawnOneEnemy(null, k, true);
       }, 8000);
     }
@@ -227,7 +229,7 @@ function onEnemyGone(e) {
   // 일정 시간 후 새 적 부대 증원 — 수비대 격파는 증원을 부르지 않음
   // (수비대는 판마다 수십 부대라, 사냥할 때마다 배회 부대가 폭증한다. 리스폰은 tickGarrison 담당)
   // gameEpoch 가드: 주소변경 재시작 시 이전 게임의 예약 스폰이 새 게임에 유입되는 것 방지
-  if (!e.garrison) {
+  if (!e.garrison && !e.hero) {
     const ep = gameEpoch;
     setTimeout(() => { if (ep === gameEpoch) spawnOneEnemy(); }, 8000);
   }
@@ -434,7 +436,9 @@ function tickWar(dt) {
     if (s > bestScore) { bestScore = s; target = n; }
   }
   // 공세 부대 소집: 유휴 야전 부대 우선, 모자라면 야전 상한 내에서 수도 증원
-  const mine = enemies.filter(e => e.kingdom === k && !e.garrison && e.state !== 'dead');
+  // ⚠ 영웅은 공세에 안 끌려간다 — 자기 영지를 지키는 것이 역할이고, 끌려가면 헌법 4조
+  //   (적은 플레이어 영토 진입 금지)를 어길 길이 열린다. 부모판엔 hero 가 없어 무해하다.
+  const mine = enemies.filter(e => e.kingdom === k && !e.garrison && !e.hero && e.state !== 'dead');
   const party = mine.filter(e => e.state === 'idle' && !inAnyBattle(e) && !e.warTarget)
     .slice(0, TUNE.AI_WAR_PARTY);
   let fielded = mine.length;
@@ -453,7 +457,7 @@ function tickAI(dt) { // 실제 시간 기준 — 배속을 올려도 라우팅 
   const alive = enemies.filter(x => x.state !== 'dead').length;
   const cdScale = Math.max(1, alive / 12);
   for (const e of enemies) {
-    if (e.garrison) continue; // 수비대는 자리를 지킨다 (이동 AI 없음)
+    if (e.garrison || e.hero) continue; // 수비대는 자리를 지키고, 영웅은 자기 순찰 AI(tickHero)를 쓴다
     if (['dead', 'retreat', 'battle'].includes(e.state)) continue;
 
     // 원칙: 적은 아군 영토에 들어올 수 없다 + 서울 밖 이탈 금지 — 위반 시 자국 수도로 복귀
@@ -509,7 +513,9 @@ function spawnOneEnemy(type, kingdom, quiet) {
   const k = kingdom || rand(enemyKingdoms());
   const K = KINGDOMS[k];
   const cap = CAPITAL_POS[K.capital];
-  const t = type || (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES)));
+  // ⚠ .npc 갈래(영웅)는 제외 — 안 거르면 평범한 적 백인대가 대장군 그림으로 스폰된다.
+  //   부모판 TYPES 에는 npc 표시가 붙은 줄이 없어 이 필터가 무해하다(0-diff 유지).
+  const t = type || (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES).filter(x => !TYPES[x].npc)));
   // 배치: 절반은 수도 부근, 절반은 아군 영토와 맞닿은 전선 부근
   // (플레이어가 서울 밖 지원군/원군이면 수도 부근만 — 서울 밖 추격 스폰 방지)
   let pos;
@@ -538,7 +544,7 @@ window.stressTest = function (n = 100) {
   const ks = enemyKingdoms();
   let made = 0;
   for (let i = 0; i < n; i++) {
-    if (spawnOneEnemy(rand(Object.keys(TYPES)), ks[i % ks.length], true)) made++;
+    if (spawnOneEnemy(rand(Object.keys(TYPES).filter(x => !TYPES[x].npc)), ks[i % ks.length], true)) made++;
   }
   const alive = enemies.filter(e => e.state !== 'dead').length;
   log(`🧪 스트레스 테스트: AI ${made}기 투입 (현재 총 ${alive}기 가동)`, 't-info');

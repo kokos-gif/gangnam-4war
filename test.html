@@ -325,7 +325,20 @@
   tabs.mob.addEventListener('click', () => showTab('mob'));
 
   /* ===== 병사 ===== */
-  const TYPES = { inf: '보병 ⚔', arc: '궁병 🏹', spear: '창병 🔱' };
+  /* 세울 수 있는 갈래 = 게임 표에서 만든다 — 손으로 적으면 표에 줄을 더해도 훈련장은 모른다.
+   *   TYPES      병종 + 영웅(.npc)          · NPC_LOOKS  도사·의원처럼 안 싸우는 그림
+   * ⚠ 이 변수를 PICKS 라 부르는 이유: 여기서 TYPES 라 선언하면 게임의 전역 TYPES 를 가려
+   *   (TDZ) 이 블록 안에서 원본을 영영 못 읽는다. 게다가 data.js 의 최상위 `const` 는
+   *   **window 의 속성이 아니라 전역 렉시컬 바인딩**이라 window.TYPES 로도 못 집는다
+   *   (2026-08-07 실측: window.TYPES 는 undefined 였고 영웅 버튼이 안 떴다).
+   * ⚠ 폴백(하드코딩 3병종)은 data.js 가 안 실린 채 열렸을 때만 쓴다. 폴백에 영웅을 넣지
+   *   않는 이유: 그림이 없는 판(부모 서울판)에서 누르면 빈 칸이 나온다 — 표가 있는 판만
+   *   표를 보고 뜨는 것이 맞다. */
+  const PICKS = (typeof TYPES !== 'undefined')
+    ? Object.fromEntries(Object.entries(
+        { ...TYPES, ...(typeof NPC_LOOKS !== 'undefined' ? NPC_LOOKS : {}) }
+      ).map(([k, v]) => [k, `${v.name} ${v.icon}`]))
+    : { inf: '보병 ⚔', arc: '궁병 🏹', spear: '창병 🔱' };
   const STATES = { idle: '대기', walking: '걷기', strike: '공격' };
   // 진영 = KINGDOMS에서 (중립 제외). 부모=고구려/백제/신라, 자식=강남 4국이 자동으로 뜬다.
   const NATIONS = {};
@@ -353,6 +366,9 @@
 
   function render() {
     charPng.className = 'char-png c-' + type;
+    // 영웅은 게임에서 .hero-unit 이 붙어 --hero-k(확대)와 금빛 외곽선을 받는다.
+    // 훈련장에서도 붙여야 '보이는 크기 = 게임 크기'가 된다 — 안 붙이면 여기서 맞춘 크기가 게임과 다르다.
+    unit.classList.toggle('hero-unit', type === 'hero');
     unit.classList.toggle('walking', state === 'walking' || marching);
     unit.classList.toggle('flip', flip);
     for (const k of NATION_KEYS) unit.classList.toggle('f-' + k, k === nation);
@@ -370,7 +386,7 @@
     }
   }
   buildBtns('nationRow', NATIONS, 'n', k => { nation = k; render(); });
-  buildBtns('typeRow', TYPES, 't', k => { type = k; render(); });
+  buildBtns('typeRow', PICKS, 't', k => { type = k; render(); });
   buildBtns('stateRow', STATES, 's', k => {
     if (k === 'strike') { state = 'idle'; render(); attack(); return; }
     state = k; render();

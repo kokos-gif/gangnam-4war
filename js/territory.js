@@ -170,9 +170,10 @@ async function loadKingdomLayers() {
         const cap = isCapitalGu(name) ? ' · 주요거점' : '';
         if (isAlly(name)) {
           const real = DONG_ALIAS[name] ? ` (${name})` : ''; // 별칭 쓰는 곳은 실제 법정동명 병기
-          return `🏰 ${dongShort(name)} 동맹성${real} (${K.label}${cap}) · ${dongPoints(name)}★ · 내구도 ${castleHP(name)}\n동맹성 — 모든 수치가 일반 성의 절반. 점령 거점(반경 ${OFFICE_RADIUS}m) · 수비대 1부대(소병력)`;
+          return `🏰 ${dongShort(name)} 동맹성${real} (${K.label}${cap}) · ${dongPoints(name)}★ · 내구도 ${castleHP(name)}\n동맹성 — 모든 수치가 일반 성의 절반. 점령 거점(반경 ${OFFICE_RADIUS}m) · 수비대 ${TUNE.GARRISON_SQ_ALLY}부대(소병력)`;
         }
-        return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★ · 내구도 ${castleHP(name)}\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n수비대 — ★3+ 6부대 · ★2 4부대 · ★1 2부대(소병력)`;
+        // ⚠ 부대 수를 여기 박지 말 것 — admin 에서 편성을 돌리면 툴팁이 거짓말을 한다(헌법: 하드코딩 금지)
+        return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★ · 내구도 ${castleHP(name)}\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n수비대 — ★3+ ${TUNE.GARRISON_SQ_S3}부대 · ★2 ${TUNE.GARRISON_SQ_S2}부대 · ★1 ${TUNE.GARRISON_SQ_S1}부대(소병력)`;
       }, officePos);
       // 병참기지 마커 (백화점/몰) — 실좌표 있는 동에만 (동 37개 전부 깔면 도배)
       if (DEPOT_POS[name]) {
@@ -602,18 +603,20 @@ function spawnGarrison(gu) {
   // 아군 동에도 수비대를 세운다 (2026-07-30 — 내 성만 텅 비어 보이는 문제).
   // 아군 수비대는 국경에서 적과 실제로 싸운다(AI 교전 스캔이 진영으로 판정).
   if (owner === 'neutral' || gu === '용산구') return;
-  // 성급별 수비 구성 (2026-07-30 사용자 지정):
-  //   ★3+ = 6부대(보병2·궁2·창2) · ★2 = 4부대(보병2·궁·창) · ★1 = 2부대(보병·궁) · 동맹성 = 1부대(랜덤)
+  // 성급별 수비 구성 — **부대 수는 TUNE 이 정한다**(GARRISON_SQ_*, 2026-08-07 하드코딩 해제).
   //   ★1·동맹성은 소병력(GARRISON_TROOPS_MINOR), ★2+는 정규(GARRISON_TROOPS). 승점 0(맵 밖·중립)만 무방비.
+  //   병종은 보→궁→창 순환 — 4부대면 보2·궁1·창1, 6부대면 보2·궁2·창2 로 옛 손표와 같은 구성이 나온다.
+  //   ⚠ 동맹성만 랜덤 1종을 유지한다(한 부대뿐이라 순환하면 전 동맹성이 보병으로 굳는다).
   const pts = GU_POINTS[gu] || 0;
   if (pts < 1) return;
   const ally = isAlly(gu);
-  let comp;
-  if (ally)           comp = [['inf', 'arc', 'spear'][Math.floor(Math.random() * 3)]];  // 동맹성 1부대 랜덤
-  else if (pts >= 3)  comp = ['inf', 'inf', 'arc', 'arc', 'spear', 'spear'];             // ★3+ 6부대
-  else if (pts === 2) comp = ['inf', 'inf', 'arc', 'spear'];                             // ★2 4부대
-  else                comp = ['inf', 'arc'];                                             // ★1 2부대
-  const nSquads = comp.length;
+  const nSquads = Math.max(0, Math.round(
+    ally ? TUNE.GARRISON_SQ_ALLY : pts >= 3 ? TUNE.GARRISON_SQ_S3
+      : pts === 2 ? TUNE.GARRISON_SQ_S2 : TUNE.GARRISON_SQ_S1));
+  if (!nSquads) return; // 0 = 무방비 (admin 에서 동맹성을 끌 수 있다)
+  const comp = ally
+    ? Array.from({ length: nSquads }, () => ['inf', 'arc', 'spear'][Math.floor(Math.random() * 3)])
+    : Array.from({ length: nSquads }, (_, i) => ['inf', 'arc', 'spear'][i % 3]);
   const troopsPer = (ally || pts < 2) ? GARRISON_TROOPS_MINOR : GARRISON_TROOPS;
   const types = TEST_ARCHER_ONLY ? Array(nSquads).fill('arc') : comp.slice().sort(() => Math.random() - 0.5);
   // 커진 성 스프라이트·주변 거점과 겹치지 않게 240~340m 링에 넓게 분산 배치.
@@ -696,6 +699,223 @@ function tickPatrol(gdt) {
     e.shadowMarker.setLngLat(e.pos);
   }
 }
+/* ==================== 영웅 (2026-08-07) ====================
+ * 진영당 1부대. 수비대(한 동에 못 박힘)도 야전부대(적진으로 진군)도 아닌 제3의 갈래다.
+ *
+ * 하는 일 — 자기 영지의 **국경 동**을 잇는 선을 왕복하다가(순찰=감시),
+ * 영지 안에서 아군이 교전하거나 적이 들어오면 순찰을 끊고 달려가 붙는다(지원),
+ * 정리되면 잠시 그 자리를 지켰다가 순찰선으로 되돌아간다.
+ *
+ * 왜 국경인가 — 안쪽 동은 적이 닿을 수 없다(침입군은 국경부터 넘는다). 랜덤 배회를 시키면
+ * 대부분의 시간을 아무 일도 없는 안쪽에서 보낸다. 그러면 지도에는 있는데 전투에는 없는
+ * 마커가 하나 더 느는 것뿐이다. 국경만 돌면 순찰 자체가 대비가 되고, **전선이 움직이면
+ * 루트도 따라 움직인다** — 사람이 명령을 안 줘도 배치가 상황을 따라가는, 그 캠페인 감각.
+ *
+ * ⚠ 이동은 직선 보간이다(buildPath/pointAlong — 떠돌이 상단과 같은 방식). fetchRoute 금지,
+ *   헌법 3조. 순찰은 '분위기'지 도로 정확도가 목적이 아니다.
+ * ⚠ 영지 밖으로 안 나간다. 그래서 헌법 4조(적은 플레이어 영토 진입 금지)가 따로 검사 없이
+ *   지켜진다 — 적 영웅의 순찰선에는 플레이어 동이 애초에 안 들어간다. 루트를 만들 때
+ *   구간마다 '자기 영지 안인가'를 실제로 재기 때문이다(heroSegOK).
+ * ⚠ 영웅은 AI 전쟁 공세에 안 끌려간다(combat.js tickWar 가 !e.hero 로 거른다). 끌려가면
+ *   위 두 줄이 동시에 깨진다. */
+const heroes = {};        // 진영 키 → Squad
+const heroRespawn = {};   // 진영 키 → 부활 예정 시각(gameTime)
+const heroRoute = {};     // 진영 키 → { dongs, path, sig, skipped }
+let heroSigCd = 0;        // 영토 변화 재확인 주기(실시간 초) — 매 프레임 52동을 훑지 않게
+
+/* 이웃 동으로 칠 중심 간 거리(m) — 폴리곤 인접 계산(52×52×링)을 피한 대용.
+ * ⚠ 실측으로 정한 값이다(2026-08-07). 처음에 1600 을 썼더니 **52동 중 2동만** 국경으로
+ *   잡혀 네 진영 모두 '국경 없음' 폴백(영지 전체 순회)으로 떨어졌다 — 국경 순찰이라는
+ *   설계가 통째로 죽은 채 조용히 돌아가고 있었다. 이 판의 동은 중심 간 최단 교차거리가
+ *   1479m(삼성↔대치)이고, 2500m 에서 27동이 잡힌다(딱 절반 — 국경다운 수). */
+const HERO_NEAR = 2500;
+const HERO_SEG = 160;     // 순찰 구간 표본 간격(m) — 이 간격으로 '내 땅인가'를 재 본다
+const HERO_SNAP = 60;     // 순찰선 복귀 판정(m) — 이보다 멀면 걸어서 돌아간다(순간이동 금지)
+
+function heroOwn(k) { return Object.keys(GU_OFFICE).filter(n => n !== '용산구' && guFaction(n) === k); }
+function heroSig(k) { return heroOwn(k).join('|'); }
+
+/** 국경 동 = 내 동 중 다른 진영·중립 동과 가까운 것 */
+function heroBorder(k) {
+  const all = Object.keys(GU_OFFICE).filter(n => n !== '용산구');
+  return heroOwn(k).filter(n =>
+    all.some(m => guFaction(m) !== k && haversine(GU_OFFICE[n], GU_OFFICE[m]) < HERO_NEAR));
+}
+
+/** a→b 직선이 **내 영지 안**이고 강물이 아닌가. 이 검사가 헌법 4조를 지키는 자리다 —
+ *  통과 못 한 구간은 루트에서 통째로 빠지므로 영웅이 남의 땅을 가로지를 길이 없다. */
+function heroSegOK(pa, pb, own) {
+  const n = Math.max(2, Math.ceil(haversine(pa, pb) / HERO_SEG));
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const p = [pa[0] + (pb[0] - pa[0]) * t, pa[1] + (pb[1] - pa[1]) * t];
+    if (nearHanRiver(p)) return false;
+    if (!own.some(nm => inOwnArea(nm, p))) return false;
+  }
+  return true;
+}
+
+/** 순찰선 만들기 — 수도에서 시작해 최근접 이웃으로 국경을 잇는다.
+ *  ⚠ 폐곡선이 아니라 **열린 선(왕복)** 이다. 닫으려면 마지막→첫 구간도 내 땅이어야 하는데,
+ *    영지가 강으로 갈라진 진영(반포·압구정)에선 그 구간이 늘 실패해 루트가 통째로 죽는다.
+ *    왕복이면 그 문제가 없고, 순찰로서도 자연스럽다. */
+function buildHeroRoute(k) {
+  const own = heroOwn(k);
+  if (own.length < 1) return null;
+  let stops = heroBorder(k);
+  if (stops.length < 2) stops = own.slice();  // 국경이 없는(사방이 아군인) 진영은 영지 전체를 돈다
+  const cap = KINGDOMS[k] && KINGDOMS[k].capital;
+  let cur = stops.includes(cap) ? cap : stops[0];
+  const order = [cur];
+  const rest = stops.filter(n => n !== cur);
+  while (rest.length) {
+    rest.sort((a, b) => haversine(GU_OFFICE[cur], GU_OFFICE[a]) - haversine(GU_OFFICE[cur], GU_OFFICE[b]));
+    let took = -1;
+    for (let i = 0; i < rest.length; i++) {
+      if (heroSegOK(GU_OFFICE[cur], GU_OFFICE[rest[i]], own)) { took = i; break; }
+    }
+    if (took < 0) break;      // 남은 곳은 내 땅만 밟아서는 못 간다 — 거기서 선을 끊는다
+    cur = rest.splice(took, 1)[0];
+    order.push(cur);
+  }
+  if (order.length < 2) return null;
+  return { dongs: order, path: buildPath(order.map(n => GU_OFFICE[n].slice())),
+           sig: heroSig(k), skipped: rest.length };
+}
+
+function heroFace(h, prev) { // 진행 방향 좌우 반전 — 화면 x 기준(수비대 순찰과 같은 규칙)
+  const dxs = screenXOf(h.pos) - screenXOf(prev);
+  if (dxs < -0.02) h.el.classList.add('flip');
+  else if (dxs > 0.02) h.el.classList.remove('flip');
+}
+function heroMoveTo(h, to, step) { // 직선 한 걸음. 도착했으면 true
+  const d = haversine(h.pos, to);
+  const prev = h.pos.slice();
+  if (d <= step) { h.pos = to.slice(); h.el.classList.remove('walking'); }
+  else { h.pos = offsetPoint(h.pos, step, bearingBetween(h.pos, to)); h.el.classList.add('walking'); }
+  heroFace(h, prev);
+  h.marker.setLngLat(h.pos); h.shadowMarker.setLngLat(h.pos);
+  return d <= step;
+}
+
+function spawnHero(k) {
+  if (heroes[k] && heroes[k].state !== 'dead') return;
+  const r = heroRoute[k] || (heroRoute[k] = buildHeroRoute(k));
+  const cap = KINGDOMS[k] && KINGDOMS[k].capital;
+  const pos = (r ? pointAlong(r.path, 0) : (GU_OFFICE[cap] || CAPITAL_POS[cap])).slice();
+  const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '대장군', TUNE.HERO_TROOPS, k);
+  h.hero = true;
+  h.el.classList.add('hero-unit');
+  h.heroAt = 0; h.heroDir = 1; h.heroHold = 0; h.heroTo = null; h.heroScan = 0; h.heroTerr = 0;
+  h.reveal(true);
+  enemies.push(h);
+  heroes[k] = h;
+}
+function spawnAllHeroes() {
+  for (const k of Object.keys(KINGDOMS)) {
+    if (k === 'neutral' || !KINGDOMS[k].capital) continue;
+    spawnHero(k);
+  }
+}
+
+/** 지금 손이 필요한 자리 — 내 영지 안에서 가장 가까운 곳 하나.
+ *  ① 아군 부대가 교전 중(성 지원)  ② 우리 동에 적 부대가 들어와 있음(감시) */
+function heroThreat(k, h) {
+  let best = null, bd = TUNE.HERO_RESPOND_R;
+  for (const e of enemies) {
+    if (e === h || e.state === 'dead') continue;
+    if (!e.guName || guFaction(e.guName) !== k) continue;   // 우리 땅에서 벌어지는 일만
+    if (e.kingdom === k && e.state !== 'battle') continue;  // 아군은 싸울 때만 부른다
+    const d = haversine(h.pos, e.pos);
+    if (d < bd) { bd = d; best = e.pos.slice(); }
+  }
+  // 플레이어는 enemies 배열에 없다 — 남의 영지에서 싸우는 중이면 따로 센다
+  if (k !== playerKingdom && player && player.state === 'battle'
+      && player.guName && guFaction(player.guName) === k) {
+    const d = haversine(h.pos, player.pos);
+    if (d < bd) { bd = d; best = player.pos.slice(); }
+  }
+  return best;
+}
+
+function tickHero(gdt, dt) {
+  // 영토가 바뀌었는지는 5초에 한 번만 본다 — 매 프레임 52동 × 4진영을 훑으면 낭비다
+  heroSigCd -= dt;
+  const checkSig = heroSigCd <= 0;
+  if (checkSig) heroSigCd = 5;
+
+  for (const k of Object.keys(KINGDOMS)) {
+    if (k === 'neutral' || !KINGDOMS[k].capital) continue;
+    const h = heroes[k];
+
+    // ---- 전멸 → 부활 ----
+    if (!h || h.state === 'dead') {
+      if (!heroRespawn[k]) heroRespawn[k] = gameTime + TUNE.HERO_RESPAWN;
+      else if (gameTime >= heroRespawn[k]) {
+        delete heroRespawn[k];
+        if (!heroOwn(k).length) continue;   // 영지가 통째로 없어졌으면 돌아올 자리가 없다
+        heroes[k] = null; heroRoute[k] = null;
+        spawnHero(k);
+        log(`🏵 ${HERO_NAME[k] || '대장군'}이(가) 전열에 복귀했습니다`,
+          k === playerKingdom ? 't-win' : 't-info');
+      }
+      continue;
+    }
+    delete heroRespawn[k];
+    // 교전·퇴각 중에는 전투 코드가 주인이다. 붙은 자리를 지키도록 사수 시간만 채워 둔다
+    if (h.state === 'battle' || h.state === 'retreat') { h.heroTo = null; h.heroHold = TUNE.HERO_HOLD; continue; }
+
+    // ---- 영지 이탈 안전망 (2초마다) — 점령으로 발밑 땅이 넘어가는 경우가 실제로 있다 ----
+    h.heroTerr -= dt;
+    if (h.heroTerr <= 0) {
+      h.heroTerr = 2;
+      if (factionAt(h.pos) !== k) {
+        heroRoute[k] = buildHeroRoute(k);
+        const r0 = heroRoute[k];
+        h.heroTo = r0 ? pointAlong(r0.path, 0).slice() : null;
+        h.heroAt = 0; h.heroDir = 1;
+      }
+    }
+
+    // ---- 지원 대상 재탐색 (HERO_SCAN 초마다) ----
+    h.heroScan -= dt;
+    if (h.heroScan <= 0) {
+      h.heroScan = TUNE.HERO_SCAN;
+      const t = heroThreat(k, h);
+      if (t) h.heroTo = t;
+    }
+
+    // ---- 지원 이동 ----
+    if (h.heroTo) {
+      if (heroMoveTo(h, h.heroTo, BASE_SPEED * TUNE.HERO_RESPOND_SPEED * gdt)) {
+        h.heroTo = null; h.heroHold = TUNE.HERO_HOLD;
+      }
+      continue;
+    }
+    if (h.heroHold > 0) { h.heroHold -= gdt; h.el.classList.remove('walking'); continue; }
+
+    // ---- 순찰 ----
+    let r = heroRoute[k];
+    if (!r || (checkSig && r.sig !== heroSig(k))) {
+      r = heroRoute[k] = buildHeroRoute(k);
+      if (r) h.heroAt = Math.min(h.heroAt, r.path.total);
+    }
+    if (!r) { h.el.classList.remove('walking'); continue; }
+    // 지원을 다녀왔으면 순찰선까지 걸어서 돌아간다 (pointAlong 을 바로 대입하면 순간이동한다)
+    const on = pointAlong(r.path, h.heroAt);
+    if (haversine(h.pos, on) > HERO_SNAP) { heroMoveTo(h, on.slice(), BASE_SPEED * TUNE.HERO_RESPOND_SPEED * gdt); continue; }
+
+    h.heroAt += BASE_SPEED * TUNE.HERO_PATROL_SPEED * gdt * h.heroDir;
+    if (h.heroAt >= r.path.total) { h.heroAt = r.path.total; h.heroDir = -1; h.heroHold = TUNE.HERO_HOLD * 0.5; }
+    else if (h.heroAt <= 0) { h.heroAt = 0; h.heroDir = 1; h.heroHold = TUNE.HERO_HOLD * 0.5; }
+    const prev = h.pos.slice();
+    h.pos = pointAlong(r.path, h.heroAt).slice();
+    h.el.classList.add('walking');
+    heroFace(h, prev);
+    h.marker.setLngLat(h.pos); h.shadowMarker.setLngLat(h.pos);
+  }
+}
+
 function tickGarrison() { // 전멸한 수비대는 30분(게임) 후 리스폰
   for (const gu of Object.keys(GU_OFFICE)) {
     if (gu === '용산구') continue; // 아군 수비대도 전멸하면 재편성된다

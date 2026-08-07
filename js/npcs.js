@@ -1,0 +1,209 @@
+/* ===================================================================
+ * 강남 4국 대장전 — npcs.js : 지도 위 인물(도사·의원…) — **싸우지 않는 것들**
+ *
+ * 왜 별도 파일인가 — 부대(Squad)도 몹도 아니기 때문이다. 이들은 전투 코드가 한 줄도
+ * 안 닿는다(교전 판정·병력·상성·사망이 전부 없다). 그래서 territory.js(영토)나
+ * combat.js(전투)에 끼워 넣으면 두 파일의 주제가 흐려지고, 무엇보다 combat.js 는
+ * 부모판과 글자까지 같아야 하는 0-diff 파일이라 여기 것이 새면 안 된다.
+ * 의원이 들어올 자리도 여기다.
+ *
+ * ⚠ 이동은 직선이다. fetchRoute 금지 — 헌법 3조(공개 OSRM 폭주 방지).
+ * ⚠ 그림이 아직 없다(2026-08-07). 지금은 이모지 마커이고, 에셋이 채택되면
+ *   `SAGE_ART` 를 켜고 style.css 에 `.char-png.c-sage` 를 넣으면 된다 — 마커 구조를
+ *   미리 병사와 같은 모양(.unit > .unit-inner > .char-wrap > .char-png)으로 만들어 두었다.
+ *   같은 줄을 js/data.js 의 NPC_LOOKS 에도 넣으면 훈련장(test.html) 버튼이 저절로 생긴다.
+ * =================================================================== */
+'use strict';
+
+/* 그림이 생기면 true 로. 그 전에는 이모지가 그 자리에 선다.
+ * ⚠ 켜기 전에 반드시 style.css 에 `.char-png.c-sage`(+ 진영별 --sage-sheet)를 넣을 것 —
+ *   없는 그림을 가리키면 마커가 **빈 칸**이 된다(이모지보다 나쁘다. 몹에서 겪은 그 일). */
+const SAGE_ART = false;
+
+/* 축복 3종 — 무작위로 하나가 걸린다. 값은 TUNE, 곱해지는 자리는 squad.js 의
+ * atkMul·moveMul·defMul 이다(거기서는 TUNE 을 안 읽고 이 파일이 넣은 수만 곱한다). */
+const SAGE_BUFFS = [
+  { field: 'sageAtk',  icon: '⚔',  name: '공격력',   tune: 'SAGE_ATK' },
+  { field: 'sageMove', icon: '🌀', name: '이동속도', tune: 'SAGE_MOVE' },
+  { field: 'sageDef',  icon: '🛡', name: '방어력',   tune: 'SAGE_DEF' },
+];
+const SAGE_FIELDS = SAGE_BUFFS.map(b => b.field);
+
+let sages = [];        // { kingdom, pos, name, marker, el, to, wait, metAt, talkAt, fleeing }
+let sageBuffUntil = 0; // 지금 걸린 축복의 만료 시각(gameTime). 0 = 없음
+
+/* ---------- 배치 ---------- */
+function sageName(k, i) {
+  // 이름은 지역명만 쓴다(아파트 실명·상표 금지 — 헌법). 둘을 구분할 수 있게 번호를 붙인다.
+  const base = (typeof guShort === 'function' && KINGDOMS[k]) ? guShort(KINGDOMS[k].capital) : '';
+  return `${base} 도사${i > 0 ? ' ' + (i + 1) : ''}`;
+}
+/** 이 진영 영지 안의 설 만한 자리 — 강물이 아니고 실제로 자기 땅인 곳 */
+function sageSpot(k) {
+  const own = Object.keys(GU_OFFICE).filter(n => n !== '용산구' && guFaction(n) === k);
+  if (!own.length) return null;
+  for (let t = 0; t < 24; t++) {
+    const gu = own[Math.floor(Math.random() * own.length)];
+    const p = offsetPoint(GU_OFFICE[gu], 80 + Math.random() * TUNE.SAGE_STEP, Math.random() * 360);
+    if (!nearHanRiver(p) && inOwnArea(gu, p)) return p;
+  }
+  return GU_OFFICE[own[0]].slice(); // 최후 폴백 — 성 자리(물 위는 아니다)
+}
+function spawnSage(k, i) {
+  const pos = sageSpot(k);
+  if (!pos) return null;
+  const K = KINGDOMS[k] || {};
+  const el = document.createElement('div');
+  el.className = 'sage-marker' + (k === playerKingdom ? ' sage-ally' : '');
+  // 구조를 병사 마커와 같게 둔다 — 나중에 .char-png 로 갈아끼울 때 CSS 가 그대로 먹는다
+  el.innerHTML =
+    `<div class="unit-inner">` +
+      `<div class="name-tag"></div>` +
+      `<div class="char-wrap">` +
+        (SAGE_ART ? `<div class="char-png c-sage"></div>` : `<div class="sage-emoji">🧙</div>`) +
+      `</div>` +
+    `</div>`;
+  if (K.color) el.style.setProperty('--sage-color', K.color);
+  const s = {
+    kingdom: k, pos: pos.slice(), name: sageName(k, i), el,
+    to: null, wait: Math.random() * TUNE.SAGE_PAUSE, metAt: -1e9, talkAt: -1e9, fleeing: false,
+  };
+  // ⚠ 이름은 textContent 로 넣는다 — 유저 입력이 아니어도 규칙을 한 곳에서 깨면 다음이 따라 깨진다(헌법)
+  el.querySelector('.name-tag').textContent = s.name;
+  el.addEventListener('click', (ev) => { ev.stopPropagation(); sageTalk(s); });
+  s.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(s.pos).addTo(map);
+  sages.push(s);
+  return s;
+}
+function spawnAllSages() {
+  clearSages();
+  const n = Math.max(0, Math.round(TUNE.SAGE_PER_KINGDOM));
+  for (const k of Object.keys(KINGDOMS)) {
+    if (k === 'neutral' || !KINGDOMS[k].capital) continue;
+    for (let i = 0; i < n; i++) spawnSage(k, i);
+  }
+}
+function clearSages() {
+  for (const s of sages) s.marker.remove();
+  sages = [];
+  sageClearBuffs();
+}
+
+/* ---------- 축복 ---------- */
+function sageClearBuffs() {
+  sageBuffUntil = 0;
+  if (!player) return;
+  for (const f of SAGE_FIELDS) player[f] = 1;
+}
+/** 축복 하나를 새로 건다 — **한 번에 하나만.** 셋을 겹쳐 쌓으면 '도사 순례'가 최적 플레이가
+ *  되어 전선에서 멀어진다. 새로 받으면 앞의 것을 덮는다(지속시간도 다시 찬다). */
+function sageBless(s) {
+  if (!player || player.state === 'dead') return;
+  const b = SAGE_BUFFS[Math.floor(Math.random() * SAGE_BUFFS.length)];
+  for (const f of SAGE_FIELDS) player[f] = 1;
+  player[b.field] = 1 + TUNE[b.tune];
+  sageBuffUntil = gameTime + TUNE.SAGE_BUFF_TIME;
+  s.metAt = gameTime;
+  const pct = pctUp(1 + TUNE[b.tune]); // ⚠ pctUp 은 **배수**를 받는다 — 0.05 를 그대로 주면 "+-95%"
+  log(`${b.icon} [${s.name}]의 축복 — ${b.name} ${pct} (${Math.round(TUNE.SAGE_BUFF_TIME)}초)`, 't-win');
+  floatText(player.pos, `${b.icon} ${b.name} ${pct}`, true);
+}
+function tickSageBuff() { // 만료 처리 — 여기가 축복이 꺼지는 **유일한** 자리다
+  if (!sageBuffUntil || gameTime < sageBuffUntil) return;
+  sageClearBuffs();
+  log('🌫 도사의 축복이 걷혔습니다', 't-info');
+}
+
+/* ---------- 말 걸기 (클릭) ---------- */
+function sageTalk(s) {
+  if (!player || player.state === 'dead') return;
+  const d = haversine(player.pos, s.pos);
+  if (d > TUNE.SAGE_TALK_R) {
+    log(`🧙 [${s.name}] 이 너무 멉니다 (${Math.round(d)}m — ${TUNE.SAGE_TALK_R}m 안으로)`, 't-info');
+    return;
+  }
+  if (s.kingdom !== playerKingdom) {
+    // 적국 도사는 말을 섞지 않는다. 다가간 것만으로도 달아난다(잡을 수 없다 — 사용자 결정)
+    s.fleeing = true; s.to = null; s.wait = 0;
+    log(`🧙 [${s.name}] 이(가) 소매를 떨치고 달아납니다 — 적국의 도사입니다`, 't-battle');
+    return;
+  }
+  if (gameTime - s.talkAt < TUNE.SAGE_TALK_CD) {
+    const left = Math.ceil(TUNE.SAGE_TALK_CD - (gameTime - s.talkAt));
+    log(`🧙 [${s.name}] "노잣돈은 아까 주지 않았나." (${left}초 뒤 다시)`, 't-info');
+    return;
+  }
+  s.talkAt = gameTime;
+  const lo = Math.round(TUNE.SAGE_TALK_GOLD_MIN), hi = Math.round(TUNE.SAGE_TALK_GOLD_MAX);
+  const gold = lo + Math.floor(Math.random() * (Math.max(lo, hi) - lo + 1));
+  player.gold += gold;
+  log(`🧙 [${s.name}] 이(가) 노잣돈 ${gold}냥을 쥐여 줍니다`, 't-win');
+  floatText(player.pos, `+${gold}냥`, true);
+  if (typeof updateHUD === 'function') updateHUD();
+}
+
+/* ---------- 틱 ---------- */
+function tickSages(gdt) {
+  tickSageBuff();
+  if (!sages.length) return;
+  const wander = BASE_SPEED * TUNE.SAGE_SPEED * gdt;
+  const flee = BASE_SPEED * TUNE.SAGE_FLEE_SPEED * gdt;
+  const alive = player && player.state !== 'dead';
+  for (const s of sages) {
+    const dP = alive ? haversine(s.pos, player.pos) : Infinity;
+
+    // ① 적국 도사 — 다가오면 달아난다. 붙잡을 방법은 없다(전투 대상이 아니다).
+    if (s.kingdom !== playerKingdom) {
+      if (dP < TUNE.SAGE_FLEE_R) s.fleeing = true;
+      else if (dP > TUNE.SAGE_FLEE_R * 2.5) s.fleeing = false;
+      if (s.fleeing && alive) {
+        // 플레이어 반대 방향 — 단, 자기 영지 안으로만. 밖으로 나가면 영지 안쪽으로 꺾는다
+        const away = bearingBetween(player.pos, s.pos);
+        let np = offsetPoint(s.pos, flee, away);
+        if (nearHanRiver(np) || factionAt(np) !== s.kingdom) {
+          const home = sageSpot(s.kingdom);
+          np = home ? offsetPoint(s.pos, flee, bearingBetween(s.pos, home)) : s.pos;
+        }
+        sageMove(s, np);
+        continue;
+      }
+    } else {
+      // ② 아군 도사 — 다가가면 축복. 같은 도사에게는 쿨다운 뒤에 다시 받는다.
+      if (alive && dP < TUNE.SAGE_MEET_R && gameTime - s.metAt >= TUNE.SAGE_MEET_CD) sageBless(s);
+    }
+
+    // ③ 배회 — 자기 영지 안의 아무 자리로 느긋하게
+    if (s.wait > 0) { s.wait -= gdt; s.el.classList.remove('walking'); continue; }
+    if (!s.to) {
+      s.to = sageSpot(s.kingdom);
+      if (!s.to) { s.wait = TUNE.SAGE_PAUSE; continue; }
+    }
+    if (haversine(s.pos, s.to) <= wander) {
+      s.pos = s.to.slice(); s.to = null;
+      s.wait = TUNE.SAGE_PAUSE * (0.5 + Math.random());
+      s.el.classList.remove('walking');
+      s.marker.setLngLat(s.pos);
+      continue;
+    }
+    sageMove(s, offsetPoint(s.pos, wander, bearingBetween(s.pos, s.to)));
+  }
+}
+function sageMove(s, np) {
+  const prev = s.pos.slice();
+  s.pos = np;
+  s.el.classList.add('walking');
+  const dxs = screenXOf(s.pos) - screenXOf(prev);   // 진행 방향 반전 — 수비대·영웅과 같은 규칙
+  if (dxs < -0.02) s.el.classList.add('flip');
+  else if (dxs > 0.02) s.el.classList.remove('flip');
+  s.marker.setLngLat(s.pos);
+}
+
+/* 소속이 바뀌면 아군/적국 판정이 통째로 뒤집힌다 — 표식과 걸려 있던 축복을 다시 맞춘다.
+ * (loop.js 가 주소 변경 후에 부른다. 안 부르면 적국 도사가 계속 아군 색으로 남는다) */
+function refreshSages() {
+  for (const s of sages) {
+    s.el.classList.toggle('sage-ally', s.kingdom === playerKingdom);
+    s.fleeing = false;
+  }
+  sageClearBuffs();
+}

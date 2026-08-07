@@ -79,14 +79,52 @@ const TUNE_DEFAULTS = {
   ITEM_SPAWN_INTERVAL: 150, ITEM_LIFETIME: 180, ITEM_PICKUP_RADIUS: 130,
   // 점령·수비대
   CAPTURE_RATE: 0.09, OFFICE_RADIUS: 300, // 강남판: 동 단위(구보다 좁음) — 반경 축소·점령 가속
-  // MINOR = ★1 동·동맹성의 소병력. 부대 **수**는 성급이 정한다(★3+ 6 · ★2 4 · ★1 2 · 동맹성 1,
-  // territory.js spawnGarrison) — TUNE 으로는 못 바꾼다. 옛 GARRISON_PER_GU 는 그 사실을 모른 채
-  // admin 에 노출돼 있던 유령 노브라 2026-08-07 에 제거했다(돌려도 게임이 안 바뀌었다).
+  // MINOR = ★1 동·동맹성의 소병력.
   GARRISON_TROOPS: 100, GARRISON_TROOPS_MINOR: 3, GARRISON_RESPAWN: 1800,
+  /* 성급별 수비대 **부대 수** (2026-08-07: territory.js 하드코딩 → 여기로).
+   * 옛 GARRISON_PER_GU 는 성급별 편성을 모르는 채 admin 에 떠 있던 유령 노브라 제거했었다.
+   * 이번엔 유령이 아니라 **진짜 노브**다 — spawnGarrison 이 이 값만 보고 편성한다.
+   * 병종은 보→궁→창 순환으로 채운다(4면 보2·궁1·창1, 6이면 보2·궁2·창2 — 옛 표와 같은 구성).
+   * 2026-08-07 감축: 영웅·도사·의원이 들어오면서 지도가 바글거려 전 구간 한 단계씩 내렸다
+   * (舊 6·4·2·1 = 128부대). 병력 총량보다 **마커 수**가 체감 혼잡도를 정한다. */
+  GARRISON_SQ_S3: 4,   // ★3 이상
+  GARRISON_SQ_S2: 3,   // ★2
+  GARRISON_SQ_S1: 1,   // ★1
+  GARRISON_SQ_ALLY: 1, // 동맹성
   // 수비대 순찰 — 멈춰 있으면 판이 정적으로 보인다. ⚠ 직선 이동 전용(라우팅 금지·헌법 3조)
   GARRISON_PATROL_R: 200,      // 순찰 반경(m) — 배치 지점 기준
   GARRISON_PATROL_SPEED: 0.35, // 순찰 속도 배수 (기준 이동속도 대비 — 느긋하게)
   GARRISON_PATROL_PAUSE: 6,    // 목표 도착 후 멈춤(게임초)
+  /* 영웅 (2026-08-07) — 진영당 1부대. 수비대도 야전부대도 아닌 제3의 갈래다.
+   * 자기 영지의 **국경 동**을 잇는 선을 왕복하다가, 영지 안에서 교전·침입이 나면 달려간다. */
+  HERO_TROOPS: 300,        // 병력 — 정규 수비대(100) 3부대 몫. '대장군'이 체감되는 최소선
+  HERO_RESPAWN: 900,       // 전멸 후 부활 대기(게임초) — 수비대(1800)의 절반
+  HERO_PATROL_SPEED: 0.6,  // 순찰 이동 배수 — 수비대(0.35)보다 빠르다(영지 전체를 돈다)
+  HERO_RESPOND_SPEED: 1.2, // 지원 이동 배수 — 순찰보다 확연히 빨라야 '달려온' 것으로 읽힌다
+  HERO_RESPOND_R: 2500,    // 지원 반응 반경(m) — 이 안의 아군 교전·침입군에 반응
+  HERO_HOLD: 20,           // 지원 지점 도착 후 버티는 시간(게임초) — 끝나면 순찰 복귀
+  HERO_SCAN: 2,            // 위협 재탐색 주기(실시간 초) — 매 프레임 전 부대를 훑지 않는다
+  HERO_CRIT_C: 1.4,        // 치명타 확률 배수 (TYPE_MOD.hero)
+  HERO_CRIT_M: 1.25,       // 치명타 피해 배수
+  /* 도사 (2026-08-07) — 진영당 2명. **싸우지 않는다**(부대가 아니라 지도 위 인물이다).
+   * 아군 도사에게 다가가면 무작위 축복 하나, 말을 걸면 노잣돈. 적국 도사는 달아나 못 잡는다.
+   * ⚠ 축복 배수는 squad.js 가 TUNE 을 직접 읽지 않는다 — js/npcs.js 가 계산해 넣는다(0-diff 보호). */
+  SAGE_PER_KINGDOM: 2,     // 진영당 도사 수
+  SAGE_ATK: 0.05,          // 축복: 공격력 +5%
+  SAGE_MOVE: 0.03,         // 축복: 이동속도 +3%
+  SAGE_DEF: 0.05,          // 축복: 방어력 +5%
+  SAGE_BUFF_TIME: 120,     // 축복 지속(게임초)
+  SAGE_MEET_R: 90,         // 이 거리 안에 들면 축복을 준다(m)
+  SAGE_MEET_CD: 180,       // 같은 도사에게 또 받기까지(게임초)
+  SAGE_TALK_R: 130,        // 말 걸 수 있는 거리(m) — 밖에서 누르면 '너무 멀다'
+  SAGE_TALK_GOLD_MIN: 1,   // 노잣돈 최소(냥)
+  SAGE_TALK_GOLD_MAX: 3,   // 노잣돈 최대(냥)
+  SAGE_TALK_CD: 300,       // 말 걸어 노잣돈 받는 쿨다운(게임초) — 무한 돈줄 방지
+  SAGE_SPEED: 0.28,        // 배회 이동 배수 (기준 이동속도 대비)
+  SAGE_FLEE_SPEED: 1.7,    // 도망 이동 배수 — 플레이어보다 빨라야 '못 잡는다'가 성립한다
+  SAGE_FLEE_R: 150,        // 적국 도사가 달아나기 시작하는 거리(m)
+  SAGE_STEP: 300,          // 배회 목표를 고르는 반경(m)
+  SAGE_PAUSE: 8,           // 목표 도착 후 멈춤(게임초)
   // AI 전쟁 — 진영끼리 서로의 거점을 공격하는 캠페인 (싱글에서도 세계가 살아 움직이게)
   AI_WAR_EVERY: 75,       // 공세 주기(실시간 초) — 이 간격으로 진영이 번갈아 공세를 편다
   AI_WAR_PARTY: 3,        // 공세 1회당 투입 부대 수
@@ -247,6 +285,35 @@ const TUNE_GROUPS = [
     ['MOUNT_ATK_BONUS', '기병 공격 보너스', '0.3 = +30%'],
     ['MOUNT_SPEED_MUL', '기병 이동 배수', '×'],
   ]},
+  { cat: 'terr', title: '🏵 영웅 (진영당 1)', items: [
+    ['HERO_TROOPS', '영웅 병력', '명'],
+    ['HERO_RESPAWN', '영웅 부활 대기', '게임초 — 전멸 후'],
+    ['HERO_PATROL_SPEED', '순찰 이동 배수', '× 기준 이동속도'],
+    ['HERO_RESPOND_SPEED', '지원 이동 배수', '× — 순찰보다 빨라야 달려온 느낌'],
+    ['HERO_RESPOND_R', '지원 반응 반경', 'm — 이 안의 아군 교전·침입군에 반응'],
+    ['HERO_HOLD', '지원 지점 사수', '게임초 — 끝나면 순찰 복귀'],
+    ['HERO_SCAN', '위협 재탐색 주기', '실시간 초'],
+    ['HERO_CRIT_C', '영웅 치명타 확률 배수', '×'],
+    ['HERO_CRIT_M', '영웅 치명타 피해 배수', '×'],
+  ]},
+  { cat: 'terr', title: '🧙 도사 (진영당 2)', items: [
+    ['SAGE_PER_KINGDOM', '진영당 도사 수', '명 — 0이면 도사 없음'],
+    ['SAGE_ATK', '축복 · 공격력', '0.05 = +5%'],
+    ['SAGE_MOVE', '축복 · 이동속도', '0.03 = +3%'],
+    ['SAGE_DEF', '축복 · 방어력', '0.05 = +5%'],
+    ['SAGE_BUFF_TIME', '축복 지속', '게임초'],
+    ['SAGE_MEET_R', '축복 반경', 'm — 이 안에 들면 받는다'],
+    ['SAGE_MEET_CD', '같은 도사 재축복 대기', '게임초'],
+    ['SAGE_TALK_R', '말 걸기 거리', 'm'],
+    ['SAGE_TALK_GOLD_MIN', '노잣돈 최소', '냥'],
+    ['SAGE_TALK_GOLD_MAX', '노잣돈 최대', '냥'],
+    ['SAGE_TALK_CD', '노잣돈 쿨다운', '게임초'],
+    ['SAGE_SPEED', '배회 속도 배수', '×'],
+    ['SAGE_FLEE_SPEED', '도망 속도 배수', '× — 플레이어보다 빨라야 못 잡는다'],
+    ['SAGE_FLEE_R', '도망 시작 거리', 'm — 적국 도사'],
+    ['SAGE_STEP', '배회 목표 반경', 'm'],
+    ['SAGE_PAUSE', '배회 멈춤', '게임초'],
+  ]},
   { cat: 'combat', title: '🔥 AI 전쟁 (캠페인)', items: [
     ['AI_WAR_EVERY', '공세 주기', '실시간 초 — 진영이 번갈아 공세'],
     ['AI_WAR_PARTY', '공세 부대 수', '부대 — 1회 공세 투입량'],
@@ -340,8 +407,12 @@ const TUNE_GROUPS = [
   { cat: 'terr', title: '🚩 점령·수비대', items: [
     ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준'],
     ['OFFICE_RADIUS', '거점 영향 반경', 'm(안에서 ×3)'],
-    ['GARRISON_TROOPS', '수비대 병력', '명'],
-    ['GARRISON_TROOPS_MINOR', '★1·동맹성 수비대 병력', '명 — 부대 수는 성급이 정한다(★1은 2부대·동맹성 1부대)'],
+    ['GARRISON_TROOPS', '수비대 병력', '명 — ★2 이상'],
+    ['GARRISON_TROOPS_MINOR', '★1·동맹성 수비대 병력', '명'],
+    ['GARRISON_SQ_S3', '★3+ 수비 부대 수', '부대 — 병종은 보→궁→창 순환'],
+    ['GARRISON_SQ_S2', '★2 수비 부대 수', '부대'],
+    ['GARRISON_SQ_S1', '★1 수비 부대 수', '부대'],
+    ['GARRISON_SQ_ALLY', '동맹성 수비 부대 수', '부대 — 0이면 무방비'],
     ['GARRISON_RESPAWN', '수비대 리스폰', '게임초'],
     ['GARRISON_PATROL_R', '순찰 반경', 'm — 배치 지점 주변'],
     ['GARRISON_PATROL_SPEED', '순찰 속도 배수', '× 기준 이동속도'],
