@@ -841,7 +841,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   width: 64px; display: flex; flex-direction: column; align-items: center;
   transform: scale(var(--us, 1)); transform-origin: 50% 100%; /* 발 기준 축소 */
 }
-.far-zoom .unit .name-tag, .far-zoom .unit .gauge, .far-zoom .unit .troops-label { display: none; }
+/* 시야가 넓으면 글자를 숨긴다 — 도사도 같이 숨겨야 한다(안 그러면 줌아웃했을 때
+ * 병사 이름표는 사라지는데 도사 이름표만 남아 지도를 덮는다). */
+.far-zoom .unit .name-tag, .far-zoom .unit .gauge, .far-zoom .unit .troops-label,
+.far-zoom .sage-marker .name-tag { display: none; }
 .unit .gauge { width: 52px; height: 8px; margin-bottom: 2px; }
 .gauge {
   background: rgba(30,30,30,.55); border: 1px solid rgba(0,0,0,.45);
@@ -860,9 +863,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
  * transform: 발(50% 100%)을 원점으로 확대 → 확대해도 발끝 위치가 안 변한다.
  * margin-top: transform은 레이아웃 높이를 바꾸지 않으므로, 커져서 위로 삐져나온 만큼
  *   (기본 높이 58px × (배율-1)) 자리를 비워 이름표·게이지가 머리에 안 가리게 한다. */
-.unit .char-wrap {
+/* ⚠ 도사(.sage-marker)도 **같은 규칙을 받아야 한다.** 부대가 아니라 `.unit` 이 아니지만,
+ * 화면에 서는 사람이라는 점은 같다. 여기서 빼면 --char-scale(훈련장에서 맞추는 캐릭터
+ * 표시 배율)이 도사에게만 안 걸려 **혼자 작아진다** — 실측 2026-08-07: 병사 38.6px 인데
+ * 도사 25.7px(정확히 1/1.5). 선택자를 나누지 말고 여기 한 줄에 같이 둘 것. */
+.unit .char-wrap, .sage-marker .char-wrap {
   margin-bottom: -4px;
-  /* --hero-k: 영웅만 1을 넘긴다(.unit.hero-unit). 병사는 1이라 곱해도 값이 안 바뀐다 */
+  /* --hero-k: 영웅만 1을 넘긴다(.unit.hero-unit). 병사·도사는 1이라 곱해도 값이 안 바뀐다 */
   margin-top: calc(58px * (var(--char-scale, 1) * var(--hero-k, 1) - 1));
   transform: scale(calc(var(--char-scale, 1) * var(--hero-k, 1))); transform-origin: 50% 100%;
 }
@@ -1126,7 +1133,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .sage-marker.flip.walking .sage-emoji { animation: pngBobFlip .6s step-end infinite; }
 
 /* 그림 있는 도사 — 병사와 같은 시트 산수(8칸 걷기). 이모지 자리를 .char-png 가 대신한다 */
-.sage-marker .char-wrap { margin-bottom: -4px; }
 .char-png.c-sage { background-image: var(--sage-sheet); background-size: auto var(--sheet-h); background-position: 0 calc(100% + var(--sheet-foot)); }
 .sage-marker.flip .char-png.c-sage { transform: scaleX(-1); }
 .sage-marker.walking .char-png.c-sage {
