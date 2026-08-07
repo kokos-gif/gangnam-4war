@@ -335,6 +335,9 @@ function initUI() {
       // 골드 · 무기 · 아이템
       gold: player.gold, weaponTier: player.weaponTier,
       ginseng: player.ginseng, jerky: player.jerky, // 🫚홍삼은 2026-08-06 개편에서 인삼에 흡수
+      // 툴이 등록한 물약 — 가방(개수)과 켜져 있는 효과를 통째로. 몇 종이 늘어도 이 두 줄뿐이다
+      bag: typeof potionBag === 'object' ? potionBag : undefined,
+      potionOn: typeof POTION_ON === 'object' ? POTION_ON : undefined,
       armor: player.armor, unique: player.unique,
       // 학당 영구 연구(병법=이속·진법=공속) — 영구 자산이므로 저장 대상
       tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
@@ -366,6 +369,14 @@ function initUI() {
     // 구 저장본 호환: 남아 있던 홍삼은 인삼으로 환산해 돌려준다(버리면 재산이 증발한다)
     player.ginseng = Math.min(TUNE.GINSENG_MAX, (s.ginseng || 0) + (s.redGinseng || 0));
     player.jerky = s.jerky;
+    /* 물약 가방·효과 복원. ⚠ 표에서 사라진 물약은 버린다 — 먹을 수 없는 개수가 남으면
+     *   인벤토리에 안 뜨는 유령이 되고, 왜 안 줄어드는지 아무도 못 찾는다(장착과 같은 규약). */
+    potionBag = {};
+    for (const [id, n] of Object.entries(s.bag || {}))
+      if (POTION_BY_ID[id] && n > 0) potionBag[id] = n;
+    POTION_ON = {};
+    for (const [axis, b] of Object.entries(s.potionOn || {}))
+      if (b && b.until > Date.now() && POTION_BY_ID[b.id]) POTION_ON[axis] = b;
     player.armor = s.armor || null;
     /* 불러오기는 **표에서 다시 찾아 끼운다** — 저장본의 수치를 그대로 믿지 않는다.
      * 밸런스를 고친 뒤 옛 저장본을 열면 옛 수치가 되살아나는데, 그게 지금 표와 다르다는

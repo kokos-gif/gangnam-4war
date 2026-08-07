@@ -87,6 +87,8 @@ function startLoop() {
 let gameEpoch = 0; // 재시작 세대 — 이전 게임이 예약한 setTimeout 스폰 무효화용
 async function startGame(addrName, pos, keepStats, join) {
   gameEpoch++;
+  // 툴이 등록한 물약을 소모품 표에 합류시킨다(한 번이면 된다 — 이미 있으면 건너뛴다)
+  if (typeof registerPotions === 'function') registerPotions();
   // 지원군·원군은 소속 국가의 역참에서 집결 (원거리 행군 생략)
   if (join && join.kingdom && STATIONS[join.kingdom]) {
     pos = STATIONS[join.kingdom].pos.slice();
@@ -117,6 +119,7 @@ async function startGame(addrName, pos, keepStats, join) {
   clearTargetRing();
   if (!keepStats) { // 새 게임만 효과 초기화 — 주소 변경(이관)은 남은 효과가 그대로 이어진다
     ginsengUntil = 0; jerkyUntil = 0;
+    POTION_ON = {}; potionBag = {};   // 툴 물약도 새 판이면 초기화(옛 판 효과가 새 판에 새면 안 된다)
     playerMp = TUNE.MP_START; // 공력은 새 게임에만 초기화 — 주소 변경은 그대로 이어진다
   }
   const startTroops = RANKS[0].troops; // 백인대 100명으로 시작

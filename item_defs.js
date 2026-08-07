@@ -1,6 +1,8 @@
-/* 장착 아이템 표 — char_make_tool 의 [게임에 넣기]가 **자동으로 적는다.**
+/* 아이템 표 — char_make_tool 의 [게임에 넣기]가 **자동으로 적는다.**
  * ⚠ 손으로 고치지 말 것: 다음 설치 때 통째로 덮어쓴다. 수치는 툴의 아이템 밸런스 창에서.
  * ⚠ 수치는 툴 화면의 % 를 100 으로 나눈 소수다 (5% → 0.05).
+ *   ITEM_DEFS   = 장착(하나만 낀다 · 낀 동안 계속)
+ *   POTION_DEFS = 소모(여러 개 든다 · 먹으면 잠깐 켜졌다 꺼진다) — 축·수치는 장착과 같은 규칙
  */
 window.ITEM_DEFS = [
   { id: "advisor_map", name: "책사의 지도", png: "img/item/advisor_map.png", stats: {dodge: 0.04, move: 0.16} },
@@ -63,4 +65,7 @@ window.ITEM_DEFS = [
   { id: "wooden_spear", name: "나무 창", png: "img/item/wooden_spear.png", stats: {atk: 0.05, atkspd: 0.03} },
   { id: "wooden_stamp", name: "나무도장", png: "img/item/wooden_stamp.png", stats: {atk: 0.03, def: 0.05} },
   { id: "worn_dagger", name: "낡은 단검", png: "img/item/worn_dagger.png", stats: {atk: 0.05, critc: 0.02} },
+];
+
+window.POTION_DEFS = [
 ];

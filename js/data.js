@@ -345,6 +345,48 @@ function itemStatText(stats) {
 /** 아이템 그림 자리 — 툴이 png 를 적어 주지만, 없으면 이름 규칙으로 찾는다. */
 function itemPngPath(def) { return def && (def.png || `img/item/${def.id}.png`); }
 
+/* ═══════════ 소모품(물약류) — 장착과 **같은 7축**을 잠깐 켠다 ═══════════
+ * 표는 장착 아이템과 같은 파일(item_defs.js)에서 온다. 다른 것은 세 가지뿐:
+ *   ① 여러 개를 들고 다닌다(가방)  ② 먹으면 사라진다  ③ 시간이 지나면 꺼진다
+ *
+ * ⚠ **왜 인삼·육포처럼 안 만드나** — 그 둘은 각자 전역(ginsengUntil)·player 필드·
+ *   TUNE 4키를 갖는다. 2종에 TUNE 16키·전역 11곳(6개 파일)이 들었다. 물약 30개면
+ *   240키가 되고 admin 표가 무너진다. **개수가 늘어도 코드가 안 느는 자리**가 필요하다.
+ *   그래서 개수는 가방 하나(potionBag)에, 남은 시간은 축별 한 칸(POTION_ON)에 모은다.
+ * ⚠ 인삼·육포는 **일부러 안 옮겼다** — 저장본 호환과 봇짐·군영 지급 경로가 걸려 있다.
+ *   둘은 옛 길로 두고 새 물약만 이 길로 온다. squad.js 가 두 길을 곱해 준다.
+ *   (옮길 때가 되면 여기 표에 두 줄 추가 + 옛 전역 삭제로 끝난다.)
+ * ⚠ 수치 단위는 장착과 **완전히 같다**: 배수 축은 +%, 확률 축은 +%p.
+ *   인삼(이동속도 ×3)을 이 표로 옮기면 move: 2.0(=+200%) 이 된다. */
+const POTION_DEFS = (typeof window !== 'undefined' && Array.isArray(window.POTION_DEFS))
+  ? window.POTION_DEFS.filter(d => d && d.id) : [];
+const POTION_BY_ID = {};
+for (const d of POTION_DEFS) POTION_BY_ID[d.id] = d;
+/* 지금 켜져 있는 물약 효과 — **축 하나에 한 칸**이다.
+ * 같은 축의 물약을 또 먹으면 시간이 이어지고 더 센 쪽이 이긴다(약한 걸 먹어 세던 게
+ * 약해지면 사람이 손해 본 줄 모른다). 축이 다르면 서로 간섭하지 않는다. */
+let POTION_ON = {};        // axis → { until, v, id }
+let potionBag = {};        // id → 개수 (필드 하나로 몇 종이든 담는다)
+const POTION_MUL_AXES = ['move', 'atkspd', 'atk', 'def'];   // +%  (배수에 곱한다)
+const POTION_ADD_AXES = ['critc', 'critm', 'dodge'];        // +%p (확률·배수에 더한다)
+const POTION_AXIS_NAME = {};
+for (const [k, name] of ITEM_STATS) POTION_AXIS_NAME[k] = name;   // 축 이름은 장착 표와 **같은 출처**
+/** 소모품 한 줄의 효과를 사람이 읽는 글로. 손으로 쓴 줄(인삼·육포)과 툴이 쓴 줄을 같이 다룬다.
+ *  ⚠ 숫자를 글자로 박지 말 것(헌법) — admin 에서 바꾸면 이 글도 따라 바뀌어야 한다. */
+function potionEffectText(c) {
+  const v = typeof c.mul === 'string' ? TUNE[c.mul] : c.mul;
+  if (c.potionAxis) {                       // 툴이 등록한 물약 — 장착과 같은 % 단위
+    const n = Math.round(v * 1000) / 10;
+    return `${c.axis} +${n}${POTION_MUL_AXES.includes(c.potionAxis) ? '%' : '%p'}`;
+  }
+  return `${c.axis} ×${v}`;                 // 인삼·육포는 옛 배수 표기 그대로
+}
+/** 소모품을 몇 개 준다 — 가방 하나로 몇 종이든 담는다. 실제 들어간 개수를 돌려준다. */
+function addPotion(id, n) {
+  if (typeof TIMED_ITEMS === 'undefined' || !TIMED_ITEMS[id]) return 0;
+  return addTimedItem(id, n);
+}
+
 const MED_BUFF = TUNE.MED_BUFF;   // 봇짐 공/방 버프 지속(게임초)
 const MED_BONUS = TUNE.MED_BONUS; // 봇짐 공/방 보너스 (치료소 연구와 **별개**)
 const COIN_GOLD = TUNE.COIN_GOLD;             // 동전 획득 시 소지금

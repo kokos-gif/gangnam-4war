@@ -31,6 +31,7 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
 const G = loadGameJoined(COMBAT_FILES, `({
   TUNE, TYPES, winProb, gangMul, gangDmg, relation, Squad,
   setBattles: (v) => { battles = v; },
+  setPotionOn: (v) => { POTION_ON = v; },
 })`);
 
 const { TUNE, TYPES, winProb, gangMul, gangDmg, relation, Squad, setBattles } = G;
@@ -121,7 +122,11 @@ for (const t of COMBAT_TYPES) {
  *    게터는 this.dodgeBonus 와 TUNE 만 보므로 이것으로 충분하다.
  * ================================================================= */
 const dodgeGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'dodgeChance').get;
-const dodgeOf = (bonus) => dodgeGet.call({ dodgeBonus: bonus });
+/* ⚠ 게터가 물약 창구(potionAdd)를 부르므로 가짜 부대에도 물려준다. 없으면 게터가
+ *   터진다 — 진짜 Squad 는 늘 갖고 있으니 이건 가짜 쪽을 맞추는 것이 맞다. */
+const POT = { potionOn: Squad.prototype.potionOn, potionMul: Squad.prototype.potionMul,
+              potionAdd: Squad.prototype.potionAdd, itemMul: Squad.prototype.itemMul };
+const dodgeOf = (bonus) => dodgeGet.call({ ...POT, dodgeBonus: bonus });
 
 finite(dodgeOf(0), '회피 기본값');
 near(dodgeOf(0), TUNE.DODGE_BASE, '아이템이 없으면 기본 회피 그대로');
@@ -203,7 +208,7 @@ for (const [getter, field, label] of AXES) {
     faction: 'enemy', type: 'inf', elite: false, mounted: false,
     weapon: { atk: 1 }, clinicOn: false, medOn: false, buffOn: () => false,
     villageMul: 1, tacticsBonus: 0, formationBonus: 0,
-    itemMul: Squad.prototype.itemMul, [field]: bonus,
+    ...POT, [field]: bonus,
   });
   const base = fake(0);
   finite(base, `${label}: 아이템 없을 때`);
@@ -216,16 +221,74 @@ for (const [getter, field, label] of AXES) {
 
 // 치명타 피해도 같은 확인 — 이쪽은 배수에 덧셈이다
 const critMulGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'critMul').get;
-const critMulOf = (b) => critMulGet.call({ type: 'inf', critMulBonus: b });
+const critMulOf = (b) => critMulGet.call({ ...POT, type: 'inf', critMulBonus: b });
 near(critMulOf(0.05) - critMulOf(0), 0.05, '치명타 피해 +5%p 가 배수에 그대로 더해져야 한다');
 ok(critMulOf(99) <= TUNE.CRIT_MUL_MAX, `치명타 피해 상한 ${TUNE.CRIT_MUL_MAX} 이 아이템으로 뚫리면 안 된다`);
 
 // 치명타 확률은 **덧셈**이다 (2026-08-08 개편 — 화면의 '5'와 게임의 일이 같아야 한다)
 const critGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'critChance').get;
-const critOf = (bonus, type = 'inf') => critGet.call({ type, critChanceBonus: bonus, buffOn: () => false });
+const critOf = (bonus, type = 'inf') => critGet.call({ ...POT, type, critChanceBonus: bonus, buffOn: () => false });
 const critBase = critOf(0);
 near(critOf(0.05) - critBase, 0.05, '치명타 확률 +5%p 는 정확히 5%p 만큼 오른다(곱연산이 아니다)');
 ok(critOf(99) <= TUNE.CRIT_CHANCE_MAX, `치명타 확률 상한 ${TUNE.CRIT_CHANCE_MAX} 이 아이템으로 뚫리면 안 된다`);
+
+/* =================================================================
+ * 6. 소모품(물약) — 축을 잠깐 켰다 끈다
+ *    ⚠ 여기가 뚫리면 물약을 몇 개 등록하든 아무 일도 안 일어난다. 5번 절과 같은 종류의
+ *      실패라, 같은 방식으로 **일곱 축 전부**가 실제 수치에 닿는지 본다.
+ * ================================================================= */
+ok(typeof Squad.prototype.potionMul === 'function', 'potionMul 이 없다 — 물약 배수의 단일 창구');
+ok(typeof Squad.prototype.potionAdd === 'function', 'potionAdd 이 없다 — 물약 확률의 단일 창구');
+ok(TUNE.POTION_MUL_MAX >= 2, `POTION_MUL_MAX 가 ${TUNE.POTION_MUL_MAX} — 인삼(×3=+200%)을 이 표로 옮기면 잘린다`);
+
+/* 가짜 부대 + 가짜 POTION_ON. 게임의 최상위 let 을 로더 안에서 바꿔 넣는다. */
+const setPotion = G.setPotionOn;
+const potionAxes = [
+  ['moveMul',     'move',   true],
+  ['atkSpeedMul', 'atkspd', true],
+  ['atkMul',      'atk',    true],
+  ['defMul',      'def',    true],
+  ['critChance',  'critc',  false],
+  ['critMul',     'critm',  false],
+  ['dodgeChance', 'dodge',  false],
+];
+for (const [getter, axis, isMul] of potionAxes) {
+  const get = Object.getOwnPropertyDescriptor(Squad.prototype, getter).get;
+  const base = {
+    faction: 'player', type: 'inf', elite: false, mounted: false,
+    weapon: { atk: 1 }, clinicOn: false, medOn: false, buffOn: () => false,
+    villageMul: 1, tacticsBonus: 0, formationBonus: 0,
+    itemMul: Squad.prototype.itemMul, potionOn: Squad.prototype.potionOn,
+    potionMul: Squad.prototype.potionMul, potionAdd: Squad.prototype.potionAdd,
+  };
+  setPotion({});
+  const off = get.call(base);
+  setPotion({ [axis]: { until: Date.now() + 60000, v: 0.5, id: 'x' } });
+  const on = get.call(base);
+  finite(on, `물약 ${axis}: 켰을 때`);
+  if (isMul) near(on / off, 1.5, `물약 ${axis}: +50%% 가 실제 수치에 안 닿는다(훅 누락)`);
+  else near(on - off, 0.5 - Math.max(0, (off + 0.5) - (getter === 'critChance' ? TUNE.CRIT_CHANCE_MAX
+      : getter === 'critMul' ? TUNE.CRIT_MUL_MAX : TUNE.DODGE_MAX)), `물약 ${axis}: +50%p 가 안 닿는다(상한 반영)`);
+  // 만료되면 원래대로 — '먹었는데 안 꺼진다' 는 저장본을 타고 영원히 남는다
+  setPotion({ [axis]: { until: Date.now() - 1, v: 0.5, id: 'x' } });
+  near(get.call(base), off, `물약 ${axis}: 시간이 지났는데 효과가 남아 있다`);
+  /* 적에겐 안 걸린다 — 물약은 플레이어의 것이다.
+   * ⚠ 처음 쓴 검사는 **같은 상태를 두 번 불러 비교**해서 늘 통과했다(2026-08-08 고의 파손에서
+   *   잡힘). 봐야 하는 것은 '적의 값이 물약을 켜도 안 켰을 때와 같은가' 다. */
+  setPotion({});
+  const enemyOff = get.call({ ...base, faction: 'enemy' });
+  setPotion({ [axis]: { until: Date.now() + 60000, v: 0.5, id: 'x' } });
+  near(get.call({ ...base, faction: 'enemy' }), enemyOff, `물약 ${axis}: 적에게도 물약이 걸린다`);
+  setPotion({});
+}
+// 배수 상한 — 오타 방어(장착과 같은 규약이되 물약은 더 후하다)
+setPotion({ move: { until: Date.now() + 60000, v: 999, id: 'x' } });
+const mv = Object.getOwnPropertyDescriptor(Squad.prototype, 'moveMul').get.call({
+  faction: 'player', mounted: false, tacticsBonus: 0,
+  itemMul: Squad.prototype.itemMul, potionOn: Squad.prototype.potionOn, potionMul: Squad.prototype.potionMul,
+});
+near(mv, 1 + TUNE.POTION_MUL_MAX, `물약 배수 상한 ${TUNE.POTION_MUL_MAX} 에서 멈춘다`);
+setPotion({});
 
 /* =================================================================
  * 결과

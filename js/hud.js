@@ -74,11 +74,11 @@ function updateHUD() {
     const btn = document.getElementById('q-' + key);
     const remain = timedRemainMs(key);
     if (btn) {
-      btn.textContent = `${c.icon} ${c.name} ${player[c.field] || 0}`;
-      btn.disabled = !(player[c.field] > 0) || player.state === 'dead';
+      btn.textContent = `${c.icon} ${c.name} ${potionCount(c)}`;
+      btn.disabled = !(potionCount(c) > 0) || player.state === 'dead';
       btn.classList.toggle('on', remain > 0);
     }
-    if (remain > 0) quick.push(`${c.icon}${c.axis}×${TUNE[c.mul]} ${Math.ceil(remain / 1000)}초`);
+    if (remain > 0) quick.push(`${c.icon}${potionEffectText(c)} ${Math.ceil(remain / 1000)}초`);
   }
   const qb = document.getElementById('quick-buffs');
   if (qb) qb.textContent = quick.length ? quick.join(' · ') : '(클릭해 복용 — 배속/이동속도/공격속도는 각각 별개)';
@@ -215,25 +215,63 @@ const TIMED_ITEMS = {
     get: () => jerkyUntil, set: v => { jerkyUntil = v; },
   },
 };
+/* ---------- 툴에서 등록한 물약을 위 표에 합류시킨다 ----------
+ * 인삼·육포는 한 줄이 전역·player 필드·TUNE 4키를 갖는다. 그건 2종이라 됐던 방식이고,
+ * 물약 30종이면 TUNE 240키가 된다. 그래서 **툴이 등록한 물약은 값을 표에 직접 들고**
+ * 개수는 가방 하나(potionBag)에, 남은 시간은 축 한 칸(POTION_ON)에 담는다.
+ * 표의 모양은 똑같으므로 인벤토리·툴팁·복용·만료가 **그대로 돌아간다** — 늘어나는 것은 줄뿐이다.
+ * ⚠ 값이 TUNE 키 이름(문자열)일 수도, 툴이 적은 숫자일 수도 있다. tval 이 그걸 흡수한다.
+ *   이 한 함수가 있어야 손으로 쓴 줄과 툴이 쓴 줄이 같은 코드로 돈다. */
+function tval(c, key) { const v = c[key]; return typeof v === 'string' ? TUNE[v] : v; }
+function potionCount(c) {
+  if (!player) return 0;
+  return c.field ? (player[c.field] || 0) : ((potionBag && potionBag[c.id]) || 0);
+}
+function potionTake(c, n) {
+  if (c.field) player[c.field] = Math.max(0, (player[c.field] || 0) + n);
+  else potionBag[c.id] = Math.max(0, (potionBag[c.id] || 0) + n);
+}
+/** item_defs.js 의 물약 목록을 TIMED_ITEMS 로 옮긴다 — 게임 시작 시 한 번. */
+function registerPotions() {
+  if (typeof POTION_DEFS === 'undefined') return 0;
+  let n = 0;
+  for (const d of POTION_DEFS) {
+    if (TIMED_ITEMS[d.id]) continue;                  // 손으로 쓴 줄이 이긴다(인삼·육포 보호)
+    const axis = d.axis;
+    if (!axis) continue;                              // 어느 축을 올리는지 없으면 아무 일도 못 한다
+    const mulAxis = POTION_MUL_AXES.includes(axis);
+    TIMED_ITEMS[d.id] = {
+      id: d.id, icon: d.icon || '🧪', name: d.name, png: itemPngPath(d),
+      axis: POTION_AXIS_NAME[axis] || axis, potionAxis: axis, mulAxis,
+      // 값은 TUNE 키가 아니라 **표에 적힌 숫자**다 — tval 이 둘 다 읽는다
+      mul: d.v, dur: d.dur, stack: d.stack, max: d.hold,
+      get: () => (POTION_ON[axis] && POTION_ON[axis].id === d.id) ? POTION_ON[axis].until : 0,
+      set: v => { if (v) POTION_ON[axis] = { until: v, v: d.v, id: d.id }; else delete POTION_ON[axis]; },
+    };
+    n++;
+  }
+  return n;
+}
 function timedRemainMs(key) {
   const c = TIMED_ITEMS[key], now = Date.now();
   return c.get() > now ? c.get() - now : 0;
 }
 function useTimedItem(key) {
   const c = TIMED_ITEMS[key];
-  if (!player || !(player[c.field] > 0) || player.state === 'dead') return;
-  const cap = TUNE[c.dur] * TUNE[c.stack] * 1000;
+  if (!player || !(potionCount(c) > 0) || player.state === 'dead') return;
+  const cap = tval(c, 'dur') * tval(c, 'stack') * 1000;
   const remain = timedRemainMs(key);
   // 누적 상한이면 복용하지 않는다 — 아이템이 그냥 소모되는 낭비 방지 (인삼과 동일 규칙)
   if (remain >= cap - 1000) {
-    log(`${c.icon} ${c.name} 효과가 이미 최대 누적(${TUNE[c.stack]}개 · ${Math.round(cap / 60000)}분)입니다`, 't-info');
+    log(`${c.icon} ${c.name} 효과가 이미 최대 누적(${tval(c, 'stack')}개 · ${Math.round(cap / 60000)}분)입니다`, 't-info');
     return;
   }
-  player[c.field]--;
-  c.set(Date.now() + Math.min(cap, remain + TUNE[c.dur] * 1000));
+  potionTake(c, -1);
+  c.set(Date.now() + Math.min(cap, remain + tval(c, 'dur') * 1000));
   const left = Math.ceil(timedRemainMs(key) / 1000);
-  floatText(player.pos, `${c.icon} ${c.name}! ${c.axis} ×${TUNE[c.mul]}`, true);
-  log(`${c.icon} ${c.name} 복용! ${c.axis} ×${TUNE[c.mul]} — 남은 효과 ${left}초 (보유 ${player[c.field]}개)`, 't-win');
+  const eff = potionEffectText(c);
+  floatText(player.pos, `${c.icon} ${c.name}! ${eff}`, true);
+  log(`${c.icon} ${c.name} 복용! ${eff} — 남은 효과 ${left}초 (보유 ${potionCount(c)}개)`, 't-win');
   updateHUD(); renderInventory();
 }
 function tickTimedItems() {
@@ -250,9 +288,9 @@ function tickTimedItems() {
 function addTimedItem(key, n) {
   const c = TIMED_ITEMS[key];
   if (!player) return 0;
-  const before = player[c.field] || 0;
-  player[c.field] = Math.min(TUNE[c.max], before + n);
-  return player[c.field] - before;
+  const before = potionCount(c);
+  potionTake(c, Math.min(n, Math.max(0, tval(c, 'max') - before)));
+  return potionCount(c) - before;
 }
 
 /* ---------- 인벤토리 (부대 정보창 하단 6칸) ----------
@@ -284,11 +322,11 @@ function inventoryItems() {
   }
   // 인삼·육포 (표에 등록된 순서대로 자동 노출)
   for (const [key, c] of Object.entries(TIMED_ITEMS)) {
-    if (!(player[c.field] > 0)) continue;
+    if (!(potionCount(c) > 0)) continue;
     list.push({
-      icon: c.icon, name: c.name, kind: '버프템', count: player[c.field],
-      desc: `클릭하면 복용 — 1개당 ${TUNE[c.dur]}초 · ${c.axis} ×${TUNE[c.mul]}`
-        + `\n최대 ${TUNE[c.stack]}개 누적(${Math.round(TUNE[c.dur] * TUNE[c.stack] / 60)}분) · 보유 최대 ${TUNE[c.max]}개`,
+      icon: c.icon, png: c.png || '', name: c.name, kind: '버프템', count: potionCount(c),
+      desc: `클릭하면 복용 — 1개당 ${tval(c, 'dur')}초 · ${potionEffectText(c)}`
+        + `\n최대 ${tval(c, 'stack')}개 누적(${Math.round(tval(c, 'dur') * tval(c, 'stack') / 60)}분) · 보유 최대 ${tval(c, 'max')}개`,
       use: () => useTimedItem(key),
     });
   }

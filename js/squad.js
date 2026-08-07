@@ -165,6 +165,28 @@ class Squad {
   itemMul(bonus) {
     return 1 + Math.max(-0.9, Math.min(TUNE.ITEM_MUL_MAX, bonus || 0));
   }
+  /* ---------- 복용 중인 소모품(물약) ----------
+   * 장착과 **같은 7축**을 잠깐 켠다. 축마다 여기 한 줄씩 걸어 두면, 앞으로 물약을
+   * 몇 개를 등록하든 이 파일은 다시 안 고친다 — 그게 이 자리의 존재 이유다.
+   * (인삼·육포는 아직 옛 전역을 쓴다. 두 길은 서로 곱해지므로 같이 켜도 맞다.)
+   * ⚠ 물약은 **플레이어의 것**이다 — 적·몹에는 안 걸린다.
+   * ⚠ POTION_ON 은 판별 파일(data.js)에 산다. 없는 판(부모)에서도 돌게 typeof 로 본다.
+   * ⚠ 상한이 장착과 다른 이유: 인삼이 ×3(=+200%)이라 장착 상한(+100%)에 걸리면
+   *   옮기는 순간 조용히 반토막 난다. 잠깐 켜졌다 꺼지는 값이라 더 후해도 된다. */
+  potionOn(axis) {
+    if (this.faction !== 'player') return null;
+    if (typeof POTION_ON === 'undefined' || !POTION_ON) return null;
+    const b = POTION_ON[axis];
+    return (b && b.until > Date.now()) ? b : null;
+  }
+  potionMul(axis) {
+    const b = this.potionOn(axis);
+    return b ? 1 + Math.max(-0.9, Math.min(TUNE.POTION_MUL_MAX, b.v || 0)) : 1;
+  }
+  potionAdd(axis) {
+    const b = this.potionOn(axis);
+    return b ? (b.v || 0) : 0;
+  }
   get atkMul() {
     return (this.elite ? ELITE_MUL : 1) * (this.mounted ? 1 + MOUNT_ATK_BONUS : 1)
       * this.weapon.atk * (this.clinicOn ? 1 + bVal('clinic', 'book') : 1)
@@ -172,13 +194,14 @@ class Squad {
       * (this.buffOn('train') ? 1 + bVal('train', 'combat') : 1)   // 훈련도감 전투훈련 (신설)
       * (this.sageAtk || 1)                                        // 도사 축복 (npcs.js — 없는 판은 undefined→1)
       * this.itemMul(this.atkBonus)                                // 장착 아이템
+      * this.potionMul('atk')                                      // 복용 중인 물약
       * this.villageMul;
   }
   // 기병 이동 배수 (경로 지시 시점에 고정) × 학당 병법 영구 보너스(tacticsBonus — 학당 없는 판은 0)
   /* ⚠ sage* 는 **TUNE 키를 안 쓴다** — 값은 이 파일 밖(강남 js/npcs.js)에서 계산해 넣고,
    *   여기는 곱하기만 한다. 학당의 tacticsBonus 와 같은 방식이고 같은 이유다: 공유 파일이
    *   새 TUNE 키를 읽기 시작하면 그 키가 없는 부모판이 undefined 곱셈으로 조용히 NaN 이 된다. */
-  get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1) * this.itemMul(this.moveBonus); }
+  get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1) * this.itemMul(this.moveBonus) * this.potionMul('move'); }
   /* 이동속도(인삼) — 행군 도중 먹어도 즉시 반영되게 tick에서 매번 곱한다.
    * 배속(×1/×20 버튼)과 다른 축: 배속은 세상 전체가 빨라지고, 이쪽은 내 행군만 빨라진다.
    * ⚠ 2026-08-06 개편으로 이 축의 주인이 홍삼 → 인삼으로 바뀌었다. */
@@ -193,7 +216,7 @@ class Squad {
   }
   /* 공격속도(육포) — 때리는 빈도만 올린다. 피해량(atkMul)과 무관.
    * × 학당 진법 영구 보너스(formationBonus — 학당 없는 판은 0) */
-  get atkSpeedMul() { return (this.faction === 'player' && jerkyUntil > Date.now() ? TUNE.JERKY_ATK_SPEED : 1) * (1 + (this.formationBonus || 0)) * this.itemMul(this.atkSpeedBonus); }
+  get atkSpeedMul() { return (this.faction === 'player' && jerkyUntil > Date.now() ? TUNE.JERKY_ATK_SPEED : 1) * (1 + (this.formationBonus || 0)) * this.itemMul(this.atkSpeedBonus) * this.potionMul('atkspd'); }
   /* ---------- 치명타 ----------
    * 아이템 보정은 두 칸(critChanceBonus·critMulBonus)에만 들어온다. 기본값 0이면
    * 아무 일도 안 일어나므로, 아이템이 아직 없어도 이 코드는 그대로 돌아간다.
@@ -208,7 +231,7 @@ class Squad {
    *   아이템이 늘 때마다 상한 검사가 흩어지고, 하나를 빠뜨리면 조용히 뚫린다. */
   get critChance() {
     const base = Math.min(TUNE.CRIT_CHANCE_MAX,
-      TUNE.CRIT_CHANCE * typeMod(this.type).critC + (this.critChanceBonus || 0));
+      TUNE.CRIT_CHANCE * typeMod(this.type).critC + (this.critChanceBonus || 0) + this.potionAdd('critc'));
     /* ⚠ 훈련도감 진법훈련은 **상한 밖**에서 더한다 — 상한을 넘는 유일한 길이다(사용자 결정).
      *   상한 안에 넣으면 아이템으로 이미 20% 인 사람에게 진법훈련 180냥이 아무 일도 안 하고,
      *   조용히 버려진다. 버프라 15분이면 꺼지므로 영구 인플레도 아니다. */
@@ -216,7 +239,7 @@ class Squad {
   }
   get critMul() {
     return Math.min(TUNE.CRIT_MUL_MAX,
-      TUNE.CRIT_MUL * typeMod(this.type).critM + (this.critMulBonus || 0));
+      TUNE.CRIT_MUL * typeMod(this.type).critM + (this.critMulBonus || 0) + this.potionAdd('critm'));
   }
   /** 이 부대가 n 만큼 때릴 때 — 치명타를 굴려 {dmg, crit} 을 돌려준다.
       때리는 쪽이 굴린다(맞는 쪽 loseTroop 이 아니다) — 아이템은 공격자의 것이다. */
@@ -233,7 +256,7 @@ class Squad {
    * ⚠ 상한(TUNE.DODGE_MAX)은 **여기 한 곳**에서만 건다. 아이템 쪽에서 걸면 아이템이 늘
    *   때마다 상한 검사가 흩어지고, 하나를 빠뜨리면 조용히 뚫린다. */
   get dodgeChance() {
-    return Math.min(TUNE.DODGE_MAX, TUNE.DODGE_BASE + (this.dodgeBonus || 0));
+    return Math.min(TUNE.DODGE_MAX, TUNE.DODGE_BASE + (this.dodgeBonus || 0) + this.potionAdd('dodge'));
   }
   /* ---------- 아이템 장착 ----------
    * 아이템 하나를 끼우고, 그 수치를 위 보정 칸 일곱 개로 **옮겨 적는다.**
@@ -266,6 +289,7 @@ class Squad {
       * (this.medOn ? 1 + MED_BONUS : 1)                            // 봇짐 (아이템 · 건물과 별개)
       * (this.sageDef || 1)                                         // 도사 축복 (npcs.js — 없는 판은 undefined→1)
       * this.itemMul(this.defBonus)                                 // 장착 아이템
+      * this.potionMul('def')                                       // 복용 중인 물약
       * this.villageMul;
   }
   /* 최대 병력 재계산 — **병력 상한을 바꾸는 길은 여기 하나뿐이다.**
