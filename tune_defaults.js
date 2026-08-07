@@ -8,6 +8,9 @@ const TUNE_DEFAULTS = {
   // 전투
   BASE_SPEED: 1000 / 60, ENGAGE_RANGE: 45, ARCHER_RANGE: 90,
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500,
+  // 다구리 감쇠 — 동시에 물린 2번째 전투부터 받는 피해에 이 값이 거듭 곱해진다(3번째면 제곱).
+  // 1 이면 감쇠 없음(=공격자 수만큼 선형). 다중 교전은 플레이어만 하므로 사실상 플레이어 보호값.
+  GANG_FALLOFF: 0.6,
   // 전직·기병
   ELITE_MUL: 1.25, MOUNT_ATK_BONUS: 0.3, MOUNT_SPEED_MUL: 5 / 3,
   // 무기 8등급 (검·활·창 셋트) — 공격 배수
@@ -211,6 +214,7 @@ const TUNE_GROUPS = [
     ['ARCHER_RANGE', '궁병 사거리', 'm — 궁병 선제 리치'],
     ['DUEL_INTERVAL', '결투 간격', '게임초 — 작을수록 전투 빠름'],
     ['DUEL_DAMAGE', '결투 1회 사상자', '명'],
+    ['GANG_FALLOFF', '다구리 감쇠', '0.6 = 동시 2번째 전투부터 피해 ×0.6씩 (1이면 감쇠 없음)'],
     ['HUNT_RANGE', '적 추격 거리', 'm'],
     ['CRIT_CHANCE', '치명타 확률', '0.1 = 10번 중 1번 (아이템으로 곱해서 올린다)'],
     ['CRIT_MUL', '치명타 배수', '1.5 = 피해 1.5배 (아이템으로 0.1씩 더한다)'],

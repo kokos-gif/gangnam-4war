@@ -77,6 +77,22 @@ function startBattle(a, b) {
     }
   }
 }
+/* 다구리 감쇠 — 한 부대에 여러 전투가 동시에 물리면 2번째 공격자부터 피해가 체감한다.
+ * 없으면 포위당하는 순간 받는 피해가 공격자 수만큼 그대로 곱해져, 무슨 일이 벌어졌는지
+ * 알아채기 전에 녹는다. 다중 교전은 플레이어만 하므로(AI는 부대당 1건) 이 감쇠도 사실상
+ * 플레이어를 위한 것이다 — 포위는 여전히 불리하되 즉사는 아니게 만드는 것이 목적.
+ * ⚠ 순서 기준은 battles 배열 순서 = 교전이 시작된 순서다. 먼저 붙은 쪽이 제 몫을 다 때린다. */
+function gangMul(target, battle) {
+  const mine = battles.filter(b => b.a === target || b.b === target);
+  if (mine.length <= 1) return 1;
+  const i = mine.indexOf(battle);
+  return Math.pow(TUNE.GANG_FALLOFF, i < 0 ? 0 : i);
+}
+/* 감쇠를 먹인 피해 — 병력은 정수라 반올림하고, 최소 1은 남긴다(공짜 타격이 되면 안 된다) */
+function gangDmg(dmg, target, battle) {
+  const m = gangMul(target, battle);
+  return m === 1 ? dmg : Math.max(1, Math.round(dmg * m));
+}
 function relation(t1, t2) {
   if (TYPES[t1].beats === t2) return '(아군 상성 우위!)';
   if (TYPES[t2].beats === t1) return '(아군 상성 불리...)';
@@ -103,7 +119,7 @@ function tickBattles(gdt) {
     b.timer += gdt;
     if (b.timer >= DUEL_INTERVAL) {
       b.timer = 0;
-      duel(b.a, b.b);
+      duel(b.a, b.b, b);
     }
     // 공격속도(육포) — 정규 결투는 서로 주고받는 '한 합'이라 간격을 줄이면 양쪽이 같이 빨라진다.
     // 그래서 버프 보유 측에만 '추가 타격'을 준다: 초과분(×1.5 → 0.5)만큼 일방적으로 더 때린다.
@@ -120,7 +136,7 @@ function tickBattles(gdt) {
       s.strike(foe.pos);
       if (Math.random() < winProb(s, foe)) {
         const c = s.critRoll(DUEL_DAMAGE);
-        foe.loseTroop(c.dmg, c.crit);
+        foe.loseTroop(gangDmg(c.dmg, foe, b), c.crit);
       }
     }
   }
@@ -135,7 +151,7 @@ function winProb(a, b) {
   const sb = (1 - base) * b.atkMul * b.defMul;
   return sa / (sa + sb);
 }
-function duel(a, b) {
+function duel(a, b, battle) {
   // 맨 앞 병사 1명끼리 1:1 결투, 상성·공격력·방어력이 승률 결정
   a.strike(b.pos); // 양측 공격 모션 (궁병은 화살 발사)
   b.strike(a.pos);
@@ -147,7 +163,7 @@ function duel(a, b) {
   const c1 = winner.critRoll(DUEL_DAMAGE);
   if (c1.crit && (winner.faction === 'player' || loser.faction === 'player'))
     log(`💥 [${winner.name}] 치명타! 피해 ×${winner.critMul.toFixed(2).replace(/0$/, '')}`, 't-battle');
-  loser.loseTroop(c1.dmg, c1.crit);
+  loser.loseTroop(gangDmg(c1.dmg, loser, battle), c1.crit);
   /* 옛 '궁병 추가 사상'(frail 은 2026-08-05 에 폐지) — 여기 있던 35% 추가피해는
    * 유효 체력 -26% 짜리였는데, 그 대가인 선제사격은 1명이라 부대전에서 약 1% 였다.
    * 숨은 확률 굴리기 대신 눈에 보이는 병력 숫자(TYPE_MOD.arc.hp)로 옮겼다. */

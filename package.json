@@ -6,7 +6,9 @@
   "scripts": {
     "test": "node test/tune_coverage.js",
     "start": "node server.js",
-    "dev": "node server.js --dev"
+    "dev": "node server.js --dev",
+    "sync": "node tools/sync_to_parent.js",
+    "sync:apply": "node tools/sync_to_parent.js --apply"
   },
   "keywords": [],
   "author": "",
