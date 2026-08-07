@@ -210,14 +210,26 @@ async function geocodeDong(q) {
 /* ==================== 도로 라우팅 (OSRM) ==================== */
 /* 라우팅 동시요청 제한 — 대규모 AI 투입 시 공개 서버 요청 폭주 방지 (헌법 3조) */
 let routeInflight = 0;
+let routeWaiting = 0;                  // 차례를 기다리는 호출 수 — 폭주 판정은 **이걸로** 한다
 const ROUTE_MAX_INFLIGHT = 4;
+const ROUTE_MAX_WAITING = 24;          // 이보다 많이 밀리면 줄 서지 말고 직선으로 간다
 
 async function fetchRoute(from, to) {
-  // 대기 폭주 시 즉시 직선 폴백 (스트레스 상황에서 무한 대기 방지)
-  if (routeInflight >= ROUTE_MAX_INFLIGHT * 6) {
+  /* 대기 폭주 시 즉시 직선 폴백 (스트레스 상황에서 무한 대기 방지)
+   * ⚠ 예전엔 `routeInflight >= ROUTE_MAX_INFLIGHT * 6`(=24)로 판정했는데, 대기자는
+   *   routeInflight 를 올리지 않으므로 그 값은 4 를 절대 못 넘는다 — **영영 실행되지 않는
+   *   죽은 분기**였다(2026-08-07 감사). 헌법 3조가 경계하는 바로 그 폭주 상황에서
+   *   안전장치가 장식이었고, 대기자들이 120ms 폴링 타이머를 든 채 무한정 쌓였다.
+   *   대기 수(routeWaiting)로 세야 실제로 작동한다. */
+  if (routeWaiting >= ROUTE_MAX_WAITING) {
     return { coords: [from, to], distance: haversine(from, to) };
   }
-  while (routeInflight >= ROUTE_MAX_INFLIGHT) await new Promise(r => setTimeout(r, 120));
+  routeWaiting++;
+  try {
+    while (routeInflight >= ROUTE_MAX_INFLIGHT) await new Promise(r => setTimeout(r, 120));
+  } finally {
+    routeWaiting--;
+  }
   routeInflight++;
   try {
     return await fetchRouteRaw(from, to);

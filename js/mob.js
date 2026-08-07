@@ -24,7 +24,23 @@ function mobStat(type, kind, field, dflt) {
   const K = MOB_KIND[kind] || {};
   const src = (type && type[field] !== undefined) ? type[field] : K[field];
   if (src === undefined || src === null) return dflt;
-  return typeof src === 'string' ? TUNE[src] : src;
+  if (typeof src !== 'string') return src;
+  /* ⚠ TUNE 키 문자열인데 그 키가 없으면 **기본값으로 떨어뜨린다**. 예전엔 undefined 를 그대로
+   *   돌려줘, 표에 오타 한 글자가 나면 세 갈래로 조용히 번졌다(2026-08-07 감사):
+   *     ① 체력 → Math.max(1, undefined*mul) = NaN → damageMob 의 `NaN > 0` 이 false 라 **1타 즉사**
+   *     ② 피해 → mobBite 의 `raw <= 0` 을 NaN 이 통과 → 플레이어 병력이 NaN 으로 영구 오염
+   *     ③ 리스폰 → `gameTime >= NaN` 이 영영 false → 그 종이 **조용히 멸종**
+   *   몹 표는 판별 데이터라 판마다 손으로 적는다 — 오타를 못 막으면 엔진이 막아야 한다. */
+  const v = TUNE[src];
+  if (typeof v !== 'number' || !Number.isFinite(v)) {
+    if (!mobStat._warned) mobStat._warned = new Set();
+    if (!mobStat._warned.has(src)) {
+      mobStat._warned.add(src);
+      console.warn(`[mobStat] TUNE.${src} 가 없거나 숫자가 아닙니다 — 기본값 ${dflt} 을 씁니다(${kind}/${field}).`);
+    }
+    return dflt;
+  }
+  return v;
 }
 /* 종류 안에서 개체를 뽑을 때의 상대 출현빈도 (기본 1 — 0.5면 절반, 0.25면 1/4로 나온다) */
 function mobWeight(t) { return t.weight === undefined ? 1 : t.weight; }
