@@ -361,13 +361,17 @@ function tickMobs(gdt, dt) {
        * 수십 마리가 동시에 움직여 지도가 부산스러웠다(2026-08-08 사용자 지시 · 수비대와 같은 처방).
        * ⚠ `TUNE.MOB_PAUSE || 0` — 이 키가 없는 판(부모)에서는 0 이라 옛 동작 그대로다.
        *   0-diff 공유 파일이 새 TUNE 키를 **직접** 읽을 때의 NaN 사고를 이 한 글자가 막는다. */
-      if ((mob.restWait || 0) > 0) {
+      /* ⚠ 쉬는 시간은 **도착한 뒤에** 채운다(`null` = 걷는 중). 출발할 때 채우면 걷는 내내
+       *   restWait > 0 이라 '쉬는 중' 표시가 켜진 채로 이동한다 — 2026-08-08 사용자 신고
+       *   "몹이 대기 상태에서도 움직인다"의 정체가 이 한 줄의 순서였다. */
+      if (mob.restWait == null) mob.restWait = (TUNE.MOB_PAUSE || 0) * (0.5 + Math.random());
+      if (mob.restWait > 0) {
         mob.restWait -= gdt;
         mob.target = mob.pos.slice();   // 제자리 — 아래 이동 계산은 목표가 null 이면 터진다
       } else {
         mob.target = offsetPoint(mob.home, Math.random() * TUNE.MOB_WANDER, Math.random() * 360);
         if (nearHanRiver(mob.target)) mob.target = mob.home.slice(); // 강물로 걸어들어가지 않게
-        mob.restWait = (TUNE.MOB_PAUSE || 0) * (0.5 + Math.random());
+        mob.restWait = null;            // 걷는 동안은 null — 다음 도착 때 다시 채운다
       }
     }
     const d = haversine(mob.pos, mob.target);
@@ -380,7 +384,9 @@ function tickMobs(gdt, dt) {
     if (mob.aggro || d > 1) mob.el.classList.toggle('face-left', facesLeft(mob.pos, look));
     mob.el.classList.toggle('aggro', mob.aggro);
     // 쉬는 중엔 걷기 시트를 멈춘다 — 안 멈추면 제자리에서 다리만 젓는다(옛 코드엔 '멈춤'이 없어 필요 없던 상태)
-    mob.el.classList.toggle('resting', !mob.aggro && (mob.restWait || 0) > 0);
+    // 표시는 타이머가 아니라 **실제로 안 움직이는가**(d)로 판정한다 — 타이머로 판정하면
+    // 추격에서 돌아오는 길처럼 타이머가 남아 있는 이동 중에도 '쉬는 중'이 켜져 거짓말을 한다.
+    mob.el.classList.toggle('resting', !mob.aggro && d < 1);
     if (mob.aggro && !flees) mobBite(mob, gdt); // 화난 몹은 타겟 여부와 무관하게 사거리 안이면 문다
   }
   tickMobFight(gdt, dt);

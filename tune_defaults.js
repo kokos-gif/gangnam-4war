@@ -89,7 +89,10 @@ const TUNE_DEFAULTS = {
    *   admin(🛠 밸런스)에서 되돌릴 수 있는 값이고, 좁히면 다시 모여 선다. */
   CAPTURE_RATE: 0.09, OFFICE_RADIUS: 450, // 강남판: 동 단위(구보다 좁음) — 점령 가속
   // MINOR = ★1 동·동맹성의 소병력.
-  GARRISON_TROOPS: 100, GARRISON_TROOPS_MINOR: 3, GARRISON_RESPAWN: 1800,
+  /* ⚠ MINOR 3 → 30 (2026-08-08). ★1·동맹성을 지키는 병력이 **3명**이라 성이라기보다 표지판이었다.
+   * 이게 진영 밸런스를 조용히 기울였다 — 동이 많아 ★1이 많은 잠실만 수비 병력이 절반 이하(763 대 1,700대).
+   * 부대 수가 아니라 부대의 병력만 올리므로 지도 위 마커 수는 그대로다(성능·'바글바글' 무관). */
+  GARRISON_TROOPS: 100, GARRISON_TROOPS_MINOR: 30, GARRISON_RESPAWN: 1800,
   /* 성급별 수비대 **부대 수** (2026-08-07: territory.js 하드코딩 → 여기로).
    * 옛 GARRISON_PER_GU 는 성급별 편성을 모르는 채 admin 에 떠 있던 유령 노브라 제거했었다.
    * 이번엔 유령이 아니라 **진짜 노브**다 — spawnGarrison 이 이 값만 보고 편성한다.
@@ -224,7 +227,7 @@ const TUNE_DEFAULTS = {
   // 떠돌이 상단
   CARAVAN_WAIT_RANGE: 500,  // 이 거리 안에서 부른 경우에만 상단이 정차(m)
   // 몹 (신규) — 플레이어 주변을 배회하는 야수·도적. 클릭해서 사냥, 처치 시 드롭
-  MOB_BEAST_COUNT: 9,       // 유지할 야수(개·늑대) 수 — 반경을 넓혔으므로 밀도 유지를 위해 증원
+  MOB_BEAST_COUNT: 9,       // 유지할 야수(늑대·여우·곰·표범) 수 — 들개는 2026-08-08 표에서 삭제
   MOB_BANDIT_COUNT: 4,      // 유지할 도적·패잔병 수 (바글거리지 않게 적게)
   MOB_SPAWN_MIN: 200,       // 플레이어 기준 생성 최소 반경(m)
   MOB_SPAWN_MAX: 1100,      // 생성 최대 반경(m) — 700이면 좁은 링에만 몰려 주변이 텅 빈다

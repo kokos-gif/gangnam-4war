@@ -1,0 +1,139 @@
+/* ===================================================================
+ * repo_hygiene.js — "조용히 쌓이는 것"을 기계가 잡는 자리
+ *
+ * 왜 있나
+ *   2026-08-08 감사에서 나온 결함은 전부 **코드가 아니라 코드와 다른 무언가**였다:
+ *   문서는 몹이 8종이라 적었는데 표에는 6종이었고, 핸드오프는 이미 끝낸 일을
+ *   "사용자 지시 대기"로 적어 두고 있었다. 사람이 훑어서 잡으면 매번 새로 훑어야 하고
+ *   (그 감사 한 번이 주간 토큰 한도의 10%를 먹었다), 기계가 잡으면 한 번만 만들면 된다.
+ *   여기 있는 검사는 전부 **공짜로 반복**된다 — `npm test` 와 pre-push 훅이 부른다.
+ *
+ * 새 검사를 넣는 기준
+ *   ① 사람이 두 번 이상 발견한 종류의 어긋남일 것 ② 근거가 파일 안에 다 있을 것
+ *   ③ 실패 메시지가 **고치는 법**까지 말할 것. 셋을 못 지키면 검사보다 주석이 낫다.
+ * =================================================================== */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { loadGameJoined, TERRITORY_FILES, ROOT } = require('./_load.js');
+
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const fails = [];
+const fail = (what, detail, howto) => fails.push({ what, detail, howto });
+let checks = 0;
+
+const G = loadGameJoined(TERRITORY_FILES, '({ MOB_TYPES, KINGDOMS, GU_POINTS, isAlly, dongPoints })');
+const doc = read('STARTSESSION.md');
+
+/* ---------- 1. 문서가 말하는 몹 종 수 = 표의 실제 종 수 ---------- */
+checks++;
+{
+  const real = Object.keys(G.MOB_TYPES).length;
+  const m = doc.match(/\*\*몹\s*(\d+)\s*종\*\*/);
+  if (!m) {
+    fail('핸드오프에 몹 종 수가 없다', "'**몹 N종**' 형식의 줄을 못 찾았다",
+      'STARTSESSION.md 의 몹 항목을 **몹 N종** 형태로 적을 것(이 검사가 그 숫자를 지킨다)');
+  } else if (+m[1] !== real) {
+    fail('문서와 몹 표의 종 수가 다르다', `문서 ${m[1]}종 · js/data.js MOB_TYPES ${real}종`,
+      `둘 중 맞는 쪽으로 통일할 것. 실제 종: ${Object.keys(G.MOB_TYPES).join(' ')}`);
+  }
+}
+
+/* ---------- 2. 삭제한 몹이 표에 되살아나 있지 않은가 ----------
+ * (엔진·TUNE 노브는 일부러 남겨 뒀다 — 표에만 없으면 된다) */
+checks++;
+{
+  const gone = ['dog', 'thief'].filter(k => G.MOB_TYPES[k]);
+  if (gone.length) {
+    fail('삭제한 몹이 표에 다시 있다', gone.join(' '),
+      '2026-08-08 사용자 지시로 들개·좀도둑은 MOB_TYPES 에서 뺐다. 되살리려면 이 검사부터 고칠 것');
+  }
+}
+
+/* ---------- 3. 문서의 세력균형 숫자 = 실제 실효 승점 ----------
+ * data.js 주석이 옛 값을 달고 있다가 "같은 파일 두 주석이 서로 다른 판을 설명"한 전례가 있다. */
+checks++;
+{
+  const eff = {};
+  for (const [k, K] of Object.entries(G.KINGDOMS)) {
+    if (!K.gus.length) continue;
+    eff[K.label.replace(/\s*\(.*/, '')] = K.gus.reduce((s, d) => s + G.dongPoints(d), 0);
+  }
+  for (const [name, v] of Object.entries(eff)) {
+    const re = new RegExp(name + '\\s*(\\d+(?:\\.\\d+)?)');
+    for (const [file, txt] of [['STARTSESSION.md', doc], ['js/data.js', read('js/data.js')]]) {
+      // '반포 17' 처럼 진영명 뒤에 숫자가 붙은 자리만 본다(설명문 안의 다른 숫자는 안 건드린다)
+      const seg = txt.match(/세력균형[^\n]*\n?[^\n]*/g) || [];
+      for (const s of seg) {
+        const m = s.match(re);
+        if (m && Math.abs(+m[1] - v) > 0.01) {
+          fail('세력균형 표기가 실제와 다르다', `${file}: "${name} ${m[1]}" · 실제 ${v}`,
+            'GU_POINTS 를 고쳤으면 이 줄들도 같이 고칠 것 (data.js 총평 주석 + STARTSESSION)');
+        }
+      }
+    }
+  }
+}
+
+/* ---------- 4. 상표·상호가 배포 파일에 섞이지 않았는가 ----------
+ * 헌법: 지역명·공공지명은 허용, **회사가 소유한 이름은 주석에도 금지**(js/ 는 그대로 서빙된다).
+ * 일반명사(종합병원·백화점)는 허용이므로 실제 상호만 나열한다. */
+checks++;
+{
+  /* ⚠ 두 글자 상호(자이·차병원…)는 넣지 않는다 — '숫자이거나' 가 '자이'에 걸려 오탐이 났다.
+   *   오탐이 한 번이라도 나면 사람이 검사를 무시하기 시작하므로, **확실한 것만** 넣는 편이 낫다.
+   *   짧은 상호는 실제로 쓰일 때 '○○자이' 처럼 단지명과 붙어 나오니 그 형태로 추가할 것. */
+  const BRANDS = ['신세계', '롯데', '현대백화점', '갤러리아', '한양아파트', '미성아파트',
+    '래미안', '힐스테이트', '푸르지오', '타워팰리스', '아이파크',
+    '삼성서울병원', '아산병원', '세브란스'];
+  const files = ['index.html', 'style.css', 'item_defs.js', 'tune_defaults.js']
+    .concat(fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f))
+    .concat(fs.readdirSync(path.join(ROOT, 'tools')).filter(f => f.endsWith('.js')).map(f => 'tools/' + f));
+  for (const f of files) {
+    const txt = read(f);
+    for (const b of BRANDS) {
+      if (!txt.includes(b)) continue;
+      const line = txt.split('\n').findIndex(l => l.includes(b)) + 1;
+      fail('상호(상표)가 배포 파일에 있다', `${f}:${line} "${b}"`,
+        '업종 일반명사로 바꿀 것(백화점·종합병원·체육공원). 주석도 소스 보기로 읽히므로 예외 없다');
+    }
+  }
+}
+
+/* ---------- 5. 승점 1★ 성이 사실상 무방비가 아닌가 ----------
+ * 2026-08-08: MINOR 가 3명이라 ★1 이 많은 진영(잠실)만 수비 병력이 절반 이하였다.
+ * 진영 간 수비 병력 격차가 2배를 넘으면 실효 승점이 같아도 밸런스가 아니다. */
+checks++;
+{
+  const T = loadGameJoined(TERRITORY_FILES, 'TUNE');
+  const men = {};
+  for (const [k, K] of Object.entries(G.KINGDOMS)) {
+    if (!K.gus.length) continue;
+    men[K.label] = K.gus.reduce((s, d) => {
+      const p = G.GU_POINTS[d] || 0; if (!p) return s;
+      const ally = G.isAlly(d);
+      const n = ally ? T.GARRISON_SQ_ALLY : p >= 3 ? T.GARRISON_SQ_S3 : p === 2 ? T.GARRISON_SQ_S2 : T.GARRISON_SQ_S1;
+      return s + n * ((ally || p < 2) ? T.GARRISON_TROOPS_MINOR : T.GARRISON_TROOPS);
+    }, 0);
+  }
+  const vals = Object.values(men), ratio = Math.max(...vals) / Math.min(...vals);
+  if (ratio > 2) {
+    fail('진영 수비 병력 격차가 2배를 넘는다', Object.entries(men).map(([k, v]) => `${k} ${v}`).join(' · ') + ` (${ratio.toFixed(2)}배)`,
+      'GU_POINTS 로 성급을 고르게 하거나 GARRISON_TROOPS_MINOR 를 올릴 것 (승점 합은 건드리지 말 것)');
+  }
+  console.log('  수비 병력:', Object.entries(men).map(([k, v]) => `${k.replace(/\s*\(.*/, '')} ${v}`).join(' · '),
+    `(최대/최소 ${ratio.toFixed(2)}배)`);
+}
+
+/* ---------- 결과 ---------- */
+console.log(`\n리포 위생 — 검사 ${checks}종`);
+if (!fails.length) {
+  console.log('🎉 통과 — 문서·표 일치 · 삭제 몹 잔재 없음 · 상표 없음 · 진영 수비 격차 정상\n');
+  process.exit(0);
+}
+console.error(`\n❌ ${fails.length}건`);
+for (const f of fails) {
+  console.error(`\n  ▸ ${f.what}\n    ${f.detail}\n    → ${f.howto}`);
+}
+console.error('');
+process.exit(1);
