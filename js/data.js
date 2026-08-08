@@ -251,12 +251,17 @@ const NPC_LOOKS = {
  *   hp     최대 병력 배수 (recalcMax 한 곳에서만 쓴다)
  *   critC  치명타 확률 배수 · critM 치명타 피해 배수
  *   speed  이동속도 배수 (tick 에서 곱한다 — moveMul 에 넣으면 플레이어만 빨라진다)
- * ⚠ 궁병 사거리 2배(ARCHER_RANGE)는 이 25% 규칙 밖의 기존 예외다. 재보니 부대전에선
- *   선제사격 1명뿐이고 진짜 값은 몹 사냥 리치(mobEngageRange)에 있다 — 그래서 남긴다. */
+ * ⚠ 궁병 사거리 2배(ARCHER_RANGE)는 이 25% 규칙 밖의 기존 예외다. 예전엔 '부대전에선
+ *   선제사격 1명뿐이라 사실상 무의미'해서 남겨 뒀는데, **2026-08-08 비대칭 전투로 그 전제가
+ *   깨졌다** — 이제 궁병은 근접이 25m 안으로 들어올 때까지 일방적으로 쏜다. 그 대가로
+ *   공격 배수(atk)를 여기서 내린다.
+ * ⚠ atk 는 '공격력은 안 건드린다'는 위 원칙의 **명시적 예외**다. 예외로 만든 이유:
+ *   사거리 이점을 준 병종에게서 다른 축을 돌려받지 않으면 상성만으로는 균형이 안 잡힌다.
+ *   대신 축을 새로 파지 않고 이 표 한 칸에 뒀다 — 나중에 어디가 세졌는지 여기만 보면 된다. */
 const TYPE_MOD = {
-  inf:   { hp: 1,           critC: 1,               critM: 1,               speed: 1 },
-  arc:   { hp: TUNE.ARC_HP, critC: TUNE.ARC_CRIT_C, critM: TUNE.ARC_CRIT_M, speed: TUNE.ARC_SPEED },
-  spear: { hp: TUNE.SPR_HP, critC: TUNE.SPR_CRIT_C, critM: TUNE.SPR_CRIT_M, speed: TUNE.SPR_SPEED },
+  inf:   { hp: 1,           critC: 1,               critM: 1,               speed: 1,               atk: 1 },
+  arc:   { hp: TUNE.ARC_HP, critC: TUNE.ARC_CRIT_C, critM: TUNE.ARC_CRIT_M, speed: TUNE.ARC_SPEED, atk: TUNE.ARC_ATK },
+  spear: { hp: TUNE.SPR_HP, critC: TUNE.SPR_CRIT_C, critM: TUNE.SPR_CRIT_M, speed: TUNE.SPR_SPEED, atk: 1 },
   // 영웅: 병력(HERO_TROOPS)이 이미 크므로 hp 배수는 1로 둔다 — 두 축을 다 키우면
   // 나중에 세진 원인을 못 찾는다(위 '공격력·방어력은 안 건드린다'와 같은 이유).
   hero:  { hp: 1, critC: TUNE.HERO_CRIT_C, critM: TUNE.HERO_CRIT_M, speed: 1 },

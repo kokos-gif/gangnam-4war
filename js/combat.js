@@ -14,9 +14,16 @@ function tryStartBattles() {
     for (const e of enemies) {
       if (e.state === 'dead' || e.state === 'retreat') continue;
       if (e.kingdom === playerKingdom) continue; // 아군 수비대와는 싸우지 않는다 (아군 동에도 수비대가 선다)
-      if (battles.some(b => b.a === e || b.b === e)) continue;
+      /* ⚠ 2026-08-08: '이미 전투 중인 적은 건너뛴다'를 뺐다 — 그게 **적끼리 싸우는 데
+       *   끼어들 수 없던** 이유였다. 플레이어는 원래 다중 교전이 되므로(아래 gangDmg 주석),
+       *   같은 적을 향한 전투가 이미 있는지만 막으면 된다(같은 상대와 두 번 붙는 중복 방지).
+       * ⚠ AI 는 여전히 부대당 1건이다(아래 tryStartBattles 의 AI 구간) — 풀면 여럿이
+       *   플레이어를 둘러싸 손쓸 새 없이 녹는다. */
+      if (battles.some(b => (b.a === player && b.b === e) || (b.b === player && b.a === e))) continue;
       const dist = haversine(player.pos, e.pos);
-      const range = Math.max(player.engageRange, e.engageRange); // 궁병 리치 반영
+      // 전투 시작은 **긴 쪽** 기준이다 — 궁병이 90m 에서 먼저 걸 수 있어야 '선제 사격'이 된다.
+      // 실제로 때릴 수 있는지는 duel() 이 자기 사거리로 다시 판정한다(비대칭 전투).
+      const range = Math.max(player.engageRange, e.engageRange);
       if (dist <= range) startBattle(player, e);
     }
   }
@@ -110,7 +117,15 @@ function removeBattle(b) {
   }
 }
 function endBattlesOf(sq) {
-  for (const b of battles.filter(x => x.a === sq || x.b === sq)) removeBattle(b);
+  for (const b of battles.filter(x => x.a === sq || x.b === sq)) {
+    /* 상대가 AI 면 **판단 쿨다운을 지금 당장 끝낸다**(2026-08-08).
+     * 그러지 않으면 도망친 뒤 적이 최대 (5~10초 × 부대수/12) = 실측 75초까지 제자리에 서 있었다
+     * — 쫓아오지도 돌아가지도 않아 바보처럼 보였다. 그 쿨다운은 경로 서버 요청을 아끼려는
+     * 값이므로 **방금 전투가 끝난 그 부대에만** 손대고 나머지 88개 부대는 건드리지 않는다. */
+    const foe = b.a === sq ? b.b : b.a;
+    if (foe && foe.faction !== 'player') foe.aiCd = TUNE.AI_REACT_AFTER_BATTLE;
+    removeBattle(b);
+  }
 }
 function tickBattles(gdt) {
   for (const b of battles.slice()) {
@@ -133,6 +148,8 @@ function tickBattles(gdt) {
       if (s.extraTimer < DUEL_INTERVAL) continue;
       s.extraTimer = 0;
       const foe = s === b.a ? b.b : b.a;
+      // ⚠ 추가타격도 거리 판정을 받는다 — 빠뜨리면 '사거리 밖이라 못 때리는데 추가타는 들어가는' 구멍이 난다
+      if (!canReach(s, foe)) continue;
       s.strike(foe.pos);
       if (Math.random() < winProb(s, foe)) {
         const c = s.critRoll(DUEL_DAMAGE);
@@ -151,11 +168,21 @@ function winProb(a, b) {
   const sb = (1 - base) * b.atkMul * b.defMul;
   return sa / (sa + sb);
 }
+/* 지금 이 순간 그쪽이 상대에게 닿는가 — **자기 사거리**로만 판정한다(2026-08-08 비대칭 전투).
+ * 이게 없으면 교전 거리가 '둘 중 긴 쪽'이라 궁병과 붙은 검병이 90m 밖에서 칼을 휘둘렀다.
+ * 이제 궁병은 90m 부터 일방적으로 쏘고, 검병·창병은 25m(ENGAGE_RANGE) 안으로 들어와야 반격한다. */
+function canReach(s, foe) {
+  return haversine(s.pos, foe.pos) <= s.engageRange;
+}
 function duel(a, b, battle) {
   // 맨 앞 병사 1명끼리 1:1 결투, 상성·공격력·방어력이 승률 결정
-  a.strike(b.pos); // 양측 공격 모션 (궁병은 화살 발사)
-  b.strike(a.pos);
-  const pa = winProb(a, b);
+  const aHit = canReach(a, b), bHit = canReach(b, a);
+  if (!aHit && !bHit) return;          // 둘 다 못 닿는다 — 서로 노려보는 상태(추격이 붙이면 다시 시작)
+  if (aHit) a.strike(b.pos);           // 공격 모션도 닿는 쪽만 — 안 그러면 허공에 칼질하는 그림이 된다
+  if (bHit) b.strike(a.pos);
+  /* 한쪽만 닿으면 그쪽이 **무조건** 이긴다(일방적 사격). 승률을 굴리지 않는 이유:
+   * 못 닿는 쪽이 이긴다는 것은 '닿지 않는데 피해를 준다'는 뜻이라 규칙과 모순이다. */
+  const pa = !bHit ? 1 : !aHit ? 0 : winProb(a, b);
   const loser = Math.random() < pa ? b : a;
   // 치명타는 **이긴 쪽**이 굴린다. 아이템 보정은 공격자의 것이라 맞는 쪽에서 굴리면
   // 내 아이템으로 적의 피해가 커지는 거꾸로 된 일이 벌어진다.
