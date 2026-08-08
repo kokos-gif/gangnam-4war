@@ -384,10 +384,16 @@ const ITEM_CAT_TYPE = { sword: 'inf', spear: 'spear', bow: 'arc' };
 /* 이번 시즌엔 안 도는 종류 — 드롭·상점·가방 어디에도 안 나온다.
  * (2026-08-08 사용자 지시: "쌍검 도끼 방패는 일단 뺄 것, 나중에 천천히 업데이트")
  * 되살리려면 이 집합에서 빼기만 하면 된다 — 그림도 수치도 이미 다 들어와 있다. */
-const ITEM_CAT_OFF = new Set(['dual', 'axe', 'shield']);
+const ITEM_CAT_OFF = new Set([
+  'dual', 'axe', 'shield',      // 이번 시즌 제외 (사용자 지시 · 나중에 개방)
+  /* 재료·무명은 **게임에 쓰임이 없다**(툴이 MATERIAL_DEFS 로 따로 내보낸다).
+   * 여기 적어 두는 것은 이중 안전장치다 — 옛 설치본에서 재료가 장착 표에 섞여 들어와도
+   * 몹이 전리품으로 떨어뜨리지 않는다. 제작 시스템이 생기면 그때 빼면 된다. */
+  'material', 'etc',
+]);
 const ITEM_CAT_NAME = {
   sword: '검', spear: '창', bow: '활', dual: '쌍검', axe: '도끼', shield: '방패',
-  map: '지도', seal: '도장', book: '서적', food: '음식', potion: '물약', etc: '기타',
+  map: '지도', seal: '도장', book: '서적', buff: '버프템', material: '재료', etc: '무명',
 };
 function itemCat(d) { return (d && d.cat) || 'etc'; }
 function itemTier(d) { return (d && d.tier) || 0; }
