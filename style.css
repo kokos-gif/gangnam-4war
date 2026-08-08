@@ -420,14 +420,30 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   display: inline-block; transform: scale(var(--bs, 1)); transform-origin: center bottom;
 }
 /* 거점 글씨(라벨)도 아이콘과 동일 줌 스케일 → 줌아웃 시 함께 작아져 겹침 감소.
- * 아이콘은 bottom-center로 위로, 라벨은 top-center로 아래로 자라 서로 붙어 있게 한다. */
+ * 아이콘은 bottom-center로 위로, 라벨은 top-center로 아래로 자라 서로 붙어 있게 한다.
+ *
+ * ⚠ **라벨은 흐름(flow) 밖에 둔다 — 이게 건물이 공중에 뜨던 원인이다 (2026-08-08 실측·수정).**
+ * 마커는 전부 `anchor:'bottom'` 이라 **요소의 레이아웃 바닥**이 지면 좌표에 붙는다.
+ * 라벨이 스프라이트 아래 세로 흐름에 남아 있으면 그 높이만큼 건물이 통째로 위로 밀린다.
+ * 실측(z12.9): 성 **29px** · 병참/치료소/무역상/학당 23px · 기마훈련소/역참 27px 부양.
+ * `position:absolute` 로 빼면 요소 바닥 = 스프라이트 바닥 = 지면이 된다(수정 후 실측 0px).
+ * ⚠ 마커 **루트**에는 transform 도 position 도 걸지 않는다 — 루트는 MapLibre 가
+ *   `position:absolute` + `transform:translate(...)` 로 직접 굴린다(헌법 1조). 라벨에만 건다.
+ *   루트가 이미 absolute 라서 **그 자체가 컨테이닝 블록**이다 — 따로 relative 를 줄 필요가 없다.
+ * ⚠ `translateX(-50%)` 는 `left:50%` 보정이고 **scale 앞**에 와야 한다. 순서를 바꾸면
+ *   보정량이 배율만큼 어긋나 라벨이 줌에 따라 옆으로 샌다.
+ * ⚠ 이 블록은 세로 흐름(column) 마커 전용이다. `.capital-marker` 는 가로(row)라 뺐다. */
 .gu-office-label, .depot-label, .train-label, .clinic-label, .trade-label,
 .caravan-label, .dock-label, .stable-label, .ferry-label, .sflag-label, .station-label,
-.market-label, .armory-label {
-  transform: scale(var(--bs, 1)); transform-origin: top center;
+.market-label, .armory-label, .world-label {
+  position: absolute; top: 100%; left: 50%;
+  transform: translateX(-50%) scale(var(--bs, 1)); transform-origin: top center;
 }
 /* 지방성·군영·읍면 라벨은 건물과 같은 --bsv(줌아웃 더 축소) 사용 */
-.vill-label, .barr-label, .upmyun-label { transform: scale(var(--bsv, 1)); transform-origin: top center; }
+.vill-label, .barr-label, .upmyun-label {
+  position: absolute; top: 100%; left: 50%;
+  transform: translateX(-50%) scale(var(--bsv, 1)); transform-origin: top center;
+}
 /* 유니크 빌딩(성·기마훈련소) 2.5배: 150px 칸, 시트 450px */
 .gu-office .fort-sprite, .stable-marker .stable-sprite {
   width: 150px; height: 150px;
@@ -636,7 +652,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   background: rgba(58, 38, 88, .95); border: 1.5px solid #b98cf0; border-radius: 9px;
   padding: 0 7px; font-size: 10px; font-weight: 800; color: #efe0ff; white-space: nowrap;
   box-shadow: 0 2px 4px rgba(0,0,0,.3);
-  transform: scale(var(--bs, 1)); transform-origin: top center;
+  /* 위치·줌 스케일은 거점 라벨 공통 규칙이 갖는다(흐름 밖으로 빼는 블록) — 여기서 transform 을
+   * 다시 선언하면 **뒤에 있어서 이긴다**. 그러면 국제무역상만 다시 공중에 뜬다. */
 }
 .world-marker:hover .world-label { background: rgba(86, 58, 126, .98); }
 
@@ -762,11 +779,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   animation: mobIdle 1.9s ease-in-out infinite;
 }
 @keyframes mobIdle { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+/* 이름표·체력바도 **흐름 밖으로** — 거점 라벨과 같은 이유다(anchor:'bottom' = 레이아웃
+ * 바닥이 지면). 흐름에 두면 몹이 그 높이만큼 공중에 뜬다(2026-08-08 실측 21px). */
 .mob-label {
   font-size: 9.5px; font-weight: 700; color: #fff; padding: 0 4px; border-radius: 5px;
   background: rgba(60,45,30,.78); white-space: nowrap;
-  transform: scale(var(--us, 1)); transform-origin: top center;
+  position: absolute; top: 100%; left: 50%;
+  transform: translateX(-50%) scale(var(--us, 1)); transform-origin: top center;
 }
+/* 체력바가 떠 있는 동안만 이름표를 그 아래로 — 둘 다 top:100% 라 안 내리면 겹쳐 읽힌다 */
+.mob-marker.hurt .mob-label { top: calc(100% + 7px); }
 .mob-marker.mob-bandit .mob-label { background: rgba(140,40,40,.82); }
 .mob-marker.aggro .mob-label { background: rgba(196,42,32,.92); }   /* 교전 중 = 붉은 이름표 */
 /* 우두머리 — 같은 종류의 강화 변종. 아이콘을 키우고 이름표를 금색으로
@@ -788,7 +810,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .mob-hp {
   display: none; width: 30px; height: 4px; overflow: hidden;
   background: rgba(20,14,8,.72); border: 1px solid rgba(0,0,0,.4); border-radius: 3px;
-  transform: scale(var(--us, 1)); transform-origin: top center;
+  position: absolute; top: 100%; left: 50%;
+  transform: translateX(-50%) scale(var(--us, 1)); transform-origin: top center;
 }
 .mob-marker.hurt .mob-hp { display: block; }
 .mob-hp > i { display: block; height: 100%; background: linear-gradient(#ff8b6a, #d63a24); transition: width .18s linear; }
