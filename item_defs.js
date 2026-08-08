@@ -78,7 +78,37 @@ window.ITEM_DEFS = [
 ];
 
 window.POTION_DEFS = [
+  { id: "low_grade_ginseng", name: "하급 인삼", png: "img/item/low_grade_ginseng.png", cat: "buff", tier: 1, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "high_quality_ginseng", name: "상급 인삼", png: "img/item/high_quality_ginseng.png", cat: "buff", tier: 2, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "premium_ginseng", name: "최고급 인삼", png: "img/item/premium_ginseng.png", cat: "buff", tier: 3, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "low_grade_red_ginseng", name: "하급 홍삼", png: "img/item/low_grade_red_ginseng.png", cat: "buff", tier: 4, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "high_quality_red_ginseng", name: "상급 홍삼", png: "img/item/high_quality_red_ginseng.png", cat: "buff", tier: 5, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "black_ginseng", name: "흑삼", png: "img/item/black_ginseng.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "dried_peach", name: "마른 복숭아", png: "img/item/dried_peach.png", cat: "buff", tier: 4, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "fresh_peaches", name: "싱싱한 복숭아", png: "img/item/fresh_peaches.png", cat: "buff", tier: 5, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "nectarine", name: "천도 복숭아", png: "img/item/nectarine.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "jerky", name: "하급 육포", png: "img/item/jerky.png", cat: "buff", tier: 1, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "beef_jerky", name: "상급 육포", png: "img/item/beef_jerky.png", cat: "buff", tier: 2, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "premium_beef_jerky", name: "최상급 육포", png: "img/item/premium_beef_jerky.png", cat: "buff", tier: 3, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "herbal_medicine", name: "한약첩", png: "img/item/herbal_medicine.png", cat: "buff", tier: 1, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "herbal_decoction", name: "고급 탕약", png: "img/item/herbal_decoction.png", cat: "buff", tier: 2, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "premium_herbal_pill", name: "고급 환약", png: "img/item/premium_herbal_pill.png", cat: "buff", tier: 3, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "low_rice_ball", name: "저급 주먹밥", png: "img/item/low_rice_ball.png", cat: "buff", tier: 4, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "rice_ball", name: "주먹밥", png: "img/item/rice_ball.png", cat: "buff", tier: 5, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "fancy_rice_ball", name: "화려한 주먹밥", png: "img/item/fancy_rice_ball.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "herbal_drink", name: "보약", png: "img/item/herbal_drink.png", cat: "buff", tier: 4, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "premium_herbal_drink", name: "고급 보약", png: "img/item/premium_herbal_drink.png", cat: "buff", tier: 5, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "ginseng_soup", name: "인삼탕", png: "img/item/ginseng_soup.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
 ];
 
 window.MATERIAL_DEFS = [
+  { id: "dried_meat", name: "건조 고기", png: "img/item/dried_meat.png", cat: "material", tier: 1 },
+  { id: "wild_animal_meat", name: "생고기", png: "img/item/wild_animal_meat.png", cat: "material", tier: 2 },
+  { id: "premium_animal_meat", name: "상급 동물고기", png: "img/item/premium_animal_meat.png", cat: "material", tier: 3 },
+  { id: "dried_fish", name: "건조 생선", png: "img/item/dried_fish.png", cat: "material", tier: 4 },
+  { id: "dried_rockfish", name: "건조 우럭", png: "img/item/dried_rockfish.png", cat: "material", tier: 5 },
+  { id: "dried_doldom", name: "건조 돌돔", png: "img/item/dried_doldom.png", cat: "material", tier: 6 },
+  { id: "acorn", name: "도토리", png: "img/item/acorn.png", cat: "material", tier: 1 },
+  { id: "chestnut", name: "알밤", png: "img/item/chestnut.png", cat: "material", tier: 2 },
+  { id: "assorted_nuts", name: "모듬 견과류", png: "img/item/assorted_nuts.png", cat: "material", tier: 3 },
 ];
