@@ -80,7 +80,14 @@ const TUNE_DEFAULTS = {
   MED_BONUS: 0.05,          // 2026-08-08 하향(0.10→): 길에서 줍는 소모품이 중급 유니크만큼 세면 안 된다
   ITEM_SPAWN_INTERVAL: 150, ITEM_LIFETIME: 180, ITEM_PICKUP_RADIUS: 130,
   // 점령·수비대
-  CAPTURE_RATE: 0.09, OFFICE_RADIUS: 300, // 강남판: 동 단위(구보다 좁음) — 반경 축소·점령 가속
+  /* OFFICE_RADIUS 300 → 450 (2026-08-08 사용자 지시 '배치 간격을 넓혀 빽빽하지 않게').
+   * 이 값은 **점령 영향 반경이자 수비대가 설 수 있는 링의 상한**이다(territory.js garrisonSpot
+   * 이 OFFICE_RADIUS-50 으로 캡한다 — 밖에 서면 그 수비대가 방어 ×3 을 못 받기 때문).
+   * 그래서 '성 주변이 빽빽하다' 를 푸는 단 하나의 손잡이가 이것이다: 링이 250m 였으니
+   * 수비대 넷이 성 발밑에 모여 섰다. 실측(압구정, 반경 900m 안 12개): 최근접 거리 중앙값 213m.
+   * ⚠ 같이 넓어지는 것: 점령 ×3 범위와 순찰 허용 범위. 점령이 조금 쉬워진다 —
+   *   admin(🛠 밸런스)에서 되돌릴 수 있는 값이고, 좁히면 다시 모여 선다. */
+  CAPTURE_RATE: 0.09, OFFICE_RADIUS: 450, // 강남판: 동 단위(구보다 좁음) — 점령 가속
   // MINOR = ★1 동·동맹성의 소병력.
   GARRISON_TROOPS: 100, GARRISON_TROOPS_MINOR: 3, GARRISON_RESPAWN: 1800,
   /* 성급별 수비대 **부대 수** (2026-08-07: territory.js 하드코딩 → 여기로).

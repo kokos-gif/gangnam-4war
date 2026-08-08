@@ -612,20 +612,34 @@ function inOwnArea(name, p) {
   }
   return false;
 }
-function garrisonSpot(gu, ang) {
+/* 이미 뭔가 서 있는 자리와 이만큼은 떨어뜨린다(m).
+ * ⚠ 각도만 갈라 놓는 것으로는 안 된다 — 거점(병참·치료소·훈련도감)은 성에서 제각각 거리에
+ *   있어서, 링 위에서 각도만 피하면 반지름이 겹치는 순간 나란히 선다(실측 2026-08-08:
+ *   압구정 병참↔수비대 67m · 잠실 병참↔치료소 70m). 그래서 **실제 거리**로 고른다. */
+const SPOT_MIN_SEP = 200;
+function garrisonSpot(gu, ang, taken = []) {
   // 배치+흔들림(+30m)이 거점 영향 반경(OFFICE_RADIUS)을 넘지 않게 캡 — 넘으면 그 수비대는
   // 방어 가중치 ×3을 못 받는다(강남 300m에서 실제로 겹쳤던 모순. 부모 400m는 원래 안 걸림)
   const maxD = OFFICE_RADIUS - 50; // 흔들림(+45m)을 더해도 반경 안 (넘으면 방어 ×3을 못 받는다)
   // 거리 사다리: 넓은 링부터 시도하고, 좁은 동(강남은 동이 작다)에서도 '내 영역 안 + 물 아님'을
   // 찾을 수 있게 아래쪽 두 칸(75·55m)을 뒀다. 예전엔 여기서 다 실패하면 폴백 한 점(60m)에
   // 전부 몰려 '성 발밑에 다닥다닥' 붙어 보였다 (2026-07-30 피드백).
-  for (const d of [290, 240, 190, 140, 100, 75, 55].map(x => Math.min(x, maxD))) {
+  /* ⚠ 사다리의 **맨 위가 실제 상한**이다 — maxD 를 올려도 여기 290 이 그대로면 아무것도
+   *   안 넓어진다(2026-08-08에 실제로 그럴 뻔했다). OFFICE_RADIUS 를 올릴 때는 여기도 같이. */
+  /* ⚠ '쓸 수 있는 첫 자리'가 아니라 '남들과 제일 멀리 떨어진 자리'를 고른다.
+   *   먼저 나온 자리를 그냥 쓰면 링 위에서 거점과 나란히 서는 일이 계속 난다. */
+  let bestP = null, bestGap = -1;
+  for (const d of [400, 340, 290, 240, 190, 140, 100, 75, 55].map(x => Math.min(x, maxD))) {
     for (const da of [0, 22, -22, 45, -45, 75, -75, 110, -110, 150, -150]) {
       // 거리 45m·각도 ±8° 흔들림 — 같은 후보각에 걸린 부대끼리도 한 점에 겹치지 않게
       const p = offsetPoint(GU_OFFICE[gu], d + Math.random() * 45, ang + da + (Math.random() * 16 - 8));
-      if (inOwnArea(gu, p) && !nearHanRiver(p)) return p;
+      if (!inOwnArea(gu, p) || nearHanRiver(p)) continue;
+      const gap = taken.length ? Math.min(...taken.map(q => haversine(p, q))) : Infinity;
+      if (gap >= SPOT_MIN_SEP) return p;          // 충분히 떨어졌으면 바로 채택
+      if (gap > bestGap) { bestGap = gap; bestP = p; }
     }
   }
+  if (bestP) return bestP;                        // 좁은 동이라 다 못 떨어뜨리면 그중 제일 나은 자리
   // 최후 폴백도 한 점이 아니라 좁은 링(55~110m·±20°)에 흩뿌린다 — 겹침만 피하는 정도로 좁게
   return offsetPoint(GU_OFFICE[gu], 55 + Math.random() * 55, ang + (Math.random() * 40 - 20));
 }
@@ -653,6 +667,7 @@ function spawnGarrison(gu) {
   // 커진 성 스프라이트·주변 거점과 겹치지 않게 240~340m 링에 넓게 분산 배치.
   // 병참·치료소·훈련도감 방향은 피해서(각 후보각 중 거점과 가장 먼 각 선택) 자리 잡는다.
   const base = Math.random() * 360;
+  const placed = []; // 이 동에서 이미 자리를 잡은 수비대 — 서로도 떨어뜨린다
   const avoid = [depotPos(gu), clinicPos(gu), trainPos(gu)]
     .map(p => bearingBetween(GU_OFFICE[gu], p));
   for (let i = 0; i < nSquads; i++) {
@@ -662,7 +677,10 @@ function spawnGarrison(gu) {
       const gap = Math.min(...avoid.map(a => angleDiff(cand, a)));
       if (gap > bestGap) { bestGap = gap; bestAng = cand; }
     }
-    const pos = garrisonSpot(gu, bestAng); // 강물·이웃 영역을 피해 자리를 고른다
+    // 이미 자리를 잡은 것들(성·거점·먼저 선 수비대)에서 떨어뜨린다 — 각도만으론 안 겹치질 않는다
+    const taken = [GU_OFFICE[gu], depotPos(gu), clinicPos(gu), trainPos(gu), ...placed];
+    const pos = garrisonSpot(gu, bestAng, taken); // 강물·이웃 영역·이미 선 것을 피해 자리를 고른다
+    placed.push(pos);
     const e = new Squad('enemy', types[i % types.length], pos, `${guShort(gu)} 수비대 ${i + 1}`, troopsPer, owner);
     e.garrison = gu;
     e.patrolHome = pos.slice(); // 순찰 기준점 — 이 주변 GARRISON_PATROL_R 안을 왔다갔다 한다
@@ -853,7 +871,11 @@ function spawnHero(k) {
   if (heroes[k] && heroes[k].state !== 'dead') return;
   const r = heroRouteOf(k);
   const cap = KINGDOMS[k] && KINGDOMS[k].capital;
-  const pos = (r.path ? pointAlong(r.path, 0) : (GU_OFFICE[cap] || CAPITAL_POS[cap])).slice();
+  /* ⚠ 순찰선의 0m 지점은 국경 동의 **거점 좌표 그 자체**다 — 거기서 그냥 세우면 영웅이
+   *   성 스프라이트 안에 파묻혀 선다(실측 2026-08-08: 잠실·대치 대장군이 성과 거리 0m).
+   *   그래서 조금 걸어 들어간 자리에서 시작한다. heroAt 도 같은 값이어야 순찰이 안 튄다. */
+  const start = r.path ? Math.min(220, r.path.total / 2) : 0;
+  const pos = (r.path ? pointAlong(r.path, start) : (GU_OFFICE[cap] || CAPITAL_POS[cap])).slice();
   const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '대장군', TUNE.HERO_TROOPS, k);
   h.hero = true;
   /* 공격력·방어력은 일반 병사의 2배 (TUNE.HERO_ATK_MUL·HERO_DEF_MUL).
@@ -864,7 +886,7 @@ function spawnHero(k) {
   h.heroAtk = TUNE.HERO_ATK_MUL;
   h.heroDef = TUNE.HERO_DEF_MUL;
   h.el.classList.add('hero-unit');
-  h.heroAt = 0; h.heroDir = 1; h.heroHold = 0; h.heroTo = null; h.heroScan = 0; h.heroTerr = 0;
+  h.heroAt = start; h.heroDir = 1; h.heroHold = 0; h.heroTo = null; h.heroScan = 0; h.heroTerr = 0;
   h.heroBack = null;
   h.reveal(true);
   enemies.push(h);
