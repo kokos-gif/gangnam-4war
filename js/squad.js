@@ -402,7 +402,11 @@ class Squad {
    * ⚠ 경로가 도착하면 **이미 걸어온 만큼의 도로 점을 버리고 지금 자리에서 이어 붙인다.**
    *   통째로 갈아끼우면 배속(×20)에서 이미 꽤 걸어간 부대가 출발점으로 되돌아가 보인다. */
   async moveTo(dest, speedMul = 1) {
-    if (!['idle', 'moving', 'retreat'].includes(this.state)) return;
+    /* ⚠ 'battle' 이 여기 없으면 **도망이 조용히 실패한다**(2026-08-08). 교전 중 이동은
+     *   combat.js 의 commandMove 가 fleeFromBattle 로 전투를 먼저 끊고 부르지만,
+     *   그 사이 한 프레임이라도 battle 로 남아 있으면 이 검사에 걸려 아무 일도 안 일어난다.
+     *   ⚠ 'dead' · 'ferry' 는 여전히 막힌다 — 죽은 부대와 승선 중인 배는 걸어다니면 안 된다. */
+    if (!['idle', 'moving', 'retreat', 'battle'].includes(this.state)) return;
     const seq = this.moveSeq = (this.moveSeq || 0) + 1;
     // ① 직선으로 즉시 출발
     this.path = buildPath([this.pos.slice(), dest.slice()]);

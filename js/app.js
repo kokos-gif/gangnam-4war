@@ -279,7 +279,6 @@ function initUI() {
     chatNick = chatNick.replace(oldRank, player.rank);
   });
 
-  document.getElementById('retreat-btn').addEventListener('click', manualRetreat);
   // 단축 버튼은 표에서 만든다 — 표에 줄이 늘면 여기는 그대로 둔다
   for (const key of Object.keys(TIMED_ITEMS)) {
     const b = document.getElementById('q-' + key);
@@ -361,6 +360,8 @@ function initUI() {
        * 주운 장착 아이템 가방은 `itemBag` 으로 따로 둔다. 옛 세이브엔 이 열쇠가 없어 빈 가방이 된다. */
       itemBag: typeof bag === 'object' ? bag : undefined,
       recruitStack: player.recruitStack || 0, recruitPct: player.recruitPct || 0, buck: player.buck || 0,
+      // 빠른칸 배치 — 안 넣으면 불러올 때마다 사용자가 잡아 둔 자리가 날아간다
+      quickBar: typeof quickBar !== 'undefined' ? quickBar : undefined,
       armor: player.armor, unique: player.unique,
       // 학당 영구 연구(병법=이속·진법=공속) — 영구 자산이므로 저장 대상
       tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
@@ -405,6 +406,7 @@ function initUI() {
     bag = {};
     for (const [id, n] of Object.entries(s.itemBag || {}))
       if (ITEM_BY_ID[id] && itemInPlay(ITEM_BY_ID[id]) && n > 0) bag[id] = n;
+    if (typeof quickRestore === 'function') quickRestore(s.quickBar);
     player.recruitStack = s.recruitStack || 0;
     player.recruitPct = s.recruitPct || 0;
     player.recruitMul = 1 + player.recruitPct / 100;

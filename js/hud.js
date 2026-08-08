@@ -74,17 +74,9 @@ function updateHUD() {
     const be = document.getElementById('hud-buck');
     if (be) be.textContent = b;
   }
-  // 후퇴 버튼: 교전 중 + 후퇴 비용 보유 시 활성화
-  const rbtn = document.getElementById('retreat-btn');
-  if (rbtn) rbtn.disabled = player.state !== 'battle' || player.gold < TUNE.RETREAT_COST;
-  /* ⚠ 교전이 **시작되는 순간에만** 통합 패널을 [부대] 탭으로 펴 준다.
-   *   후퇴 버튼은 그 탭 안에 있는데 패널은 기본 접힘(index.html #panel-body.collapsed)이라,
-   *   정작 후퇴가 필요한 전투 중에 "버튼이 사라졌다"로 읽힌다(2026-08-08 사용자 보고).
-   *   실측: 패널을 펴면 버튼은 멀쩡히 있다(57×26px) — 없어진 게 아니라 안 보인 것이었다.
-   * ⚠ 매 프레임 펴면 안 된다 — 그러면 사용자가 접을 수가 없다. 상태 전환 때 한 번만. */
-  const inBattle = player.state === 'battle';
-  if (inBattle && !hudWasInBattle && typeof openPanel === 'function') openPanel('unit');
-  hudWasInBattle = inBattle;
+  /* ⚠ 후퇴 버튼은 없어졌다(2026-08-08 도망 전환) — 이제 도망은 **지도를 클릭해 이동**하는 것이라
+   *   전투가 시작될 때 패널을 펴 줄 이유도 함께 사라졌다. 옛 자동 펼침은 '후퇴 버튼이 저 안에
+   *   있어서' 있던 장치였다. 손이 가는 곳이 지도로 옮겨졌으니 화면을 건드리지 않는다. */
   /* ⚡ 전투력 탭이 열려 있으면 여기서 다시 그린다 — 육포·인삼·버프가 켜지고 꺼지는 것이
    * 숫자에 실시간으로 반영돼야 한다. 실제 DOM 쓰기는 값이 바뀐 프레임에만 일어난다(renderPower 의 서명). */
   if (typeof panelTab !== 'undefined' && panelTab === 'power'
@@ -94,6 +86,9 @@ function updateHUD() {
   //   index.html 에 같은 규칙으로 하나 넣으면 된다 — key 별 분기를 다시 만들지 말 것.
   const quick = [];
   for (const [key, c] of Object.entries(TIMED_ITEMS)) {
+    /* 舊 단축 버튼(q-{key})은 빠른칸 격자로 대체됐다(2026-08-08). 버튼이 남아 있는 판
+     * (부모)에서는 그대로 갱신되고, 없는 판에서는 조용히 넘어간다 — 0-diff 파일이라
+     * 어느 쪽에서도 죽으면 안 된다. */
     const btn = document.getElementById('q-' + key);
     const remain = timedRemainMs(key);
     if (btn) {
@@ -366,7 +361,7 @@ function inventoryItems() {
   for (const [key, c] of Object.entries(TIMED_ITEMS)) {
     if (!(potionCount(c) > 0)) continue;
     list.push({
-      icon: c.icon, png: c.png || '', name: c.name, kind: '버프템', count: potionCount(c),
+      icon: c.icon, png: c.png || '', name: c.name, kind: '버프템', count: potionCount(c), qkey: key,
       // 즉시형은 '지속·누적' 이라는 개념이 없다 — 지속형 문구를 그대로 쓰면 거짓말이 된다
       desc: c.inst
         ? `클릭하면 사용 — ${potionEffectText(c)}\n먹는 즉시 한 번 일어납니다 · 보유 최대 ${tval(c, 'max')}개`
@@ -415,6 +410,16 @@ function renderInventory() {
       if (it.use) slot.classList.add('usable');
       if (it.locked) slot.classList.add('locked');       // 병종이 못 끼는 것 — 회색 + 자물쇠
       if (it.equipped) slot.classList.add('equipped');   // 지금 끼고 있는 것 — 테두리로 구분
+      /* 빠른칸으로 끌어다 놓기 — 먹는 것(qkey 가 있는 줄)만 끌린다. 무기·유니크는 안 끌린다
+       * (빠른칸은 '쓰는 것' 자리라 장착품을 올리면 눌렀을 때 할 일이 없다).
+       * ⚠ 빠른칸이 없는 판(부모)에서는 qkey 가 애초에 안 붙어 이 블록이 조용히 넘어간다. */
+      if (it.qkey) {
+        slot.draggable = true;
+        slot.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/plain', it.qkey);
+          e.dataTransfer.effectAllowed = 'move';
+        });
+      }
       slot.title = `${it.name} (${it.kind})\n${it.desc}`;
       /* 그림이 있으면 그림칸, 없으면 글자칸. 경로는 우리 표에서만 오므로 src 로 안전하다
        * (사용자 입력이 아니다 — 헌법 5조는 유저 입력 표시에 걸리는 규칙). */
@@ -438,6 +443,10 @@ function renderInventory() {
   }
   const cnt = document.getElementById('inv-count');
   if (cnt) cnt.textContent = `${list.length} / ${INV_SLOTS}`;
+  /* 빠른칸·장착창은 이 판에만 있다(부모엔 파일이 없다) — typeof 로 막아 0-diff 를 지킨다.
+   * 가방이 바뀌면 빠른칸에 걸린 그림·개수도 같이 바뀌어야 하므로 여기서 함께 부른다. */
+  if (typeof renderQuick === 'function') renderQuick();
+  if (typeof renderDoll === 'function') renderDoll();
 }
 
 /* ==================== 통합 정보 패널 ====================

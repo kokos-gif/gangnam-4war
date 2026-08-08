@@ -298,7 +298,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 #panel-body {
   /* min() 안전핀 — 창이 낮으면(예: 600px) 320px 고정으로는 패널이 화면 밖으로 나가
      하단 도움말·인벤토리가 닿을 수 없게 된다. 375 = 상시 띠(331) + 상하 여백 */
-  max-height: min(320px, calc(100vh - 375px)); overflow-y: auto; overflow-x: hidden;
+  /* ⚠ 375 → 455 (2026-08-08): 상시 띠에 빠른칸 2줄(54px×2 + 간격·여백 = 약 122px)이 들어와
+   *   상시 띠가 그만큼 길어졌다. 이 숫자를 안 따라 올리면 낮은 창에서 패널 바닥이 화면 밖으로
+   *   나가 가방 아랫줄에 손이 닿지 않는다(그게 이 min() 안전핀이 있는 이유다).
+   *   ⚠ 빠른칸 줄 수를 또 바꾸면 여기도 같이 본다 — 한 줄당 58px. */
+  max-height: min(340px, calc(100vh - 455px)); overflow-y: auto; overflow-x: hidden;
   border: 1px solid var(--panel-gold); border-top: none; border-radius: 0 0 6px 6px;
   background: rgba(255,255,255,.35);
 }
@@ -1336,9 +1340,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   display: flex; justify-content: space-between; align-items: center;
 }
 #inv-count { font-weight: 700; color: #8a7a5e; font-size: var(--fs-xs); }
-/* 칸 수는 TUNE.BAG_SLOTS(16)가 정한다 — 8열이면 두 줄로 딱 떨어진다.
- * ⚠ 열 수를 바꾸면 칸이 작아진다. 그림은 26px 고정이라 열을 더 늘리면 잘려 보인다. */
-#inv-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+/* 칸 수는 TUNE.BAG_SLOTS(16)가 정한다 — 4열이면 네 줄로 딱 떨어진다.
+ * ⚠ 2026-08-08: 8열 2줄 → **4열 4줄**. 칸이 30px 에서 약 69px 로 2.3배 커졌다
+ *   (아이템 그림 품질이 좋아 작게 쓰면 아깝다는 사용자 판단). 그림 크기도 같이 키운다 —
+ *   칸만 키우고 그림을 두면 커진 액자 한가운데 조그만 그림이 뜬다. */
+#inv-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .inv-slot {
   position: relative; aspect-ratio: 1 / 1; border-radius: 4px;
   background-color: rgba(47,38,26,.08); background-image: var(--panel-slot);
@@ -1360,9 +1366,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .inv-slot.locked::after {
   content: '🔒'; position: absolute; left: 1px; top: 0; font-size: 10px; line-height: 1.3;
 }
-.inv-icon { font-size: 17px; line-height: 1; }
-/* 아이템 그림칸 — 128x128 정사각(에셋 툴 계약)을 칸에 맞춰 넣는다. contain 이라 안 잘린다 */
-.inv-png { width: 26px; height: 26px; object-fit: contain; display: block; }
+.inv-icon { font-size: 30px; line-height: 1; }
+/* 아이템 그림칸 — 128x128 정사각(에셋 툴 계약)을 칸에 맞춰 넣는다. contain 이라 안 잘린다.
+ * 칸이 69px 이므로 그림은 그 75% 로 둔다(테두리·개수 배지가 앉을 자리를 남긴다). */
+.inv-png { width: 52px; height: 52px; object-fit: contain; display: block; }
 .inv-count {
   position: absolute; right: 1px; bottom: 0; font-size: 11px; font-weight: 800;
   color: #fff; background: rgba(30,42,69,.85); border-radius: 5px; padding: 0 3px;
@@ -1421,3 +1428,91 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   border-top: 1px solid rgba(47,38,26,.18); margin-top: 8px; padding-top: 8px;
 }
 #panel-ticker.off, #chat.off { display: none; }
+
+/* ===== 빠른칸 10칸 (2026-08-08 · 舊 단축 버튼 3개를 대체) =====
+ * 한 변 54px 은 옛 [후퇴] 버튼의 가로(54px)를 그대로 정사각형 한 변으로 삼은 값이다.
+ * 패널 안쪽 폭 288px 에 5칸(270) + 간격 4x4(16) = 286 — 한 줄에 정확히 다섯이 든다.
+ * ⚠ 칸을 더 늘릴 때는 TUNE.QUICK_SLOTS 만 올리고 --q-cols 는 5로 두는 편이 안전하다
+ *   (열을 늘리면 칸이 작아져 그림이 뭉개진다 — 줄이 늘어나는 쪽이 낫다). */
+:root { --q-cols: 5; }
+#quick-grid {
+  display: grid; grid-template-columns: repeat(var(--q-cols), 1fr);
+  gap: 4px; margin-bottom: 6px;
+}
+.q-slot {
+  position: relative; aspect-ratio: 1 / 1; border-radius: 4px;
+  background-color: rgba(47,38,26,.08); background-image: var(--panel-slot);
+  background-size: 100% 100%; border: 1px solid rgba(47,38,26,.20);
+  display: flex; align-items: center; justify-content: center;
+  cursor: default; user-select: none;
+}
+.q-slot.filled { background-color: rgba(201,164,92,.26); border-color: var(--gilt); cursor: pointer; }
+.q-slot.filled:hover { box-shadow: 0 0 0 2px rgba(201,164,92,.55); }
+/* 효과가 걸려 있는 동안 — 舊 .quick-btn.on 의 초록을 그대로 물려받는다 */
+.q-slot.on { border-color: #24a06a; box-shadow: inset 0 0 0 2px rgba(36,160,106,.55); }
+/* 다 떨어진 것 — 칸은 지키고 흐리게(자리가 사라지면 손이 기억한 위치가 바뀐다) */
+.q-slot.empty-stock { opacity: .45; }
+.q-slot.drop { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.45); }
+.q-icon { font-size: 26px; line-height: 1; }
+.q-png { width: 40px; height: 40px; object-fit: contain; display: block; }
+.q-count {
+  position: absolute; right: 2px; bottom: 1px; font-size: var(--fs-xs); font-weight: 800;
+  color: #fff; background: rgba(30,24,16,.85); border-radius: 5px; padding: 0 4px;
+}
+.q-timer {
+  position: absolute; left: 2px; top: 1px; font-size: 11px; font-weight: 800;
+  color: #fff; background: rgba(36,160,106,.9); border-radius: 5px; padding: 0 4px;
+}
+
+/* ===== 장착창 (사람 형상 + 좌우 칸) =====
+ * 칸은 js/doll.js 의 표(DOLL_SLOTS)가 만들고, 표 앞 절반이 왼쪽·뒤 절반이 오른쪽에 붙는다.
+ * **부위를 늘려도 여기는 안 고친다** — 줄이 늘어날 뿐이다.
+ *
+ * 그림 규격(사람 형상 · @2x · 알파 PNG · 칸이나 장비는 그려 넣지 말 것):
+ *   --doll-img  256x384 — 서 있는 전신. 좌우는 칸이 차지하므로 인물만 꽉 채울 것.
+ * 그림이 준비되면 아래 한 줄에 url 을 넣으면 끝이다(js·html 은 손대지 않는다). */
+:root {
+  --doll-img: none;      /* url('img/ui/panel/doll.png') 256x384 @2x */
+  --doll-size: 54px;     /* 장착 칸 한 변 — 빠른칸과 같은 치수 */
+}
+#doll-wrap {
+  position: relative; display: flex; justify-content: center;
+  padding: 6px 0 8px; margin-bottom: 6px;
+  border-bottom: 1px solid rgba(47,38,26,.18);
+}
+#doll-figure {
+  position: relative; width: 128px; height: 200px; flex: 0 0 128px;
+  background-image: var(--doll-img); background-size: contain;
+  background-position: center bottom; background-repeat: no-repeat;
+  background-color: rgba(47,38,26,.06); border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: var(--fs-xs); color: var(--ink-soft);
+}
+/* 그림이 아직 없을 때의 자리표시 — 무엇을 넣는 자리인지 읽혀야 한다.
+ * ⚠ 그림이 들어오면 이 글자가 그림 위에 겹친다. 그때는 이 규칙 한 줄을 지우면 된다. */
+#doll-figure::after { content: '인물 그림 자리'; opacity: .5; }
+#doll-slots {
+  position: absolute; inset: 6px 0 8px; display: flex; flex-wrap: wrap;
+  align-content: space-between; pointer-events: none;
+}
+.doll-slot {
+  position: relative; width: var(--doll-size); height: var(--doll-size);
+  border-radius: 4px; pointer-events: auto;
+  background-color: rgba(47,38,26,.08); background-image: var(--panel-slot);
+  background-size: 100% 100%; border: 1px solid rgba(47,38,26,.20);
+  display: flex; align-items: center; justify-content: center;
+}
+/* 왼쪽 줄은 왼쪽 끝, 오른쪽 줄은 오른쪽 끝에 붙는다. order 로 갈라 두 줄이 섞이지 않게 한다 */
+.doll-slot.side-l { order: 0; margin-right: auto; }
+.doll-slot.side-r { order: 1; margin-left: auto; }
+.doll-slot.filled { background-color: rgba(201,164,92,.26); border-color: var(--gilt); }
+.doll-slot.usable { cursor: pointer; }
+.doll-slot.usable:hover { box-shadow: 0 0 0 2px rgba(201,164,92,.6); }
+/* 아직 안 여는 부위 — 지우지 않고 잠근다(앞으로 뭐가 생기는지 보이는 편이 낫다) */
+.doll-slot.locked { opacity: .42; }
+.doll-slot.locked::after {
+  content: '🔒'; position: absolute; right: 2px; top: 1px; font-size: 10px; line-height: 1.2;
+}
+.doll-lab { font-size: var(--fs-xs); color: var(--ink-soft); }
+.doll-icon { font-size: 26px; line-height: 1; }
+.doll-png { width: 40px; height: 40px; object-fit: contain; display: block; }

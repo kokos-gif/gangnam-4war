@@ -99,6 +99,8 @@ async function startGame(addrName, pos, keepStats, join) {
   document.getElementById('view-btns').classList.remove('hidden');
   // 로그는 통합 패널 [기록] 탭 안이라 따로 켤 것이 없다 (2026-08-06 통합)
   document.getElementById('chat').classList.remove('hidden');
+  // 빠른칸 기본 배치(인삼·육포) — 불러오기면 그 뒤 quickRestore 가 덮어쓴다
+  if (typeof quickDefaults === 'function') quickDefaults();
   document.getElementById('hud-addr').textContent = addrName;
 
   map.flyTo({ center: pos, zoom: 15, pitch: 50, duration: 2000 });

@@ -80,14 +80,13 @@
     </div>
     <!-- 버프 4칸 (속도·공격·방어·치명) — 축이 늘면 hud.js 의 BUFF_SLOTS 에 한 줄만 더한다 -->
     <div id="buff-slots"></div>
-    <!-- 먹는 아이템 단축창 — 인삼(이동속도) / 육포(공격속도) -->
+    <!-- 빠른칸 10칸 (5칸 x 2줄 · 한 변 54px) — 칸은 js/quick.js 가 그린다.
+         인벤토리에서 끌어다 놓아 등록하고, 클릭하면 쓴다. 빈 칸은 빈 액자로 남는다
+         (칸 수가 수시로 변하면 손이 기억한 자리가 매번 바뀐다 — 2026-08-08 사용자 결정).
+         ⚠ 탕약은 여기 안 올린다 — 들고 다니는 물건이 아니라 금으로 사는 치료 행동이다. -->
+    <div id="quick-grid"></div>
     <div class="hud-row quick-row">
       <button id="tonic-btn" class="mini-btn quick-btn hidden">탕약</button>
-      <!-- 단축 버튼 id 는 TIMED_ITEMS 의 key 를 그대로 쓴다(q-{key}) — 표에 줄을 더하면
-           여기에 같은 규칙으로 버튼 하나만 넣으면 된다. hud.js 에 분기를 만들지 말 것. -->
-      <button id="q-ginseng" class="mini-btn quick-btn" disabled>인삼 0</button>
-      <button id="q-jerky" class="mini-btn quick-btn" disabled>육포 0</button>
-      <button id="retreat-btn" class="mini-btn" disabled>후퇴</button>
     </div>
     <div class="hud-row buff-row"><span class="tiny" id="quick-buffs"></span></div>
     <!-- 알림 띠 — **성 공격만** 흐른다(2026-08-07 사용자 결정).
@@ -100,39 +99,48 @@
     <!-- ② 탭 머리 -->
     <div id="panel-tabs">
       <button class="ptab" data-tab="unit">부대</button>
-      <button class="ptab" data-tab="war">전황</button>
       <button class="ptab" data-tab="power">전투력</button>
+      <button class="ptab" data-tab="war">전황</button>
       <span id="panel-toggle" title="접기 / 펼치기">▾</span>
     </div>
 
     <!-- ③ 탭 본문 -->
     <div id="panel-body" class="collapsed">
+      <!-- [부대] = 눈으로 보는 탭. 사람 형상에 직접 끼우고, 그 아래가 가방이다.
+           숫자·글자는 전부 [전투력] 으로 내려갔다(2026-08-08 사용자 결정). -->
       <section class="ptab-page" data-page="unit">
-        <div id="info-body"></div>
-        <!-- 계급·병종은 info-body 가 그린다. 아래 둘은 hud.js 가 id 로 쓰는 은신처(숨김) —
-             지우면 hud.js(공유 파일)의 getElementById 가 null 로 죽는다. -->
-        <div class="hud-row type-row hidden"><span id="hud-rank"></span><span id="hud-type"></span></div>
-        <div class="hud-row addr-row">주둔지 <span id="hud-addr"></span></div>
-        <div class="hud-row btn-row">
-          <button id="promote-btn" class="mini-btn gold hidden">전직</button>
+        <!-- 장착창 — 칸은 js/doll.js 의 표(DOLL_SLOTS)가 만든다. 부위를 늘릴 때
+             그 표에 한 줄만 넣으면 되고 이 파일과 그림은 손대지 않는다.
+             사람 그림은 CSS 변수 --doll-img 하나로 갈아끼운다(규격은 style.css 주석). -->
+        <div id="doll-wrap">
+          <div id="doll-figure"></div>
+          <div id="doll-slots"></div>
         </div>
-        <div id="inv-head">인벤토리 <span id="inv-count">0 / 6</span></div>
+        <div id="inv-head">가방 <span id="inv-count">0 / 6</span></div>
         <div id="inv-grid"></div>
-        <div id="inv-hint">무기 · 갑옷(추후) · 버프템 — 인삼 칸을 클릭하면 복용</div>
-      </section>
-
-      <section class="ptab-page" data-page="war">
-        <div class="legend-row tiny" style="font-weight:700">강남 대장 서열 (실시간)</div>
-        <div id="legend-rows"></div>
-        <div class="legend-row tiny">★=동 승점 · 동맹성(작은 성)은 절반 · 거점 주둔 시 점령 ×3</div>
-        <div class="legend-row tiny">처치(퇴각시킨) 부대: <b id="hud-wins">0</b></div>
-        <div class="legend-row tiny">본 서열은 100% 게임 전적이며 현실과 무관합니다 (아마도)</div>
+        <div id="inv-hint">칸을 빠른칸으로 끌어다 놓으면 단축키가 됩니다 · 클릭하면 장착 / 복용</div>
       </section>
 
       <!-- ⚡ 전투력 — 흘러가는 기록 대신 **지금 상태 한 숫자**. 내용은 js/power.js 가 만든다
            (강남 전용 파일 · 없으면 이 탭이 조용히 비어 있게 hud.js 가 typeof 로 막는다) -->
       <section class="ptab-page" data-page="power">
         <div id="power-body"></div>
+        <!-- 舊 [부대] 탭의 글자 정보가 여기로 내려왔다 (병력·부상·승급·주둔지).
+             ⚠ hud-rank·hud-type 은 숨긴 은신처다 — hud.js(공유 파일)가 id 로 쓴다. 지우면 null 로 죽는다. -->
+        <div id="info-body"></div>
+        <div class="hud-row type-row hidden"><span id="hud-rank"></span><span id="hud-type"></span></div>
+        <div class="hud-row addr-row">주둔지 <span id="hud-addr"></span></div>
+        <div class="hud-row btn-row">
+          <button id="promote-btn" class="mini-btn gold hidden">전직</button>
+        </div>
+      </section>
+
+      <section class="ptab-page ptab-war" data-page="war">
+        <div class="legend-row tiny" style="font-weight:700">강남 대장 서열 (실시간)</div>
+        <div id="legend-rows"></div>
+        <div class="legend-row tiny">★=동 승점 · 동맹성(작은 성)은 절반 · 거점 주둔 시 점령 ×3</div>
+        <div class="legend-row tiny">처치(퇴각시킨) 부대: <b id="hud-wins">0</b></div>
+        <div class="legend-row tiny">본 서열은 100% 게임 전적이며 현실과 무관합니다 (아마도)</div>
       </section>
     </div>
 
@@ -241,6 +249,8 @@
 <script src="js/mob.js"></script>
 <script src="js/sites.js"></script>
 <script src="js/app.js"></script>
+<script src="js/quick.js"></script><!-- 빠른칸 10칸 — 강남 전용(부모엔 없다). hud.js 가 typeof 로 부른다 -->
+<script src="js/doll.js"></script><!-- 장착창(사람 형상) — 강남 전용. 칸 표가 여기 있다 -->
 <script src="js/uimenu.js"></script><!-- ⚙ 메뉴 — 강남 전용(부모판엔 없다). 여닫이·표시 토글만 담당 -->
 </body>
 </html>

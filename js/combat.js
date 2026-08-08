@@ -306,33 +306,33 @@ function tickTargeting(dt) { // 타겟이 움직이면 주기적으로 재추적
   }
 }
 
-/* ==================== 임의 후퇴 (퇴로가 뚫려있을 때) ==================== */
+/* ==================== 도망 (2026-08-08 · 舊 임의 후퇴를 대체) ====================
+ * 옛 모델: [후퇴] 버튼 — 2냥 내고, 퇴로가 뚫렸는지 검사하고, 12초 무적으로 빠져나갔다.
+ * 새 모델: **이동 명령이 곧 도망이다.** 버튼도 비용도 퇴로 검사도 없다.
+ *   불리하면 그냥 걸어 나가고, 적은 쫓아온다(적 AI 는 HUNT_RANGE 안이면 이미 추격한다).
+ *   ⚠ 이게 성립하려면 두 자물쇠가 풀려야 한다 — `Squad.moveTo` 의 상태 검사(squad.js)와
+ *     `commandMove` 의 '교전 중 이동 불가'(아래). 둘 중 하나만 풀면 조용히 안 움직인다.
+ * ⚠ 30% 자동 퇴각(`startRetreat`)은 **그대로 남는다** — 그건 사실상 전멸이라 게임을 접는 문이고,
+ *   여기서 말하는 도망은 30% 위에서 내가 판단해 빠지는 일이다(사용자 결정).
+ * ⚠ angleDiff 는 옛 퇴로 부채꼴 검사가 쓰던 함수지만 **지우면 안 된다** —
+ *   territory.js 의 거점 밀어내기(siteSpot)가 같은 이름을 쓴다. 이 파일이 먼저 로드돼
+ *   전역에 올려 주는 구조라, 여기서 지우면 그쪽이 ReferenceError 로 죽는다. */
 function angleDiff(a, b) {
   return Math.abs(((a - b + 540) % 360) - 180);
 }
-function manualRetreat() {
-  if (!player || player.state !== 'battle') { log('전투 중이 아닙니다 — 후퇴는 교전 중에만', 't-info'); return; }
-  const foes = enemies.filter(e => e.state !== 'dead' && e.kingdom !== playerKingdom); // 아군 수비대는 퇴로를 막지 않는다
-  if (!foes.length) return;
-  const nearest = foes.sort((a, b) => haversine(player.pos, a.pos) - haversine(player.pos, b.pos))[0];
-  const backBrg = bearingBetween(nearest.pos, player.pos); // 최근접 적의 반대 방향 = 후방
-  // 퇴로 체크: 후방 ±60° 부채꼴 800m 안에 다른 적이 있으면 막힘
-  const blocked = foes.some(e => {
-    const d = haversine(player.pos, e.pos);
-    return d < 800 && d > 10 && angleDiff(bearingBetween(player.pos, e.pos), backBrg) < 60;
-  });
-  if (blocked) { log('🚫 퇴로가 막혀 있습니다! 후퇴 불가', 't-battle'); return; }
-  // 성 수비군과의 공성전은 철회·후퇴 무료. 일반 전투만 RETREAT_COST 소모
-  const vsCity = battles.some(b => (b.a === player && b.b.cityDefender) || (b.b === player && b.a.cityDefender));
-  const cost = vsCity ? 0 : TUNE.RETREAT_COST;
-  if (player.gold < cost) { log(`💰 후퇴 비용 ${cost}냥이 부족합니다 (보유 ${player.gold}냥)`, 't-battle'); return; }
-  if (cost > 0) { player.gold -= cost; floatText(player.pos, `후퇴 -${cost}냥`); }
+function fleeFromBattle() {
+  /* 전투에서 빠져나오기만 한다 — **어디로 갈지는 부르는 쪽이 정한다**(지도를 클릭한 지점).
+   * 옛 후퇴는 방향까지 스스로 골라 600m 를 뛰었는데, 그건 '내가 판단해 도망간다'가 아니었다. */
+  if (!player || player.state !== 'battle') return false;
   endBattlesOf(player);
   player.state = 'idle';
-  player.attackTarget = null; clearTargetRing();
-  player.retreatGrace = 12; // 이탈하는 동안 재교전 방지 (게임초)
-  log('🏳 임의 후퇴! 후방으로 이탈합니다 (부대 유지)', 't-battle');
-  player.moveTo(offsetPoint(player.pos, 600, backBrg + (Math.random() * 20 - 10)), 1);
+  player.attackTarget = null; clearTargetRing(); setFrontBadge(false);
+  /* 재교전 유예 — 없으면 한 발짝 떼는 순간 사거리(45m·궁병 90m) 안이라 즉시 다시 붙어
+   * 도망이라는 행동 자체가 성립하지 않는다. 짧게 준다(사용자 결정: 3게임초).
+   * ⚠ 유예가 끝난 뒤에는 순수 거리 싸움이다 — 못 벗어났으면 다시 붙는 게 맞다. */
+  player.retreatGrace = (typeof TUNE === 'object' && TUNE.FLEE_GRACE) || 3;
+  log('전투에서 이탈합니다 — 적이 쫓아올 수 있습니다', 't-battle');
+  return true;
 }
 
 /* ==================== 플레이어 이동 명령 ==================== */
@@ -345,7 +345,8 @@ function drawPlayerRoute(coords) {
 }
 async function commandMove(dest, flagIcon = '🚩') { // flagIcon: 목적지 깃발 (상점 이동은 💰)
   if (!player) return;
-  if (player.state === 'battle') { log('⚔️ 교전 중에는 이동할 수 없습니다!', 't-battle'); return; }
+  // 교전 중 이동 = 도망(2026-08-08). 막지 않고 전투만 끊고 나서 평소처럼 이동한다.
+  if (player.state === 'battle') fleeFromBattle();
   if (player.state === 'ferry') { log('⛵ 승선 중 — 내릴 나루터(⚓)를 클릭하세요', 't-info'); return; }
   if (['dead', 'retreat'].includes(player.state)) return;
   // 수동 이동 명령 = 진행 중이던 적 타겟팅 취소 (이동 중 tickTargeting이 타겟으로 자동 재경로 잡는 버그 방지)
