@@ -177,8 +177,8 @@ function updatePromoteBtn() {
   if (nr && wins >= nr.need) {
     btn.disabled = false;
     btn.textContent = nr.elite
-      ? `⭐ ${TYPES[player.type].eliteName} 전직 (병력 ${nr.troops}·공방 ×1.25)`
-      : `⭐ ${nr.name} 승급 (병력 ${nr.troops})`;
+      ? `${TYPES[player.type].eliteName} 전직 (병력 ${nr.troops}·공방 ×1.25)`
+      : `${nr.name} 승급 (병력 ${nr.troops})`;
     btn.classList.remove('hidden');
   } else {
     btn.classList.add('hidden');

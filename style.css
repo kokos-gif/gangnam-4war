@@ -148,9 +148,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   /* 프로필 그림 — 위와 같은 규약이다. 규격은 img/ui/panel/README.md */
   --prof-frame: none;   /* url('img/ui/panel/portrait_frame.png') 144x144 @2x */
   --prof-face:  none;   /* url('img/ui/panel/face.png')           128x128 @2x */
-  --bar-track:  none;   /* url('img/ui/panel/bar_track.png')      416x32  @2x — 빨강·파랑 공용 */
-  --bar-hp:     none;   /* url('img/ui/panel/bar_hp.png')         416x32  @2x — 가로 무늬 금지 */
-  --bar-mp:     none;   /* url('img/ui/panel/bar_mp.png')         416x32  @2x — 가로 무늬 금지 */
+  /* ⚠ 바 그림 규격은 416x36 @2x 다 — UI 개편(2026-08-08)에서 바 높이가 16→18px(글씨
+   * 계단 xs 14px 수용)로 커졌다. 옛 규격(416x32)으로 뽑으면 세로로 12% 늘어나 보인다. */
+  --bar-track:  none;   /* url('img/ui/panel/bar_track.png')      416x36  @2x — 빨강·파랑 공용 */
+  --bar-hp:     none;   /* url('img/ui/panel/bar_hp.png')         416x36  @2x — 가로 무늬 금지 */
+  --bar-mp:     none;   /* url('img/ui/panel/bar_mp.png')         416x36  @2x — 가로 무늬 금지 */
   --buff-slot:  none;   /* url('img/ui/panel/buff_slot.png')      56x56   @2x */
 
   --prof-size: 72px;      /* 초상 한 변 */
@@ -257,7 +259,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .gold-chip { font-size: var(--fs-md); font-weight: 700; color: #8a6d1f; }
 .type-row { font-size: var(--fs-sm); line-height: 1.5; min-height: 24px; }
 .buff-row { min-height: 14px; margin-bottom: 4px; }
-.speed-row { margin-bottom: 6px; }
 
 /* ---- 로그 티커 — ⚔전투·🏆승리 한 줄만 흐른다 ---- */
 #panel-ticker {
@@ -320,7 +321,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .quick-btn.on { background: linear-gradient(135deg, #4fc98a, #24a06a); color: #fff; border-color: #24a06a; }
 .quick-btn.on:disabled { opacity: .75; }
 .tiny { font-size: var(--fs-xs); color: #9a8a6e; }
-.help { margin-bottom: 0; }
 #front-badge {
   margin-top: 6px; background: linear-gradient(135deg, #ff5a3c, #d62b2b); color: #fff;
   font-weight: 700; font-size: var(--fs-md); padding: 5px 10px; border-radius: 8px;
@@ -1413,7 +1413,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .menu-row { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
 .menu-row .mini-btn { flex: 1; }
 .menu-title { flex: 0 0 44px; font-size: var(--fs-xs); color: var(--ink-soft); font-weight: 700; }
-.mini-btn.on { background: #7a5a24; color: #fff; border-color: #7a5a24; }
+/* ⚠ 반드시 #menu-pop 으로 좁힌다 — 맨몸 .mini-btn.on 은 .quick-btn.on(초록, 인삼·육포
+ * 효과 켜짐)과 특이도가 같은데 이 파일 뒤에 있어 이겨 버린다(페블 리뷰 2026-08-08 실측). */
+#menu-pop .mini-btn.on { background: #7a5a24; color: #fff; border-color: #7a5a24; }
 .menu-help {
   font-size: var(--fs-xs); color: var(--ink-soft); line-height: 1.6;
   border-top: 1px solid rgba(47,38,26,.18); margin-top: 8px; padding-top: 8px;
