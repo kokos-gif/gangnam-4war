@@ -20,9 +20,9 @@ function updateTonicBtn() {
   const heal = Math.floor(player.injured), cost = tonicCost();
   const ok = heal >= 1 && player.gold >= cost;
   btn.disabled = !ok;
-  btn.textContent = heal < 1 ? '🏥 탕약 (부상 없음)'
-    : player.gold < cost ? `🏥 탕약 ${cost}냥 (돈 부족)`
-    : `🏥 탕약 ${heal}명 · ${cost}냥`;
+  btn.textContent = heal < 1 ? '탕약 (부상 없음)'
+    : player.gold < cost ? `탕약 ${cost}냥 (돈 부족)`
+    : `탕약 ${heal}명 · ${cost}냥`;
 }
 function updateHUD() {
   if (!player) return;
@@ -42,7 +42,7 @@ function updateHUD() {
   let troopsTxt = `${Math.max(0, player.troops)} / ${player.maxTroops}`;
   if (inj > 0 || lost > 0) troopsTxt += ` (부상 ${inj} · 손실 ${lost})`;
   document.getElementById('hud-troops').textContent = troopsTxt;
-  document.getElementById('hud-rank').textContent = `🎖 ${player.rank}`;
+  document.getElementById('hud-rank').textContent = player.rank;
   let typeTxt = `${player.mounted ? '🐎' : ''}${TYPES[player.type].icon} ${player.typeName}`;
   // ⚠ 아래 주석의 경고가 정작 이 줄에 안 지켜져 있었다(2026-08-07 감사): '5배' 는 전선급행(×3)이
   //   겹칠 때 얘기고 평상시 이동은 MOUNT_SPEED_MUL = ×1.67 이다. 3곳이 다 거짓말하고 있었다.
@@ -97,7 +97,7 @@ function updateHUD() {
     const btn = document.getElementById('q-' + key);
     const remain = timedRemainMs(key);
     if (btn) {
-      btn.textContent = `${c.icon} ${c.name} ${potionCount(c)}`;
+      btn.textContent = `${c.name} ${potionCount(c)}`;
       btn.disabled = !(potionCount(c) > 0) || player.state === 'dead';
       btn.classList.toggle('on', remain > 0);
     }
@@ -525,10 +525,10 @@ function renderUnitInfo(force) {
   const nr = nextRank();
   const remain = nr ? Math.max(0, nr.need - wins) : null;
   const html = `
-    <p><b>🎖 ${player.rank}</b> · ${player.mounted ? '🐎' : ''}${TYPES[player.type].icon} ${player.typeName}${player.mounted ? ' <span class="elite-tag">기병</span>' : player.elite ? ' <span class="elite-tag">특임</span>' : ''}</p>
+    <p><b>${player.rank}</b> · ${player.mounted ? '🐎' : ''}${TYPES[player.type].icon} ${player.typeName}${player.mounted ? ' <span class="elite-tag">기병</span>' : player.elite ? ' <span class="elite-tag">특임</span>' : ''}</p>
     <p>병력 ${Math.max(0, player.troops)} / ${player.maxTroops}
        (부상 ${Math.floor(player.injured)} · 영구손실 ${Math.round(player.permaLost)})</p>
-    <p>💰 ${player.gold}냥 · ${player.weaponName}(${player.weaponTier}등급 ${pctUp(player.weapon.atk)})${player.mounted ? ` · 기병(이동 ×${MOUNT_SPEED_MUL.toFixed(2).replace(/0$/, '')}·공 +${pctOf(MOUNT_ATK_BONUS)})` : ''}</p>
+    <p>${player.gold}냥 · ${player.weaponName}(${player.weaponTier}등급 ${pctUp(player.weapon.atk)})${player.mounted ? ` · 기병(이동 ×${MOUNT_SPEED_MUL.toFixed(2).replace(/0$/, '')}·공 +${pctOf(MOUNT_ATK_BONUS)})` : ''}</p>
     <p>${nr ? `다음 승급 [${nr.elite ? TYPES[player.type].eliteName + ' 전직' : nr.name}]까지 <b>${remain}부대</b> 남음`
         : player.elite && !player.mounted ? '🐎 기마훈련소에서 기병 전직 가능' : '최고 계급 달성 🏆'}</p>`;
   if (!force && html === unitSig) return;

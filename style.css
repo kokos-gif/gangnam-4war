@@ -1390,3 +1390,24 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: Pretendar
    ⚠ visibility 가 아니라 display 다: visibility 로 두면 자리(레이아웃·히트박스)가 남아
      안 보이는 적을 클릭할 수 있다. */
 .maplibregl-marker.fogged { display: none !important; }
+
+/* ===== ⚙ 메뉴 (UI 2단계 — 저장·주소변경·시점·배속·표시 토글) =====
+ * 상시 노출 4가지(자원·프로필·전투버튼·⚙) 합의에 따라 나머지를 여기로 모았다.
+ * 알림 띠·채팅은 기본 숨김(.off) — 이 메뉴의 토글이 .off 를 붙였다 뗀다. */
+#view-btns { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#menu-btn { font-size: var(--fs-lg); line-height: 1; padding: 8px 12px; }
+#menu-pop {
+  width: 264px; background: var(--hanji); color: var(--ink); border-radius: 4px;
+  outline: 2px solid var(--ink); outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px var(--gilt), 0 8px 24px rgba(0,0,0,.35);
+  padding: 10px 12px;
+}
+.menu-row { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.menu-row .mini-btn { flex: 1; }
+.menu-title { flex: 0 0 44px; font-size: var(--fs-xs); color: var(--ink-soft); font-weight: 700; }
+.mini-btn.on { background: #7a5a24; color: #fff; border-color: #7a5a24; }
+.menu-help {
+  font-size: var(--fs-xs); color: var(--ink-soft); line-height: 1.6;
+  border-top: 1px solid rgba(47,38,26,.18); margin-top: 8px; padding-top: 8px;
+}
+#panel-ticker.off, #chat.off { display: none; }
