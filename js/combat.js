@@ -527,9 +527,12 @@ function spawnOneEnemy(type, kingdom, quiet) {
   }
   if (factionAt(pos) === playerKingdom) pos = offsetPoint(cap, 300, Math.random() * 360); // 안전장치
   enemyCounts[k] = (enemyCounts[k] || 0) + 1;
-  const shortName = K.label.split(' ')[0]; // '고구려' / '백제' / '신라'
-  const name = `${shortName}군 제${enemyCounts[k]}백인대`;
-  const e = new Squad('enemy', t, pos, name, TUNE.ROAM_ENEMY_TROOPS, k); // '백인대' 이름대로 기본 100명
+  const shortName = K.label.split(' ')[0]; // 강남: '반포'/'압구정'/'잠실'/'대치' · 부모: '고구려'…
+  /* 이름 규칙 (2026-08-08 사용자 지시): 舊 `반포군 제12백인대` → **`제12 반포보병`**.
+   * '백인대'를 빼고 병종을 드러낸다 — 이름표가 짧아지고 상대 병종이 바로 읽힌다.
+   * ⚠ 병종 이름은 TYPES 표에서 가져온다(하드코딩 금지) — 병종을 늘리면 이름도 따라온다. */
+  const name = `제${enemyCounts[k]} ${shortName}${TYPES[t].name}`;
+  const e = new Squad('enemy', t, pos, name, TUNE.ROAM_ENEMY_TROOPS, k); // 기본 100명
   enemies.push(e);
   if (!quiet) log(`🚨 ${shortName} 부대 출현! [${name}]`, 't-battle');
   return e;

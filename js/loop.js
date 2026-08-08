@@ -122,9 +122,11 @@ async function startGame(addrName, pos, keepStats, join) {
     POTION_ON = {}; potionBag = {};   // 툴 물약도 새 판이면 초기화(옛 판 효과가 새 판에 새면 안 된다)
     playerMp = TUNE.MP_START; // 공력은 새 게임에만 초기화 — 주소 변경은 그대로 이어진다
   }
-  const startTroops = RANKS[0].troops; // 백인대 100명으로 시작
+  const startTroops = RANKS[0].troops; // 정규대 100명으로 시작
   // ⚠ .npc 갈래(영웅)는 플레이어가 될 수 없다 — 거르지 않으면 대장군으로 시작하는 판이 나온다
-  player = new Squad('player', keep ? keep.type : (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES).filter(x => !TYPES[x].npc))), pos, '아군 백인대', keep ? keep.maxT : startTroops);
+  const myType = keep ? keep.type : (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES).filter(x => !TYPES[x].npc)));
+  // 이름도 '백인대'를 뺀 짧은 형태로 — 적 부대(`제12 반포보병`)와 같은 규칙이다
+  player = new Squad('player', myType, pos, `아군 ${TYPES[myType].name}`, keep ? keep.maxT : startTroops);
   player.rankIdx = keep ? keep.rankIdx : 0;
   player.rank = keep ? keep.rank : RANKS[0].name;
   player.elite = keep ? keep.elite : false;

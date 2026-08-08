@@ -357,8 +357,18 @@ function tickMobs(gdt, dt) {
       step = chaseStep;
       mob.target = player.pos.slice();  // 붙어서 물어뜯는다
     } else if (!mob.target || haversine(mob.pos, mob.target) < 6) {
-      mob.target = offsetPoint(mob.home, Math.random() * TUNE.MOB_WANDER, Math.random() * 360);
-      if (nearHanRiver(mob.target)) mob.target = mob.home.slice(); // 강물로 걸어들어가지 않게
+      /* 도착 → 잠시 쉬었다 다음 목표. 예전엔 쉬는 자리가 없어 몹이 쉼 없이 걸었고,
+       * 수십 마리가 동시에 움직여 지도가 부산스러웠다(2026-08-08 사용자 지시 · 수비대와 같은 처방).
+       * ⚠ `TUNE.MOB_PAUSE || 0` — 이 키가 없는 판(부모)에서는 0 이라 옛 동작 그대로다.
+       *   0-diff 공유 파일이 새 TUNE 키를 **직접** 읽을 때의 NaN 사고를 이 한 글자가 막는다. */
+      if ((mob.restWait || 0) > 0) {
+        mob.restWait -= gdt;
+        mob.target = mob.pos.slice();   // 제자리 — 아래 이동 계산은 목표가 null 이면 터진다
+      } else {
+        mob.target = offsetPoint(mob.home, Math.random() * TUNE.MOB_WANDER, Math.random() * 360);
+        if (nearHanRiver(mob.target)) mob.target = mob.home.slice(); // 강물로 걸어들어가지 않게
+        mob.restWait = (TUNE.MOB_PAUSE || 0) * (0.5 + Math.random());
+      }
     }
     const d = haversine(mob.pos, mob.target);
     const brg = bearingBetween(mob.pos, mob.target);
@@ -369,6 +379,8 @@ function tickMobs(gdt, dt) {
     const look = (mob.aggro && !flees) ? player.pos : mob.target;
     if (mob.aggro || d > 1) mob.el.classList.toggle('face-left', facesLeft(mob.pos, look));
     mob.el.classList.toggle('aggro', mob.aggro);
+    // 쉬는 중엔 걷기 시트를 멈춘다 — 안 멈추면 제자리에서 다리만 젓는다(옛 코드엔 '멈춤'이 없어 필요 없던 상태)
+    mob.el.classList.toggle('resting', !mob.aggro && (mob.restWait || 0) > 0);
     if (mob.aggro && !flees) mobBite(mob, gdt); // 화난 몹은 타겟 여부와 무관하게 사거리 안이면 문다
   }
   tickMobFight(gdt, dt);

@@ -77,6 +77,10 @@ function updateHUD() {
   const inBattle = player.state === 'battle';
   if (inBattle && !hudWasInBattle && typeof openPanel === 'function') openPanel('unit');
   hudWasInBattle = inBattle;
+  /* ⚡ 전투력 탭이 열려 있으면 여기서 다시 그린다 — 육포·인삼·버프가 켜지고 꺼지는 것이
+   * 숫자에 실시간으로 반영돼야 한다. 실제 DOM 쓰기는 값이 바뀐 프레임에만 일어난다(renderPower 의 서명). */
+  if (typeof panelTab !== 'undefined' && panelTab === 'power'
+      && typeof panelOpen === 'function' && panelOpen()) renderPower();
   // 먹는 아이템 단축창: 보유 수 표시, 0이면 비활성 + 남은 효과 시간 요약
   // ⚠ 버튼 id 는 표의 key 에서 만든다(q-ginseng · q-jerky). 표에 줄을 더하면 버튼도
   //   index.html 에 같은 규칙으로 하나 넣으면 된다 — key 별 분기를 다시 만들지 말 것.
@@ -405,14 +409,23 @@ function setPanelTab(tab) {
 }
 /* ⚡ 전투력 탭 — 계산은 강남 전용 js/power.js 가 한다(부모판엔 없으므로 typeof 로 막는다).
  * 이 파일은 **그리기만** 한다: 공식이 두 곳에 있으면 반드시 한쪽이 낡는다. */
+let powerSig = ''; // 마지막으로 그린 전투력 내용 — 안 바뀌었으면 DOM 을 다시 쓰지 않는다
 function renderPower() {
   const el = document.getElementById('power-body');
   if (!el) return;
   if (typeof powerReport !== 'function') { el.textContent = ''; return; }
   const r = powerReport();
-  if (!r) { el.textContent = '부대가 없습니다'; return; }
+  if (!r) { el.textContent = '부대가 없습니다'; powerSig = ''; return; }
   const rel = typeof powerRelative === 'function' ? powerRelative() : null;
   const mul = (n) => '×' + (Math.round(n * 100) / 100);
+  /* ⚠ 이 함수는 이제 **매 틱** 불린다(updateHUD). 육포·인삼처럼 시간이 지나면 꺼지는 것까지
+   *   숫자에 실려야 하기 때문이다 — 예전엔 탭을 여는 순간(setPanelTab)에만 그려서
+   *   육포를 먹어도 전투력이 그대로였다(2026-08-08 사용자 보고).
+   *   대신 값이 안 바뀐 프레임에는 innerHTML 을 건드리지 않는다(인벤·부대정보와 같은 서명 방식). */
+  const sig = JSON.stringify([r.power, r.troops, r.rows.map(x => x.mul),
+    r.sources.map(s => s.icon + s.name + (s.bad ? '!' : '')), rel && rel.ratio, rel && rel.n]);
+  if (sig === powerSig) return;
+  powerSig = sig;
   el.innerHTML =
     `<div class="power-big"><span class="power-num">${r.power.toLocaleString()}</span>` +
     `<span class="power-unit">전투력</span></div>` +
