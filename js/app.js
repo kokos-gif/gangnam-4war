@@ -357,6 +357,10 @@ function initUI() {
       // 툴이 등록한 물약 — 가방(개수)과 켜져 있는 효과를 통째로. 몇 종이 늘어도 이 두 줄뿐이다
       bag: typeof potionBag === 'object' ? potionBag : undefined,
       potionOn: typeof POTION_ON === 'object' ? POTION_ON : undefined,
+      /* ⚠ 위 `bag` 은 **물약** 가방이다(옛 이름이라 못 바꾼다 — 바꾸면 옛 세이브의 물약이 사라진다).
+       * 주운 장착 아이템 가방은 `itemBag` 으로 따로 둔다. 옛 세이브엔 이 열쇠가 없어 빈 가방이 된다. */
+      itemBag: typeof bag === 'object' ? bag : undefined,
+      recruitStack: player.recruitStack || 0, recruitPct: player.recruitPct || 0, buck: player.buck || 0,
       armor: player.armor, unique: player.unique,
       // 학당 영구 연구(병법=이속·진법=공속) — 영구 자산이므로 저장 대상
       tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
@@ -396,6 +400,16 @@ function initUI() {
     POTION_ON = {};
     for (const [axis, b] of Object.entries(s.potionOn || {}))
       if (b && b.until > Date.now() && POTION_BY_ID[b.id]) POTION_ON[axis] = b;
+    /* 장착 아이템 가방 — 물약과 같은 규약이다. 표에서 사라졌거나 이번 시즌에 안 도는
+     * 종류(쌍검·도끼·방패)는 버린다. 안 버리면 인벤토리에 뜨는데 못 끼는 유령이 된다. */
+    bag = {};
+    for (const [id, n] of Object.entries(s.itemBag || {}))
+      if (ITEM_BY_ID[id] && itemInPlay(ITEM_BY_ID[id]) && n > 0) bag[id] = n;
+    player.recruitStack = s.recruitStack || 0;
+    player.recruitPct = s.recruitPct || 0;
+    player.recruitMul = 1 + player.recruitPct / 100;
+    player.buck = s.buck || 0;
+    player.recalcMax();   // 영구 상한 보너스를 복원 직후 반영 (안 하면 다음 상한 변화 때까지 안 먹는다)
     player.armor = s.armor || null;
     /* 불러오기는 **표에서 다시 찾아 끼운다** — 저장본의 수치를 그대로 믿지 않는다.
      * 밸런스를 고친 뒤 옛 저장본을 열면 옛 수치가 되살아나는데, 그게 지금 표와 다르다는

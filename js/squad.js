@@ -304,7 +304,10 @@ class Squad {
   recalcMax() {
     // 병참 버프 배수는 연구 단계(bVal)에서 나온다 — buffMul 이라는 사본은 두지 않는다
     const mul = this.buffOn('depot') ? bVal('depot', 'supply') : 1;
-    this.maxTroops = Math.max(1, Math.round(this.baseMax * typeMod(this.type).hp * mul));
+    /* recruitMul = 고급모병서(소모품)로 영구히 올린 상한 배수. **밖에서 꽂아 주는 칸**이라
+     * 이 파일은 그 아이템의 존재를 모른다 — sageDef·heroAtk 와 같은 규약이고, 그래야
+     * 그 계통이 없는 판(부모)에서 undefined → 1 로 조용히 없던 일이 된다. */
+    this.maxTroops = Math.max(1, Math.round(this.baseMax * typeMod(this.type).hp * mul * (this.recruitMul || 1)));
     if (this.troops > this.maxTroops) this.troops = this.maxTroops; // 줄어든 상한 밖으로 새지 않게
   }
   get retreatThreshold() { return Math.ceil(this.maxTroops * 0.3); }

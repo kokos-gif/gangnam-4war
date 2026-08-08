@@ -210,7 +210,7 @@ function killMob(mob) {
   floatText(mob.pos, `${mob.type.icon} 처치! +${gold}냥`, true);
   log(`${mob.boss ? '👑 ' : ''}${mob.type.icon} ${mob.name} 처치! +${gold}냥`
     + (gin ? ` · 🌿인삼 +${gin}개` : ''), 't-win');
-  if (K.flee || mob.boss) mobLootDrop(mob);
+  mobLootDrop(mob, !!K.flee);   // 확률·티어 판정은 안에서 (도망꾼 여부는 옛 판 호환용)
   removeMob(mob);
   mobRespawn.push({ kind: mob.kind, at: gameTime + TUNE[K.respawn || 'MOB_RESPAWN'] });
   renderInventory();
@@ -218,17 +218,46 @@ function killMob(mob) {
 }
 /* [아이템 확장 지점] 좀도둑·우두머리 전리품 — UNIQUE_ITEMS에 등록만 하면 여기서 지급된다.
  * 군영 '소환창' 계통(tryUniqueDrop)과는 일부러 분리 — 서로의 기회를 잡아먹지 않게. */
-function mobLootDrop(mob) {
+function mobLootDrop(mob, flees) {
   if (!UNIQUE_ITEMS.length) { // 아직 아이템 미지정 — 자리만 잡아둔 상태
     log(`✨ ${mob.name}${josa(mob.name, '이', '가')} 보따리를 떨어뜨렸다 — 아이템 목록은 추후 지정 (현재 미획득)`, 't-info');
     return;
   }
-  const had = player.unique;                       // 갈아 끼우는 것이라 **버려지는 것**을 말해 줘야 한다
-  player.equipItem(rand(UNIQUE_ITEMS));            // 수치까지 같이 들어간다(그냥 대입하면 그림만 바뀐다)
-  floatText(player.pos, `✨ ${player.unique.name}!`, true);
-  // ⚠ itemStatText 는 판별 파일(data.js)에 산다 — 없는 판에서도 돌게 typeof 로 부른다(sageAtk 와 같은 규약)
-  log(`✨ ${mob.name} 전리품 [${player.unique.name}] 획득! ${(typeof itemStatText === 'function' && itemStatText(player.unique.stats)) || '(수치 없음)'}`
-    + (had && had.id !== player.unique.id ? ` — [${had.name}] 을 대신 내려놓았다` : ''), 't-win');
+  /* 2026-08-08 개편 — 전리품은 **가방으로** 간다. 예전엔 주우면 즉시 갈아 끼워서,
+   * 1티어가 떨어지면 끼고 있던 6티어가 말없이 버려졌다. 드롭률을 5%로 열면 그 사고가 잦아진다.
+   * ⚠ 가방·티어 계통이 없는 판(부모)에서는 아래 옛 길로 간다 — 도망꾼·우두머리만 즉시 장착.
+   *   `typeof` 로 계통 유무를 보는 것은 이 리포의 오랜 규약이다(sageAtk·heroAtk 와 같다). */
+  const hasBag = typeof bagAdd === 'function' && typeof itemsOfTier === 'function';
+  if (!hasBag) {
+    if (!(flees || mob.boss)) return;
+    const had = player.unique;                     // 갈아 끼우는 것이라 **버려지는 것**을 말해 줘야 한다
+    player.equipItem(rand(UNIQUE_ITEMS));          // 수치까지 같이 들어간다(그냥 대입하면 그림만 바뀐다)
+    floatText(player.pos, `✨ ${player.unique.name}!`, true);
+    log(`✨ ${mob.name} 전리품 [${player.unique.name}] 획득! ${(typeof itemStatText === 'function' && itemStatText(player.unique.stats)) || '(수치 없음)'}`
+      + (had && had.id !== player.unique.id ? ` — [${had.name}] 을 대신 내려놓았다` : ''), 't-win');
+    renderInventory();
+    return;
+  }
+  // 티어 뽑기 — 우두머리는 확정(2~3티어), 일반 몹은 확률(1티어가 대부분)
+  let tier;
+  if (mob.boss) {
+    const lo = TUNE.BOSS_ITEM_TIER_MIN || 1, hi = Math.max(lo, TUNE.BOSS_ITEM_TIER_MAX || lo);
+    tier = lo + Math.floor(Math.random() * (hi - lo + 1));
+  } else {
+    if (Math.random() >= (TUNE.MOB_ITEM_DROP || 0)) return;
+    tier = Math.random() < (TUNE.MOB_ITEM_T2_SHARE || 0) ? 2 : 1;
+  }
+  const pool = itemsOfTier(tier);
+  if (!pool.length) return;                        // 그 티어에 도는 물건이 없으면 조용히 넘어간다
+  const d = rand(pool);
+  if (!bagAdd(d.id)) {
+    log(`🎒 가방이 가득 차 [${d.name}]을(를) 못 주웠습니다 — 쓰지 않는 것을 상점에 파세요`, 't-info');
+    return;
+  }
+  const usable = typeof itemUsable !== 'function' || itemUsable(d, player.type);
+  floatText(player.pos, `✨ ${d.name}!`, true);
+  log(`✨ ${mob.name} 전리품 [${d.name}] 획득 (${tier}티어) — ${(typeof itemStatText === 'function' && itemStatText(d.stats)) || '(수치 없음)'}`
+    + (usable ? ' · 가방에서 눌러 장착' : ` · ${typeof itemWhyNot === 'function' ? itemWhyNot(d, player.type) : ''}이라 팔 물건입니다`), 't-win');
   renderInventory();
 }
 /* 클릭 = 공격 명령. 멀면 자동 추격(도로 라우팅) → 사거리에 들면 tickMobFight가 공방을 시작한다.

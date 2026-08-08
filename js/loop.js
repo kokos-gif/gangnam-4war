@@ -50,6 +50,7 @@ function tick() {
   tickSupport();
   tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
   tickTimedItems(); // 인삼(이동속도)·육포(공격속도) 만료 처리
+  tickHealOver(gdt); // 순차회복(탕약류) — 전투 중에도 돈다(자연 회복과 달리)
   if (typeof tickFog === 'function') tickFog(dt); // 🌫 안개 — 표시 전용(js/fog.js). 실시간 dt 로 스로틀
   tickMp(gdt);      // 공력 회복 (스킬 자원 — 게임시간 기준이라 배속을 따라간다)
   sortMarkerDepth(); // 마커 앞뒤 z — 유닛이 다 움직인 뒤에 한 번(util.js)
@@ -113,6 +114,8 @@ async function startGame(addrName, pos, keepStats, join) {
     ginseng: player.ginseng, jerky: player.jerky,
     // 학당 영구 연구(병법=이속·진법=공속)도 이관 — '영구'이므로 (학당 없는 판은 늘 0)
     tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
+    // 고급모병서로 올린 병력 상한과 '불'도 영구·소지품이라 같이 이관한다
+    recruitStack: player.recruitStack || 0, recruitPct: player.recruitPct || 0, buck: player.buck || 0,
   } : null;
   if (player) { player.marker.remove(); player.shadowMarker.remove(); }
   if (destMarker) { destMarker.remove(); destMarker = null; } // 이전 이동 깃발 잔재 제거
@@ -120,6 +123,8 @@ async function startGame(addrName, pos, keepStats, join) {
   if (!keepStats) { // 새 게임만 효과 초기화 — 주소 변경(이관)은 남은 효과가 그대로 이어진다
     ginsengUntil = 0; jerkyUntil = 0;
     POTION_ON = {}; potionBag = {};   // 툴 물약도 새 판이면 초기화(옛 판 효과가 새 판에 새면 안 된다)
+    bag = {};                          // 가방도 비운다 — 새 판에 옛 전리품이 남아 있으면 안 된다
+    HEAL_OVER = { until: 0, rate: 0, carry: 0 };
     playerMp = TUNE.MP_START; // 공력은 새 게임에만 초기화 — 주소 변경은 그대로 이어진다
   }
   const startTroops = RANKS[0].troops; // 정규대 100명으로 시작
@@ -142,6 +147,13 @@ async function startGame(addrName, pos, keepStats, join) {
   if (typeof buildingRestore === 'function') buildingRestore(keep ? keep.researchPending : null);
   player.recalcMax(); // 병참 신속보급 단계가 복원됐으면 최대 병력도 다시 계산한다
   player.gold = keep ? keep.gold : START_GOLD;
+  /* 고급모병서로 올린 영구 상한은 주소 변경(이관)에도 따라간다 — 먹은 것은 사라지지 않는다.
+   * ⚠ recalcMax 는 위에서 이미 돌았으므로 여기서 한 번 더 부른다(안 부르면 다음 상한 변화 때까지 안 먹는다). */
+  player.recruitStack = keep ? (keep.recruitStack || 0) : 0;
+  player.recruitPct = keep ? (keep.recruitPct || 0) : 0;
+  player.recruitMul = 1 + player.recruitPct / 100;
+  player.buck = keep ? (keep.buck || 0) : (TUNE.START_BUCK || 0);   // '불' — 그릇만 있고 아직 벌 곳이 없다
+  player.recalcMax();
   player.weaponTier = keep ? keep.weaponTier : 1;
   if (keep) { player.ginseng = keep.ginseng; player.jerky = keep.jerky; }
   if (keep) { player.tacticsBonus = keep.tacticsBonus || 0; player.formationBonus = keep.formationBonus || 0; }

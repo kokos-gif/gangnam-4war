@@ -60,9 +60,81 @@ function renderShop() {
       </button>`;
     box.appendChild(row);
   }
+  /* ── 떠돌이 상단만 파는 유니크 아이템 (2026-08-08) ──
+   * 무기 계열(검·창·활)의 정해진 티어만 진열한다. 쌍검·도끼·방패는 이번 시즌 제외라
+   * ITEM_CAT_OFF 가 걸러 주므로 여기서 또 적지 않는다 — 목록의 단일 출처는 data.js 다.
+   * ⚠ 내 병종이 못 쓰는 것도 **보여 준다**(잠금). 안 보이면 상점에 물건이 하나뿐인 줄 안다. */
+  if (shop.kind === 'caravan' && typeof ITEM_POOL !== 'undefined') {
+    const tier = TUNE.CARAVAN_ITEM_TIER, price = TUNE.CARAVAN_ITEM_PRICE;
+    const stock = ITEM_POOL.filter(d => itemTier(d) === tier && ITEM_CAT_TYPE[itemCat(d)]);
+    for (const d of stock) {
+      const mine = player && itemUsable(d, player.type);
+      const have = player && player.unique && player.unique.id === d.id;
+      const canBuy = player && mine && !have && player.gold >= price && !bagFull();
+      const row = document.createElement('div');
+      row.className = 'shop-item' + (mine ? '' : ' dim');
+      row.innerHTML = `
+        <span class="shop-icon">💠</span>
+        <span class="shop-info"><b>${d.name}</b><small>${itemStatText(d.stats) || ''} · ${ITEM_CAT_NAME[itemCat(d)]} ${tier}티어</small></span>
+        <button class="shop-buy-item" data-id="${d.id}" ${canBuy ? '' : 'disabled'}>
+          ${!mine ? itemWhyNot(d, player.type) : have ? '장착 중' : bagFull() ? '가방 가득' : price + '냥'}
+        </button>`;
+      box.appendChild(row);
+    }
+  }
+  /* ── 팔기 — 세 상점 모두 매입한다. 장착 중인 것은 목록에 없다(팔고 나서 알면 늦다). ── */
+  if (typeof bag === 'object' && typeof itemSellPrice === 'function') {
+    const sellable = bagKinds().map(id => ITEM_BY_ID[id]).filter(d => d && itemSellPrice(d) > 0);
+    if (sellable.length) {
+      const head = document.createElement('div');
+      head.className = 'shop-sep';
+      head.textContent = '💰 팔기 — 가방에 든 것';
+      box.appendChild(head);
+      for (const d of sellable) {
+        const price = itemSellPrice(d), n = bag[d.id];
+        const row = document.createElement('div');
+        row.className = 'shop-item';
+        row.innerHTML = `
+          <span class="shop-icon">💠</span>
+          <span class="shop-info"><b>${d.name}</b><small>${ITEM_CAT_NAME[itemCat(d)]} ${itemTier(d)}티어 · ${n}개 보유</small></span>
+          <button class="shop-sell" data-id="${d.id}">${price}냥에 팔기</button>`;
+        box.appendChild(row);
+      }
+    }
+  }
   box.querySelectorAll('.shop-buy:not([disabled])').forEach(b => {
     b.addEventListener('click', () => buyItem(b.dataset.id));
   });
+  box.querySelectorAll('.shop-buy-item:not([disabled])').forEach(b => {
+    b.addEventListener('click', () => buyUniqueItem(b.dataset.id));
+  });
+  box.querySelectorAll('.shop-sell').forEach(b => {
+    b.addEventListener('click', () => sellUniqueItem(b.dataset.id));
+  });
+}
+/** 떠돌이 상단에서 유니크 아이템을 산다 — 산 것은 **가방으로** 간다(끼는 것은 사람이 고른다) */
+function buyUniqueItem(id) {
+  const shop = activeShop();
+  if (!shop || shop.kind !== 'caravan' || !player) return;
+  const d = ITEM_BY_ID[id];
+  const price = TUNE.CARAVAN_ITEM_PRICE;
+  if (!d || itemTier(d) !== TUNE.CARAVAN_ITEM_TIER || !itemUsable(d, player.type)) return;
+  if (player.gold < price) return;
+  if (!bagAdd(d.id)) { log('🎒 가방이 가득 찼습니다 — 쓰지 않는 것을 먼저 파세요', 't-info'); return; }
+  player.gold -= price;
+  log(`💠 [${d.name}] 구매! ${itemStatText(d.stats) || ''} — 가방에서 눌러 장착 (남은 돈 ${player.gold}냥)`, 't-win');
+  floatText(player.pos, `💠 ${d.name}!`, true);
+  renderShop(); updateHUD(); renderInventory();
+}
+/** 가방의 아이템을 판다 — 한 번에 한 개. 장착 중인 것은 애초에 목록에 없다. */
+function sellUniqueItem(id) {
+  if (!activeShop() || !player) return;
+  const d = ITEM_BY_ID[id], price = itemSellPrice(d);
+  if (!d || price <= 0) return;
+  if (!bagTake(id)) return;
+  player.gold += price;
+  log(`💰 [${d.name}] 판매 — +${price}냥 (보유 ${player.gold}냥)`, 't-win');
+  renderShop(); updateHUD(); renderInventory();
 }
 function buyItem(id) {
   const shop = activeShop();

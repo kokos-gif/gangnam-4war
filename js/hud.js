@@ -66,6 +66,14 @@ function updateHUD() {
   if (player.state === 'ferry') typeTxt += ' ⛵승선중';
   document.getElementById('hud-type').textContent = typeTxt;
   document.getElementById('hud-gold').textContent = player.gold;
+  /* 두 번째 화폐 '불' — 있을 때만 보인다. 이 칸이 없는 판(부모)에서는 통째로 건너뛴다. */
+  const buckWrap = document.getElementById('hud-buck-wrap');
+  if (buckWrap) {
+    const b = player.buck || 0;
+    buckWrap.classList.toggle('hidden', !(b > 0));
+    const be = document.getElementById('hud-buck');
+    if (be) be.textContent = b;
+  }
   // 후퇴 버튼: 교전 중 + 후퇴 비용 보유 시 활성화
   const rbtn = document.getElementById('retreat-btn');
   if (rbtn) rbtn.disabled = player.state !== 'battle' || player.gold < TUNE.RETREAT_COST;
@@ -253,15 +261,20 @@ function registerPotions() {
   for (const d of POTION_DEFS) {
     if (TIMED_ITEMS[d.id]) continue;                  // 손으로 쓴 줄이 이긴다(인삼·육포 보호)
     const axis = d.axis;
-    if (!axis) continue;                              // 어느 축을 올리는지 없으면 아무 일도 못 한다
+    /* 즉시형(부상병 회복·사망자 복구·병력 상한)은 **켤 축이 없다** — 축이 없다고 버리면
+     * 툴에서 정성껏 등록한 탕약·모병서가 게임에서 조용히 사라진다(2026-08-08 신설).
+     * ⚠ 이 키들이 없는 판(부모)에서는 전부 undefined → inst 가 거짓이라 옛 동작 그대로다. */
+    const inst = { healRate: d.healRate || 0, healInj: d.healInj || 0, revive: d.revive || 0, maxUp: d.maxUp || 0 };
+    const hasInst = !!(inst.healRate || inst.healInj || inst.revive || inst.maxUp);
+    if (!axis && !hasInst) continue;                  // 축도 즉시효과도 없으면 아무 일도 못 한다
     const mulAxis = POTION_MUL_AXES.includes(axis);
     TIMED_ITEMS[d.id] = {
       id: d.id, icon: d.icon || '🧪', name: d.name, png: itemPngPath(d),
       axis: POTION_AXIS_NAME[axis] || axis, potionAxis: axis, mulAxis,
       // 값은 TUNE 키가 아니라 **표에 적힌 숫자**다 — tval 이 둘 다 읽는다
-      mul: d.v, dur: d.dur, stack: d.stack, max: d.hold,
-      get: () => (POTION_ON[axis] && POTION_ON[axis].id === d.id) ? POTION_ON[axis].until : 0,
-      set: v => { if (v) POTION_ON[axis] = { until: v, v: d.v, id: d.id }; else delete POTION_ON[axis]; },
+      mul: d.v, dur: d.dur, stack: d.stack, max: d.hold, inst: hasInst ? inst : null,
+      get: () => (axis && POTION_ON[axis] && POTION_ON[axis].id === d.id) ? POTION_ON[axis].until : 0,
+      set: v => { if (!axis) return; if (v) POTION_ON[axis] = { until: v, v: d.v, id: d.id }; else delete POTION_ON[axis]; },
     };
     n++;
   }
@@ -274,6 +287,16 @@ function timedRemainMs(key) {
 function useTimedItem(key) {
   const c = TIMED_ITEMS[key];
   if (!player || !(potionCount(c) > 0) || player.state === 'dead') return;
+  /* 즉시형은 여기서 갈라진다 — 아래 누적 검사는 **지속형 잣대**라(지속 0초면 cap 0),
+   * 그대로 두면 멀쩡한 모병서가 "이미 최대 누적"으로 막힌다.
+   * ⚠ 축과 즉시효과를 둘 다 적은 물약은 즉시효과만 쓴다(툴 화면에도 그렇게 적혀 있다).
+   * ⚠ applyInstantPotion 은 이 판에만 있다(data.js) — 없는 판에는 inst 자체가 안 생긴다. */
+  if (c.inst && typeof applyInstantPotion === 'function') {
+    if (!applyInstantPotion(c)) return;   // 아무 효과도 못 냈으면 **소모하지 않는다**(인삼 누적 상한과 같은 규칙)
+    potionTake(c, -1);
+    updateHUD(); renderInventory();
+    return;
+  }
   const cap = tval(c, 'dur') * tval(c, 'stack') * 1000;
   const remain = timedRemainMs(key);
   // 누적 상한이면 복용하지 않는다 — 아이템이 그냥 소모되는 낭비 방지 (인삼과 동일 규칙)
@@ -312,7 +335,9 @@ function addTimedItem(key, n) {
  * 슬롯 구성: 무기 · 갑옷(추후) · 유니크 · 버프템(인삼·육포). 소모품은 클릭하면 사용된다.
  * ⚠ 2026-08-06: 홍삼을 인삼에 합치면서 10칸 → 6칸. 지금 실제로 찰 수 있는 것은
  *   무기·유니크·인삼·육포 넷이고 나머지 둘은 앞으로 채울 자리다(빈 칸이 정상). */
-const INV_SLOTS = 6;
+/* ⚠ 칸 수는 TUNE 이 정한다(2026-08-08, 가방 신설). 그 키가 없는 판(부모)에서는 6칸 그대로다 —
+ *   0-diff 공유 파일이 새 TUNE 키를 직접 읽을 때의 NaN 사고를 이 `|| 6` 이 막는다. */
+const INV_SLOTS = (typeof TUNE === 'object' && TUNE.BAG_SLOTS) || 6;
 function inventoryItems() {
   if (!player) return [];
   const list = [];
@@ -331,8 +356,10 @@ function inventoryItems() {
     list.push({
       icon: u.icon || '💠',
       png: (typeof itemPngPath === 'function' ? itemPngPath(u) : u.png) || '',
-      name: u.name, kind: '유니크',
-      desc: (stat || u.desc || '') + (stat ? '\n장착 중 — 이 수치가 지금 부대에 적용되고 있습니다' : ''),
+      name: u.name, kind: '장착 중', equipped: true,
+      desc: (stat || u.desc || '') + (stat ? '\n장착 중 — 이 수치가 지금 부대에 적용되고 있습니다' : '')
+        + (typeof unequipToBag === 'function' ? '\n클릭하면 벗어서 가방으로' : ''),
+      use: typeof unequipToBag === 'function' ? (() => unequipToBag()) : null,
     });
   }
   // 인삼·육포 (표에 등록된 순서대로 자동 노출)
@@ -340,10 +367,33 @@ function inventoryItems() {
     if (!(potionCount(c) > 0)) continue;
     list.push({
       icon: c.icon, png: c.png || '', name: c.name, kind: '버프템', count: potionCount(c),
-      desc: `클릭하면 복용 — 1개당 ${tval(c, 'dur')}초 · ${potionEffectText(c)}`
-        + `\n최대 ${tval(c, 'stack')}개 누적(${Math.round(tval(c, 'dur') * tval(c, 'stack') / 60)}분) · 보유 최대 ${tval(c, 'max')}개`,
+      // 즉시형은 '지속·누적' 이라는 개념이 없다 — 지속형 문구를 그대로 쓰면 거짓말이 된다
+      desc: c.inst
+        ? `클릭하면 사용 — ${potionEffectText(c)}\n먹는 즉시 한 번 일어납니다 · 보유 최대 ${tval(c, 'max')}개`
+        : `클릭하면 복용 — 1개당 ${tval(c, 'dur')}초 · ${potionEffectText(c)}`
+          + `\n최대 ${tval(c, 'stack')}개 누적(${Math.round(tval(c, 'dur') * tval(c, 'stack') / 60)}분) · 보유 최대 ${tval(c, 'max')}개`,
       use: () => useTimedItem(key),
     });
+  }
+  /* 가방에 든 장착 아이템 — **이 판에만 있는 계통**이라 typeof 로 막는다(부모엔 bag 이 없다).
+   * 같은 것은 한 칸에 겹쳐 숫자로 세고, 내 병종이 못 끼는 것은 잠가서 이유를 적는다.
+   * ⚠ 못 끼는 것을 숨기지 않는 이유: 숨기면 "주웠다는데 어디 갔지"가 되고, 그건 팔 물건이다. */
+  if (typeof bag === 'object' && typeof ITEM_BY_ID === 'object') {
+    for (const id of Object.keys(bag)) {
+      const d = ITEM_BY_ID[id];
+      if (!d || !(bag[id] > 0)) continue;
+      const ok = typeof itemUsable === 'function' ? itemUsable(d, player.type) : true;
+      const why = ok ? '' : (typeof itemWhyNot === 'function' ? itemWhyNot(d, player.type) : '착용 불가');
+      const price = typeof itemSellPrice === 'function' ? itemSellPrice(d) : 0;
+      list.push({
+        icon: '💠', png: (typeof itemPngPath === 'function' ? itemPngPath(d) : d.png) || '',
+        name: d.name, kind: ok ? '가방' : why, count: bag[id], locked: !ok,
+        desc: ((typeof itemStatText === 'function' && itemStatText(d.stats)) || '')
+          + (ok ? '\n클릭하면 장착합니다' : `\n${why} — 낄 수 없습니다 (상점에 팔 수 있습니다)`)
+          + (price ? `\n상점 매입가 ${price}냥` : ''),
+        use: ok && typeof equipFromBag === 'function' ? (() => equipFromBag(id)) : null,
+      });
+    }
   }
   return list;
 }
@@ -352,7 +402,7 @@ function renderInventory() {
   const grid = document.getElementById('inv-grid');
   if (!grid) return;
   const list = inventoryItems();
-  const sig = list.map(i => `${i.icon}${i.png || ''}${i.name}${i.count || ''}`).join('|');
+  const sig = list.map(i => `${i.icon}${i.png || ''}${i.name}${i.count || ''}${i.locked ? 'L' : ''}${i.equipped ? 'E' : ''}`).join('|');
   if (sig === invSig && grid.children.length === INV_SLOTS) return;
   invSig = sig;
   grid.innerHTML = '';
@@ -363,6 +413,8 @@ function renderInventory() {
     if (it) {
       slot.classList.add('filled');
       if (it.use) slot.classList.add('usable');
+      if (it.locked) slot.classList.add('locked');       // 병종이 못 끼는 것 — 회색 + 자물쇠
+      if (it.equipped) slot.classList.add('equipped');   // 지금 끼고 있는 것 — 테두리로 구분
       slot.title = `${it.name} (${it.kind})\n${it.desc}`;
       /* 그림이 있으면 그림칸, 없으면 글자칸. 경로는 우리 표에서만 오므로 src 로 안전하다
        * (사용자 입력이 아니다 — 헌법 5조는 유저 입력 표시에 걸리는 규칙). */

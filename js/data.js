@@ -369,6 +369,156 @@ function itemStatText(stats) {
 /** 아이템 그림 자리 — 툴이 png 를 적어 주지만, 없으면 이름 규칙으로 찾는다. */
 function itemPngPath(def) { return def && (def.png || `img/item/${def.id}.png`); }
 
+/* ═══════════ 아이템 배선 — 티어·병종·가방 (2026-08-08) ═══════════
+ * 티어(1~6)와 종류(cat)는 **에셋 툴이 적어 보낸다**(item_defs.js). 게임은 읽기만 한다.
+ * 그래서 아이템이 늘어도 이 파일은 안 늘어난다 — 표가 단일 출처라는 헌법의 연장이다.
+ * ⚠ 옛 표(2026-08-08 이전 설치본)에는 tier·cat 이 없다. 그때는 tier 0 · cat 'etc' 가 되어
+ *   **드롭에도 상점에도 안 걸린다**(조용히 아무 데나 끼는 것보다 안 나오는 편이 낫다).
+ *   그런 상태가 보이면 툴에서 [게임에 넣기]를 다시 누르면 된다. */
+const ITEM_BY_ID = {};
+for (const d of UNIQUE_ITEMS) ITEM_BY_ID[d.id] = d;
+/* 종류 → 이 병종만 낀다. 여기 없는 종류(지도·도장·서적)는 **공용**이다.
+ * ⚠ 병종은 랜덤 배정이고 게임 중에 못 바꾼다. 그래서 전용 계열을 늘리면 그만큼
+ *   "내 병종은 쓸 수 없는 아이템"이 늘어난다 — 못 쓰는 것은 팔라고 매입가가 있다. */
+const ITEM_CAT_TYPE = { sword: 'inf', spear: 'spear', bow: 'arc' };
+/* 이번 시즌엔 안 도는 종류 — 드롭·상점·가방 어디에도 안 나온다.
+ * (2026-08-08 사용자 지시: "쌍검 도끼 방패는 일단 뺄 것, 나중에 천천히 업데이트")
+ * 되살리려면 이 집합에서 빼기만 하면 된다 — 그림도 수치도 이미 다 들어와 있다. */
+const ITEM_CAT_OFF = new Set(['dual', 'axe', 'shield']);
+const ITEM_CAT_NAME = {
+  sword: '검', spear: '창', bow: '활', dual: '쌍검', axe: '도끼', shield: '방패',
+  map: '지도', seal: '도장', book: '서적', food: '음식', potion: '물약', etc: '기타',
+};
+function itemCat(d) { return (d && d.cat) || 'etc'; }
+function itemTier(d) { return (d && d.tier) || 0; }
+function itemInPlay(d) { return !!d && !!itemTier(d) && !ITEM_CAT_OFF.has(itemCat(d)); }
+/** 이 병종이 낄 수 있는가 (공용이면 언제나 참) */
+function itemUsable(d, type) {
+  if (!itemInPlay(d)) return false;
+  const need = ITEM_CAT_TYPE[itemCat(d)];
+  return !need || need === type;
+}
+/** 못 끼는 이유 한 줄 — 화면에 그대로 쓴다(왜 안 되는지 안 알려주면 고장으로 보인다) */
+function itemWhyNot(d, type) {
+  const need = ITEM_CAT_TYPE[itemCat(d)];
+  if (!need || need === type) return '';
+  return `${TYPES[need].name} 전용`;
+}
+const ITEM_POOL = UNIQUE_ITEMS.filter(itemInPlay);   // 실제로 도는 아이템만
+function itemsOfTier(t) { return ITEM_POOL.filter(d => itemTier(d) === t); }
+/** 상점 매입가(냥). 표에 값이 없는 티어는 0 = **안 산다**(4티어 이상이 그렇다). */
+function itemSellPrice(d) { return itemInPlay(d) ? (TUNE['ITEM_SELL_T' + itemTier(d)] || 0) : 0; }
+
+/* ── 가방 — id → 개수. 장착 중인 것은 여기 **없다**(끼면 나가고 벗으면 돌아온다). ──
+ * ⚠ 칸 수는 가방만 세지 않는다. 무기·장착품·인삼·육포까지 **화면에 보이는 칸 전부**를
+ *   센다(inventoryItems). 사람 눈에 칸이 16개니 규칙도 "보이는 칸 16개"여야 한다. */
+let bag = {};
+function bagKinds() { return Object.keys(bag).filter(id => bag[id] > 0); }
+function invUsed() { return typeof inventoryItems === 'function' ? inventoryItems().length : 0; }
+function bagFull() { return invUsed() >= (TUNE.BAG_SLOTS || 6); }
+/** 가방에 넣는다 — 자리가 없으면 false. **조용히 버리지 않는다.** */
+function bagAdd(id, n = 1) {
+  if (!ITEM_BY_ID[id]) return false;
+  if (!bag[id] && bagFull()) return false;      // 새 칸이 필요한데 자리가 없다 (겹치는 건 언제나 가능)
+  bag[id] = (bag[id] || 0) + n;
+  return true;
+}
+function bagTake(id, n = 1) {
+  if (!bag[id] || bag[id] < n) return false;
+  bag[id] -= n;
+  if (bag[id] <= 0) delete bag[id];
+  return true;
+}
+/** 가방에서 꺼내 장착 — 끼고 있던 것은 가방으로 돌아온다(방금 비운 자리에 들어가므로 늘 성공) */
+function equipFromBag(id) {
+  const d = ITEM_BY_ID[id];
+  if (!d || !player) return;
+  if (!itemUsable(d, player.type)) {
+    log(`✋ [${d.name}]은(는) ${itemWhyNot(d, player.type)}이라 낄 수 없습니다`, 't-info');
+    return;
+  }
+  if (!bagTake(id)) return;
+  const had = player.unique;
+  player.equipItem(d);
+  if (had) bag[had.id] = (bag[had.id] || 0) + 1;
+  log(`🎽 [${d.name}] 장착 — ${itemStatText(d.stats) || '(수치 없음)'}`
+    + (had ? ` · [${had.name}]은(는) 가방으로` : ''), 't-win');
+  if (typeof renderInventory === 'function') renderInventory();
+  if (typeof updateHUD === 'function') updateHUD();
+}
+/* ── 즉시형 소모품 — 먹는 순간 한 번 일어나고 끝난다 (2026-08-08 신설) ──
+ * 지속형(축을 잠깐 켜는 것)과 계통이 다르다. 넷 다 **사람 수**를 다루기 때문에 7축에 안 넣었다.
+ *   healRate = 지속 동안 1초에 N명 · healInj = 즉시 N명(999 = 전부)
+ *   revive   = 죽은 병력 N명 복구  · maxUp   = 병력 상한 +N% (영구 · 누적 상한 있음)
+ * ⚠ 전투 중에도 듣는다(2026-08-08 사용자 결정) — 부상병 자연 회복은 전투 중 멈추므로
+ *   오히려 그때가 약이 필요한 순간이다. 자연 회복 규칙은 그대로 두고 약만 예외로 둔다.
+ * ⚠ 순차회복의 지속은 **게임초**로 센다(부상 회복 자체가 게임초 계통이라). 지속형 물약이
+ *   실시간(Date.now)으로 도는 것과 다르다 — 같은 '초'라는 낱말이 두 시계를 가리킨다. */
+let HEAL_OVER = { until: 0, rate: 0, carry: 0 };
+/** 즉시형 효과 적용. **아무것도 못 했으면 false** — 그때 부르는 쪽이 소모를 취소한다. */
+function applyInstantPotion(c) {
+  const i = (c && c.inst) || {};
+  if (!player) return false;
+  const out = [];
+  if (i.healInj) {
+    const want = i.healInj >= 999 ? Infinity : i.healInj;
+    const n = Math.min(Math.floor(player.injured), want);
+    if (n >= 1) { player.injured -= n; player.troops += n; out.push(`부상병 ${n}명 즉시 복귀`); }
+  }
+  if (i.healRate) {
+    const dur = (typeof tval === 'function' ? tval(c, 'dur') : c.dur) || 0;
+    if (dur > 0 && player.injured >= 1) {
+      HEAL_OVER = { until: gameTime + dur, rate: i.healRate, carry: 0 };
+      out.push(`${dur}초 동안 1초에 ${i.healRate}명씩 복귀`);
+    }
+  }
+  if (i.revive) {
+    // 되살릴 자리 = 상한에서 살아있는 병력과 부상병을 뺀 만큼 (부상병은 이미 살아 있다)
+    const room = Math.max(0, player.maxTroops - player.troops - Math.floor(player.injured));
+    const n = Math.min(i.revive, room);
+    if (n >= 1) { player.troops += n; out.push(`사망자 ${n}명 복구`); }
+  }
+  if (i.maxUp) {
+    const cap = TUNE.RECRUIT_MAX_STACK || 0;
+    if ((player.recruitStack || 0) < cap) {
+      player.recruitStack = (player.recruitStack || 0) + 1;
+      player.recruitPct = (player.recruitPct || 0) + i.maxUp;
+      player.recruitMul = 1 + player.recruitPct / 100;   // squad.js recalcMax 가 읽는 칸
+      player.recalcMax();
+      out.push(`병력 상한 +${i.maxUp}% (누적 ${player.recruitStack}/${cap} · 최대 ${player.maxTroops}명)`);
+    } else {
+      log(`📜 병력 상한은 이미 최대치입니다 (${cap}개 누적 · +${player.recruitPct}%)`, 't-info');
+    }
+  }
+  if (!out.length) {
+    log(`${c.icon} ${c.name} — 지금은 아무 효과도 없습니다 (아껴 둡니다)`, 't-info');
+    return false;
+  }
+  player.renderGauge();
+  floatText(player.pos, `${c.icon} ${c.name}!`, true);
+  log(`${c.icon} ${c.name} 사용 — ${out.join(' · ')}`, 't-win');
+  return true;
+}
+/** 순차회복 한 틱 — loop 가 게임초 간격(gdt)으로 부른다. 정수 인원만 옮긴다(병력이 소수가 되면 화면이 깨진다). */
+function tickHealOver(gdt) {
+  if (!player || HEAL_OVER.until <= gameTime) return;
+  const want = HEAL_OVER.carry + HEAL_OVER.rate * gdt;
+  const n = Math.min(Math.floor(player.injured), Math.floor(want));
+  HEAL_OVER.carry = want - Math.floor(want);
+  if (n >= 1) { player.injured -= n; player.troops += n; player.renderGauge(); }
+}
+
+/** 장착 해제 — 가방이 꽉 차 있으면 벗지 못한다(벗은 물건이 증발하면 안 된다) */
+function unequipToBag() {
+  if (!player || !player.unique) return;
+  const d = player.unique;
+  if (!bagAdd(d.id)) { log('🎒 가방이 가득 차 벗을 자리가 없습니다', 't-info'); return; }
+  player.equipItem(null);
+  log(`🎽 [${d.name}] 해제 — 가방으로`, 't-info');
+  if (typeof renderInventory === 'function') renderInventory();
+  if (typeof updateHUD === 'function') updateHUD();
+}
+
 /* ═══════════ 소모품(물약류) — 장착과 **같은 7축**을 잠깐 켠다 ═══════════
  * 표는 장착 아이템과 같은 파일(item_defs.js)에서 온다. 다른 것은 세 가지뿐:
  *   ① 여러 개를 들고 다닌다(가방)  ② 먹으면 사라진다  ③ 시간이 지나면 꺼진다
@@ -398,6 +548,15 @@ for (const [k, name] of ITEM_STATS) POTION_AXIS_NAME[k] = name;   // 축 이름�
 /** 소모품 한 줄의 효과를 사람이 읽는 글로. 손으로 쓴 줄(인삼·육포)과 툴이 쓴 줄을 같이 다룬다.
  *  ⚠ 숫자를 글자로 박지 말 것(헌법) — admin 에서 바꾸면 이 글도 따라 바뀌어야 한다. */
 function potionEffectText(c) {
+  /* 즉시형은 축이 없다 — 옛 코드로 그리면 "undefined ×undefined" 가 찍힌다(2026-08-08). */
+  if (c.inst) {
+    const i = c.inst, out = [];
+    if (i.healRate) out.push(`부상병 1초에 ${i.healRate}명씩 복귀`);
+    if (i.healInj) out.push(i.healInj >= 999 ? '부상병 전원 즉시 복귀' : `부상병 ${i.healInj}명 즉시 복귀`);
+    if (i.revive) out.push(`사망자 ${i.revive}명 복구`);
+    if (i.maxUp) out.push(`병력 상한 +${i.maxUp}% (영구)`);
+    return out.join(' · ') || '효과 없음';
+  }
   const v = typeof c.mul === 'string' ? TUNE[c.mul] : c.mul;
   if (c.potionAxis) {                       // 툴이 등록한 물약 — 장착과 같은 % 단위
     const n = Math.round(v * 1000) / 10;

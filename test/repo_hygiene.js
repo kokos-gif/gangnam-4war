@@ -125,6 +125,64 @@ checks++;
     `(최대/최소 ${ratio.toFixed(2)}배)`);
 }
 
+/* ---------- 6. 아이템 배선 — **조용한 실패**를 잡는다 (2026-08-08) ----------
+ * 드롭·상점 코드는 "그 티어에 도는 물건이 없으면 조용히 넘어간다"로 짜여 있다(그게 옳다 —
+ * 없는 물건을 억지로 주면 더 이상하다). 대신 **비어 있다는 사실 자체**를 여기서 잡는다.
+ * 이 검사가 없으면 툴에서 [게임에 넣기]를 잊었을 때 "몹이 아이템을 안 준다"만 남는다. */
+checks++;
+{
+  const { ITEM_FILES } = require('./_load.js');
+  const I = loadGameJoined(ITEM_FILES, `({ UNIQUE_ITEMS, ITEM_POOL, itemsOfTier, itemUsable, itemSellPrice,
+    ITEM_CAT_TYPE, ITEM_CAT_OFF, itemTier, itemCat, TYPES, TUNE })`);
+  if (!I.UNIQUE_ITEMS.length) {
+    fail('아이템 표가 비었다', 'item_defs.js 에 ITEM_DEFS 가 없다',
+      '에셋 툴에서 [게임에 넣기]를 누르면 표가 다시 적힌다');
+  } else {
+    const noTier = I.UNIQUE_ITEMS.filter(d => !I.itemTier(d));
+    if (noTier.length) {
+      fail('아이템에 티어가 없다', `${noTier.length}종 (예: ${noTier.slice(0, 3).map(d => d.id).join(' ')})`,
+        '옛 내보내기로 적힌 표다 — 툴에서 [게임에 넣기]를 다시 누르면 tier·cat 이 실린다');
+    }
+    const noCat = I.UNIQUE_ITEMS.filter(d => I.itemCat(d) === 'etc');
+    if (noCat.length) {
+      fail('아이템에 종류가 없다', `${noCat.length}종 (예: ${noCat.slice(0, 3).map(d => d.id).join(' ')})`,
+        '툴의 CATS 에 그 이름을 받는 낱말이 없다 — 낱말을 추가하고 다시 내보낼 것');
+    }
+    // 병종마다 낄 수 있는 물건이 있어야 한다 — 병종은 랜덤 배정이라 '못 쓰는 병종'이 생기면 안 된다
+    for (const t of Object.keys(I.TYPES).filter(k => !I.TYPES[k].npc)) {
+      const n = I.ITEM_POOL.filter(d => I.itemUsable(d, t)).length;
+      if (!n) {
+        fail('낄 수 있는 아이템이 없는 병종', `${I.TYPES[t].name}`,
+          'ITEM_CAT_TYPE 배정을 보거나 ITEM_CAT_OFF 에서 그 병종 계열을 뺄 것');
+      }
+    }
+    // 드롭·상점이 실제로 뽑을 수 있는가 (비면 조용히 아무 일도 안 일어난다)
+    for (const t of [1, 2, I.TUNE.BOSS_ITEM_TIER_MIN, I.TUNE.BOSS_ITEM_TIER_MAX, I.TUNE.CARAVAN_ITEM_TIER]) {
+      if (!I.itemsOfTier(t).length) {
+        fail('그 티어에 도는 아이템이 없다', `${t}티어 — 드롭·상점이 조용히 아무것도 안 준다`,
+          `ITEM_CAT_OFF 에서 계열을 되살리거나, 해당 TUNE 티어 값을 실재하는 티어로 바꿀 것`);
+      }
+    }
+    // 떠돌이 재고(무기 계열만) — 비면 상점이 텅 빈다
+    const stock = I.ITEM_POOL.filter(d => I.itemTier(d) === I.TUNE.CARAVAN_ITEM_TIER && I.ITEM_CAT_TYPE[I.itemCat(d)]);
+    if (!stock.length) {
+      fail('떠돌이 상단 재고가 비었다', `${I.TUNE.CARAVAN_ITEM_TIER}티어 무기 계열 0종`,
+        'CARAVAN_ITEM_TIER 를 실재하는 티어로 바꾸거나 무기 계열을 되살릴 것');
+    }
+    // 매입가가 붙은 티어는 실제로 팔 수 있어야 한다(값만 있고 물건이 없으면 죽은 규칙이다)
+    for (const t of [1, 2, 3]) {
+      if (I.TUNE['ITEM_SELL_T' + t] > 0 && !I.itemsOfTier(t).length) {
+        fail('매입가만 있고 물건이 없다', `${t}티어 매입가 ${I.TUNE['ITEM_SELL_T' + t]}냥`,
+          '그 티어가 이번 시즌에 도는지 확인할 것 (ITEM_CAT_OFF)');
+      }
+    }
+    console.log(`  아이템: 표 ${I.UNIQUE_ITEMS.length}종 · 이번 시즌 ${I.ITEM_POOL.length}종 ·`,
+      Object.keys(I.TYPES).filter(k => !I.TYPES[k].npc)
+        .map(t => `${I.TYPES[t].name} ${I.ITEM_POOL.filter(d => I.itemUsable(d, t)).length}`).join(' · '),
+      `· 제외 계열 ${[...I.ITEM_CAT_OFF].join('·')}`);
+  }
+}
+
 /* ---------- 결과 ---------- */
 console.log(`\n리포 위생 — 검사 ${checks}종`);
 if (!fails.length) {

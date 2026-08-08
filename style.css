@@ -699,6 +699,20 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 }
 .shop-buy:hover:not([disabled]) { filter: brightness(1.25); }
 .shop-buy[disabled] { opacity: .5; cursor: default; }
+/* 유니크 아이템 사기 — 무기 등급 사기와 같은 모양이되 색만 다르게(무엇을 사는지 헷갈리지 않게) */
+.shop-buy-item { padding: 5px 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+  background: linear-gradient(180deg, #3f5f8a, #2b4266); color: #dce9ff;
+  border: 1px solid #6f93c9; border-radius: 4px; white-space: nowrap; }
+.shop-buy-item:hover:not([disabled]) { filter: brightness(1.25); }
+.shop-buy-item[disabled] { opacity: .5; cursor: default; }
+/* 팔기 — 사는 것과 반대 방향이라 색도 반대로(초록) */
+.shop-sell { padding: 5px 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+  background: linear-gradient(180deg, #3f7a4e, #2b5636); color: #e2f6e6;
+  border: 1px solid #6fbd85; border-radius: 4px; white-space: nowrap; }
+.shop-sell:hover { filter: brightness(1.25); }
+/* 사기 목록과 팔기 목록을 가르는 줄 — 없으면 둘이 한 덩어리로 읽힌다 */
+.shop-sep { margin: 8px 0 4px; padding-top: 7px; font-size: 11.5px; font-weight: 800;
+  color: #c9a45c; border-top: 1px solid rgba(201,164,92,.35); }
 
 /* ===== 나룻배 / 나루터 ===== */
 .ferry-marker {
@@ -1288,7 +1302,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
   display: flex; justify-content: space-between; align-items: center;
 }
 #inv-count { font-weight: 700; color: #6b7591; font-size: 11px; }
-#inv-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+/* 칸 수는 TUNE.BAG_SLOTS(16)가 정한다 — 8열이면 두 줄로 딱 떨어진다.
+ * ⚠ 열 수를 바꾸면 칸이 작아진다. 그림은 26px 고정이라 열을 더 늘리면 잘려 보인다. */
+#inv-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 .inv-slot {
   position: relative; aspect-ratio: 1 / 1; border-radius: 4px;
   background-color: rgba(34,48,74,.08); background-image: var(--panel-slot);
@@ -1298,6 +1314,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: 'Segoe UI
 .inv-slot.filled { background-color: rgba(201,164,92,.28); border-color: var(--panel-gold); }
 .inv-slot.usable { cursor: pointer; }
 .inv-slot.usable:hover { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59,130,246,.3); }
+/* 지금 끼고 있는 것 — 가방에 든 같은 그림과 한눈에 갈라져야 한다(2026-08-08 가방 신설) */
+.inv-slot.equipped { border-color: #2f8f4e; box-shadow: inset 0 0 0 1px rgba(47,143,78,.55); }
+.inv-slot.equipped::after {
+  content: '장착'; position: absolute; left: 1px; top: 0;
+  font-size: 8.5px; font-weight: 800; color: #fff; background: rgba(47,143,78,.9);
+  border-radius: 4px; padding: 0 2px; line-height: 1.35;
+}
+/* 내 병종이 못 끼는 것 — 지우지 않고 잠근다(팔 물건이라 보여야 한다) */
+.inv-slot.locked { filter: grayscale(1); opacity: .62; cursor: default; }
+.inv-slot.locked::after {
+  content: '🔒'; position: absolute; left: 1px; top: 0; font-size: 9px; line-height: 1.3;
+}
 .inv-icon { font-size: 17px; line-height: 1; }
 /* 아이템 그림칸 — 128x128 정사각(에셋 툴 계약)을 칸에 맞춰 넣는다. contain 이라 안 잘린다 */
 .inv-png { width: 26px; height: 26px; object-fit: contain; display: block; }
