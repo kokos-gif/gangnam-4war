@@ -7,6 +7,9 @@
 'use strict';
 
 /* ==================== HUD ==================== */
+/* 직전 프레임에 교전 중이었나 — 교전이 '시작되는 순간'을 잡으려고 둔다(updateHUD 참조).
+ * 상태 자체를 보면 매 프레임 참이라 패널을 접을 수가 없어진다. */
+let hudWasInBattle = false;
 /* 탕약 버튼 — 치료소 [탕약연구] 를 마쳐야 나타난다. 부상병이 없거나 돈이 모자라면 잠긴다.
  * ⚠ 잠글 때 **이유를 버튼에 적는다.** 회색으로만 두면 '고장인가?' 로 읽힌다. */
 function updateTonicBtn() {
@@ -66,6 +69,14 @@ function updateHUD() {
   // 후퇴 버튼: 교전 중 + 후퇴 비용 보유 시 활성화
   const rbtn = document.getElementById('retreat-btn');
   if (rbtn) rbtn.disabled = player.state !== 'battle' || player.gold < TUNE.RETREAT_COST;
+  /* ⚠ 교전이 **시작되는 순간에만** 통합 패널을 [부대] 탭으로 펴 준다.
+   *   후퇴 버튼은 그 탭 안에 있는데 패널은 기본 접힘(index.html #panel-body.collapsed)이라,
+   *   정작 후퇴가 필요한 전투 중에 "버튼이 사라졌다"로 읽힌다(2026-08-08 사용자 보고).
+   *   실측: 패널을 펴면 버튼은 멀쩡히 있다(57×26px) — 없어진 게 아니라 안 보인 것이었다.
+   * ⚠ 매 프레임 펴면 안 된다 — 그러면 사용자가 접을 수가 없다. 상태 전환 때 한 번만. */
+  const inBattle = player.state === 'battle';
+  if (inBattle && !hudWasInBattle && typeof openPanel === 'function') openPanel('unit');
+  hudWasInBattle = inBattle;
   // 먹는 아이템 단축창: 보유 수 표시, 0이면 비활성 + 남은 효과 시간 요약
   // ⚠ 버튼 id 는 표의 key 에서 만든다(q-ginseng · q-jerky). 표에 줄을 더하면 버튼도
   //   index.html 에 같은 규칙으로 하나 넣으면 된다 — key 별 분기를 다시 만들지 말 것.
