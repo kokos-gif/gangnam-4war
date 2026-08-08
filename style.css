@@ -24,6 +24,12 @@ button, input, select, textarea { font-family: inherit; }
   --ink-soft: #6e5f49;
   --gilt: #c9a45c;
   --danju: #9c3116;
+  /* 글꼴 갈아끼우기 — 새 글꼴은 fonts/ 에 woff2 를 넣고 @font-face 한 벌을 적은 뒤
+   * 아래 한 줄만 바꾼다. 제목(깃발 같은 간판·붓 느낌)만 바꾸려면 --font-display 만 —
+   * 시작 제목·상점 창 머리가 그 글씨체가 되고 본문(--font-ui)은 그대로다.
+   * 무료(OFL) 후보: 도현체·검은한산스(두꺼운 간판체) · 주아체(둥근 손맛). */
+  --font-ui: Pretendard, 'Malgun Gothic', sans-serif;
+  --font-display: var(--font-ui);
 }
 /* 캐릭터 걷기 상하 흔들림 폭(px) — PNG 3병종 공통. 아트가 아니라 여기서 조절한다 (0 = 흔들림 없음) */
 :root {
@@ -74,7 +80,7 @@ button, input, select, textarea { font-family: inherit; }
    * (실측 2026-08-01, 곰 4종). 눌러 주려면 1 보다 작게 준다. */
   --mob-atk-k: 1.12;
 }
-html, body { width: 100%; height: 100%; overflow: hidden; font-family: Pretendard, 'Malgun Gothic', sans-serif; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--font-ui); }
 #map { position: absolute; inset: 0; }
 #fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 500; overflow: hidden; }
 .hidden { display: none !important; }
@@ -86,10 +92,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: Pretendar
   display: flex; align-items: center; justify-content: center;
 }
 .start-box {
-  background: #fff; border-radius: 18px; padding: 36px 44px; text-align: center;
-  box-shadow: 0 20px 60px rgba(0,0,0,.45); max-width: 520px; width: 92%;
+  background: var(--hanji); border-radius: 10px; padding: 36px 44px; text-align: center;
+  outline: 2px solid var(--ink); outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px var(--gilt), 0 20px 60px rgba(0,0,0,.45); max-width: 520px; width: 92%;
 }
-.start-box h1 { font-size: 30px; margin-bottom: 6px; color: #1e2a45; }
+.start-box h1 { font-size: 30px; margin-bottom: 6px; color: var(--ink); font-family: var(--font-display); }
 .subtitle { color: #8a7a5e; font-size: var(--fs-md); margin-bottom: 18px; }
 .desc { font-size: var(--fs-md); color: var(--ink); margin-bottom: 10px; font-weight: 600; }
 .input-row { display: flex; gap: 8px; }
@@ -559,8 +566,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: Pretendar
 /* ===== 거점 툴팁 ===== */
 #map-tip {
   position: fixed; z-index: 1200; display: none; max-width: 300px;
-  background: rgba(18, 22, 34, .95); color: #eaf0fb;
-  border: 1px solid rgba(150,170,210,.4); border-radius: 8px;
+  background: rgba(30,24,16,.95); color: #f2e8d5;
+  border: 1px solid rgba(201,164,92,.45); border-radius: 8px;
   padding: 8px 12px; font-size: var(--fs-sm); line-height: 1.5; white-space: pre-line;
   box-shadow: 0 6px 20px rgba(0,0,0,.4); pointer-events: none;
 }
@@ -690,34 +697,35 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: Pretendar
 #building { /* 학당 창과 같은 모양 — 아래 선택자들에 함께 얹는다 */ }
 #shop, #armory, #academy, #building {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  z-index: 900; width: 340px;
-  background: linear-gradient(180deg, #2b2018, #1a130d);
-  border: 2px solid #c9a45c; border-radius: 6px;
-  box-shadow: 0 0 40px rgba(0,0,0,.7), inset 0 0 30px rgba(0,0,0,.5);
-  color: #e8d5ae; font-size: var(--fs-sm);
+  z-index: 900; width: 380px;
+  background: var(--hanji);
+  border-radius: 4px; outline: 2px solid var(--ink); outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px var(--gilt), 0 12px 40px rgba(0,0,0,.45);
+  color: var(--ink); font-size: var(--fs-sm);
 }
 #shop-head, #armory-head, #academy-head, #building-head {
   display: flex; justify-content: space-between; padding: 10px 14px;
-  font-weight: 900; font-size: var(--fs-lg); color: #ffd98a;
-  border-bottom: 1px solid #6b5433; letter-spacing: 1px;
+  font-weight: 900; font-size: var(--fs-lg); color: var(--ink);
+  font-family: var(--font-display);
+  border-bottom: 1px solid rgba(47,38,26,.25); letter-spacing: 1px;
 }
 #shop-close, #armory-close, #academy-close { cursor: pointer; opacity: .7; }
 #shop-close:hover, #armory-close:hover, #academy-close:hover,
-#building-close:hover { opacity: 1; color: #fff; }
+#building-close:hover { opacity: 1; color: var(--danju); }
 #building-close { cursor: pointer; opacity: .7; }
-#building-mode { font-weight: 600; color: #a08a5f; font-size: var(--fs-sm); margin-left: 6px; }
-#shop-sub { padding: 4px 14px 0; font-size: var(--fs-xs); color: #a08a5f; }
-#shop-gold, #armory-goldrow, #academy-goldrow, #building-goldrow { padding: 4px 14px 8px; font-weight: 700; color: #ffcf3a; }
+#building-mode { font-weight: 600; color: var(--ink-soft); font-size: var(--fs-sm); margin-left: 6px; }
+#shop-sub { padding: 4px 14px 0; font-size: var(--fs-xs); color: var(--ink-soft); }
+#shop-gold, #armory-goldrow, #academy-goldrow, #building-goldrow { padding: 4px 14px 8px; font-weight: 700; color: #7a5a24; }
 #shop-items, #armory-items, #academy-items, #building-items { padding: 0 10px 12px; }
 .shop-item {
   display: flex; align-items: center; gap: 10px; padding: 9px 8px; margin-top: 6px;
-  background: rgba(0,0,0,.35); border: 1px solid #4a3a22; border-radius: 4px;
+  background: rgba(47,38,26,.06); border: 1px solid rgba(47,38,26,.18); border-radius: 4px;
 }
-.shop-item:hover { border-color: #c9a45c; background: rgba(60,45,25,.45); }
+.shop-item:hover { border-color: var(--gilt); background: rgba(201,164,92,.16); }
 .shop-item.dim { opacity: .45; }
 .shop-icon { font-size: 22px; }
 .shop-info { flex: 1; display: flex; flex-direction: column; }
-.shop-info small { color: #a08a5f; font-size: var(--fs-xs); }
+.shop-info small { color: var(--ink-soft); font-size: var(--fs-xs); }
 .shop-buy {
   padding: 7px 12px; font-size: var(--fs-sm); font-weight: 800; cursor: pointer;
   background: linear-gradient(180deg, #8a6a2f, #6b4f1e); color: #ffe9b8;
@@ -738,7 +746,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: Pretendar
 .shop-sell:hover { filter: brightness(1.25); }
 /* 사기 목록과 팔기 목록을 가르는 줄 — 없으면 둘이 한 덩어리로 읽힌다 */
 .shop-sep { margin: 8px 0 4px; padding-top: 7px; font-size: var(--fs-xs); font-weight: 800;
-  color: #c9a45c; border-top: 1px solid rgba(201,164,92,.35); }
+  color: #7a5a24; border-top: 1px solid rgba(201,164,92,.55); }
 
 /* ===== 나룻배 / 나루터 ===== */
 .ferry-marker {
