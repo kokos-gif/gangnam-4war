@@ -856,6 +856,13 @@ function spawnHero(k) {
   const pos = (r.path ? pointAlong(r.path, 0) : (GU_OFFICE[cap] || CAPITAL_POS[cap])).slice();
   const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '대장군', TUNE.HERO_TROOPS, k);
   h.hero = true;
+  /* 공격력·방어력은 일반 병사의 2배 (TUNE.HERO_ATK_MUL·HERO_DEF_MUL).
+   * ⚠ 값을 **부대에 심어 준다** — squad.js(0-diff 공유 파일)는 `(this.heroAtk || 1)` 로
+   *   곱하기만 하고 TUNE 키를 직접 안 읽는다. 도사(sageAtk)·학당(tacticsBonus)과 같은
+   *   방식이고 같은 이유다: 공유 파일이 새 TUNE 키를 읽으면 그 키가 없는 부모판이
+   *   undefined 곱셈으로 조용히 NaN 이 된다(터지지 않아 더 나쁘다). */
+  h.heroAtk = TUNE.HERO_ATK_MUL;
+  h.heroDef = TUNE.HERO_DEF_MUL;
   h.el.classList.add('hero-unit');
   h.heroAt = 0; h.heroDir = 1; h.heroHold = 0; h.heroTo = null; h.heroScan = 0; h.heroTerr = 0;
   h.heroBack = null;
@@ -887,8 +894,16 @@ function heroThreat(k, h) {
     const d = haversine(h.pos, e.pos);
     if (d < bd && heroSegOK(h.pos, e.pos, own)) { bd = d; best = e.pos.slice(); }
   }
-  // 플레이어는 enemies 배열에 없다 — 남의 영지에서 싸우는 중이면 따로 센다
-  if (k !== playerKingdom && player && player.state === 'battle'
+  /* 플레이어는 enemies 배열에 없어서 따로 센다.
+   * ⚠ **예전엔 `player.state === 'battle'` 일 때만 셌다 — 그게 "대장군이 침입자를 안 친다"의
+   *   정체다**(2026-08-08 실측: 잠실 한복판 거리 0m·직선 통과 OK 인데 위협 판정 null).
+   *   적 AI 부대는 위 반복문에서 **들어와 있기만 해도** 위협으로 잡히는데(교전 조건은
+   *   아군에게만 붙는다) 플레이어만 예외였다 — 이 함수 주석의 ②(우리 동에 적 부대가
+   *   들어와 있음=감시)가 정작 진짜 침입자에게만 적용이 안 되고 있었다.
+   * ⚠ 후퇴 직후 유예(retreatGrace)는 존중한다 — tryStartBattles 와 같은 기준이라야
+   *   '후퇴했는데 대장군이 바로 다시 달라붙는' 꼴이 안 난다. */
+  if (k !== playerKingdom && player
+      && !['dead', 'retreat', 'ferry'].includes(player.state) && !(player.retreatGrace > 0)
       && player.guName && guFaction(player.guName) === k) {
     const d = haversine(h.pos, player.pos);
     if (d < bd && heroSegOK(h.pos, player.pos, own)) { bd = d; best = player.pos.slice(); }

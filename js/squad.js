@@ -193,6 +193,7 @@ class Squad {
       * (this.medOn ? 1 + MED_BONUS : 1)                          // 봇짐 (아이템 · 건물과 별개)
       * (this.buffOn('train') ? 1 + bVal('train', 'combat') : 1)   // 훈련도감 전투훈련 (신설)
       * (this.sageAtk || 1)                                        // 도사 축복 (npcs.js — 없는 판은 undefined→1)
+      * (this.heroAtk || 1)                                        // 대장군 (territory.js spawnHero — 없는 판은 undefined→1)
       * this.itemMul(this.atkBonus)                                // 장착 아이템
       * this.potionMul('atk')                                      // 복용 중인 물약
       * this.villageMul;
@@ -288,6 +289,7 @@ class Squad {
       * (this.buffOn('depot') ? 1 + bVal('depot', 'armor') : 1)     // 병참 갑옷수선
       * (this.medOn ? 1 + MED_BONUS : 1)                            // 봇짐 (아이템 · 건물과 별개)
       * (this.sageDef || 1)                                         // 도사 축복 (npcs.js — 없는 판은 undefined→1)
+      * (this.heroDef || 1)                                         // 대장군 (territory.js spawnHero — 없는 판은 undefined→1)
       * this.itemMul(this.defBonus)                                 // 장착 아이템
       * this.potionMul('def')                                       // 복용 중인 물약
       * this.villageMul;
