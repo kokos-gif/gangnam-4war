@@ -55,14 +55,18 @@ function renderDoll() {
   const half = Math.ceil(DOLL_SLOTS.length / 2);
   const items = DOLL_SLOTS.map(s => ({ s, c: s.live ? dollContent(s.key) : null }));
   const sig = items.map(({ s, c }) => `${s.key}:${c ? c.name : ''}`).join('|');
-  if (sig === dollSig && box.children.length === DOLL_SLOTS.length) return;
+  if (sig === dollSig && box.querySelectorAll('.doll-slot').length === DOLL_SLOTS.length) return;
   dollSig = sig;
 
   box.innerHTML = '';
+  /* 세로 두 기둥 — flex 한 통에 order/auto 마진으로 가르면 안 된다. 줄 짜기가 마진 분배보다
+   * 먼저라 6칸이 윗줄 4·아랫줄 2 로 접혔다(2026-08-08 실측: 윗줄 x=0·63·126·198). */
+  const colL = document.createElement('div'), colR = document.createElement('div');
+  colL.className = 'doll-col'; colR.className = 'doll-col';
+  box.appendChild(colL); box.appendChild(colR);
   items.forEach(({ s, c }, i) => {
     const cell = document.createElement('div');
-    /* 표 순서대로 앞의 절반은 왼쪽 줄, 뒤의 절반은 오른쪽 줄. 부위를 늘리면 자동으로 갈린다. */
-    cell.className = 'doll-slot ' + (i < half ? 'side-l' : 'side-r');
+    cell.className = 'doll-slot';
     cell.dataset.slot = s.key;
     if (!s.live) {
       cell.classList.add('locked');
@@ -89,6 +93,7 @@ function renderDoll() {
       lab.className = 'doll-lab'; lab.textContent = s.name;
       cell.appendChild(lab);
     }
-    box.appendChild(cell);
+    /* 표 앞 절반 왼쪽 기둥 · 뒤 절반 오른쪽 기둥 — 부위를 늘리면 자동으로 갈린다 */
+    (i < half ? colL : colR).appendChild(cell);
   });
 }

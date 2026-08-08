@@ -74,7 +74,7 @@ function renderQuick() {
       cell.draggable = true;
       cell.title = `${c.name} — 보유 ${n}개`
         + (remain > 0 ? `\n효과 ${Math.ceil(remain / 1000)}초 남음` : '')
-        + '\n클릭하면 사용 · 끌어서 자리 옮기기';
+        + '\n클릭하면 사용 · 끌어서 자리 옮기기 · 격자 밖에 놓으면 해제';
       if (c.png) {
         const im = document.createElement('img');
         im.className = 'q-png'; im.src = c.png; im.alt = c.name;
@@ -98,6 +98,14 @@ function renderQuick() {
       cell.addEventListener('dragstart', (e) => {
         e.dataTransfer.setData('text/plain', key);
         e.dataTransfer.effectAllowed = 'move';
+      });
+      /* 격자 밖에 놓으면 해제(2026-08-08 리뷰) — 등록의 반대 동작이 없으면 10칸이 차는 순간 갇힌다.
+       * dropEffect 'none' = 어느 칸도 안 받았다(칸끼리 옮김은 'move').
+       * ⚠ Esc 취소도 'none' 이라 같이 비워진다 — 구분할 신호가 없어 감수한다(다시 끌어오면 된다). */
+      cell.addEventListener('dragend', (e) => {
+        if (e.dataTransfer.dropEffect === 'none' && quickBar[i] === key) {
+          quickBar[i] = null; renderQuick();
+        }
       });
     } else {
       cell.title = '빈 칸 — 가방에서 끌어다 놓으세요';

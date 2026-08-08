@@ -1492,9 +1492,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * ⚠ 그림이 들어오면 이 글자가 그림 위에 겹친다. 그때는 이 규칙 한 줄을 지우면 된다. */
 #doll-figure::after { content: '인물 그림 자리'; opacity: .5; }
 #doll-slots {
-  position: absolute; inset: 6px 0 8px; display: flex; flex-wrap: wrap;
-  align-content: space-between; pointer-events: none;
+  position: absolute; inset: 6px 0 8px; display: flex;
+  justify-content: space-between; pointer-events: none;
 }
+/* 기둥(.doll-col) — doll.js 가 좌·우 두 개를 세우고 칸은 기둥 안에서 세로 균등 배치.
+ * ⚠ flex-wrap 한 통 + order/auto 마진으로 가르면 안 된다 — 줄 짜기가 마진보다 먼저라
+ *   윗줄 4·아랫줄 2 로 접힌다(2026-08-08 실측 수정). */
+.doll-col { display: flex; flex-direction: column; justify-content: space-between; }
 .doll-slot {
   position: relative; width: var(--doll-size); height: var(--doll-size);
   border-radius: 4px; pointer-events: auto;
@@ -1502,9 +1506,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   background-size: 100% 100%; border: 1px solid rgba(47,38,26,.20);
   display: flex; align-items: center; justify-content: center;
 }
-/* 왼쪽 줄은 왼쪽 끝, 오른쪽 줄은 오른쪽 끝에 붙는다. order 로 갈라 두 줄이 섞이지 않게 한다 */
-.doll-slot.side-l { order: 0; margin-right: auto; }
-.doll-slot.side-r { order: 1; margin-left: auto; }
 .doll-slot.filled { background-color: rgba(201,164,92,.26); border-color: var(--gilt); }
 .doll-slot.usable { cursor: pointer; }
 .doll-slot.usable:hover { box-shadow: 0 0 0 2px rgba(201,164,92,.6); }

@@ -102,6 +102,11 @@ function updateHUD() {
   if (qb) qb.textContent = quick.length ? quick.join(' · ') : '(클릭해 복용 — 배속/이동속도/공격속도는 각각 별개)';
   // 펼쳐진 탭만 갱신한다. 접혀 있으면 아무것도 안 그린다 — 안 보이는 DOM 을 매 프레임
   // 쓰는 것이 2026-08-05 감사에서 잡힌 종류의 낭비다(점령 라벨 건과 같은 교훈).
+  /* 빠른칸(강남 전용 quick.js)은 **상시 띠**라 패널과 무관하게 매 프레임 그린다(2026-08-08 리뷰).
+   * renderInventory 꼬리에만 두면 패널 닫힘 + 가방 서명 이른 반환에 걸려 시작 직후
+   * 빈 격자로 남고 남은시간·효과 테두리가 멈춘다. 내용이 그대로면 renderQuick 안의
+   * 서명 검사가 DOM 을 건너뛴다 · 부모엔 파일이 없어 typeof 로 막는다(0-diff). */
+  if (typeof renderQuick === 'function') renderQuick();
   if (panelTab === 'unit' && panelOpen()) { renderUnitInfo(); renderInventory(); }
 }
 
@@ -398,6 +403,8 @@ function renderInventory() {
   if (!grid) return;
   const list = inventoryItems();
   const sig = list.map(i => `${i.icon}${i.png || ''}${i.name}${i.count || ''}${i.locked ? 'L' : ''}${i.equipped ? 'E' : ''}`).join('|');
+  // 장착창(강남 전용 doll.js)은 제 서명으로 스스로 건너뛰므로 가방 서명의 이른 반환보다 먼저 부른다
+  if (typeof renderDoll === 'function') renderDoll();
   if (sig === invSig && grid.children.length === INV_SLOTS) return;
   invSig = sig;
   grid.innerHTML = '';
@@ -443,10 +450,6 @@ function renderInventory() {
   }
   const cnt = document.getElementById('inv-count');
   if (cnt) cnt.textContent = `${list.length} / ${INV_SLOTS}`;
-  /* 빠른칸·장착창은 이 판에만 있다(부모엔 파일이 없다) — typeof 로 막아 0-diff 를 지킨다.
-   * 가방이 바뀌면 빠른칸에 걸린 그림·개수도 같이 바뀌어야 하므로 여기서 함께 부른다. */
-  if (typeof renderQuick === 'function') renderQuick();
-  if (typeof renderDoll === 'function') renderDoll();
 }
 
 /* ==================== 통합 정보 패널 ====================

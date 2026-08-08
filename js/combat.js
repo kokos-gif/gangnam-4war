@@ -113,7 +113,7 @@ function removeBattle(b) {
   battles = battles.filter(x => x !== b);
   // 다른 전투가 남아있지 않은 쪽만 전투 해제 (다중 교전 시 상태 꼬임 방지)
   for (const s of [b.a, b.b]) {
-    if (s.state === 'battle' && !inAnyBattle(s)) s.state = 'idle';
+    if (s.state === 'battle' && !inAnyBattle(s)) { s.state = 'idle'; s.el.classList.remove('walking'); }
   }
 }
 function endBattlesOf(sq) {
@@ -123,7 +123,7 @@ function endBattlesOf(sq) {
      * — 쫓아오지도 돌아가지도 않아 바보처럼 보였다. 그 쿨다운은 경로 서버 요청을 아끼려는
      * 값이므로 **방금 전투가 끝난 그 부대에만** 손대고 나머지 88개 부대는 건드리지 않는다. */
     const foe = b.a === sq ? b.b : b.a;
-    if (foe && foe.faction !== 'player') foe.aiCd = TUNE.AI_REACT_AFTER_BATTLE;
+    if (foe && foe.faction !== 'player') foe.aiCd = TUNE.AI_REACT_AFTER_BATTLE || 0.5; // 부모 표엔 이 키가 없다 — undefined 면 0.5
     removeBattle(b);
   }
 }
@@ -131,6 +131,8 @@ function tickBattles(gdt) {
   for (const b of battles.slice()) {
     // 한쪽이라도 전투 상태가 아니면 유령 전투 → 정리 (영구 멈춤 방지)
     if (b.a.state !== 'battle' || b.b.state !== 'battle') { removeBattle(b); continue; }
+    closeIn(b.a, b.b, b, gdt); // 사거리 밖인 쪽이 걸어 들어간다 — 닿는 쪽은 첫 줄에서 바로 나간다
+    closeIn(b.b, b.a, b, gdt);
     b.timer += gdt;
     if (b.timer >= DUEL_INTERVAL) {
       b.timer = 0;
@@ -173,6 +175,31 @@ function winProb(a, b) {
  * 이제 궁병은 90m 부터 일방적으로 쏘고, 검병·창병은 25m(ENGAGE_RANGE) 안으로 들어와야 반격한다. */
 function canReach(s, foe) {
   return haversine(s.pos, foe.pos) <= s.engageRange;
+}
+/* 사거리 밖이면 상대에게 **직선으로 걸어 들어간다**(2026-08-08 리뷰 — 비대칭 전투의 다리).
+ * 이게 없으면 전투가 걸린 자리(궁병전은 최대 90m)에서 둘 다 얼어붙어 근접이 영영 못 붙고
+ * 일방 사격만 남았다 — startBattle 이 양쪽을 stop() 하고, battle 상태는 경로 전진이 없고,
+ * tickAI 도 battle 을 건너뛰어 붙는 통로가 어디에도 없었다. 여기가 유일한 통로다.
+ * ⚠ 직선 이동 — 수비대 순찰과 같은 예외다(90m 접근에 경로 서버를 부르면 폭주한다).
+ * ⚠ 속도 공식은 squad.tick 의 행군 공식과 같다(도주 3배만 뺀다) — 다르게 쓰면
+ *   '전투 중에만 빨라지는' 유령 배수가 생긴다.
+ * ⚠ 멈추는 지점은 자기 사거리의 90% — 정확히 사거리에 세우면 부동소수 오차로
+ *   canReach 가 참·거짓을 오가며 한 발짝씩 떤다. */
+function closeIn(s, foe, battle, gdt) {
+  if (canReach(s, foe)) { s.el.classList.remove('walking'); return; }
+  const dist = haversine(s.pos, foe.pos);
+  const step = Math.min(
+    BASE_SPEED * gdt * s.speedMul * s.moveBoost * typeMod(s.type).speed * (1 + s.depotSpeedBonus),
+    dist - s.engageRange * 0.9);
+  if (step <= 0) return;
+  const prev = s.pos.slice();
+  s.pos = offsetPoint(s.pos, step, bearingBetween(s.pos, foe.pos)).slice();
+  s.marker.setLngLat(s.pos); s.shadowMarker.setLngLat(s.pos);
+  s.el.classList.add('walking');
+  const dxs = screenXOf(s.pos) - screenXOf(prev); // 진행 방향 좌우 반전 — squad.tick 과 같은 기준
+  if (dxs < -0.02) s.el.classList.add('flip');
+  else if (dxs > 0.02) s.el.classList.remove('flip');
+  battle.marker.setLngLat([(battle.a.pos[0] + battle.b.pos[0]) / 2, (battle.a.pos[1] + battle.b.pos[1]) / 2]);
 }
 function duel(a, b, battle) {
   // 맨 앞 병사 1명끼리 1:1 결투, 상성·공격력·방어력이 승률 결정
