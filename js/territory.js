@@ -107,9 +107,70 @@ function setSprite(el, sheet, row, colOrFaction) {
   el.classList.toggle('spr-jin', colOrFaction === 'jin'); // 대치: 파랑 시트 + 보라 색조
 }
 
+/* ==================== 거점 흩뿌리기 (2026-08-08 사용자 지시) ====================
+ * 실제 시설 좌표를 그대로 쓰면 진영 건물이 **수도 한두 동에 몰린다.** 실측: 압구정은
+ * 영토가 12동인데 건물 일곱이 전부 압구정동·신사동에 있었고, 성에서 300m 안에 셋이 겹쳤다.
+ * 건물 스프라이트는 z15 에서 지도 250~570m 폭을 차지하므로 그 간격이면 통째로 포개진다
+ * ("가운데만 빽빽하고 양옆은 비어있다").
+ *
+ * → **겹치는 것만** 자기 진영 땅 안에서 바깥으로 민다. 원본 표는 실측 좌표이므로
+ *   필요 없는 건물은 한 발짝도 안 옮긴다(가까운 거리부터 시도해 최소 이동만 한다).
+ * ⚠ 옮길 자리는 **자기 진영 영토 + 물 아님**으로 제한한다 — 남의 땅에 서면 그 건물이
+ *   적 진영 것으로 판정돼 클릭 동작과 색이 통째로 뒤집힌다.
+ * ⚠ 화면에 나가는 이름은 업종 일반명사라(헌법) 좌표가 조금 움직여도 표기가 거짓이 되지 않는다.
+ *   반대로 **역참·무역상처럼 이름이 곧 장소인 것은 여기서 밀지 말고 표를 고칠 것**(그래서 STATIONS.wu 는 표에서 옮겼다).
+ * ⚠ 게임 시작 때 한 번만 돈다(loadKingdomLayers 의 중복 가드 뒤). 마커를 만들기 전이어야 한다. */
+const SITE_MIN_SEP = 600;
+function siteSpot(k, from, taken) {
+  let best = null, bestGap = -1;
+  for (const d of [300, 450, 600, 750, 900]) {   // 가까운 데부터 — 최소 이동
+    for (let a = 0; a < 360; a += 15) {
+      const p = offsetPoint(from, d, a);
+      const gu = guAt(p);
+      if (!gu || gu === '용산구' || guFaction(gu) !== k || nearHanRiver(p)) continue;
+      const gap = Math.min(...taken.map(q => haversine(p, q)));
+      if (gap >= SITE_MIN_SEP) return p;
+      if (gap > bestGap) { bestGap = gap; best = p; }
+    }
+  }
+  return best; // 좁은 진영이면 그중 제일 나은 자리 (없으면 null → 원래 자리 유지)
+}
+function spreadFactionSites() {
+  let moved = 0;
+  for (const k of Object.keys(KINGDOMS)) {
+    if (k === 'neutral' || !KINGDOMS[k].capital) continue;
+    const mine = Object.keys(GU_OFFICE).filter(g => g !== '용산구' && guFaction(g) === k);
+    /* 고정 장애물 — 옮길 수 없는 것들.
+     * ⚠ 성은 **수도만이 아니라 진영의 모든 동**에 있다. 처음엔 수도 성 하나만 봤다가
+     *   도곡성↔대치 기마훈련소 135m 같은 쌍이 그대로 남았다(실측 2026-08-08). */
+    const taken = mine.map(g => GU_OFFICE[g]);
+    // 이름이 곧 장소인 것(역참·무역상)은 여기서 밀지 않는다 — 다만 자리는 차지한 것으로 센다
+    if (STATIONS[k]) taken.push(STATIONS[k].pos);
+    for (const g of mine) if (TRADE_STATIONS[g]) taken.push(TRADE_STATIONS[g].pos);
+    /* 옮길 수 있는 것 — 표에 실좌표가 있는 것만. 폴백 좌표는 마커가 아예 안 그려지므로
+     * (territory.js 의 `if (DEPOT_POS[name])` 계열 가드) 여기서도 건드리지 않는다. */
+    const slots = [];
+    for (const g of mine) {
+      if (DEPOT_POS[g])  slots.push({ get: () => DEPOT_POS[g],      set: v => { DEPOT_POS[g] = v; } });
+      if (TRAIN_POS[g])  slots.push({ get: () => TRAIN_POS[g].pos,  set: v => { TRAIN_POS[g].pos = v; } });
+      if (CLINIC_POS[g]) slots.push({ get: () => CLINIC_POS[g].pos, set: v => { CLINIC_POS[g].pos = v; } });
+    }
+    if (ACADEMY_POS[k]) slots.push({ get: () => ACADEMY_POS[k].pos, set: v => { ACADEMY_POS[k].pos = v; } });
+    if (STABLE_POS[k])  slots.push({ get: () => STABLE_POS[k].pos,  set: v => { STABLE_POS[k].pos = v; } });
+    for (const s of slots) {
+      const p = s.get();
+      if (!taken.some(q => haversine(p, q) < SITE_MIN_SEP)) { taken.push(p); continue; }
+      const np = siteSpot(k, p, taken);
+      if (np) { s.set(np); taken.push(np); moved++; } else taken.push(p);
+    }
+  }
+  return moved;
+}
+
 async function loadKingdomLayers() {
   try {
     if (map.getSource('gu')) return; // 중복 초기화 가드 (재호출 시 마커·소스 이중 생성 방지)
+    spreadFactionSites(); // ⚠ 마커를 만들기 전에 — 만든 뒤엔 좌표를 옮겨도 화면이 안 따라온다
     const geo = SEOUL_GU; // seoul_gu.js 전역 — file:// 로 열어도 작동
     map.addSource('gu', { type: 'geojson', data: geo });
 

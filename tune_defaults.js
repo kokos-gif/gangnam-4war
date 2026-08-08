@@ -153,7 +153,7 @@ const TUNE_DEFAULTS = {
   FRONTLINE_RADIUS: 1000, // 전선 급행 판정 반경(m) — 목적지가 전선 표식에서 이 안이면 ×3
   FRONTLINE_LINGER: 90,   // 전투 종료 후 전선 표식 유지(게임초)
   // 이동수단
-  FERRY_SPEED_MUL: 4, FERRY_DWELL: 20, CARAVAN_SPEED_MUL: 0.5, // FERRY_DWELL = 실시간 초(배속 무관)
+  FERRY_SPEED_MUL: 2, FERRY_DWELL: 20, CARAVAN_SPEED_MUL: 0.5, // 나룻배 4→2 (2026-08-08 사용자 지시). FERRY_DWELL = 실시간 초(배속 무관)
   // 적 배회 부대
   ROAM_ENEMY_TROOPS: 100,
   // 지방성/병영 보상 (신규)
@@ -550,9 +550,9 @@ const TUNE_GROUPS = [
   /* ═══════════ 몹 — 동물 / 사람 / 공통 / 특수 ═══════════
    * ⚠ 여우·곰·표범의 체력·드롭은 data.js의 MOB_TYPES에 리터럴로 박혀 있어 여기 없다.
    *   개체별 편차를 표 한 줄로 두려는 설계(mobStat 참조) — 조절하려면 data.js를 고친다. */
-  { cat: 'mob', title: '🐺 몹 · 동물 (야수)', note: '⚠ 여우·곰·표범의 체력·드롭·출현빈도는 data.js의 MOB_TYPES에 직접 박혀 있어 여기서 조절되지 않는다(개체별 편차를 표 한 줄로 두려는 설계 — mobStat 참조). 아래 값은 들개·늑대와 야수 공통 기본값이다.', items: [
-    ['MOB_BEAST_COUNT', '야수 수', '마리 — 개·늑대·여우·곰·표범'],
-    ['MOB_HP_DOG', '들개 체력', '병사 명분'],
+  { cat: 'mob', title: '🐺 몹 · 동물 (야수)', note: '⚠ 여우·곰·표범의 체력·드롭·출현빈도는 data.js의 MOB_TYPES에 직접 박혀 있어 여기서 조절되지 않는다(개체별 편차를 표 한 줄로 두려는 설계 — mobStat 참조). 아래 값은 늑대와 야수 공통 기본값이다. ⚠ 들개는 2026-08-08에 표에서 뺐다 — 아래 들개 체력은 지금 아무 데도 안 쓰인다(되살릴 때를 위해 남겨 둔 값).', items: [
+    ['MOB_BEAST_COUNT', '야수 수', '마리 — 늑대·여우·곰·표범'],
+    ['MOB_HP_DOG', '들개 체력 (미사용)', '병사 명분 — 들개는 현재 안 나온다'],
     ['MOB_HP_WOLF', '늑대 체력', '병사 명분'],
     ['BEAST_GOLD', '야수 드롭 금', '냥 (개체 오버라이드 없을 때)'],
     ['BEAST_GINSENG', '야수 드롭 인삼', '개'],
@@ -587,7 +587,10 @@ const TUNE_GROUPS = [
     ['MOB_BOSS_HP_MUL', '우두머리 체력 배수', '× (1.5배)'],
     ['MOB_BOSS_DROP_MUL', '우두머리 드롭 배수', '×'],
   ]},
-  { cat: 'mob', title: '🦹 몹 · 좀도둑 (도망형)', items: [
+  /* ⚠ 좀도둑은 2026-08-08 사용자 지시로 MOB_TYPES 에서 뺐다 — 아래 노브는 **지금 아무것도
+   *   안 바꾼다**(되살릴 때를 위해 남겨 둔 값). 키 자체를 지우지 않는 이유: mob.js(0-diff)가
+   *   MOB_THIEF_ESCAPE·SPEED_MUL·RESPAWN 을 직접 읽는다 — 지우면 undefined 가 섞인다. */
+  { cat: 'mob', title: '🦹 몹 · 좀도둑 (도망형 · 현재 미사용)', items: [
     ['MOB_THIEF_COUNT', '동시 등장', '명'],
     ['MOB_THIEF_PCT', '출현 확률', '0.06 = 매우 낮음'],
     ['MOB_THIEF_RESPAWN', '재등장', '게임초'],
