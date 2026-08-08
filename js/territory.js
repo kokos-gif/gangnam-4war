@@ -446,37 +446,48 @@ function captureGu(name, k) {
 }
 
 /* ==================== 랜덤 아이템 ==================== */
-/* 한강 물 위 판정 — 별도 수면 폴리곤 없이 강 중심선 폴리라인까지의 점-선분 거리로 근사.
- * 350m 이내면 강물로 보고 아이템·몹 스폰 제외 (걸어서 못 닿는 낭비 방지).
- * 강변 육지 일부가 같이 걸러질 수 있으나 안전 쪽 오차라 허용. 지천(탄천 등)은 미커버.
- * ⚠ 판정 전용 연장선(2026-07-29 점검 A) — 항로(GANGNAM_LANE)는 서래나루~잠실선착장 구간뿐인데
- *   한강 북안 동맹성 추가로 동(올림픽대교~광진교)·서(동작·한강대교) 강물이 동 폴리곤 안에
- *   들어왔는데 판정 밖이라 물 위에 아이템·몹(풍납동=표범 서식지)이 스폰되던 회귀를 수정.
- *   운항 경로(FERRY_LANES)는 그대로 — 이 선은 스폰 판정에만 쓴다. 좌표는 교량 기준 중심선 근사. */
-const HAN_WATER_LINE = [
-  [126.9480, 37.5185], // 한강대교 서측 (흑석 서단)
-  [126.9585, 37.5150], // 한강대교
-  [126.9680, 37.5125],
-  [126.9800, 37.5100], // 동작대교
-  ...GANGNAM_LANE,     // 서래나루~잠실선착장 (항로 구간 재사용)
-  [127.0960, 37.5255],
-  [127.1030, 37.5300], // 올림픽대교
-  [127.1090, 37.5355], // 천호대교
-  [127.1160, 37.5405], // 광진교
-  [127.1240, 37.5470], // 암사 방면 (광장 동단)
-];
-const WATER_LANES = [HAN_WATER_LINE];
+/* 물 위 판정 — **진짜 수면 폴리곤**(js/water.js · OSM natural=water)에 대한 점-다각형 판정.
+ *
+ * ⚠ 옛 방식(2026-08-08 폐기)은 **다리 좌표로 그은 중심선 하나 + 반경 350m** 근사였다.
+ *   강이 넓거나 굽는 곳에 구멍이 뚫려 **몹이 강 위를 걸어다녔다** — 실측 한강 11지점 중
+ *   5곳이 '물 아님'으로 샜다(옥수 앞·청담대교·올림픽대교·반포대교·광진교).
+ *   구멍 난 근사에 점을 더 찍는 것으로는 못 막는 종류의 실패라 판정 자체를 바꿨다.
+ *   덤으로 지천(탄천·중랑천·성내천·반포천)과 석촌호수도 이제 덮인다.
+ * ⚠ 폴리곤은 `node tools/gen_water.js` 가 만든다 — js/water.js 를 손으로 고치지 말 것.
+ * ⚠ 링마다 bbox 를 미리 재 두고 먼저 거른다. 호출의 대부분은 물에서 멀어 **비교 네 번**으로
+ *   끝나므로, 점이 50배 늘었어도 흔한 경우는 옛 25점 선분 판정보다 오히려 싸다.
+ *   (영웅 순찰선 퍼즈가 이 함수를 21만 번 부른다 — 여기가 느려지면 그게 먼저 티가 난다.)
+ * ⚠ SHORE_M(25m) 만큼 물가도 물로 본다 — 발만 뭍에 걸친 채 강에 서 있는 꼴을 막는다. */
+const SHORE_M = 25;
+const WATER_RINGS = (typeof WATER_POLYS !== 'undefined' ? WATER_POLYS : []).map((r) => {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of r) {
+    if (p[0] < x0) x0 = p[0];
+    if (p[0] > x1) x1 = p[0];
+    if (p[1] < y0) y0 = p[1];
+    if (p[1] > y1) y1 = p[1];
+  }
+  return { r, x0, y0, x1, y1 };
+});
+function pointInRing(pos, r) { // 사출선(ray casting) — 링은 닫힌 것으로 본다
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const xi = r[i][0], yi = r[i][1], xj = r[j][0], yj = r[j][1];
+    if ((yi > pos[1]) !== (yj > pos[1]) &&
+        pos[0] < (xj - xi) * (pos[1] - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
 function nearHanRiver(pos) {
-  const rad = Math.PI / 180, mLat = 111320, mLng = Math.cos(pos[1] * rad) * 111320;
-  for (const lane of WATER_LANES) {
-    for (let i = 1; i < lane.length; i++) {
-      const ax = (lane[i - 1][0] - pos[0]) * mLng, ay = (lane[i - 1][1] - pos[1]) * mLat;
-      const bx = (lane[i][0] - pos[0]) * mLng, by = (lane[i][1] - pos[1]) * mLat;
-      const dx = bx - ax, dy = by - ay;
-      const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
-      const px = ax + dx * t, py = ay + dy * t;
-      if (px * px + py * py < 350 * 350) return true;
-    }
+  const dLat = SHORE_M / 111320;
+  const dLng = SHORE_M / (Math.cos(pos[1] * Math.PI / 180) * 111320);
+  for (const w of WATER_RINGS) {
+    if (pos[0] < w.x0 - dLng || pos[0] > w.x1 + dLng ||
+        pos[1] < w.y0 - dLat || pos[1] > w.y1 + dLat) continue;
+    if (pointInRing(pos, w.r)) return true;
+    // 물가 여유 — 사방 25m 중 하나라도 물이면 물로 친다
+    if (pointInRing([pos[0] + dLng, pos[1]], w.r) || pointInRing([pos[0] - dLng, pos[1]], w.r) ||
+        pointInRing([pos[0], pos[1] + dLat], w.r) || pointInRing([pos[0], pos[1] - dLat], w.r)) return true;
   }
   return false;
 }

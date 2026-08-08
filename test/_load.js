@@ -92,7 +92,9 @@ const COMBAT_FILES = [
   'tune_defaults.js', 'gangnam_dong.js',
   'js/data.js', 'js/util.js', 'js/squad.js', 'js/combat.js',
 ];
-/* 영토·영웅 검사용 — 위에 territory.js 가 더 붙는다(loop.js 는 안 붙인다: tick 이 돌기 시작한다). */
-const TERRITORY_FILES = COMBAT_FILES.concat(['js/territory.js']);
+/* 영토·영웅 검사용 — 위에 territory.js 가 더 붙는다(loop.js 는 안 붙인다: tick 이 돌기 시작한다).
+ * ⚠ water.js 는 territory.js **앞**이어야 한다 — nearHanRiver 가 로드 시점에 WATER_POLYS 로
+ *   bbox 표를 만든다. 뒤에 두면 표가 빈 채로 굳어 물 판정이 조용히 전부 false 가 된다. */
+const TERRITORY_FILES = COMBAT_FILES.concat(['js/water.js', 'js/territory.js']);
 
 module.exports = { loadGameJoined, browserStubs, COMBAT_FILES, TERRITORY_FILES, ROOT };
