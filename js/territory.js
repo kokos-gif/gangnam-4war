@@ -431,6 +431,23 @@ function bindResearch(el, kind, pos) {
 
 /* ==================== 구 점령 (거점+영향력) ==================== */
 let guScanCd = 0;
+let enemyEntryOwner = null, enemyEntryPlayer = null, enemyEntryTimer = null;
+function updateEnemyEntryWarning() {
+  if (!player) return;
+  if (enemyEntryPlayer !== player) { enemyEntryPlayer = player; enemyEntryOwner = null; }
+  const owner = player.guName ? guFaction(player.guName) : null;
+  const enemyOwner = owner && owner !== playerKingdom && owner !== 'neutral' ? owner : null;
+  if (enemyOwner && enemyOwner !== enemyEntryOwner) {
+    const el = document.getElementById('enemy-entry-warning');
+    if (el) {
+      el.classList.remove('hidden');
+      if (enemyEntryTimer) clearTimeout(enemyEntryTimer);
+      enemyEntryTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+    log('⚠ 적진에 들어왔습니다.', 't-battle');
+  }
+  enemyEntryOwner = enemyOwner;
+}
 function tickCapture(gdt, dt) {
   if (!Object.keys(guState).length) return;
   const squads = [player, ...enemies].filter(s => s && !['dead', 'retreat', 'ferry'].includes(s.state)); // 승선 중 점령 기여 불가
@@ -439,6 +456,7 @@ function tickCapture(gdt, dt) {
   if (guScanCd <= 0) {
     guScanCd = 0.5;
     for (const s of squads) s.guName = guAt(s.pos);
+    updateEnemyEntryWarning();
   }
   // 구별 국가 가중치 집계 (구청 400m 이내는 ×3)
   const presence = {};
@@ -1006,6 +1024,35 @@ function heroThreat(k, h) {
   return best;
 }
 
+/* 자기 영지 안의 몹도 순찰 중 발견하면 사냥한다. 부대 침입·아군 교전이 항상 우선이고,
+ * 몹 계통이 없는 부모판에서는 typeof 가드로 조용히 비활성화된다. */
+function heroMobThreat(k, h) {
+  if (typeof mobs === 'undefined') return null;
+  const own = heroOwn(k);
+  let best = null, bd = Math.min(TUNE.HERO_RESPOND_R, TUNE.HERO_MOB_HUNT_R || 900);
+  for (const mob of mobs) {
+    if (!mob || mob.dead || mob.isLair || factionAt(mob.pos) !== k) continue;
+    const d = haversine(h.pos, mob.pos);
+    if (d < bd && heroSegOK(h.pos, mob.pos, own)) { bd = d; best = mob; }
+  }
+  return best;
+}
+function heroHuntMob(h, mob, gdt) {
+  if (!mob || mob.dead || typeof killMobByHero !== 'function') return false;
+  const range = TUNE.HERO_MOB_RANGE || 60;
+  if (haversine(h.pos, mob.pos) > range) { h.heroTo = mob.pos.slice(); return false; }
+  h.heroTo = null; h.el.classList.remove('walking');
+  h.heroMobTimer = (h.heroMobTimer || 0) + gdt;
+  if (h.heroMobTimer < (TUNE.MOB_DUEL_INTERVAL || 0.9)) return true;
+  h.heroMobTimer = 0;
+  h.strike(mob.pos);
+  const dmg = Math.max(1, Math.round((TUNE.HERO_MOB_DMG || TUNE.MOB_PLAYER_DMG || 4) * (h.heroAtk || 1)));
+  mob.hp -= dmg;
+  if (typeof renderMobHp === 'function') renderMobHp(mob);
+  if (mob.hp <= 0) { killMobByHero(mob); h.heroMob = null; h.heroHold = TUNE.HERO_HOLD; }
+  return true;
+}
+
 function tickHero(gdt, dt) {
   // 영토가 바뀌었는지는 5초에 한 번만 본다 — 매 프레임 52동 × 4진영을 훑으면 낭비다
   heroSigCd -= dt;
@@ -1032,6 +1079,8 @@ function tickHero(gdt, dt) {
       continue;
     }
     delete heroRespawn[k];
+    // 근접 접촉은 전투와 별도다. 실제 대사는 아직 없고 npcs.js가 나레이션 요청 이벤트만 낸다.
+    if (typeof tickNpcNarration === 'function') tickNpcNarration(h, 'hero');
     // 교전·퇴각 중에는 전투 코드가 주인이다. 붙은 자리를 지키도록 사수 시간만 채워 둔다
     if (h.state === 'battle' || h.state === 'retreat') { h.heroTo = null; h.heroHold = TUNE.HERO_HOLD; continue; }
 
@@ -1052,7 +1101,17 @@ function tickHero(gdt, dt) {
     if (h.heroScan <= 0) {
       h.heroScan = TUNE.HERO_SCAN;
       const t = heroThreat(k, h);
-      if (t) h.heroTo = t;
+      if (t) { h.heroMob = null; h.heroTo = t; }
+      else {
+        h.heroMob = heroMobThreat(k, h);
+        if (h.heroMob) h.heroTo = h.heroMob.pos.slice();
+      }
+    }
+
+    // ---- 주변 몹 사냥 (침입군·아군 교전보다 낮은 우선순위) ----
+    if (h.heroMob) {
+      if (h.heroMob.dead || factionAt(h.heroMob.pos) !== k) { h.heroMob = null; h.heroTo = null; }
+      else if (heroHuntMob(h, h.heroMob, gdt)) continue;
     }
 
     // ---- 지원 이동 ----

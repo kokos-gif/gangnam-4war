@@ -157,7 +157,7 @@ checks++;
       }
     }
     // 드롭·상점이 실제로 뽑을 수 있는가 (비면 조용히 아무 일도 안 일어난다)
-    for (const t of [1, 2, I.TUNE.BOSS_ITEM_TIER_MIN, I.TUNE.BOSS_ITEM_TIER_MAX, I.TUNE.CARAVAN_ITEM_TIER]) {
+    for (const t of [1, 2, 3, 4, I.TUNE.CARAVAN_ITEM_TIER]) {
       if (!I.itemsOfTier(t).length) {
         fail('그 티어에 도는 아이템이 없다', `${t}티어 — 드롭·상점이 조용히 아무것도 안 준다`,
           `ITEM_CAT_OFF 에서 계열을 되살리거나, 해당 TUNE 티어 값을 실재하는 티어로 바꿀 것`);
@@ -266,7 +266,8 @@ checks++;
   const index = read('index.html'), app = read('js/app.js'), loop = read('js/loop.js'), sites = read('js/sites.js');
   if (!index.includes('js/sites_lairs.js') || !index.includes('js/save.js')
       || !app.includes('initSites()') || !loop.includes('tickSites(gdt, dt)')
-      || !sites.includes('function initSites()') || !sites.includes('function tickSites(gdt, dt)')) {
+      || !sites.includes('function initSites()') || !sites.includes('function tickSites(gdt, dt)')
+      || !sites.includes('tickMobLairs()')) {
     fail('분리한 sites/save 파일의 수명주기 배선이 빠졌다', '로드·초기화·틱 중 하나가 연결되지 않음',
       'index → initSites → tickSites 진입점을 함께 유지할 것');
   }

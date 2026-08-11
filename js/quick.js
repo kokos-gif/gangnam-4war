@@ -49,7 +49,8 @@ function renderQuick() {
   if (!grid || typeof TIMED_ITEMS !== 'object') return;
   /* 서명 — 개수·남은시간(초)까지 넣는다. 매 프레임 불리므로 값이 그대로면 DOM 을 안 건드린다
    * (인벤토리·부대정보와 같은 방식 — 20배속에서 DOM 을 다시 쓰면 화면이 멈춘다). */
-  const sig = quickBar.map(k => {
+  const guidePulse = typeof tutorialPulseQuickIndex === 'function' ? tutorialPulseQuickIndex() : -1;
+  const sig = `guide:${guidePulse}|` + quickBar.map(k => {
     if (!k || !TIMED_ITEMS[k]) return '.';
     const c = TIMED_ITEMS[k];
     const n = typeof potionCount === 'function' ? potionCount(c) : 0;
@@ -65,6 +66,14 @@ function renderQuick() {
     cell.className = 'q-slot';
     cell.dataset.idx = i;
     const key = quickBar[i], c = key && TIMED_ITEMS[key];
+    if (i < 5) {
+      const hot = document.createElement('span');
+      hot.className = 'q-hotkey'; hot.textContent = i + 1;
+      cell.appendChild(hot);
+    }
+    if (typeof tutorialPulseQuickIndex === 'function' && tutorialPulseQuickIndex() === i) {
+      cell.classList.add('tutorial-pulse');
+    }
     if (c) {
       const n = typeof potionCount === 'function' ? potionCount(c) : 0;
       const remain = typeof timedRemainMs === 'function' ? timedRemainMs(key) : 0;
@@ -93,7 +102,12 @@ function renderQuick() {
         cell.appendChild(t);
       }
       cell.addEventListener('click', () => {
-        if (typeof useTimedItem === 'function') useTimedItem(key);
+        if (typeof useTimedItem !== 'function') return;
+        const before = typeof potionCount === 'function' ? potionCount(c) : 0;
+        useTimedItem(key);
+        if (typeof tutorialNoteAction === 'function' && typeof potionCount === 'function' && potionCount(c) < before) {
+          tutorialNoteAction('quick', key);
+        }
       });
       cell.addEventListener('dragstart', (e) => {
         e.dataTransfer.setData('text/plain', key);

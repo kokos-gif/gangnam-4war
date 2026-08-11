@@ -349,6 +349,7 @@ function initUI() {
     if (info) info.textContent = s ? saveSummary(s) : saveReadError;
   }
   function saveGame() {
+    if (typeof tutorialModeActive === 'function' && tutorialModeActive()) { log('첫 출정은 연습 전장이라 저장되지 않습니다', 't-info'); return; }
     if (!player || player.state === 'dead') { log('저장할 게임이 없습니다 — 먼저 출정하세요', 't-info'); return; }
     let addr = null; try { addr = JSON.parse(localStorage.getItem('lastAddr') || 'null'); } catch (e) {}
     const s = {
@@ -463,4 +464,5 @@ function initUI() {
 
 initMap();
 initUI();
+if (typeof initTutorialUI === 'function') initTutorialUI();
 initChat();

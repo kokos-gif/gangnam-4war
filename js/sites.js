@@ -1002,6 +1002,7 @@ function initSites() {
   initWorldPosts();
 }
 function tickSites(gdt, dt) {
+  tickMobLairs();
   tickFerry(gdt);
   tickCaravan(gdt);
   tickWorldPost();

@@ -88,7 +88,7 @@ const TUNE_DEFAULTS = {
   BAG_SLOTS: 16,            // 인벤토리 칸 — 무기·장착품·소모품까지 **다 합쳐** 이 안에서 센다
   MOB_ITEM_DROP: 0.05,      // 일반 몹 처치당 드롭 확률
   MOB_ITEM_T2_SHARE: 0.2,   // 그 드롭 중 2티어 몫(나머지는 1티어) → 전체로 2티어 1% · 1티어 4%
-  BOSS_ITEM_TIER_MIN: 2, BOSS_ITEM_TIER_MAX: 3,  // 우두머리 확정 드롭의 티어 범위
+  BOSS_ITEM_T3_RATE: 0.03, BOSS_ITEM_T4_RATE: 0.005, // 우두머리 확정 드롭: 나머지 2티어 · 3티어 3% · 4티어 0.5%
   ITEM_SELL_T1: 2, ITEM_SELL_T2: 3, ITEM_SELL_T3: 10,  // 매입가(냥) — 4티어 이상은 값이 없어 안 산다
   CARAVAN_ITEM_TIER: 3, CARAVAN_ITEM_PRICE: 50,  // 떠돌이 상단이 파는 아이템 티어·값
   RECRUIT_MAX_STACK: 5,     // 고급모병서 누적 상한 (5개 = 병력 상한 +25%)
@@ -241,13 +241,18 @@ const TUNE_DEFAULTS = {
   // 떠돌이 상단
   CARAVAN_WAIT_RANGE: 500,  // 이 거리 안에서 부른 경우에만 상단이 정차(m)
   // 몹 (신규) — 플레이어 주변을 배회하는 야수·도적. 클릭해서 사냥, 처치 시 드롭
-  MOB_BEAST_COUNT: 9,       // 유지할 야수(늑대·여우·곰·표범) 수 — 들개는 2026-08-08 표에서 삭제
-  MOB_BANDIT_COUNT: 4,      // 유지할 도적·탈주병 수 (소굴 주변에만, 바글거리지 않게 적게)
+  MOB_BEAST_COUNT: 12,      // 유지할 야수 수 — 기존 9 대비 약 33% 증가
+  MOB_BANDIT_COUNT: 5,      // 유지할 도적·탈주병 수 — 기존 4 대비 약 25%, 전체 몹은 약 31% 증가
   MOB_MERIT: 0.25,          // 소굴 몹 1명당 전과 — 적 부대는 1, 몹 40명은 전과 10
   MOB_SPAWN_MIN: 200,       // 플레이어 기준 생성 최소 반경(m)
   MOB_SPAWN_MAX: 1100,      // 생성 최대 반경(m) — 700이면 좁은 링에만 몰려 주변이 텅 빈다
   MOB_LAIR_SPAWN_MIN: 80,   // 도적·탈주병이 소굴에서 떨어져 나오는 최소 거리(m)
   MOB_LAIR_SPAWN_MAX: 260,  // 소굴 주변 생성 반경(m) — MOB_WANDER까지 더해져도 소굴권 안에 머문다
+  MOB_LAIR_LIFE_MIN: 240,   // 소굴이 한 자리에 머무는 최소 시간(게임초)
+  MOB_LAIR_LIFE_MAX: 420,   // 소굴이 한 자리에 머무는 최대 시간(게임초)
+  MOB_LAIR_RESPAWN: 45,     // 철수·파괴 후 다른 곳에 다시 차릴 때까지(게임초)
+  MOB_LAIR_HP: 60,          // 목책 체력 — 공격해 부술 수 있다
+  MOB_LAIR_CASTLE_GAP: 450, // 모든 성(동 거점)에서 이 거리 이상 떨어진 곳에만 소굴 생성(m)
   MOB_MIN_GAP: 150,         // 몹끼리 최소 간격(m) — 뭉치지 않게
   MOB_DESPAWN: 2000,        // 이 거리보다 멀어지면 사라지고 근처에 새로 생성(m)
   MOB_WANDER: 120,          // 제자리 배회 반경(m)
@@ -576,8 +581,8 @@ const TUNE_GROUPS = [
     ['QUICK_SLOTS', '빠른칸 수', '칸 — 상시 띠 단축 슬롯'],
     ['MOB_ITEM_DROP', '몹 아이템 드롭률', '0.05 = 처치 20번에 한 번'],
     ['MOB_ITEM_T2_SHARE', '드롭 중 2티어 몫', '0.2 = 다섯 번에 한 번은 2티어(나머지 1티어)'],
-    ['BOSS_ITEM_TIER_MIN', '우두머리 드롭 최저 티어', '티어 — 우두머리는 100% 떨어뜨린다'],
-    ['BOSS_ITEM_TIER_MAX', '우두머리 드롭 최고 티어', '티어'],
+    ['BOSS_ITEM_T3_RATE', '우두머리 3티어 확률', '0.03 = 3% — 우두머리는 나머지 확률로 2티어'],
+    ['BOSS_ITEM_T4_RATE', '우두머리 4티어 확률', '0.005 = 0.5%'],
     ['ITEM_SELL_T1', '1티어 매입가', '냥'],
     ['ITEM_SELL_T2', '2티어 매입가', '냥'],
     ['ITEM_SELL_T3', '3티어 매입가', '냥'],
@@ -611,6 +616,11 @@ const TUNE_GROUPS = [
     ['MOB_MERIT', '소굴 몹 전과', '1명당 — 0.25면 40명=전과10'],
     ['MOB_LAIR_SPAWN_MIN', '소굴 생성 최소 거리', 'm'],
     ['MOB_LAIR_SPAWN_MAX', '소굴 생성 최대 거리', 'm'],
+    ['MOB_LAIR_LIFE_MIN', '소굴 체류 최소', '게임초 — 지나면 철수'],
+    ['MOB_LAIR_LIFE_MAX', '소굴 체류 최대', '게임초'],
+    ['MOB_LAIR_RESPAWN', '소굴 재등장', '게임초 — 철수·파괴 후 다른 위치'],
+    ['MOB_LAIR_HP', '소굴 목책 체력', '피해 — 0보다 커야 공격 가능'],
+    ['MOB_LAIR_CASTLE_GAP', '소굴-성 최소 거리', 'm — 성 근처 생성 금지'],
     ['MOB_HP_BANDIT', '도적 체력', '병사 명분'],
     ['MOB_HP_DESERTER', '탈주병 체력', '병사 명분'],
     ['BANDIT_GOLD', '도적 드롭 금', '냥'],

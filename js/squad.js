@@ -356,6 +356,9 @@ class Squad {
       if (this.kingdom && this.kingdom === playerKingdom) el.classList.add('ally-unit');
       el.addEventListener('click', (ev) => {
         ev.stopPropagation(); // 지도 이동 클릭과 분리
+        // 첫 출정 안내는 '적 부대를 눌렀다'는 입력 자체를 기록한다. 전투 중 가세 거리 때문에
+        // commandAttack 이 명령을 거부하더라도 버튼 유도는 사용자의 올바른 클릭을 인정한다.
+        if (typeof tutorialNoteAttack === 'function') tutorialNoteAttack(this);
         commandAttack(this);
       });
     }
@@ -499,6 +502,12 @@ class Squad {
       if (now - (this._invinAt || 0) >= 1000) { this._invinAt = now; floatText(this.pos, '무적', false, true); }
       return;
     }
+    /* 첫 출정 보호선 — 필드가 없는 본게임·부모판에서는 완전히 기존 동작이다.
+     * 피해와 부상은 정상 발생시키되 지정 병력 아래로만 내려가지 않게 한다. */
+    if (this.tutorialFloor) {
+      n = Math.min(n, Math.max(0, this.troops - this.tutorialFloor));
+      if (!(n > 0)) return;
+    }
     /* 회피 — 굴려서 피하면 이 공격은 없던 일이 된다(피해 0 · 부상 0).
      * ⚠ 여기(loseTroop)에 두는 이유: 결투·궁병 일제사·다구리·몹 반격이 전부 여기로 모인다.
      *   때리는 쪽마다 넣으면 네 곳이 되고, 나중에 한 곳을 빠뜨리면 그 공격만 조용히 못 피한다.
@@ -516,7 +525,7 @@ class Squad {
     //   20배속에서 타격마다 DOM 을 하나 더 만들면 화면이 멈춘다(무적 표시로 실측했다).
     floatText(this.pos, crit ? `💥 -${n}` : `-${n}`, false, true);
     if (this.troops <= 0) { this.die(); return; }
-    if (this.troops <= this.retreatThreshold && this.state !== 'retreat') this.startRetreat();
+    if (this.troops <= this.retreatThreshold && this.state !== 'retreat' && !this.tutorialNoAutoRetreat) this.startRetreat();
   }
   tickHeal(gdt) { // 플레이어 전용 회복 (전투 중 제외)
     if (this.faction !== 'player' || ['dead', 'retreat', 'battle'].includes(this.state)) return;

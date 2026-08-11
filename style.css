@@ -84,6 +84,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 #map { position: absolute; inset: 0; }
 #fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 500; overflow: hidden; }
 .hidden { display: none !important; }
+#enemy-entry-warning {
+  position: absolute; z-index: 850; left: 50%; top: 72px; transform: translateX(-50%);
+  padding: 13px 22px; border: 2px solid #ffd27a; border-radius: 10px;
+  color: #fff5dd; background: rgba(116, 22, 22, .94); box-shadow: 0 8px 28px rgba(0,0,0,.42);
+  font-size: var(--fs-lg); letter-spacing: .02em; pointer-events: none;
+  animation: enemy-warning-in .18s ease-out;
+}
+@keyframes enemy-warning-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
 
 /* ===== 시작 화면 / 게임오버 ===== */
 #start-overlay, #gameover-overlay {
@@ -831,6 +842,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 .mob-lair-marker.lair-deserter .mob-lair-label { border-color: #7c3530; background: rgba(76,28,25,.92); }
 .mob-lair-marker:hover .mob-lair-sprite { filter: drop-shadow(0 0 7px rgba(255,180,75,.9)); }
+.mob-lair-marker.hurt .mob-hp { display: block; width: 46px; transform: translateX(-50%) scale(var(--bs, 1)); }
+.mob-lair-marker.hurt .mob-lair-label { top: calc(100% + 7px); }
+.mob-lair-marker.breaking { pointer-events: none; }
+.mob-lair-marker.breaking .mob-lair-label, .mob-lair-marker.breaking .mob-hp { display: none; }
+.mob-lair-marker.breaking .mob-lair-sprite { animation: lairBreak .4s ease-in forwards; }
+@keyframes lairBreak {
+  0%   { transform: scale(var(--bs, 1)) rotate(0); opacity: 1; }
+  35%  { transform: scale(var(--bs, 1)) rotate(-5deg); opacity: 1; }
+  70%  { transform: scale(var(--bs, 1)) rotate(7deg) translateY(5px); opacity: .75; }
+  100% { transform: scale(var(--bs, 1)) rotate(10deg) translateY(22px); opacity: 0; }
+}
 .far-zoom .mob-lair-marker .mob-lair-label { display: none; }
 
 /* ===== 몹 (야수·도적) =====
@@ -1188,6 +1210,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * ✅ 2026-08-01: 이 판의 **전 나라가 선언 완료** — 지금 폴백(pngAtkInf)으로 도는 나라는 없다.
  *   그래도 폴백은 남겨 둔다(새 나라를 열었는데 시트가 아직 없을 때의 안전망). */
 .unit .char-wrap.strike .char-png.c-inf   { animation: var(--inf-atk-anim, pngAtkInf) .35s step-end; }
+/* 대치 보병 공격 시트만 원본 프레임이 칼질 완료→준비 순서다. 걷기·방향 반전은 정상이라
+ * 이미지나 공통 애니메이션을 뒤집지 않고 이 공격 재생 방향만 거꾸로 돌린다. */
+.unit.f-jin .char-wrap.strike .char-png.c-inf { animation-direction: reverse; }
 /* 창병도 같다 — 크기는 pngAtkSpear 키프레임이 갖는다(위 ⚠ 참조). 지금 이 폴백으로 도는 것은 대치뿐 */
 .unit .char-wrap.strike .char-png.c-spear { animation: var(--spr-atk-anim, pngAtkSpear) .35s step-end; }
 /* 영웅 공격 — 폴백을 일부러 안 둔다. 영웅은 네 진영 모두 4칸 시트가 채택돼 있고(2026-08-07),
@@ -1302,6 +1327,87 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   0%   { filter: none; }
   40%  { filter: drop-shadow(0 0 7px rgba(255,225,140,.95)); }
   100% { filter: none; }
+}
+
+/* ==================== 첫 출정 튜토리얼 ====================
+ * 최종 레이아웃 이미지는 추후 교체한다. 지금은 전투를 가리지 않는 선택·유도 골격만 둔다. */
+.tutorial-overlay {
+  position: fixed; inset: 0; z-index: 1500; display: grid; place-items: center;
+  padding: 18px; background: rgba(8, 13, 22, .78); backdrop-filter: blur(4px);
+}
+.tutorial-overlay.hidden { display: none; }
+.tutorial-box {
+  position: relative; width: min(680px, calc(100vw - 36px)); max-height: calc(100vh - 36px);
+  overflow: auto; padding: 28px; border: 2px solid #c9a45c; border-radius: 18px;
+  color: #f8f2e5; background: linear-gradient(145deg, rgba(38,32,25,.97), rgba(18,24,35,.97));
+  box-shadow: 0 20px 70px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.06);
+}
+.tutorial-box h1 { margin: 4px 0 10px; font-size: clamp(22px, 4vw, 34px); }
+.tutorial-kicker { margin: 0; color: #f1cf78; font-weight: 900; letter-spacing: .12em; }
+.tutorial-box .desc { color: #d6d9df; line-height: 1.55; }
+.tutorial-choice-grid { display: grid; gap: 10px; margin: 20px 0; }
+.kingdom-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.type-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tutorial-choice, #tutorial-begin-btn, #tutorial-summary-next {
+  min-height: 54px; border: 1px solid rgba(201,164,92,.6); border-radius: 11px;
+  color: #fff; background: rgba(255,255,255,.08); font-weight: 800; cursor: pointer;
+}
+.tutorial-choice:hover, .tutorial-choice.selected { border-color: #ffdf83; background: rgba(201,164,92,.3); }
+.tutorial-choice.selected { box-shadow: 0 0 0 2px rgba(255,223,131,.35); }
+.tutorial-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
+.tutorial-actions button { padding: 10px 16px; border-radius: 9px; cursor: pointer; }
+.tutorial-sub-btn { border: 1px solid #778195; color: #eef2f7; background: #303849; }
+#tutorial-begin-btn, #tutorial-summary-next { min-height: 42px; padding: 9px 18px; background: #9a7229; }
+#tutorial-begin-btn:disabled { opacity: .45; cursor: default; }
+.tutorial-skip { position: absolute; top: 12px; right: 14px; border: 0; color: #c8ced8; background: none; cursor: pointer; }
+.start-type-pick { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.start-type-pick > span { margin-right: 3px; color: #75674f; font-size: var(--fs-xs); font-weight: 800; }
+.start-type-btn { padding: 6px 9px; border: 1px solid #b8aa91; border-radius: 7px; background: #f1eadf; cursor: pointer; }
+.start-type-btn.selected { border-color: #9a6b18; background: #ffe3a2; box-shadow: 0 0 0 2px rgba(154,107,24,.18); }
+
+.tutorial-guide {
+  position: fixed; left: 50%; bottom: 18px; z-index: 1300; width: min(540px, calc(100vw - 32px));
+  transform: translateX(-50%); padding: 11px 15px; border: 2px solid #ef4444; border-radius: 11px;
+  color: #fff; background: rgba(25,18,18,.92); box-shadow: 0 8px 30px rgba(0,0,0,.45);
+  pointer-events: none;
+}
+.tutorial-guide strong { display: block; color: #ffb6a6; font-size: 14px; }
+.tutorial-guide span { display: block; margin-top: 3px; line-height: 1.45; font-size: 13px; }
+.tutorial-battle-skip {
+  position: fixed; top: 12px; left: 50%; z-index: 1300; transform: translateX(-50%);
+  padding: 7px 12px; border: 1px solid rgba(255,255,255,.35); border-radius: 8px;
+  color: #fff; background: rgba(17,24,39,.72); cursor: pointer;
+}
+.tutorial-victory {
+  position: fixed; top: 18%; left: 50%; z-index: 1400; transform: translateX(-50%);
+  padding: 14px 22px; border: 2px solid #f5cf63; border-radius: 13px; color: #fff7d6;
+  background: rgba(65,45,12,.92); box-shadow: 0 0 35px rgba(245,207,99,.45);
+  font-size: clamp(20px, 4vw, 34px); font-weight: 900; text-align: center;
+}
+.tutorial-pulse { animation: tutorialPulse 1s ease-in-out infinite !important; }
+@keyframes tutorialPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(239,68,68,.35), 0 0 8px rgba(239,68,68,.35); }
+  50% { box-shadow: 0 0 0 5px rgba(255,48,48,.95), 0 0 24px rgba(255,48,48,.95); }
+}
+.q-slot { position: relative; }
+.q-hotkey {
+  position: absolute; top: 2px; left: 3px; min-width: 15px; height: 15px; padding: 0 2px;
+  border-radius: 4px; color: #fff; background: rgba(15,23,42,.82); font: 800 10px/15px sans-serif;
+  text-align: center; pointer-events: none;
+}
+#inv-detail { min-height: 30px; margin: 5px 0; color: #5f513d; line-height: 1.35; }
+.tutorial-summary-box { min-height: 300px; }
+#tutorial-summary-card { margin: 18px 0; padding: 18px; border-radius: 11px; background: rgba(255,255,255,.07); line-height: 1.65; }
+.tutorial-capture-marker { font-size: 52px; filter: drop-shadow(0 0 12px #f5cf63); }
+.tutorial-mode .unit .name-tag { padding: 2px 5px; font-size: 10px; }
+.tutorial-mode .unit .troops-label { font-size: 11px; }
+.tutorial-mode .unit.tutorial-click-through { pointer-events: none; }
+
+@media (max-width: 600px) {
+  .tutorial-box { padding: 22px 16px; }
+  .kingdom-grid, .type-grid { grid-template-columns: 1fr; }
+  .tutorial-skip { position: static; display: block; margin: 12px 0 0 auto; }
+  .tutorial-guide { bottom: 8px; }
 }
 .unit .name-tag {
   margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;

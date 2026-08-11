@@ -18,13 +18,16 @@ function tick() {
   const gdt = dt * timescale;
   gameTime += gdt;
 
+  const tutorial = typeof tutorialModeActive === 'function' && tutorialModeActive();
   if (player) {
     player.tick(gdt);
-    player.tickHeal(gdt);
-    player.tickDepot(gdt);
-    player.tickTrain(gdt);
-    player.tickClinic(gdt);
-    player.tickStable(gdt);
+    if (!tutorial) {
+      player.tickHeal(gdt);
+      player.tickDepot(gdt);
+      player.tickTrain(gdt);
+      player.tickClinic(gdt);
+      player.tickStable(gdt);
+    }
     if (player.retreatGrace > 0) player.retreatGrace -= gdt;
   }
   for (const e of enemies) e.tick(gdt);
@@ -35,6 +38,17 @@ function tick() {
   tryStartBattles();
   tickBattles(gdt);
   tickFrontlines();
+  if (tutorial) {
+    tickTutorial(gdt, dt);
+    tickTimedItems();
+    tickHealOver(gdt);
+    tickMp(gdt);
+    sortMarkerDepth();
+    updateHUD();
+    perfAcc.tickMs += performance.now() - t0;
+    perfAcc.frames++;
+    return;
+  }
   tickAI(dt);
   tickCapture(gdt, dt);
   tickItems(gdt, dt);
@@ -81,12 +95,13 @@ function startLoop() {
 
 /* ==================== 시작/종료 ==================== */
 let gameEpoch = 0; // 재시작 세대 — 이전 게임이 예약한 setTimeout 스폰 무효화용
-async function startGame(addrName, pos, keepStats, join) {
+async function startGame(addrName, pos, keepStats, join, options = null) {
   gameEpoch++;
+  const tutorial = !!(options && options.tutorial);
   // 툴이 등록한 물약을 소모품 표에 합류시킨다(한 번이면 된다 — 이미 있으면 건너뛴다)
   if (typeof registerPotions === 'function') registerPotions();
   // 지원군·원군은 소속 국가의 역참에서 집결 (원거리 행군 생략)
-  if (join && join.kingdom && STATIONS[join.kingdom]) {
+  if (!tutorial && join && join.kingdom && STATIONS[join.kingdom]) {
     pos = STATIONS[join.kingdom].pos.slice();
   }
   document.getElementById('start-overlay').classList.add('hidden');
@@ -131,7 +146,8 @@ async function startGame(addrName, pos, keepStats, join) {
   }
   const startTroops = RANKS[0].troops; // 정규대 100명으로 시작
   // ⚠ .npc 갈래(영웅)는 플레이어가 될 수 없다 — 거르지 않으면 대장군으로 시작하는 판이 나온다
-  const myType = keep ? keep.type : (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES).filter(x => !TYPES[x].npc)));
+  const chosenType = !keep && typeof tutorialNewGameType === 'function' ? tutorialNewGameType(options) : null;
+  const myType = keep ? keep.type : (chosenType || (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES).filter(x => !TYPES[x].npc))));
   // 이름도 '백인대'를 뺀 짧은 형태로 — 적 부대(`제12 반포보병`)와 같은 규칙이다
   player = new Squad('player', myType, pos, `아군 ${TYPES[myType].name}`, keep ? keep.maxT : startTroops);
   player.rankIdx = keep ? keep.rankIdx : 0;
@@ -170,7 +186,9 @@ async function startGame(addrName, pos, keepStats, join) {
 
   // 주둔지가 속한 국가 결정: 지원군/원군은 강제 소속, 서울은 구 기준,
   // 중립지대면 가장 가까운 수도의 국가
-  if (join && join.kingdom) {
+  if (tutorial && options.kingdom) {
+    playerKingdom = options.kingdom;
+  } else if (join && join.kingdom) {
     playerKingdom = join.kingdom;
   } else {
     playerKingdom = factionAt(pos);
@@ -186,16 +204,6 @@ async function startGame(addrName, pos, keepStats, join) {
   if (!keepStats) {
     wins = 0;
     document.getElementById('hud-wins').textContent = '0';
-    log(`🚩 ${addrName}에 주둔! 당신은 ${RANKS[0].name}, 병사 ${RANKS[0].troops}명을 이끕니다.`, 't-win');
-    if (join) {
-      log(`🤝 ${join.label}으로 참전! 소속: ${pk.label} — 소속 변경 불가${join.role === '객장' ? ' (서버 종료까지 고정)' : ''}`, 't-win');
-      log(`🐎 ${STATIONS[playerKingdom].name} 역참에서 집결 완료! 전선으로 진군하세요 (전선 급행 ×3)`, 't-info');
-    } else {
-      log(`🏯 소속: ${pk.label} (주요거점 ${guShort(pk.capital)}성) — 적은 우리 영토에 들어올 수 없습니다`, 't-win');
-    }
-    if (pk.slogan) log(`📣 "${pk.slogan}"`, 't-info');
-    log(`🎲 병종 배정: ${TYPES[player.type].name} ${TYPES[player.type].icon}`, 't-info');
-    log('🗺 지도를 클릭해 이동 명령을 내리세요. (실제 도로를 따라 행군)', 't-info');
     for (const e of enemies) { e.marker.remove(); e.shadowMarker.remove(); }
     enemies = [];
     battles.forEach(b => b.marker.remove()); battles = [];
@@ -209,11 +217,26 @@ async function startGame(addrName, pos, keepStats, join) {
     Object.keys(heroes).forEach(k => delete heroes[k]);
     Object.keys(heroRespawn).forEach(k => delete heroRespawn[k]);
     Object.keys(heroRoute).forEach(k => delete heroRoute[k]);
-    resetGuOwnership(); // 새 게임 → 영토 초기화
-    spawnInitialEnemies();
-    spawnAllGarrisons(); // 구청 수비대 배치
-    spawnAllHeroes();    // 진영별 영웅 1부대 — 국경 순찰선 위에 선다
-    if (typeof spawnAllSages === 'function') spawnAllSages(); // 진영별 도사 — 영지 배회(js/npcs.js)
+    if (tutorial && typeof tutorialPopulateBattle === 'function') {
+      tutorialPopulateBattle(options);
+    } else {
+      resetGuOwnership(); // 새 게임 → 영토 초기화
+      log(`🚩 ${addrName}에 주둔! 당신은 ${RANKS[0].name}, 병사 ${player.troops}명을 이끕니다.`, 't-win');
+      if (join) {
+        log(`🤝 ${join.label}으로 참전! 소속: ${pk.label} — 소속 변경 불가${join.role === '객장' ? ' (서버 종료까지 고정)' : ''}`, 't-win');
+        log(`🐎 ${STATIONS[playerKingdom].name} 역참에서 집결 완료! 전선으로 진군하세요 (전선 급행 ×3)`, 't-info');
+      } else {
+        log(`🏯 소속: ${pk.label} (주요거점 ${guShort(pk.capital)}성) — 적은 우리 영토에 들어올 수 없습니다`, 't-win');
+      }
+      if (pk.slogan) log(`📣 "${pk.slogan}"`, 't-info');
+      log(`🛡 병종 선택: ${TYPES[player.type].name} ${TYPES[player.type].icon}`, 't-info');
+      log('🗺 지도를 클릭해 이동 명령을 내리세요. (실제 도로를 따라 행군)', 't-info');
+      if (typeof tutorialApplyMainCarry === 'function') tutorialApplyMainCarry();
+      spawnInitialEnemies();
+      spawnAllGarrisons(); // 구청 수비대 배치
+      spawnAllHeroes();    // 진영별 영웅 1부대 — 국경 순찰선 위에 선다
+      if (typeof spawnAllSages === 'function') spawnAllSages(); // 진영별 도사 — 영지 배회(js/npcs.js)
+    }
   } else {
     log(`📍 주둔지 이동: ${addrName} (변경 기회 소진)`, 't-info');
     // 주소 변경으로 소속국이 바뀐 경우 정리:

@@ -11,15 +11,38 @@ let lastAiWarScan = 0; // AI 대 AI 교전 스캔 스로틀 (스트레스 테스
 /* 보통 AI는 부대당 교전 1건만 맡는다. 단, 유휴 대장군은 이미 싸우는 아군에게
  * 증원으로 붙을 수 있어야 한다 — 영웅이 enemies 배열 뒤에 생성되는 구조라 바깥 루프에서
  * 전투 중인 앞쪽 부대를 먼저 건너뛰면, 눈앞의 적을 보고도 서 있는 장면이 생겼다. */
+function squadKingdom(s) {
+  return s && s.faction === 'player' ? playerKingdom : (s && s.kingdom);
+}
+function pairInBattle(a, b) {
+  return battles.some(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+}
+function playerBattleCount() {
+  return player ? battles.filter(b => b.a === player || b.b === player).length : 0;
+}
+function playerBattleCapReached() {
+  return !!(player && player.tutorialEnemyCap && playerBattleCount() >= player.tutorialEnemyCap);
+}
 function canStartAiPair(a, b) {
   const aBusy = a.state === 'battle', bBusy = b.state === 'battle';
+  if (pairInBattle(a, b) || (aBusy && bBusy)) return false;
   if (!aBusy && !bBusy) return true;
-  return (a.hero && !aBusy && bBusy) || (b.hero && !bBusy && aBusy);
+  /* 이미 싸우는 부대의 **아군**만 증원으로 붙는다. 예전에는 영웅만 예외라서, 적이 플레이어를
+   * 아군 수비대 앞으로 끌고 와도 수비대가 구경만 했다. 반대로 아무 진영이나 끼워 주면
+   * 제3국이 엉뚱한 편을 돕는 삼파전이 되므로, 기존 교전 상대와 같은 진영인지 확인한다. */
+  const busy = aBusy ? a : b, helper = aBusy ? b : a;
+  const helperK = squadKingdom(helper);
+  return !!helperK && battles.some(x => {
+    if (x.a !== busy && x.b !== busy) return false;
+    const foe = x.a === busy ? x.b : x.a;
+    return squadKingdom(foe) === helperK;
+  });
 }
 function tryStartBattles() {
   // 플레이어 교전 (승선·후퇴 이탈 중엔 없음)
   if (player && !['dead', 'retreat', 'ferry'].includes(player.state) && !(player.retreatGrace > 0)) {
     for (const e of enemies) {
+      if (playerBattleCapReached()) break; // 첫 출정은 최대 3부대만 주인공에게 붙는다(없는 판은 항상 false)
       if (e.state === 'dead' || e.state === 'retreat') continue;
       if (e.kingdom === playerKingdom) continue; // 아군 수비대와는 싸우지 않는다 (아군 동에도 수비대가 선다)
       /* ⚠ 2026-08-08: '이미 전투 중인 적은 건너뛴다'를 뺐다 — 그게 **적끼리 싸우는 데
@@ -55,6 +78,7 @@ function tryStartBattles() {
 }
 let lastAiWarLog = 0; // AI전 로그 스로틀 — 전선이 커지면 교전 개시가 분당 수십 건이라 전부 찍으면 도배
 function startBattle(a, b) {
+  if (!a || !b || a === b || pairInBattle(a, b)) return null;
   a.stop(); b.stop();
   a.patrolTo = b.patrolTo = null; // 순찰 중이었다면 목표 해제 — 전투가 끝나면 새로 뽑는다
   a.state = 'battle'; b.state = 'battle';
@@ -90,6 +114,7 @@ function startBattle(a, b) {
       log(`💥 ${KINGDOMS[a.kingdom].label.split(' ')[0]}군 vs ${KINGDOMS[b.kingdom].label.split(' ')[0]}군${where ? ` — ${where} 교전` : ' 교전'} 발발!`, 't-info');
     }
   }
+  return battle;
 }
 /* 다구리 감쇠 — 한 부대에 여러 전투가 동시에 물리면 2번째 공격자부터 피해가 체감한다.
  * 없으면 포위당하는 순간 받는 피해가 공격자 수만큼 그대로 곱해져, 무슨 일이 벌어졌는지
@@ -346,12 +371,25 @@ async function commandAttack(enemy) {
   if (!player || enemy.state === 'dead') return;
   // 아군 수비대도 faction 'enemy'로 그려진다(같은 Squad 클래스) → 아군은 때리지 않는다
   if (enemy.kingdom === playerKingdom) { log(`🛡 [${enemy.name}]은 아군입니다`, 't-info'); return; }
-  if (player.state === 'battle') { log('⚔️ 교전 중에는 새 목표를 지정할 수 없습니다!', 't-battle'); return; }
+  if (player.state === 'battle') {
+    if (pairInBattle(player, enemy)) { log(`⚔️ 이미 [${enemy.name}]과 교전 중입니다`, 't-info'); return; }
+    if (playerBattleCapReached()) { log(`⚔️ 지금은 ${player.tutorialEnemyCap}개 부대와 교전 중입니다`, 't-info'); return; }
+    const range = Math.max(player.engageRange, enemy.engageRange);
+    if (haversine(player.pos, enemy.pos) <= range) {
+      startBattle(player, enemy);
+      if (typeof tutorialNoteAttack === 'function') tutorialNoteAttack(enemy);
+      log(`⚔️ [${enemy.name}]과의 전투에 가세합니다!`, 't-battle');
+    } else {
+      log('⚔️ 기존 교전 중에는 사거리 안의 적 전투에만 가세할 수 있습니다', 't-info');
+    }
+    return;
+  }
   if (['dead', 'retreat', 'ferry'].includes(player.state)) return;
   // 몹 추격과 부대 타겟팅이 동시에 걸리면 tickMobFight(2.5초)와 tickTargeting(5초)이
   // 서로 다른 목적지로 번갈아 재경로를 잡는다 → 부대 타겟이 우선, 몹 추격은 해제
   mobTarget = null;
   player.attackTarget = enemy;
+  if (typeof tutorialNoteAttack === 'function') tutorialNoteAttack(enemy);
   player.retargetCd = 0;
   setTargetRing(enemy);
   log(`🎯 [${enemy.name}] 공격 목표 지정! 접근합니다`, 't-battle');
@@ -473,6 +511,19 @@ function borderToward(from, to) {
 function safeEnemyDest(from, dest) {
   return factionAt(dest) === playerKingdom ? borderToward(from, dest) : dest;
 }
+/* 여러 부대가 같은 성·플레이어 좌표를 받으면 마커와 이름표가 한 점에 포개진다. 부대마다
+ * 안정적인 슬롯을 주고 목표 둘레에 작은 대형을 만든다. 점령 반경 안에는 그대로 머물며,
+ * 물·판 밖·플레이어 영토 후보는 쓰지 않는다. */
+function formationDest(e, center, radius = 70) {
+  const slot = Number.isFinite(e.warSlot) ? e.warSlot : (Number.isFinite(e.aiSlot) ? e.aiSlot : 0);
+  const ring = radius + Math.floor((slot % 16) / 8) * radius * 0.55;
+  const angle = (slot * 137.508 + 23) % 360;
+  for (const da of [0, 35, -35, 70, -70]) {
+    const p = offsetPoint(center, ring, angle + da);
+    if (guAt(p) && !nearHanRiver(p) && factionAt(p) !== playerKingdom) return p;
+  }
+  return safeEnemyDest(e.pos, center.slice());
+}
 /* ---------- AI 전쟁 지휘부 — 진영이 돌아가며 서로의 거점에 공세를 편다 ----------
  * 팔콘 4.0식 캠페인 감각의 원천: 플레이어가 없는 곳에서도 전선이 실제로 움직인다.
  * 주기는 실시간 기준(헌법 3조 — 배속과 무관, 라우팅 요청 폭주 방지). */
@@ -523,7 +574,7 @@ function tickWar(dt) {
     party.push(e); fielded++;
   }
   if (!party.length) return;
-  for (const e of party) { e.warTarget = target; e.aiCd = 0; }
+  party.forEach((e, i) => { e.warTarget = target; e.warSlot = i; e.aiCd = 0; });
   log(`🔥 ${K.label.split(' ')[0]}군 ${party.length}개 부대가 ${target} 공세를 개시!`, 't-battle');
 }
 function tickAI(dt) { // 실제 시간 기준 — 배속을 올려도 라우팅 서버에 요청 폭주 방지
@@ -555,19 +606,19 @@ function tickAI(dt) { // 실제 시간 기준 — 배속을 올려도 라우팅 
     const distP = playerAlive ? haversine(e.pos, player.pos) : Infinity;
     if (distP < HUNT_RANGE) {
       // 추격 — 단, 플레이어가 아군 영토 안이면 전선(경계)까지만 접근해 대치
-      e.moveTo(safeEnemyDest(e.pos, player.pos.slice()), 1);
+      e.moveTo(formationDest(e, safeEnemyDest(e.pos, player.pos.slice()), 32), 1);
     } else if (e.warTarget) {
       // 공세 명령 수행 — 목표가 함락됐거나(자국 소유) 플레이어 손에 넘어가면 해제
       const f = guFaction(e.warTarget);
-      if (f === e.kingdom || f === playerKingdom || !GU_OFFICE[e.warTarget]) e.warTarget = null;
-      else if (e.state === 'idle') e.moveTo(safeEnemyDest(e.pos, GU_OFFICE[e.warTarget].slice()), 1);
+      if (f === e.kingdom || f === playerKingdom || !GU_OFFICE[e.warTarget]) { e.warTarget = null; e.warSlot = null; }
+      else if (e.state === 'idle') e.moveTo(formationDest(e, GU_OFFICE[e.warTarget], 70), 1);
     } else if (e.state === 'idle' && Math.random() < TUNE.AI_ATTACK_CHANCE) {
       // 점령 진군: 자국 소유가 아닌 가장 가까운 구청으로 (플레이어 영토·중립 제외)
       const targets = Object.keys(GU_OFFICE).filter(n =>
         n !== '용산구' && guFaction(n) !== e.kingdom && guFaction(n) !== playerKingdom);
       if (targets.length) {
         targets.sort((a, b) => haversine(e.pos, GU_OFFICE[a]) - haversine(e.pos, GU_OFFICE[b]));
-        e.moveTo(GU_OFFICE[targets[0]].slice(), 1);
+        e.moveTo(formationDest(e, GU_OFFICE[targets[0]], 70), 1);
       }
     } else if (e.state === 'idle' || Math.random() < 0.3) {
       // 배회 — 서울 안 && 아군 영토가 아닌 지점만 (서울 밖 랜덤워크 표류 방지)
@@ -608,6 +659,7 @@ function spawnOneEnemy(type, kingdom, quiet) {
    * ⚠ 병종 이름은 TYPES 표에서 가져온다(하드코딩 금지) — 병종을 늘리면 이름도 따라온다. */
   const name = `제${enemyCounts[k]} ${shortName}${TYPES[t].name}`;
   const e = new Squad('enemy', t, pos, name, TUNE.ROAM_ENEMY_TROOPS, k); // 기본 100명
+  e.aiSlot = enemyCounts[k] - 1;
   enemies.push(e);
   if (!quiet) log(`🚨 ${shortName} 부대 출현! [${name}]`, 't-battle');
   return e;

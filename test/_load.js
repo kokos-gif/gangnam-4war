@@ -96,6 +96,8 @@ const COMBAT_FILES = [
  * ⚠ water.js 는 territory.js **앞**이어야 한다 — nearHanRiver 가 로드 시점에 WATER_POLYS 로
  *   bbox 표를 만든다. 뒤에 두면 표가 빈 채로 굳어 물 판정이 조용히 전부 false 가 된다. */
 const TERRITORY_FILES = COMBAT_FILES.concat(['js/water.js', 'js/territory.js']);
+/* 소굴·우두머리 드롭·근접 대화 연결 검사. index.html 의 상대 순서를 유지한다. */
+const LAIR_FILES = TERRITORY_FILES.concat(['js/sites_lairs.js', 'js/npcs.js', 'js/mob.js']);
 /* 아이템 배선 검사용 — **item_defs.js 가 data.js 앞**이어야 한다(index.html 과 같은 순서).
  * data.js 가 최상위에서 window.ITEM_DEFS 를 읽어 UNIQUE_ITEMS 를 만들기 때문에,
  * 뒤에 두면 표가 빈 채로 굳어 "아이템이 하나도 없다"가 조용히 참이 된다. */
@@ -104,4 +106,4 @@ const ITEM_FILES = [
   'js/data.js', 'js/util.js', 'js/squad.js', 'js/combat.js',
 ];
 
-module.exports = { loadGameJoined, browserStubs, COMBAT_FILES, TERRITORY_FILES, ITEM_FILES, ROOT };
+module.exports = { loadGameJoined, browserStubs, COMBAT_FILES, TERRITORY_FILES, LAIR_FILES, ITEM_FILES, ROOT };

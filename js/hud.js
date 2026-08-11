@@ -356,9 +356,9 @@ function inventoryItems() {
     list.push({
       icon: u.icon || '💠',
       png: (typeof itemPngPath === 'function' ? itemPngPath(u) : u.png) || '',
-      name: u.name, kind: '장착 중', equipped: true,
+      name: u.name, kind: '장착 중', itemId: u.id, equipped: true,
       desc: (stat || u.desc || '') + (stat ? '\n장착 중 — 이 수치가 지금 부대에 적용되고 있습니다' : '')
-        + (typeof unequipToBag === 'function' ? '\n클릭하면 벗어서 가방으로' : ''),
+        + (typeof unequipToBag === 'function' ? '\n더블클릭하면 벗어서 가방으로' : ''),
       use: typeof unequipToBag === 'function' ? (() => unequipToBag()) : null,
     });
   }
@@ -387,9 +387,9 @@ function inventoryItems() {
       const price = typeof itemSellPrice === 'function' ? itemSellPrice(d) : 0;
       list.push({
         icon: '💠', png: (typeof itemPngPath === 'function' ? itemPngPath(d) : d.png) || '',
-        name: d.name, kind: ok ? '가방' : why, count: bag[id], locked: !ok,
+        name: d.name, kind: ok ? '가방' : why, itemId: id, count: bag[id], locked: !ok,
         desc: ((typeof itemStatText === 'function' && itemStatText(d.stats)) || '')
-          + (ok ? '\n클릭하면 장착합니다' : `\n${why} — 낄 수 없습니다 (상점에 팔 수 있습니다)`)
+          + (ok ? '\n더블클릭하면 장착합니다' : `\n${why} — 낄 수 없습니다 (상점에 팔 수 있습니다)`)
           + (price ? `\n상점 매입가 ${price}냥` : ''),
         use: ok && typeof equipFromBag === 'function' ? (() => equipFromBag(id)) : null,
       });
@@ -402,7 +402,9 @@ function renderInventory() {
   const grid = document.getElementById('inv-grid');
   if (!grid) return;
   const list = inventoryItems();
-  const sig = list.map(i => `${i.icon}${i.png || ''}${i.name}${i.count || ''}${i.locked ? 'L' : ''}${i.equipped ? 'E' : ''}`).join('|');
+  const pulseItem = typeof tutorialModeActive === 'function' && tutorialModeActive() && tutorialState && tutorialState.guide
+    ? tutorialState.guide.item : null;
+  const sig = `guide:${pulseItem || ''}|` + list.map(i => `${i.icon}${i.png || ''}${i.name}${i.count || ''}${i.locked ? 'L' : ''}${i.equipped ? 'E' : ''}`).join('|');
   // 장착창(강남 전용 doll.js)은 제 서명으로 스스로 건너뛰므로 가방 서명의 이른 반환보다 먼저 부른다
   if (typeof renderDoll === 'function') renderDoll();
   if (sig === invSig && grid.children.length === INV_SLOTS) return;
@@ -417,6 +419,7 @@ function renderInventory() {
       if (it.use) slot.classList.add('usable');
       if (it.locked) slot.classList.add('locked');       // 병종이 못 끼는 것 — 회색 + 자물쇠
       if (it.equipped) slot.classList.add('equipped');   // 지금 끼고 있는 것 — 테두리로 구분
+      if (it.itemId && typeof tutorialPulseItem === 'function' && tutorialPulseItem(it.itemId)) slot.classList.add('tutorial-pulse');
       /* 빠른칸으로 끌어다 놓기 — 먹는 것(qkey 가 있는 줄)만 끌린다. 무기·유니크는 안 끌린다
        * (빠른칸은 '쓰는 것' 자리라 장착품을 올리면 눌렀을 때 할 일이 없다).
        * ⚠ 빠른칸이 없는 판(부모)에서는 qkey 가 애초에 안 붙어 이 블록이 조용히 넘어간다. */
@@ -444,7 +447,16 @@ function renderInventory() {
         c.className = 'inv-count'; c.textContent = it.count;
         slot.appendChild(c);
       }
-      if (it.use) slot.addEventListener('click', () => it.use());
+      slot.addEventListener('click', () => {
+        const detail = document.getElementById('inv-detail');
+        if (detail) detail.textContent = `${it.name} · ${it.kind} — ${String(it.desc || '').replace(/\n/g, ' · ')}`;
+      });
+      if (it.use) slot.addEventListener('dblclick', () => {
+        const before = it.qkey && TIMED_ITEMS[it.qkey] ? potionCount(TIMED_ITEMS[it.qkey]) : null;
+        it.use();
+        const used = before === null || potionCount(TIMED_ITEMS[it.qkey]) < before;
+        if (used && typeof tutorialNoteAction === 'function') tutorialNoteAction(it.itemId ? 'equip' : 'quick', it.itemId || it.qkey);
+      });
     }
     grid.appendChild(slot);
   }
@@ -468,7 +480,10 @@ function setPanelTab(tab) {
   panelTab = tab;
   document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.ptab-page').forEach(p => p.classList.toggle('on', p.dataset.page === tab));
-  if (tab === 'unit') { renderUnitInfo(true); renderInventory(); }
+  if (tab === 'unit') {
+    renderUnitInfo(true); renderInventory();
+    if (typeof tutorialNoteAction === 'function') tutorialNoteAction('bag', 'unit');
+  }
   if (tab === 'power') renderPower();
 }
 /* ⚡ 전투력 탭 — 계산은 강남 전용 js/power.js 가 한다(부모판엔 없으므로 typeof 로 막는다).

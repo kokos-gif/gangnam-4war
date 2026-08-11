@@ -101,16 +101,18 @@ for (const dmg of [1, 2, 5, 37, 100]) {
 setBattles([b1]);
 ok(gangDmg(7, victim, b1) === 7, '1:1 이면 피해가 그대로여야 한다');
 
-// 일반 AI의 1대1 제한은 유지하되, 유휴 대장군은 이미 진행 중인 교전에 증원할 수 있다.
-const idleAi = { state: 'idle', hero: false };
-const busyAi = { state: 'battle', hero: false };
-const idleHero = { state: 'idle', hero: true };
-const busyHero = { state: 'battle', hero: true };
-ok(!canStartAiPair(idleAi, busyAi), '일반 AI는 이미 교전 중인 부대에 중복으로 붙으면 안 된다');
-ok(canStartAiPair(busyAi, idleHero), '배열 뒤쪽의 유휴 대장군도 기존 교전에 증원해야 한다');
-ok(canStartAiPair(idleHero, busyAi), '대장군이 배열 앞쪽이어도 기존 교전에 증원해야 한다');
-ok(!canStartAiPair(idleAi, busyHero), '이미 싸우는 대장군에게 일반 AI가 추가로 붙으면 안 된다');
-ok(!canStartAiPair(busyAi, busyHero), '이미 교전 중인 두 부대를 다시 연결하면 안 된다');
+// 양쪽 유휴 부대는 1:1로 붙고, 기존 교전에는 그 전투 당사자의 아군만 증원한다.
+const idleAi = { state: 'idle', hero: false, kingdom: 'ally' };
+const busyAi = { state: 'battle', hero: false, kingdom: 'enemy' };
+const allyFoe = { state: 'battle', hero: false, kingdom: 'ally' };
+const third = { state: 'idle', hero: false, kingdom: 'third' };
+setBattles([{ a: busyAi, b: allyFoe }]);
+ok(canStartAiPair(idleAi, busyAi), '기존 전투 당사자의 아군이 협공에 가세하지 못한다');
+ok(canStartAiPair(busyAi, idleAi), '배열 순서가 바뀌면 아군 협공이 막힌다');
+ok(!canStartAiPair(third, busyAi), '무관한 제3국이 기존 전투 한쪽을 돕고 있다');
+ok(!canStartAiPair(busyAi, allyFoe), '이미 교전 중인 같은 쌍을 다시 연결하면 안 된다');
+ok(!canStartAiPair(busyAi, { state: 'battle', kingdom: 'third' }), '이미 교전 중인 두 부대를 추가 연결하면 안 된다');
+setBattles([]);
 ok(TUNE.ENGAGE_RANGE > 0 && TUNE.ENGAGE_RANGE < TUNE.ARCHER_RANGE,
   '근접 교전 거리는 양수이며 궁병 사거리보다 짧아야 한다');
 

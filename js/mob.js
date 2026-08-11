@@ -55,6 +55,13 @@ let mobTarget = null;     // 지금 교전(추격) 중인 몹 — 클릭으로 �
 let mobChaseCd = 0;       // 추격 재경로 쿨다운(실시간 초) — 헌법 3조: 라우팅은 실시간 기준 제한
 let mobChaseTries = 0;    // 재경로 횟수 — 계속 놓치면 추격 포기(무한 라우팅 방지)
 
+function mobInFight(mob) {
+  return !!(mob && !mob.dead && (mob.aggro || mobTarget === mob));
+}
+function banditFightActive() {
+  return mobs.some(m => m.kind === 'bandit' && mobInFight(m));
+}
+
 function mobIconHTML(t, boss) {
   /* 시트가 있는 종은 걷기 8칸 + 반격 4칸으로 그린다 (에셋 툴 char_make_tool 산출물).
    * 파일 이름 규칙은 툴의 config.game_sheet_rel 과 **같은 계약**이다 —
@@ -170,7 +177,7 @@ function spawnMob(kind) {
               : `⚠ 반격 ${+mobDmg(t, kind).toFixed(1)}명/타\n`)
     + `드롭: ${mobDrop(mob, 'gold')}냥`
     + (mobDrop(mob, 'ginseng') ? ` · 🌿인삼 ${mobDrop(mob, 'ginseng')}개` : '')
-    + (mob.lairId ? `\n🏚️ 소굴 주변에서만 나타난다 · 처치 전과 +1` : '')
+    + (mob.lairId ? `\n🏚️ 소굴 주변에서만 나타난다 · 처치 전과 +${meritText(TUNE.MOB_MERIT ?? 0.25)}` : '')
     + (t.zone === 'ally' ? `\n🏰 동맹성 주변에만 나타난다` : '')
     + (boss ? `\n👑 우두머리 — 체력 ×${TUNE.MOB_BOSS_HP_MUL} · 드롭 ×${TUNE.MOB_BOSS_DROP_MUL}` : ''));
   mobs.push(mob);
@@ -207,6 +214,10 @@ function damageMob(mob, n, crit = false) {
   floatText(mob.pos, crit ? `💥 -${n}` : `-${n}`, false, true);
   renderMobHp(mob);
   if (mob.hp > 0) return false;
+  if (mob.isLair && typeof destroyMobLair === 'function') {
+    destroyMobLair(mob);
+    return true;
+  }
   killMob(mob);
   return true;
 }
@@ -227,6 +238,27 @@ function killMob(mob) {
   mobRespawn.push({ kind: mob.kind, at: gameTime + TUNE[K.respawn || 'MOB_RESPAWN'] });
   renderInventory();
   updateHUD();
+}
+/* 대장군의 사냥은 플레이어 처치가 아니다. 전과·금·장비를 플레이어에게 주지 않고, 같은
+ * 종류의 정상 재등장만 예약한다. */
+function killMobByHero(mob) {
+  if (!mob || mob.dead || mob.isLair) return false;
+  const K = MOB_KIND[mob.kind];
+  const nearPlayer = player && haversine(player.pos, mob.pos) <= 700;
+  if (nearPlayer) floatText(mob.pos, `${mob.type.icon} 대장군 사냥`, true);
+  removeMob(mob);
+  mobRespawn.push({ kind: mob.kind, at: gameTime + TUNE[K.respawn || 'MOB_RESPAWN'] });
+  return true;
+}
+/* 우두머리는 장비를 확정 지급하되, 기본 2티어·3티어 3%·4티어 0.5%다.
+ * 높은 티어부터 판정해야 4티어 0.5%가 3티어 3% 안에 먹히지 않는다. roll을 받는 이유는
+ * 실제 드롭과 확률 경계 테스트가 같은 함수를 쓰게 하기 위해서다. */
+function bossItemTierFromRoll(roll = Math.random()) {
+  const t4 = Math.max(0, Math.min(1, TUNE.BOSS_ITEM_T4_RATE ?? 0.005));
+  const t3 = Math.max(0, Math.min(1 - t4, TUNE.BOSS_ITEM_T3_RATE ?? 0.03));
+  if (roll < t4) return 4;
+  if (roll < t4 + t3) return 3;
+  return 2;
 }
 /* [아이템 확장 지점] 좀도둑·우두머리 전리품 — UNIQUE_ITEMS에 등록만 하면 여기서 지급된다.
  * 군영 '소환창' 계통(tryUniqueDrop)과는 일부러 분리 — 서로의 기회를 잡아먹지 않게. */
@@ -250,11 +282,10 @@ function mobLootDrop(mob, flees) {
     renderInventory();
     return;
   }
-  // 티어 뽑기 — 우두머리는 확정(2~3티어), 일반 몹은 확률(1티어가 대부분)
+  // 티어 뽑기 — 우두머리는 확정(기본 2 · 3티어 3% · 4티어 0.5%), 일반 몹은 확률
   let tier;
   if (mob.boss) {
-    const lo = TUNE.BOSS_ITEM_TIER_MIN || 1, hi = Math.max(lo, TUNE.BOSS_ITEM_TIER_MAX || lo);
-    tier = lo + Math.floor(Math.random() * (hi - lo + 1));
+    tier = bossItemTierFromRoll();
   } else {
     const normalRate = typeof TUNE.MOB_ITEM_DROP === 'number' ? TUNE.MOB_ITEM_DROP : 0;
     const dropRate = mob.lairId && typeof TUNE.MOB_LAIR_ITEM_DROP === 'number'
@@ -293,7 +324,10 @@ function huntMob(mob) {
   }
   mobTarget = mob;
 }
-function clearMobs() { mobs.slice().forEach(removeMob); mobs = []; mobRespawn = []; mobTarget = null; }
+function clearMobs() {
+  mobs.slice().forEach(removeMob); mobs = []; mobRespawn = []; mobTarget = null;
+  if (typeof resetMobLairs === 'function') resetMobLairs();
+}
 
 /* 교전 처리 — 사거리 안이면 행군을 멈추고 서로 주고받는다 */
 function tickMobFight(gdt, dt) {
@@ -352,11 +386,15 @@ function tickMobs(gdt, dt) {
   if (!player || player.state === 'dead') return;
   // 재등장 대기 처리
   for (const r of mobRespawn.slice()) {
-    if (gameTime >= r.at) { mobRespawn = mobRespawn.filter(x => x !== r); spawnMob(r.kind); }
+    if (gameTime >= r.at) {
+      if (r.kind === 'bandit' && banditFightActive()) continue;
+      mobRespawn = mobRespawn.filter(x => x !== r); spawnMob(r.kind);
+    }
   }
   // 종류별 정원 유지 (멀어져 사라진 만큼 즉시 보충)
   // spawnPct가 있는 종류(좀도둑)는 보충 시도마다 확률 판정 → 아주 드물게만 등장한다
   for (const [kind, K] of Object.entries(MOB_KIND)) {
+    if (kind === 'bandit' && banditFightActive()) continue;
     const alive = mobs.filter(m => m.kind === kind).length;
     const pending = mobRespawn.filter(r => r.kind === kind).length;
     if (alive + pending >= TUNE[K.count]) continue;
@@ -372,7 +410,9 @@ function tickMobs(gdt, dt) {
   for (const mob of mobs.slice()) {
     const flees = !!MOB_KIND[mob.kind].flee;
     const toPlayer = haversine(player.pos, mob.pos);
-    if (toPlayer > TUNE.MOB_DESPAWN) { removeMob(mob); continue; } // 너무 멀면 정리
+    if (toPlayer > TUNE.MOB_DESPAWN && !(mob.kind === 'bandit' && mobInFight(mob))) {
+      removeMob(mob); continue;
+    } // 전투 중인 도적·탈주병은 거리 정리로 사라지지 않는다
     // 도주 성공 판정 — 정해진 시간을 버티면 보따리째 사라진다 (놓친 것)
     if (flees && mob.aggro) {
       mob.fleeTimer += gdt;

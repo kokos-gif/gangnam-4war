@@ -48,6 +48,51 @@ const SAGE_FIELDS = SAGE_BUFFS.map(b => b.field);
 let sages = [];        // { kingdom, pos, name, marker, el, to, wait, metAt, talkAt, fleeing }
 let sageBuffUntil = 0; // 지금 걸린 축복의 만료 시각(gameTime). 0 = 없음
 
+/* ---------- 근접 대화/나레이션 연결점 ----------
+ * 지금은 대사를 만들지 않는다. 영웅·도사 곁에 처음 들어온 순간 `gangnam:narration-request`
+ * 이벤트만 보내고 말풍선(…)을 띄운다. 나중의 나레이션 생성기는 event.detail.speak(text)를
+ * 호출하면 된다. 이동·전투 계통은 생성기를 전혀 몰라도 되고, 생성기가 없어도 게임은 돈다. */
+function showNpcNarration(actor, text, record = true) {
+  const line = String(text || '').trim().slice(0, 180);
+  if (!actor || !line) return false;
+  floatText(actor.pos, `💬 ${line}`);
+  if (record) log(`💬 [${actor.name}] "${line}"`, 't-info');
+  return true;
+}
+function requestNpcNarration(actor, role, reason = 'near') {
+  let spoken = false;
+  const detail = {
+    version: 1,
+    reason,
+    speaker: { name: actor.name, role, kingdom: actor.kingdom || null },
+    player: player ? { kingdom: playerKingdom, rank: player.rank, type: player.type } : null,
+    speak(text) { spoken = showNpcNarration(actor, text, true) || spoken; },
+  };
+  if (typeof CustomEvent === 'function' && document && typeof document.dispatchEvent === 'function') {
+    document.dispatchEvent(new CustomEvent('gangnam:narration-request', { detail }));
+  }
+  if (!spoken) showNpcNarration(actor, '…', false); // 생성기 연결 전의 최소 피드백 — 실제 대사는 아님
+}
+function tickNpcNarration(actor, role, distance) {
+  if (!player || player.state === 'dead' || !actor || actor.state === 'dead') return;
+  const range = Math.max(1, TUNE.SAGE_TALK_R || 130);
+  const d = Number.isFinite(distance) ? distance : haversine(player.pos, actor.pos);
+  if (d <= range) {
+    if (!actor.narrationNear) {
+      actor.narrationNear = true;
+      requestNpcNarration(actor, role);
+    }
+  } else if (d > range * 1.5) {
+    actor.narrationNear = false; // 충분히 멀어졌다 다시 오면 새 접촉으로 본다
+  }
+}
+// 나중의 생성기·테스트 프레임이 고전 스크립트의 전역 렉시컬 바인딩을 추측하지 않게 공개한다.
+// 실제 대사 공급은 여전히 `gangnam:narration-request` 이벤트의 detail.speak(text)가 정본이다.
+if (typeof window !== 'undefined') window.npcNarration = {
+  request: requestNpcNarration,
+  tick: tickNpcNarration,
+};
+
 /* ---------- 배치 ---------- */
 function sageName(k, i) {
   // 이름은 지역명만 쓴다(아파트 실명·상표 금지 — 헌법). 둘을 구분할 수 있게 번호를 붙인다.
@@ -199,6 +244,7 @@ function tickSages(gdt) {
   const alive = player && player.state !== 'dead';
   for (const s of sages) {
     const dP = alive ? haversine(s.pos, player.pos) : Infinity;
+    if (alive) tickNpcNarration(s, 'sage', dP);
 
     // ① 적국 도사 — 다가오면 달아난다. 붙잡을 방법은 없다(전투 대상이 아니다).
     if (s.kingdom !== playerKingdom) {
