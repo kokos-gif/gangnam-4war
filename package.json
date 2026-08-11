@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "test": "node test/tune_coverage.js && node test/combat_math.js && node test/territory_math.js && node test/hero_route.js && node test/repo_hygiene.js",
-    "hooks": "git config core.hooksPath .githooks && echo hooks enabled - npm test now runs before every git push",
+    "check:assets": "node tools/check_staged_assets.js",
+    "hooks": "git config core.hooksPath .githooks && echo hooks enabled - image guard before commit, npm test before push",
     "start": "node server.js",
     "dev": "node server.js --dev",
     "sync": "node tools/sync_to_parent.js",

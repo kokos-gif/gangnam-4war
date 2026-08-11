@@ -2,7 +2,7 @@
  * 서울 점령전 — data.js (1/10): 튜닝(TUNE)·진영/구청/거점 좌표 테이블·병종/계급 상수·전역 상태
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
- *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ *   data → util → squad → combat → hud → loop → territory → sites_lairs → mob → sites → save → app
  * =================================================================== */
 'use strict';
 
@@ -203,6 +203,7 @@ const STATIONS = {
 };
 
 const OFFICE_RADIUS = TUNE.OFFICE_RADIUS;   // 구청 거점 반경(m) — 안에 있으면 영향력 3배
+const OFFICE_HEAL_RADIUS = TUNE.OFFICE_HEAL_RADIUS || Math.min(OFFICE_RADIUS, 150); // 성 회복은 점령 반경보다 좁게
 const CAPTURE_RATE = TUNE.CAPTURE_RATE;   // 초당 영향력 상승 (가중치 1 기준, 게임초)
 const DECAY_RATE = 0.15;     // 공격 세력 없을 때 초당 감소
 
@@ -417,8 +418,24 @@ function itemWhyNot(d, type) {
 }
 const ITEM_POOL = UNIQUE_ITEMS.filter(itemInPlay);   // 실제로 도는 아이템만
 function itemsOfTier(t) { return ITEM_POOL.filter(d => itemTier(d) === t); }
-/** 상점 매입가(냥). 표에 값이 없는 티어는 0 = **안 산다**(4티어 이상이 그렇다). */
-function itemSellPrice(d) { return itemInPlay(d) ? (TUNE['ITEM_SELL_T' + itemTier(d)] || 0) : 0; }
+/** 툴에서 입력한 개별 가격. 키가 없으면 null이라 기존 티어별 기본가로 이어진다. */
+function explicitItemPrice(d, key) {
+  if (!d || !Object.prototype.hasOwnProperty.call(d, key)) return null;
+  const n = Number(d[key]);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+}
+/** 상점 판매가(플레이어 구매가). 개별가가 없으면 기존 떠돌이 상단 기본가를 쓴다. */
+function itemBuyPrice(d) {
+  if (!itemInPlay(d)) return 0;
+  const price = explicitItemPrice(d, 'buy');
+  return price === null ? (TUNE.CARAVAN_ITEM_PRICE || 0) : price;
+}
+/** 상점 매입가(플레이어 판매가). 개별가가 없으면 기존 티어별 기본가를 쓴다. */
+function itemSellPrice(d) {
+  if (!itemInPlay(d)) return 0;
+  const price = explicitItemPrice(d, 'sell');
+  return price === null ? (TUNE['ITEM_SELL_T' + itemTier(d)] || 0) : price;
+}
 
 /* ── 가방 — id → 개수. 장착 중인 것은 여기 **없다**(끼면 나가고 벗으면 돌아온다). ──
  * ⚠ 칸 수는 가방만 세지 않는다. 무기·장착품·인삼·육포까지 **화면에 보이는 칸 전부**를
@@ -473,8 +490,8 @@ function applyInstantPotion(c) {
   const out = [];
   if (i.healInj) {
     const want = i.healInj >= 999 ? Infinity : i.healInj;
-    const n = Math.min(Math.floor(player.injured), want);
-    if (n >= 1) { player.injured -= n; player.troops += n; out.push(`부상병 ${n}명 즉시 복귀`); }
+    const n = player.recoverInjured(want);
+    if (n >= 1) out.push(`부상병 ${n}명 즉시 복귀`);
   }
   if (i.healRate) {
     const dur = (typeof tval === 'function' ? tval(c, 'dur') : c.dur) || 0;
@@ -514,9 +531,9 @@ function applyInstantPotion(c) {
 function tickHealOver(gdt) {
   if (!player || HEAL_OVER.until <= gameTime) return;
   const want = HEAL_OVER.carry + HEAL_OVER.rate * gdt;
-  const n = Math.min(Math.floor(player.injured), Math.floor(want));
+  const n = player.recoverInjured(Math.floor(want));
   HEAL_OVER.carry = want - Math.floor(want);
-  if (n >= 1) { player.injured -= n; player.troops += n; player.renderGauge(); }
+  if (n >= 1) player.renderGauge();
 }
 
 /** 장착 해제 — 가방이 꽉 차 있으면 벗지 못한다(벗은 물건이 증발하면 안 된다) */
@@ -893,7 +910,7 @@ const MOB_TYPES = {
   bandit:   { name: '도적',   boss: '도적 우두머리',   icon: '🥷', kind: 'bandit', hp: 'MOB_HP_BANDIT',   png: null,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'bandit', vars: ['', 'fat'], atk: ['', 'fat'], boss: [], bossAtk: [] } },
-  deserter: { name: '패잔병', boss: '패잔병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null,
+  deserter: { name: '탈주병', boss: '탈주병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'deserter', vars: ['', 'sword'], atk: ['', 'sword'], boss: [], bossAtk: [] } },
 };

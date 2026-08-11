@@ -29,12 +29,14 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * expr 안은 게임과 **같은 렉시컬 스코프**라, 최상위 let(battles)도 여기서 바꿀 수 있다.
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
-  TUNE, TYPES, winProb, gangMul, gangDmg, relation, Squad,
+  TUNE, TYPES, winProb, gangMul, gangDmg, relation, canStartAiPair, Squad,
+  meritText, addWarMerit,
+  getWins: () => wins, setWins: (v) => { wins = v; },
   setBattles: (v) => { battles = v; },
   setPotionOn: (v) => { POTION_ON = v; },
 })`);
 
-const { TUNE, TYPES, winProb, gangMul, gangDmg, relation, Squad, setBattles } = G;
+const { TUNE, TYPES, winProb, gangMul, gangDmg, relation, canStartAiPair, Squad, setBattles } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
 
 /* 검사용 가짜 부대 — winProb 이 실제로 읽는 세 가지만 있으면 된다 */
@@ -98,6 +100,19 @@ for (const dmg of [1, 2, 5, 37, 100]) {
 }
 setBattles([b1]);
 ok(gangDmg(7, victim, b1) === 7, '1:1 이면 피해가 그대로여야 한다');
+
+// 일반 AI의 1대1 제한은 유지하되, 유휴 대장군은 이미 진행 중인 교전에 증원할 수 있다.
+const idleAi = { state: 'idle', hero: false };
+const busyAi = { state: 'battle', hero: false };
+const idleHero = { state: 'idle', hero: true };
+const busyHero = { state: 'battle', hero: true };
+ok(!canStartAiPair(idleAi, busyAi), '일반 AI는 이미 교전 중인 부대에 중복으로 붙으면 안 된다');
+ok(canStartAiPair(busyAi, idleHero), '배열 뒤쪽의 유휴 대장군도 기존 교전에 증원해야 한다');
+ok(canStartAiPair(idleHero, busyAi), '대장군이 배열 앞쪽이어도 기존 교전에 증원해야 한다');
+ok(!canStartAiPair(idleAi, busyHero), '이미 싸우는 대장군에게 일반 AI가 추가로 붙으면 안 된다');
+ok(!canStartAiPair(busyAi, busyHero), '이미 교전 중인 두 부대를 다시 연결하면 안 된다');
+ok(TUNE.ENGAGE_RANGE > 0 && TUNE.ENGAGE_RANGE < TUNE.ARCHER_RANGE,
+  '근접 교전 거리는 양수이며 궁병 사거리보다 짧아야 한다');
 
 /* =================================================================
  * 3. 상성 표 자체의 정합성 — relation() 과 TYPES.beats 가 어긋나지 않는가
@@ -289,6 +304,35 @@ const mv = Object.getOwnPropertyDescriptor(Squad.prototype, 'moveMul').get.call(
 });
 near(mv, 1 + TUNE.POTION_MUL_MAX, `물약 배수 상한 ${TUNE.POTION_MUL_MAX} 에서 멈춘다`);
 setPotion({});
+
+/* =================================================================
+ * 7. 병력 보존·회복 — 임시 상한과 영구 상한을 섞지 않는다
+ * ================================================================= */
+const permanentMaxGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'permanentMaxTroops').get;
+near(permanentMaxGet.call({ baseMax: 100, type: 'spear', recruitMul: 1 }), 120,
+  '창병 영구 상한을 baseMax 100으로 잘라 저장하면 안 된다');
+near(permanentMaxGet.call({ baseMax: 100, type: 'spear', recruitMul: 1.1 }), 132,
+  '고급모병서 영구 증가분이 저장 상한에 포함돼야 한다');
+const wounded = { troops: 100, maxTroops: 100, injured: 8 };
+near(Squad.prototype.recoverInjured.call(wounded), 0,
+  '활동 병력이 가득 찼을 때 부상 회복으로 상한을 넘으면 안 된다');
+ok(wounded.injured === 8 && wounded.troops === 100,
+  '상한 때문에 복귀 못 한 부상병을 조용히 삭제하면 안 된다');
+const room = { troops: 96, maxTroops: 100, injured: 8 };
+near(Squad.prototype.recoverInjured.call(room), 4,
+  '부상 회복은 남은 활동 병력 자리만큼만 이뤄져야 한다');
+ok(room.injured === 4 && room.troops === 100,
+  '복귀하지 못한 부상병은 남아 있어야 한다');
+
+/* =================================================================
+ * 8. 전과 — 적 부대 1, 소굴 몹 0.25를 정확히 합산한다
+ * ================================================================= */
+G.setWins(0);
+for (let i = 0; i < 40; i++) G.addWarMerit(G.TUNE.MOB_MERIT);
+near(G.getWins(), 10, '소굴 몹 40명은 전과 10이어야 한다');
+ok(G.meritText(G.getWins()) === '10', '정수 전과에는 불필요한 소수점을 표시하지 않는다');
+G.addWarMerit(1);
+near(G.getWins(), 11, '적 부대 전과 1을 소굴 몹 전과와 합산한다');
 
 /* =================================================================
  * 결과

@@ -43,6 +43,23 @@ function contract(actual, expected, what) {
 const G = loadGameJoined(TERRITORY_FILES, `({
   GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG,
   ALLY_MUL, dongPoints, inOwnArea, nearHanRiver, DONG_ALIAS, dongShort,
+  captureSwitchProbe: () => {
+    const name = Object.keys(GU_OFFICE).find(n => n !== '용산구' && guFaction(n) !== playerKingdom);
+    const owner = guFaction(name);
+    const next = Object.keys(KINGDOMS).find(k => !['neutral', owner, playerKingdom].includes(k));
+    const el = document.createElement('div');
+    guState[name] = { owner, attacker: playerKingdom, progress: 50, frontlineAdded: true,
+      barEl: el, fillEl: el, capLabelEl: null };
+    const beforePlayer = player, beforeEnemies = enemies, beforeScan = guScanCd;
+    player = null;
+    enemies = [{ faction: 'enemy', kingdom: next, state: 'idle', guName: name, pos: GU_OFFICE[name].slice() }];
+    guScanCd = 1;
+    tickCapture(1, 0.1);
+    const out = { attacker: guState[name].attacker, progress: guState[name].progress, next };
+    delete guState[name];
+    player = beforePlayer; enemies = beforeEnemies; guScanCd = beforeScan;
+    return out;
+  },
 })`);
 
 const { GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG,
@@ -122,6 +139,12 @@ for (const n of DONGS) {
   const s = dongShort(n);
   ok(typeof s === 'string' && s.length > 0, `'${n}' 의 표시 이름이 비었다`);
 }
+
+/* 공격 진영이 바뀌면 앞 진영이 쌓은 점령도를 훔쳐서는 안 된다. */
+const switched = G.captureSwitchProbe();
+ok(switched.attacker === switched.next, '우세한 새 공격 진영으로 attacker가 바뀌어야 한다');
+ok(switched.progress > 0 && switched.progress < 1,
+  `공격 진영 교체 시 이전 점령도 50을 승계했다 (실제 ${switched.progress})`);
 
 /* =================================================================
  * 6. [계약] 지금의 설계 숫자 — 깨지면 문서도 같이 고친다

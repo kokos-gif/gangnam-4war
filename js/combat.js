@@ -2,12 +2,20 @@
  * 서울 점령전 — combat.js (4/10): 부대 전투(결투·상성·공격속도)·전선·타겟팅·임의후퇴·이동명령·적 AI·디버그
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
- *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ *   data → util → squad → combat → hud → loop → territory → sites_lairs → mob → sites → save → app
  * =================================================================== */
 'use strict';
 
 /* ==================== 전투 ==================== */
 let lastAiWarScan = 0; // AI 대 AI 교전 스캔 스로틀 (스트레스 테스트 100+부대에서 O(n²) 매 틱 방지)
+/* 보통 AI는 부대당 교전 1건만 맡는다. 단, 유휴 대장군은 이미 싸우는 아군에게
+ * 증원으로 붙을 수 있어야 한다 — 영웅이 enemies 배열 뒤에 생성되는 구조라 바깥 루프에서
+ * 전투 중인 앞쪽 부대를 먼저 건너뛰면, 눈앞의 적을 보고도 서 있는 장면이 생겼다. */
+function canStartAiPair(a, b) {
+  const aBusy = a.state === 'battle', bBusy = b.state === 'battle';
+  if (!aBusy && !bBusy) return true;
+  return (a.hero && !aBusy && bBusy) || (b.hero && !bBusy && aBusy);
+}
 function tryStartBattles() {
   // 플레이어 교전 (승선·후퇴 이탈 중엔 없음)
   if (player && !['dead', 'retreat', 'ferry'].includes(player.state) && !(player.retreatGrace > 0)) {
@@ -37,10 +45,9 @@ function tryStartBattles() {
   const alive = enemies.filter(e => e.state !== 'dead' && e.state !== 'retreat');
   for (let i = 0; i < alive.length; i++) {
     const a = alive[i];
-    if (a.state === 'battle') continue; // AI는 부대당 전투 1건 (다중 교전은 플레이어만)
     for (let j = i + 1; j < alive.length; j++) {
       const b = alive[j];
-      if (b.state === 'battle' || a.kingdom === b.kingdom) continue;
+      if (!canStartAiPair(a, b) || a.kingdom === b.kingdom) continue;
       if (a.garrison && b.garrison) continue; // 이웃 성 수비대끼리 영구 대치 방지
       if (haversine(a.pos, b.pos) <= Math.max(a.engageRange, b.engageRange)) { startBattle(a, b); break; }
     }
@@ -172,7 +179,7 @@ function winProb(a, b) {
 }
 /* 지금 이 순간 그쪽이 상대에게 닿는가 — **자기 사거리**로만 판정한다(2026-08-08 비대칭 전투).
  * 이게 없으면 교전 거리가 '둘 중 긴 쪽'이라 궁병과 붙은 검병이 90m 밖에서 칼을 휘둘렀다.
- * 이제 궁병은 90m 부터 일방적으로 쏘고, 검병·창병은 25m(ENGAGE_RANGE) 안으로 들어와야 반격한다. */
+ * 이제 궁병은 90m 부터 일방적으로 쏘고, 검병·창병은 ENGAGE_RANGE 안으로 들어와야 반격한다. */
 function canReach(s, foe) {
   return haversine(s.pos, foe.pos) <= s.engageRange;
 }
@@ -225,6 +232,20 @@ function duel(a, b, battle) {
 function nextRank() {
   return player && player.rankIdx < RANKS.length - 1 ? RANKS[player.rankIdx + 1] : null;
 }
+/* 승급 재화인 전과. 적 부대=1, 소굴 몹=0.25를 같은 값에 합산한다.
+ * 소수 덧셈 오차(0.25 × 40 = 9.999...)가 승급을 막지 않도록 매번 정규화한다. */
+function meritText(value = wins) {
+  const n = Math.round((Number(value) || 0) * 100) / 100;
+  return Number.isInteger(n) ? String(n) : String(n).replace(/0+$/, '');
+}
+function addWarMerit(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return wins;
+  wins = Math.round((wins + n) * 100) / 100;
+  const hud = document.getElementById('hud-wins');
+  if (hud) hud.textContent = meritText();
+  return wins;
+}
 function updatePromoteBtn() {
   const btn = document.getElementById('promote-btn');
   const nr = nextRank();
@@ -273,9 +294,8 @@ function onEnemyGone(e) {
     }
     return;
   }
-  wins++;
-  document.getElementById('hud-wins').textContent = wins;
-  log(`🎉 적 부대 [${e.name}] 격파! (처치 ${wins}부대)`, 't-win');
+  addWarMerit(1);
+  log(`🎉 적 부대 [${e.name}] 격파! (전과 +1 · 누적 ${meritText()})`, 't-win');
   floatText(player ? player.pos : e.pos, '승리!', true);
   const nr = nextRank();
   if (nr && wins >= nr.need) log(`⭐ ${nr.elite ? TYPES[player.type].eliteName + ' 전직' : nr.name + ' 승급'} 가능!`, 't-win');

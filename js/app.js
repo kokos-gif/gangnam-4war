@@ -2,7 +2,7 @@
  * 서울 점령전 — app.js (10/10): 채팅(WebSocket)·지도 초기화(initMap)·UI 초기화(initUI)·부트스트랩
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
- *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ *   data → util → squad → combat → hud → loop → territory → sites_lairs → mob → sites → save → app
  * =================================================================== */
 'use strict';
 
@@ -87,10 +87,12 @@ function initMap() {
       : z >= Z0 ? 1
       : Math.max(0.35, Math.pow(2, (z - Z0) * 0.7));
     /* 건물·거점 아이콘+라벨 스케일(--bs). 줌15=1.0.
-     * 줌인(>15): 지수 0.6 → **0.35**, 상한 2.6 → 1.8 (2026-08-08 사용자 지시 '아이콘이 더 작아야').
+     * 줌인(>15): 지수 0.6 → **0.35**, 1.8배부터는 증가율을 절반으로 낮춘다.
      * ⚠ 옛 곡선은 z16 에서 1.52배(성 227px) · z17 에서 2.30배(345px)라, 골목이 보일 만큼
      *   당기면 성 하나가 화면 폭의 3분의 1을 먹었다. 새 곡선은 z16 1.27배(190px) ·
-     *   z17 1.62배(243px) · 상한 1.8배(270px)다. 땅에 박힌 느낌은 남기되 화면은 안 가린다.
+     *   z17 1.62배(243px)로 억제한다. 다만 1.8배에서 딱 멈추면 이후 줌인 두세 단계가
+     *   전혀 반응하지 않아 건물이 지도에 붙은 스티커처럼 보인다. 1.8배 뒤에는 지수 0.175로
+     *   계속 키우고 3.2배에서만 안전 제한한다 — 가까이 보면 커지되 화면을 갑자기 덮지 않는다.
      * ⚠ **캐릭터 크기는 여기서 안 정해진다** — 줌15~16 구간의 병사 크기는 --char-scale(훈련장 값)이
      *   정한다. 병사까지 줄이려면 훈련장에서 캐릭터 배율을 낮출 것. */
     /* 줌아웃(<Z0): 지수 0.7 → **0.95**, 하한 0.33 → 0.30 (2026-08-08 2차 · 사용자 지시
@@ -101,12 +103,14 @@ function initMap() {
      *   숫자만 보면 안 보이고, 눈에는 "줌아웃하니 커진다"로 보인다 — 사용자가 지적한 그 현상이다.
      *   지수 0.95 는 그 증가를 레벨당 +3.5% 로 눌러 사실상 고정폭으로 만든다.
      * 실측(성 스프라이트가 덮는 폭): z15 569→502m · z14 700→520m · z12.9(시작) 880→731m.
-     * ⚠ **Z0 위로는 한 글자도 안 바뀐다** — z15.3 에서 두 곡선의 값이 같게 맞췄다(1.075).
-     *   사용자가 "이 크기가 적정"이라고 고른 화면이 z15.3 근처라 그 위는 건드리면 안 된다.
-     *   Z0 를 옮기면 '적정'의 기준점이 옮겨진다는 뜻이니, 바꿀 때는 화면을 다시 받아 볼 것. */
+     * ⚠ Z0와 1.8배 이전 곡선은 그대로다 — 사용자가 적정하다고 고른 z15.3 부근은 바뀌지 않고,
+     *   이번 수정은 예전 상한에 닿은 뒤의 고배율 구간만 이어 준다. Z0를 옮기면 적정 기준점까지
+     *   바뀐다는 뜻이므로 화면을 다시 받아 보기 전에는 옮기지 말 것. */
     const B0 = Math.pow(2, (Z0 - 15) * 0.35);          // Z0 지점의 --bs (=1.075) — 이음매를 맞추는 상수
+    const zoomInBs = B0 * Math.pow(2, (z - Z0) * 0.35);
+    // 1.8배 이후는 부드러운 무릎(soft knee): 값은 이어지면서 증가율만 절반으로 낮아진다.
     const bs = z >= Z0
-      ? Math.min(1.8, B0 * Math.pow(2, (z - Z0) * 0.35))
+      ? Math.min(3.2, zoomInBs <= 1.8 ? zoomInBs : 1.8 * Math.sqrt(zoomInBs / 1.8))
       : Math.max(0.30, B0 * Math.pow(2, (z - Z0) * 0.95));
     // 지방성·지방군영 전용 스케일 --bsv: 줌인은 --bs와 동일, 줌아웃은 더 가파르게 축소(하한도 낮춤)
     // → 경기·인천 33개 도시×2건물이 전국 줌아웃에서 화면을 덜 채우게 (서울 성보다 작은 격)
@@ -127,13 +131,7 @@ function initMap() {
       paint: { 'line-color': '#2f5fb3', 'line-width': 4, 'line-dasharray': [1.5, 1.5], 'line-opacity': .8 },
     });
     await loadKingdomLayers();
-    initFerry(); // 나룻배 + 나루터
-    initCaravan(); // 떠돌이 상단 (4국 대순환)
-    initAcademy(); // 학당 (주요 학원가) — 병법·진법 영구 연구
-    initSupportFlags(); // 지원군 시청 진영 깃발
-    initUpmyun(); // 읍·면 행정복지센터 (upmyun.png)
-    initSubBuildings(); // 전통시장 + 무기창고(병종 변경)
-    initWorldPosts(); // 국제무역상 (진영 수도 — 4등급 무기)
+    initSites(); // 소굴·나룻배·상단·학당·지원 거점은 sites 계통이 한 번에 초기화
     // 3D 건물 반투명화 — 건물 뒤 유닛이 공중에 뜬 것처럼 보이는 착시 방지
     for (const l of map.getStyle().layers) {
       if (l.type === 'fill-extrusion') {
@@ -320,22 +318,35 @@ function initUI() {
   } catch (e) { /* 저장 데이터 손상 시 무시 */ }
 
   /* ===================== 싱글게임 저장/불러오기 (강남 전용) =====================
-   * 캐릭터(병종·계급·병력)·골드·아이템(무기/갑옷/유니크/소모품)·전적(처치 수)을
+   * 캐릭터(병종·계급·병력)·골드·아이템(무기/갑옷/유니크/소모품)·전과를
    * 브라우저 localStorage에 저장. 공유 0-diff 파일(combat/hud/mob/squad)은 건드리지 않고
    * (⚠ loop.js는 0-diff가 아니다 — 2026-07-29 실측 5줄 차이. 예전 주석의 오기)
    * 여기(app.js·강남 전용)에만 얹는다. 로직은 loop.js의 주소변경 keep 객체 규칙을 따른다.
    * ※ 동 소유권(영토)은 저장 대상 아님 — 불러오면 전장은 새로 시작, 캐릭터/재산/전적만 복원. */
   const SAVE_KEY = 'gangnamSave_v1';
-  const readSave = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { return null; } };
+  let saveReadError = '';
+  const readSave = () => {
+    saveReadError = '';
+    const text = localStorage.getItem(SAVE_KEY);
+    if (!text) return null;
+    try {
+      const save = normalizeGameSave(JSON.parse(text));
+      if (!save) saveReadError = '저장본 형식이 오래됐거나 손상되어 불러올 수 없습니다.';
+      return save;
+    } catch (e) {
+      saveReadError = '저장본이 손상되어 불러올 수 없습니다.';
+      return null;
+    }
+  };
   function saveSummary(s) {
     const d = new Date(s.ts), p2 = n => String(n).padStart(2, '0');
-    return `💾 ${s.addr.name} · ${s.char.rank} · 💰${s.gold}냥 · 처치 ${s.wins}부대 · 저장 ${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    return `💾 ${s.addr.name} · ${s.char.rank} · 💰${s.gold}냥 · 전과 ${meritText(s.wins)} · 저장 ${d.getMonth() + 1}/${d.getDate()} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
   }
   function refreshLoadBtn() {
     const btn = document.getElementById('load-save-btn'), info = document.getElementById('save-info');
     const s = readSave();
     if (btn) btn.classList.toggle('hidden', !s);
-    if (info) info.textContent = s ? saveSummary(s) : '';
+    if (info) info.textContent = s ? saveSummary(s) : saveReadError;
   }
   function saveGame() {
     if (!player || player.state === 'dead') { log('저장할 게임이 없습니다 — 먼저 출정하세요', 't-info'); return; }
@@ -344,10 +355,10 @@ function initUI() {
       v: 1, ts: Date.now(),
       addr: addr && addr.pos ? { name: addr.name, pos: addr.pos } : { name: document.getElementById('hud-addr').textContent || '주둔지', pos: player.pos.slice() },
       kingdom: playerKingdom, homeland: !!guAt(player.pos),
-      // 캐릭터 (loop.js keep 규칙: 병력·최대치는 버프 전 baseMax 기준으로 저장)
+      // 캐릭터 (임시 병참 버프만 빼고, 병종 체력·영구 모병 상한은 보존)
       char: {
         type: player.type, rankIdx: player.rankIdx, rank: player.rank, elite: player.elite, mounted: player.mounted,
-        baseMax: player.baseMax, troops: Math.min(Math.max(0, player.troops), player.baseMax), injured: player.injured, permaLost: player.permaLost,
+        baseMax: player.baseMax, troops: Math.min(Math.max(0, player.troops), player.permanentMaxTroops), injured: player.injured, permaLost: player.permaLost,
         research: bResearchSnapshot(), researchPending: buildingSnapshot(),
       },
       // 골드 · 무기 · 아이템
@@ -385,7 +396,7 @@ function initUI() {
     // (여기서 배수를 또 곱하면 저장/불러오기를 반복할수록 병력이 불어난다)
     bResearchRestore(c.research); buildingRestore(c.researchPending);
     // ⚠ 연구를 **먼저** 복원한 뒤 recalcMax — 순서가 바뀌면 신속보급 단계가 병력에 안 실린다
-    player.baseMax = c.baseMax; player.recalcMax(); player.troops = Math.min(c.troops, player.maxTroops);
+    player.baseMax = c.baseMax; player.recalcMax();
     player.injured = c.injured || 0; player.permaLost = c.permaLost || 0;
     player.gold = s.gold;
     // 구 저장본 호환: 불리언 2개(강화/철제) → 등급제. 철제=3등급, 강화=2등급으로 승계
@@ -412,6 +423,8 @@ function initUI() {
     player.recruitMul = 1 + player.recruitPct / 100;
     player.buck = s.buck || 0;
     player.recalcMax();   // 영구 상한 보너스를 복원 직후 반영 (안 하면 다음 상한 변화 때까지 안 먹는다)
+    // 병종 체력·고급모병서까지 상한에 반영된 뒤 넣어야 저장 병력이 중간값에서 잘리지 않는다.
+    player.troops = Math.min(c.troops, player.maxTroops);
     player.armor = s.armor || null;
     /* 불러오기는 **표에서 다시 찾아 끼운다** — 저장본의 수치를 그대로 믿지 않는다.
      * 밸런스를 고친 뒤 옛 저장본을 열면 옛 수치가 되살아나는데, 그게 지금 표와 다르다는
@@ -424,13 +437,13 @@ function initUI() {
     // 공력 복원 — mp 필드가 없는 구 저장본은 가득 채워 준다(불이익 없음)
     playerMp = typeof s.mp === 'number' ? Math.max(0, Math.min(TUNE.MP_MAX, s.mp)) : TUNE.MP_MAX;
     wins = s.wins || 0;
-    document.getElementById('hud-wins').textContent = wins;
+    document.getElementById('hud-wins').textContent = meritText();
     player.renderChar(); player.renderGauge(); updateHUD(); updatePromoteBtn();
     chatNick = `${s.addr.name} ${player.rank}`;
   }
   async function loadGame() {
     const s = readSave();
-    if (!s) { log('저장된 게임이 없습니다', 't-info'); return; }
+    if (!s) { log(saveReadError || '저장된 게임이 없습니다', 't-info'); return; }
     // 저장된 주둔지에서 새 전장 시작 → 저장된 캐릭터/재산/전적을 덮어씌운다
     const join = s.homeland ? null : { kingdom: s.kingdom, role: '객장', label: `${s.addr.name} 객장` };
     document.getElementById('start-overlay').classList.add('hidden');
@@ -440,7 +453,7 @@ function initUI() {
     await startGame(s.addr.name, s.addr.pos, false, join);
     applySave(s);
     const pend = Object.keys(academyPending).length;
-    log(`📂 불러오기 완료 — ${s.addr.name} · ${player.rank} · 💰${player.gold}냥 · 처치 ${wins}부대`
+    log(`📂 불러오기 완료 — ${s.addr.name} · ${player.rank} · 💰${player.gold}냥 · 전과 ${meritText()}`
       + (pend ? ` · 📚 진행 중이던 연구 ${pend}건 이어서 진행` : ''), 't-win');
   }
   { const b = document.getElementById('save-btn'); if (b) b.addEventListener('click', saveGame); }

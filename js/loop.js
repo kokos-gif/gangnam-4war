@@ -2,7 +2,7 @@
  * 서울 점령전 — loop.js (6/10): 게임 루프(tick)·시작(startGame)·종료(gameOver)
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
- *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ *   data → util → squad → combat → hud → loop → territory → sites_lairs → mob → sites → save → app
  * =================================================================== */
 'use strict';
 
@@ -42,12 +42,7 @@ function tick() {
   tickPatrol(gdt); // 수비대 순찰 — 직선 이동(라우팅 0회). tryStartBattles가 교전을 붙인다
   tickHero(gdt, dt); // 영웅 국경 순찰 + 지원 — 직선 이동. dt(실시간)는 재탐색·영토검사 주기용
   if (typeof tickSages === 'function') tickSages(gdt); // 도사 배회·축복·도망 (js/npcs.js — 없는 판은 no-op)
-  tickFerry(gdt);
-  tickCaravan(gdt);
-  tickWorldPost(); // 국제무역상 등장/철수 (주기 이벤트 — gameTime만 보므로 dt 불필요)
-  if (typeof tickAcademy === 'function') tickAcademy(); // 학당 연구 완료 판정 (학당 없는 판은 미정의 → no-op)
-  if (typeof tickBuildingResearch === 'function') tickBuildingResearch(); // 거점 건물 연구 완료 판정
-  tickSupport();
+  if (typeof tickSites === 'function') tickSites(gdt, dt); // 상단·나룻배·지원·연구는 sites가 내부 순서를 책임진다
   tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
   tickTimedItems(); // 인삼(이동속도)·육포(공격속도) 만료 처리
   tickHealOver(gdt); // 순차회복(탕약류) — 전투 중에도 돈다(자연 회복과 달리)
@@ -100,14 +95,14 @@ async function startGame(addrName, pos, keepStats, join) {
   // 로그는 통합 패널 [기록] 탭 안이라 따로 켤 것이 없다 (2026-08-06 통합)
   document.getElementById('chat').classList.remove('hidden');
   // 빠른칸 기본 배치(인삼·육포) — 불러오기면 그 뒤 quickRestore 가 덮어쓴다
-  if (typeof quickDefaults === 'function') quickDefaults();
+  if (!keepStats && typeof quickDefaults === 'function') quickDefaults();
   document.getElementById('hud-addr').textContent = addrName;
 
   map.flyTo({ center: pos, zoom: 15, pitch: 50, duration: 2000 });
 
   const keep = keepStats ? {
-    // maxT는 버프 전 기준(baseMax)으로 이관 — 병참 버프 중 주소 변경 시 +30%가 영구화되는 버그 방지
-    type: player.type, troops: Math.min(player.troops, player.baseMax), maxT: player.baseMax, rank: player.rank,
+    // maxT는 버프 전 기준(baseMax), 현재 병력은 병종·영구 모병을 포함한 보존 상한으로 이관
+    type: player.type, troops: Math.min(player.troops, player.permanentMaxTroops), maxT: player.baseMax, rank: player.rank,
     rankIdx: player.rankIdx, elite: player.elite, mounted: player.mounted, injured: player.injured, permaLost: player.permaLost,
     gold: player.gold, weaponTier: player.weaponTier,
     // 건물 연구는 **플레이어에게 붙은 것**이라 판이 바뀌어도 따라간다(학당과 같은 규칙)
@@ -118,8 +113,13 @@ async function startGame(addrName, pos, keepStats, join) {
     tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
     // 고급모병서로 올린 병력 상한과 '불'도 영구·소지품이라 같이 이관한다
     recruitStack: player.recruitStack || 0, recruitPct: player.recruitPct || 0, buck: player.buck || 0,
+    // 장착품도 소지품이다. 새 Squad 생성자가 null로 시작하므로 명시적으로 이관한다.
+    armor: player.armor, unique: player.unique,
   } : null;
-  if (player) { player.marker.remove(); player.shadowMarker.remove(); }
+  if (player) {
+    endBattlesOf(player); // 주소 변경 중이던 옛 부대가 뒤에서 계속 싸우다 gameOver를 띄우는 유령 전투 방지
+    player.marker.remove(); player.shadowMarker.remove();
+  }
   if (destMarker) { destMarker.remove(); destMarker = null; } // 이전 이동 깃발 잔재 제거
   clearTargetRing();
   if (!keepStats) { // 새 게임만 효과 초기화 — 주소 변경(이관)은 남은 효과가 그대로 이어진다
@@ -142,7 +142,6 @@ async function startGame(addrName, pos, keepStats, join) {
   //   섞여 부활할 때마다 다시 곱해진다(창병 120 → 144 → 173…). 생성자가 이미 keep.maxT 로
   //   baseMax 를 세웠으므로 여기선 다시 계산만 한다.
   player.recalcMax();  // baseMax 는 생성자가 세운 '배수 얹기 전' 값 그대로 둔다
-  player.troops = Math.min(keep ? keep.troops : startTroops, player.maxTroops);
   player.injured = keep ? keep.injured : 0;
   player.permaLost = keep ? keep.permaLost : 0;
   bResearchRestore(keep ? keep.research : null);
@@ -156,7 +155,11 @@ async function startGame(addrName, pos, keepStats, join) {
   player.recruitMul = 1 + player.recruitPct / 100;
   player.buck = keep ? (keep.buck || 0) : (TUNE.START_BUCK || 0);   // '불' — 그릇만 있고 아직 벌 곳이 없다
   player.recalcMax();
+  // 영구 상한(병종 체력·고급모병서)을 모두 복원한 뒤 병력을 넣어야 중간 상한에서 잘리지 않는다.
+  player.troops = Math.min(keep ? keep.troops : startTroops, player.maxTroops);
   player.weaponTier = keep ? keep.weaponTier : 1;
+  player.armor = keep ? keep.armor : null;
+  player.equipItem(keep ? keep.unique : null);
   if (keep) { player.ginseng = keep.ginseng; player.jerky = keep.jerky; }
   if (keep) { player.tacticsBonus = keep.tacticsBonus || 0; player.formationBonus = keep.formationBonus || 0; }
   if (player.elite || player.mounted) player.renderChar();

@@ -2,7 +2,7 @@
  * 서울 점령전 — squad.js (3/10): 캐릭터 SVG/PNG + Squad 클래스(이동·회복·거점 버프·퇴각·사망)
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
- *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ *   data → util → squad → combat → hud → loop → territory → sites_lairs → mob → sites → save → app
  * =================================================================== */
 'use strict';
 
@@ -311,6 +311,20 @@ class Squad {
     this.maxTroops = Math.max(1, Math.round(this.baseMax * typeMod(this.type).hp * mul * (this.recruitMul || 1)));
     if (this.troops > this.maxTroops) this.troops = this.maxTroops; // 줄어든 상한 밖으로 새지 않게
   }
+  /* 임시 병참 버프를 뺀 실제 보존 상한 — 저장·주소 변경에서 이 값을 쓴다.
+   * baseMax 로 자르면 창병 체력 배수와 고급모병서 영구 증가분까지 함께 사라진다. */
+  get permanentMaxTroops() {
+    return Math.max(1, Math.round(this.baseMax * typeMod(this.type).hp * (this.recruitMul || 1)));
+  }
+  /** 부상병을 활동 병력으로 옮긴다. 상한 밖 인원은 삭제하지 않고 부상 상태로 남긴다. */
+  recoverInjured(want = Infinity) {
+    const room = Math.max(0, this.maxTroops - this.troops);
+    const n = Math.min(Math.floor(this.injured), Math.floor(want), room);
+    if (n < 1) return 0;
+    this.injured -= n;
+    this.troops += n;
+    return n;
+  }
   get retreatThreshold() { return Math.ceil(this.maxTroops * 0.3); }
   get engageRange() { return TYPES[this.type].range || ENGAGE_RANGE; }
 
@@ -482,7 +496,7 @@ class Squad {
        * 화면이 멈춘다. 알려야 할 것은 '무적이 켜져 있다'는 사실 하나지 맞은 횟수가 아니다.
        * (로그는 40줄 상한이 있어 이쪽은 안 쌓인다 — 범인은 이 뜬금없는 글자였다.) */
       const now = Date.now();
-      if (now - (this._invinAt || 0) >= 1000) { this._invinAt = now; floatText(this.pos, '무적'); }
+      if (now - (this._invinAt || 0) >= 1000) { this._invinAt = now; floatText(this.pos, '무적', false, true); }
       return;
     }
     /* 회피 — 굴려서 피하면 이 공격은 없던 일이 된다(피해 0 · 부상 0).
@@ -490,7 +504,7 @@ class Squad {
      *   때리는 쪽마다 넣으면 네 곳이 되고, 나중에 한 곳을 빠뜨리면 그 공격만 조용히 못 피한다.
      * ⚠ 글자를 **더** 띄우지 않는다 — 원래 뜨던 피해 숫자를 '회피' 로 바꿔 다는 것뿐이다.
      *   무적 표시가 20배속에서 화면을 멈추게 했던 것과 같은 계열의 사고를 피한다. */
-    if (Math.random() < this.dodgeChance) { floatText(this.pos, '회피'); return; }
+    if (Math.random() < this.dodgeChance) { floatText(this.pos, '회피', false, true); return; }
     this.troops -= n;
     // 피해의 20%는 영구 손실, 80%는 부상병 (부상병은 시간/구청 회복 가능)
     if (this.faction === 'player') {
@@ -500,7 +514,7 @@ class Squad {
     this.renderGauge();
     // ⚠ 치명타를 **따로 띄우지 않는다**. 원래 뜨던 피해 숫자의 모양만 바꾼다 —
     //   20배속에서 타격마다 DOM 을 하나 더 만들면 화면이 멈춘다(무적 표시로 실측했다).
-    floatText(this.pos, crit ? `💥 -${n}` : `-${n}`);
+    floatText(this.pos, crit ? `💥 -${n}` : `-${n}`, false, true);
     if (this.troops <= 0) { this.die(); return; }
     if (this.troops <= this.retreatThreshold && this.state !== 'retreat') this.startRetreat();
   }
@@ -509,13 +523,13 @@ class Squad {
     if (this.injured < 1) return;
     // 아군 소유 구청 근처 → 부상병 일괄 회복
     const gu = this.guName || guAt(this.pos);
+    const castleHealR = typeof OFFICE_HEAL_RADIUS === 'number' ? OFFICE_HEAL_RADIUS : OFFICE_RADIUS;
     if (gu && guFaction(gu) === playerKingdom && GU_OFFICE[gu]
-        && haversine(this.pos, GU_OFFICE[gu]) < OFFICE_RADIUS) {
-      const heal = Math.floor(this.injured);
+        && haversine(this.pos, GU_OFFICE[gu]) < castleHealR) {
+      const heal = this.recoverInjured();
       if (heal >= 1) {
-        this.troops += heal; this.injured -= heal;
         this.renderGauge();
-        floatText(this.pos, `+${heal} 치료`, true);
+        floatText(this.pos, `+${heal} 치료`, true, true);
         log(`🏥 ${guShort(gu)}성에서 부상병 ${heal}명 일괄 회복!`, 't-win');
       }
       return;
@@ -523,10 +537,11 @@ class Squad {
     // 야전 자연 회복: 10초당 1명
     this.healTimer += gdt;
     if (this.healTimer >= HEAL_INTERVAL) {
+      const heal = this.recoverInjured(1);
+      if (!heal) return;
       this.healTimer = 0;
-      this.injured -= 1; this.troops += 1;
       this.renderGauge();
-      floatText(this.pos, '+1', true);
+      floatText(this.pos, '+1', true, true);
     }
   }
   /* 탕약 복용 — 치료소 '탕약연구' 를 끝내면 **어디서든** 부상병을 즉시 일괄 치료한다.
@@ -535,15 +550,14 @@ class Squad {
   drinkTonic() {
     if (this.faction !== 'player') return false;
     if (!tonicUnlocked()) { log('🏥 탕약은 치료소에서 [탕약연구] 를 마쳐야 씁니다', 't-info'); return false; }
-    const heal = Math.floor(this.injured);
+    const heal = Math.min(Math.floor(this.injured), Math.max(0, this.maxTroops - this.troops));
     if (heal < 1) { log('🏥 치료할 부상병이 없습니다', 't-info'); return false; }
     const cost = tonicCost();
     if (this.gold < cost) { log(`💰 탕약 ${cost}냥이 부족합니다 (보유 ${this.gold}냥)`, 't-info'); return false; }
     this.gold -= cost;
-    this.troops = Math.min(this.maxTroops, this.troops + heal);
-    this.injured -= heal;
+    this.recoverInjured(heal);
     this.renderGauge();
-    floatText(this.pos, `🏥 +${heal} 치료`, true);
+    floatText(this.pos, `🏥 +${heal} 치료`, true, true);
     log(`🏥 탕약 복용 — 부상병 ${heal}명 즉시 회복 (−${cost}냥, 남은 ${this.gold}냥)`, 't-win');
     updateHUD();
     return true;
@@ -643,10 +657,12 @@ class Squad {
     if (!atClinic) { this.clinicDwell = 0; return; }
     // 부상병은 도착 즉시 일괄 치료
     if (this.injured >= 1) {
-      const heal = Math.floor(this.injured);
-      this.troops += heal; this.injured -= heal; this.renderGauge();
-      floatText(this.pos, `+${heal} 치료`, true);
-      log(`🏥 [${clinicName(atClinic)}] 부상병 ${heal}명 일괄 치료!`, 't-win');
+      const heal = this.recoverInjured();
+      if (heal >= 1) {
+        this.renderGauge();
+        floatText(this.pos, `+${heal} 치료`, true, true);
+        log(`🏥 [${clinicName(atClinic)}] 부상병 ${heal}명 일괄 치료!`, 't-win');
+      }
     }
     if (buildingMode() !== 0) return; // 범위·영구형은 치료소 타이머가 없다 — 조건만으로 켜진다
     if (this.clinicUntil) return; // 이미 버프 중이면 재발동 안 함

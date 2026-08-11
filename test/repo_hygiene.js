@@ -15,7 +15,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { loadGameJoined, TERRITORY_FILES, ROOT } = require('./_load.js');
+const { loadGameJoined, TERRITORY_FILES, ITEM_FILES, ROOT } = require('./_load.js');
 
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const fails = [];
@@ -132,7 +132,7 @@ checks++;
 checks++;
 {
   const { ITEM_FILES } = require('./_load.js');
-  const I = loadGameJoined(ITEM_FILES, `({ UNIQUE_ITEMS, ITEM_POOL, itemsOfTier, itemUsable, itemSellPrice,
+  const I = loadGameJoined(ITEM_FILES, `({ UNIQUE_ITEMS, ITEM_POOL, itemsOfTier, itemUsable, itemBuyPrice, itemSellPrice,
     ITEM_CAT_TYPE, ITEM_CAT_OFF, itemTier, itemCat, TYPES, TUNE })`);
   if (!I.UNIQUE_ITEMS.length) {
     fail('아이템 표가 비었다', 'item_defs.js 에 ITEM_DEFS 가 없다',
@@ -176,10 +176,115 @@ checks++;
           '그 티어가 이번 시즌에 도는지 확인할 것 (ITEM_CAT_OFF)');
       }
     }
+    const priced = I.ITEM_POOL[0];
+    if (priced && (I.itemBuyPrice({ ...priced, buy: 777 }) !== 777
+        || I.itemSellPrice({ ...priced, sell: 333 }) !== 333
+        || I.itemBuyPrice({ ...priced, buy: 0 }) !== 0
+        || I.itemSellPrice({ ...priced, sell: 0 }) !== 0)) {
+      fail('아이템 개별 가격을 무시한다', '툴에서 보낸 buy·sell 값이 상점 가격에 반영되지 않음',
+        'itemBuyPrice·itemSellPrice가 명시된 0 포함 개별가를 티어 기본가보다 먼저 읽어야 함');
+    }
     console.log(`  아이템: 표 ${I.UNIQUE_ITEMS.length}종 · 이번 시즌 ${I.ITEM_POOL.length}종 ·`,
       Object.keys(I.TYPES).filter(k => !I.TYPES[k].npc)
         .map(t => `${I.TYPES[t].name} ${I.ITEM_POOL.filter(d => I.itemUsable(d, t)).length}`).join(' · '),
       `· 제외 계열 ${[...I.ITEM_CAT_OFF].join('·')}`);
+  }
+}
+
+/* ---------- 7. 저장·주소 변경 배선 — 이관 필드가 빠지면 자산이 조용히 사라진다 ---------- */
+checks++;
+{
+  const loop = read('js/loop.js'), app = read('js/app.js');
+  if (!loop.includes('troops: Math.min(player.troops, player.permanentMaxTroops)')
+      || !app.includes('player.permanentMaxTroops')) {
+    fail('저장 또는 주소 변경이 영구 병력 상한을 쓰지 않는다', 'baseMax로 자르면 창병·고급모병 병력이 사라진다',
+      'Squad.permanentMaxTroops를 저장과 주소 변경 양쪽에서 사용할 것');
+  }
+  const battleEnd = loop.indexOf('endBattlesOf(player)'), replacePlayer = loop.indexOf("player = new Squad('player'");
+  if (battleEnd < 0 || replacePlayer < 0 || battleEnd > replacePlayer) {
+    fail('주소 변경 전에 기존 플레이어 전투를 끝내지 않는다', '옛 Squad가 battles에 남아 새 판에 gameOver를 띄울 수 있다',
+      '새 Squad를 만들기 전에 endBattlesOf(player)를 호출할 것');
+  }
+  if (!loop.includes('armor: player.armor, unique: player.unique')
+      || !loop.includes('player.equipItem(keep ? keep.unique : null)')) {
+    fail('주소 변경이 장착품을 이관하지 않는다', '장착 유니크가 가방에도 돌아가지 않고 사라진다',
+      'keep에 armor·unique를 담고 새 Squad에 equipItem으로 복원할 것');
+  }
+  if (!loop.includes("if (!keepStats && typeof quickDefaults === 'function')")) {
+    fail('주소 변경이 빠른칸을 초기화한다', '사용자가 배치한 빠른칸이 기본값으로 덮인다',
+      'quickDefaults는 새 게임과 불러오기에서만 호출할 것');
+  }
+}
+
+/* ---------- 8. 공개 서버 경계 — 내부 파일과 프록시 IP ---------- */
+checks++;
+{
+  const oldTrust = process.env.TRUST_PROXY;
+  process.env.TRUST_PROXY = '1';
+  const S = require('../server.js');
+  const blocked = ['/package.json', '/package-lock.json', '/test/_load.js', '/tools/sync_to_parent.js', '/SERVER.JS'];
+  const leaked = blocked.filter(p => !S.isInternalPath(p));
+  if (leaked.length) {
+    fail('공개 서버가 내부 파일 경로를 허용한다', leaked.join(' · '),
+      'server.js의 INTERNAL_ROOTS/INTERNAL_FILES 허용 경계를 확인할 것');
+  }
+  if (S.isInternalPath('/index.html') || S.isInternalPath('/js/app.js')) {
+    fail('공개 게임 자산이 내부 파일로 오인된다', 'index.html 또는 js/app.js 차단',
+      '내부 경로 차단은 최상위 test·tools와 패키지/서버 파일로만 제한할 것');
+  }
+  const proxyIp = S.ipOf({ _socket: { remoteAddress: '::ffff:127.0.0.1' } }, {
+    headers: { 'x-forwarded-for': '203.0.113.7, 127.0.0.1' }, socket: { remoteAddress: '127.0.0.1' },
+  });
+  if (proxyIp !== '203.0.113.7') {
+    fail('신뢰 프록시의 실제 클라이언트 IP를 못 읽는다', `실제 ${proxyIp}`,
+      'TRUST_PROXY=1일 때 X-Forwarded-For의 첫 주소를 정규화할 것');
+  }
+  if (oldTrust === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = oldTrust;
+}
+
+/* ---------- 9. 저장본 검증·sites 수명주기 — 손상 저장과 호출 누락을 조용히 통과시키지 않는다 ---------- */
+checks++;
+{
+  const S = loadGameJoined(ITEM_FILES.concat(['js/save.js']), `({ normalizeGameSave })`);
+  const valid = {
+    v: 1, ts: Date.now(), kingdom: 'wei', homeland: true,
+    addr: { name: '시험 주둔지', pos: [127.01, 37.51] },
+    char: { type: 'inf', rankIdx: 0, rank: '오십인대', baseMax: 100, troops: 90 },
+    gold: 12, wins: 3.25,
+  };
+  const normalized = S.normalizeGameSave(valid);
+  if (!normalized || normalized.wins !== 3.25 || normalized.addr.name !== '시험 주둔지') {
+    fail('정상 저장본을 거부하거나 전과를 바꾼다', JSON.stringify(normalized),
+      'save.js의 필수 필드·소수 전과 정규화를 확인할 것');
+  }
+  const bad = [null, {}, { ...valid, v: 2 }, { ...valid, addr: { name: '깨짐', pos: ['x', 37] } },
+    { ...valid, char: { ...valid.char, type: 'ghost' } }];
+  if (bad.some(s => S.normalizeGameSave(s) !== null)) {
+    fail('손상되거나 미래 버전인 저장본을 받아들인다', '필수 좌표·병종·버전 검증 실패',
+      'normalizeGameSave가 지원하지 않는 형식을 null로 거부해야 함');
+  }
+  const index = read('index.html'), app = read('js/app.js'), loop = read('js/loop.js'), sites = read('js/sites.js');
+  if (!index.includes('js/sites_lairs.js') || !index.includes('js/save.js')
+      || !app.includes('initSites()') || !loop.includes('tickSites(gdt, dt)')
+      || !sites.includes('function initSites()') || !sites.includes('function tickSites(gdt, dt)')) {
+    fail('분리한 sites/save 파일의 수명주기 배선이 빠졌다', '로드·초기화·틱 중 하나가 연결되지 않음',
+      'index → initSites → tickSites 진입점을 함께 유지할 것');
+  }
+}
+
+/* ---------- 10. 이미지 커밋 상한 — 생성 원본·대량 묶음이 Git 기록에 들어가지 않게 ---------- */
+checks++;
+{
+  const pkg = JSON.parse(read('package.json'));
+  const guard = read('tools/check_staged_assets.js');
+  const hook = read('.githooks/pre-commit');
+  if (pkg.scripts['check:assets'] !== 'node tools/check_staged_assets.js'
+      || !hook.includes('tools/check_staged_assets.js')
+      || !guard.includes('MAX_FILE_BYTES = 5 * 1024 * 1024')
+      || !guard.includes('MAX_BATCH_BYTES = 25 * 1024 * 1024')
+      || !guard.includes('MAX_BATCH_FILES = 100')) {
+    fail('이미지 대량 커밋 방지선이 빠졌다', 'package 스크립트·pre-commit·용량/개수 상한 불일치',
+      'check_staged_assets.js와 .githooks/pre-commit 배선을 함께 유지할 것');
   }
 }
 

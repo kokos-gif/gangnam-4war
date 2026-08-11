@@ -2,7 +2,7 @@
  * 서울 점령전 — util.js (2/10): 거리/방위/조사(josa)/로그/툴팁/이펙트 + 지오코딩(Nominatim) + OSRM 라우팅
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
- *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ *   data → util → squad → combat → hud → loop → territory → sites_lairs → mob → sites → save → app
  * =================================================================== */
 'use strict';
 
@@ -52,17 +52,23 @@ function facesLeft(from, to) { return screenXOf(to) < screenXOf(from); }
  *   종류의 낭비다. 보통 프레임에서는 쓰기가 거의 0이다. */
 const MARKER_XY_RE = /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/;
 const markerDepthZ = new WeakMap(); // el → 마지막으로 써 넣은 z
-let depthBuf = [];
-function sortMarkerDepth() {
+const DEPTH_SORT_MS = 200; // 앞뒤 판정은 5fps면 충분하다. 이동 애니메이션 자체는 20fps 그대로다.
+let depthBuf = [], lastDepthSortAt = -Infinity;
+function sortMarkerDepth(force = false) {
+  const now = performance.now();
+  if (!force && now - lastDepthSortAt < DEPTH_SORT_MS) return;
+  lastDepthSortAt = now;
   const els = document.getElementsByClassName('maplibregl-marker');
   const n = els.length;
   if (!n) return;
-  depthBuf.length = 0;
   for (let i = 0; i < n; i++) {
     const el = els[i];
     const m = MARKER_XY_RE.exec(el.style.transform);
-    depthBuf.push({ el, y: m ? +m[2] : 0 });
+    const row = depthBuf[i] || (depthBuf[i] = { el: null, y: 0 });
+    row.el = el;
+    row.y = m ? +m[2] : 0;
   }
+  depthBuf.length = n; // 마커가 줄었을 때 이전 항목이 정렬에 남지 않게
   depthBuf.sort((a, b) => a.y - b.y); // 화면 위(먼 것)부터
   for (let i = 0; i < n; i++) {
     const el = depthBuf[i].el;
@@ -72,7 +78,7 @@ function sortMarkerDepth() {
     el.style.zIndex = z;
   }
 }
-/* 한글 조사 자동 선택 — '패잔병와(과)' 같은 표기를 없앤다 */
+/* 한글 조사 자동 선택 — '탈주병와(과)' 같은 표기를 없앤다 */
 function josa(word, withJong, noJong) {
   const c = word.charCodeAt(word.length - 1);
   const has = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
@@ -139,15 +145,16 @@ function addTip(el, textFn, movePos) {
   el.addEventListener('mouseleave', () => { if (mapTip) mapTip.style.display = 'none'; });
 }
 
-function floatText(pos, text, good = false) {
+function floatText(pos, text, good = false, combat = false) {
   const px = map.project(pos);
   const d = document.createElement('div');
-  d.className = 'float-text' + (good ? ' good' : '');
-  d.style.left = (px.x - 10) + 'px';
-  d.style.top = (px.y - 50) + 'px';
+  d.className = 'float-text' + (good ? ' good' : '') + (combat ? ' combat' : '');
+  d.style.left = px.x + 'px';
+  // 전투 숫자는 발 좌표가 아니라 캐릭터 머리 위에서 시작한다.
+  d.style.top = (px.y - (combat ? 120 : 50)) + 'px';
   d.textContent = text;
   document.getElementById('fx-layer').appendChild(d);
-  setTimeout(() => d.remove(), 1000);
+  setTimeout(() => d.remove(), combat ? 1200 : 1000);
 }
 
 /* ==================== 지오코딩 ==================== */

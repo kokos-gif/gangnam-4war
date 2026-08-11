@@ -2,7 +2,7 @@
  * 서울 점령전 — territory.js (7/10): 삼국 영토 레이어·구 점령(tickCapture)·보급 아이템·구청 수비대
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
- *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ *   data → util → squad → combat → hud → loop → territory → sites_lairs → mob → sites → save → app
  * =================================================================== */
 'use strict';
 
@@ -80,31 +80,43 @@ function supportAt(pos) {
 }
 /* (fortressSVG는 폐기·삭제됨 — 헌법 8조: 성곽은 PNG 스프라이트 SPR_SHEET.bldg 사용) */
 
-/* ---------- 건물/거점 스프라이트 (GPT 제작 3×3 시트들, 300px/칸) ----------
- * 열: 0=고구려(高) / 1=백제(百) / 2=신라(新). 진영 소유 바뀌면 열만 옮겨 깃발색 전환.
- * 시트별 행 구성:
- *   bldg : 0=성(구청) / 1=병참기지 / 2=무역상
- *   boat : 0=나룻배   / 1=치료소   / 2=훈련도감
- *   item : 0=아이템(마차0·동전1·봇짐2, 진영무관) / 1=역참 / 2=기마훈련소 */
-const BLDG_DISP = 60;                              // 기준 칸 크기(px)
-// jin(대치)은 시트에 4번째 열이 없어 파랑(wei) 열을 재사용 — setSprite가 .spr-jin 클래스로
-// hue-rotate(파랑→보라)를 걸어 구분한다 (4열 시트 재제작 전 임시 대응)
+/* ---------- 건물/거점 스프라이트 ----------
+ * 진영 건물은 img/bld/{ban|jam|ap|dae}/{kind}.png 의 개별 300×300 파일이다.
+ * 예전 3×3 시트 좌표를 계속 들고 있으면 대치만 파란 건물 색상회전으로 되돌아가므로,
+ * 진영 문자열이 들어오는 경로는 반드시 개별 파일을 쓴다. 진영무관 마차만 옛 시트를 유지한다. */
+const BLDG_DISP = 60; // 진영무관 3×3 시트의 화면상 기준 칸 크기(px)
+const BLDG_DIR = { wei: 'ban', shu: 'jam', wu: 'ap', jin: 'dae' };
+// 서울 밖 지원거점의 옛 3열 시트(vill·barr)만 쓰는 호환 열. 대치 지원거점은 파랑 열 폴백.
 const BLDG_COL = { wei: 0, shu: 1, wu: 2, jin: 0 };
+const BLDG_FILE = {
+  bldg: ['castle', 'depot', 'trade'],
+  boat: [null, 'clinic', 'training'],
+  item: [null, 'station', 'stable'],
+  academy: ['academy'],
+};
 const SPR_SHEET = {
-  bldg: 'img/png/Cas_dep_trade-900.png', // 한글 원본(삼국시대-지도아이콘-…)의 영문 사본 — 배포 호환(NFC/NFD·CDN)
-  boat: 'img/png/Boat_hosp_barr.png',
   item: 'img/png/item_sta_runway.png',
 };
-// 시트·행·(열 또는 진영)을 받아 배경 이미지와 60px 기준 오프셋(CSS 변수)을 설정.
-// 각 마커는 자기 배율(성 2.5·나머지 1.5)로 calc해 최종 위치를 잡는다.
+// 진영 건물은 개별 파일, 숫자 열을 받는 진영무관 아이콘은 옛 시트 좌표로 설정한다.
 function setSprite(el, sheet, row, colOrFaction) {
   if (!el) return;
+  const dir = typeof colOrFaction === 'string' ? BLDG_DIR[colOrFaction] : null;
+  const file = dir && BLDG_FILE[sheet] && BLDG_FILE[sheet][row];
+  if (file) {
+    el.style.backgroundImage = `url('img/bld/${dir}/${file}.png')`;
+    el.style.backgroundSize = '100% 100%';
+    el.style.backgroundPosition = 'center';
+    el.classList.remove('spr-jin');
+    return;
+  }
+  if (!SPR_SHEET[sheet]) return;
   el.style.backgroundImage = `url('${SPR_SHEET[sheet]}')`;
-  const col = typeof colOrFaction === 'number' ? colOrFaction
-    : (BLDG_COL[colOrFaction] != null ? BLDG_COL[colOrFaction] : 0);
+  el.style.removeProperty('background-size');
+  el.style.removeProperty('background-position');
+  const col = typeof colOrFaction === 'number' ? colOrFaction : 0;
   el.style.setProperty('--bx', `${-col * BLDG_DISP}px`);
   el.style.setProperty('--by', `${-row * BLDG_DISP}px`);
-  el.classList.toggle('spr-jin', colOrFaction === 'jin'); // 대치: 파랑 시트 + 보라 색조
+  el.classList.remove('spr-jin');
 }
 
 /* ==================== 거점 흩뿌리기 (2026-08-08 사용자 지시) ====================
@@ -450,7 +462,8 @@ function tickCapture(gdt, dt) {
     }
     const defW = pres[st.owner] || 0;
     if (atkK && atkW > defW) {
-      if (st.attacker !== atkK) { st.attacker = atkK; }
+      // 점령도는 공격 진영의 성과다. 공격자가 바뀌면 앞 진영이 쌓은 진행도를 승계하지 않는다.
+      if (st.attacker !== atkK) { st.attacker = atkK; st.progress = 0; }
       st.progress += (atkW - defW) * CAPTURE_RATE * gdt;
       if (!st.frontlineAdded && st.progress > 3) {
         st.frontlineAdded = true;
@@ -603,12 +616,11 @@ function pickupItem(it) {
     const got = addGold(COIN_GOLD);
     log(`🪙 동전 획득! +${got}냥 (총 ${player.gold}냥)`, 't-win');
   } else if (it.type === 'med') {
-    /* 봇짐 = 의약품: 부상병 완전 충원 + 공/방 +MED_BONUS.
+    /* 봇짐 = 의약품: 활동 병력 상한 안에서 부상병 충원 + 공/방 +MED_BONUS.
      * ⚠ 예전엔 clinicUntil 을 재활용했는데, 건물 연구 도입으로 치료소 기본값이 3% 가 되자
      *   봇짐 효과까지 10%→3% 로 조용히 깎였다(문구는 여전히 +10% 였다). 채널을 갈랐다. */
-    const heal = Math.floor(player.injured);
-    player.troops = Math.min(player.maxTroops, player.troops + heal);
-    player.injured = 0; player.renderGauge();
+    const heal = player.recoverInjured();
+    player.renderGauge();
     player.medUntil = gameTime + MED_BUFF;
     player.ginseng = Math.min(TUNE.GINSENG_MAX, (player.ginseng || 0) + 1); // 봇짐에 인삼 1개 동봉 (최대 GINSENG_MAX)
     log(`🎒 봇짐 획득! 부상병 ${heal}명 충원 + 공/방 +${Math.round(MED_BONUS * 100)}%`

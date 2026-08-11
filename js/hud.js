@@ -2,7 +2,7 @@
  * 서울 점령전 — hud.js (5/10): HUD·금(addGold)·인삼/육포(TIMED_ITEMS)·인벤토리·부대 정보창
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
- *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ *   data → util → squad → combat → hud → loop → territory → sites_lairs → mob → sites → save → app
  * =================================================================== */
 'use strict';
 
@@ -541,7 +541,7 @@ function renderUnitInfo(force) {
     <p>병력 ${Math.max(0, player.troops)} / ${player.maxTroops}
        (부상 ${Math.floor(player.injured)} · 영구손실 ${Math.round(player.permaLost)})</p>
     <p>${player.gold}냥 · ${player.weaponName}(${player.weaponTier}등급 ${pctUp(player.weapon.atk)})${player.mounted ? ` · 기병(이동 ×${MOUNT_SPEED_MUL.toFixed(2).replace(/0$/, '')}·공 +${pctOf(MOUNT_ATK_BONUS)})` : ''}</p>
-    <p>${nr ? `다음 승급 [${nr.elite ? TYPES[player.type].eliteName + ' 전직' : nr.name}]까지 <b>${remain}부대</b> 남음`
+    <p>${nr ? `다음 승급 [${nr.elite ? TYPES[player.type].eliteName + ' 전직' : nr.name}]까지 <b>전과 ${meritText(remain)}</b> 남음`
         : player.elite && !player.mounted ? '🐎 기마훈련소에서 기병 전직 가능' : '최고 계급 달성 🏆'}</p>`;
   if (!force && html === unitSig) return;
   unitSig = html;

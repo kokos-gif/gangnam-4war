@@ -1,8 +1,8 @@
 /* ===================================================================
- * 서울 점령전 — sites.js (9/10): 상점·떠돌이 상단·지원군(지방성/군영/읍면)·전통시장/무기창고·나룻배
+ * 서울 점령전 — sites.js: 상점·상단·지원군·시장·나룻배·연구
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
- *   data → util → squad → combat → hud → loop → territory → mob → sites → app
+ *   data → util → squad → combat → hud → loop → territory → sites_lairs → mob → sites → save → app
  * =================================================================== */
 'use strict';
 
@@ -65,19 +65,20 @@ function renderShop() {
    * ITEM_CAT_OFF 가 걸러 주므로 여기서 또 적지 않는다 — 목록의 단일 출처는 data.js 다.
    * ⚠ 내 병종이 못 쓰는 것도 **보여 준다**(잠금). 안 보이면 상점에 물건이 하나뿐인 줄 안다. */
   if (shop.kind === 'caravan' && typeof ITEM_POOL !== 'undefined') {
-    const tier = TUNE.CARAVAN_ITEM_TIER, price = TUNE.CARAVAN_ITEM_PRICE;
+    const tier = TUNE.CARAVAN_ITEM_TIER;
     const stock = ITEM_POOL.filter(d => itemTier(d) === tier && ITEM_CAT_TYPE[itemCat(d)]);
     for (const d of stock) {
+      const price = itemBuyPrice(d);
       const mine = player && itemUsable(d, player.type);
       const have = player && player.unique && player.unique.id === d.id;
-      const canBuy = player && mine && !have && player.gold >= price && !bagFull();
+      const canBuy = player && mine && !have && price > 0 && player.gold >= price && !bagFull();
       const row = document.createElement('div');
       row.className = 'shop-item' + (mine ? '' : ' dim');
       row.innerHTML = `
         <span class="shop-icon">💠</span>
         <span class="shop-info"><b>${d.name}</b><small>${itemStatText(d.stats) || ''} · ${ITEM_CAT_NAME[itemCat(d)]} ${tier}티어</small></span>
         <button class="shop-buy-item" data-id="${d.id}" ${canBuy ? '' : 'disabled'}>
-          ${!mine ? itemWhyNot(d, player.type) : have ? '장착 중' : bagFull() ? '가방 가득' : price + '냥'}
+          ${!mine ? itemWhyNot(d, player.type) : have ? '장착 중' : !price ? '판매 안 함' : bagFull() ? '가방 가득' : price + '냥'}
         </button>`;
       box.appendChild(row);
     }
@@ -117,8 +118,9 @@ function buyUniqueItem(id) {
   const shop = activeShop();
   if (!shop || shop.kind !== 'caravan' || !player) return;
   const d = ITEM_BY_ID[id];
-  const price = TUNE.CARAVAN_ITEM_PRICE;
+  const price = itemBuyPrice(d);
   if (!d || itemTier(d) !== TUNE.CARAVAN_ITEM_TIER || !itemUsable(d, player.type)) return;
+  if (price <= 0) return;
   if (player.gold < price) return;
   if (!bagAdd(d.id)) { log('🎒 가방이 가득 찼습니다 — 쓰지 않는 것을 먼저 파세요', 't-info'); return; }
   player.gold -= price;
@@ -824,7 +826,7 @@ function initAcademy() {
     const el = document.createElement('div');
     el.className = 'train-marker academy-marker'; // 훈련도감 스프라이트 임시 재사용 (추후 전용 아트)
     el.innerHTML = `<div class="bldg-sprite train-sprite"></div><span class="train-label" style="border-color:${KINGDOMS[k].color}">📚 ${guShort(a.gu)} 학당</span>`;
-    setSprite(el.querySelector('.train-sprite'), 'boat', 2, k);
+    setSprite(el.querySelector('.train-sprite'), 'academy', 0, k);
     el.addEventListener('click', ev => {
       ev.stopPropagation();
       if (!player) return;
@@ -984,4 +986,26 @@ function tickAcademy() {
       + ` (누적 +${(total * 100).toFixed(2)}%)${lv >= spec.max ? ' · 최대 단계 도달!' : ''}`, 't-win');
     if (!document.getElementById('academy').classList.contains('hidden')) openAcademy();
   }
+}
+
+/* ==================== sites 공개 수명주기 ====================
+ * app/loop가 개별 기능을 하나씩 알지 않게 한다. 새 거점을 추가할 때 이 두 목록만 고치면
+ * 초기화나 틱 호출을 조용히 빠뜨리지 않는다. */
+function initSites() {
+  initMobLairs();
+  initFerry();
+  initCaravan();
+  initAcademy();
+  initSupportFlags();
+  initUpmyun();
+  initSubBuildings();
+  initWorldPosts();
+}
+function tickSites(gdt, dt) {
+  tickFerry(gdt);
+  tickCaravan(gdt);
+  tickWorldPost();
+  tickAcademy();
+  tickBuildingResearch();
+  tickSupport(gdt, dt);
 }
