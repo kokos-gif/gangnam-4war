@@ -29,14 +29,20 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * expr 안은 게임과 **같은 렉시컬 스코프**라, 최상위 let(battles)도 여기서 바꿀 수 있다.
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
-  TUNE, TYPES, winProb, gangMul, gangDmg, relation, canStartAiPair, Squad,
+  TUNE, TYPES, winProb, gangMul, gangDmg, relation, canStartAiPair,
+  nearestBattleFoes, faceCurrentBattleFoes, addFrontline, Squad,
   meritText, addWarMerit,
   getWins: () => wins, setWins: (v) => { wins = v; },
   setBattles: (v) => { battles = v; },
+  getFrontlines: () => frontlines,
+  setFrontlines: (v) => { frontlines = v; },
+  setGameTime: (v) => { gameTime = v; },
+  setMap: (v) => { map = v; },
   setPotionOn: (v) => { POTION_ON = v; },
 })`);
 
-const { TUNE, TYPES, winProb, gangMul, gangDmg, relation, canStartAiPair, Squad, setBattles } = G;
+const { TUNE, TYPES, winProb, gangMul, gangDmg, relation, canStartAiPair,
+  nearestBattleFoes, faceCurrentBattleFoes, addFrontline, Squad, setBattles } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
 
 /* 검사용 가짜 부대 — winProb 이 실제로 읽는 세 가지만 있으면 된다 */
@@ -73,24 +79,30 @@ for (const t of COMBAT_TYPES) {
 
 /* =================================================================
  * 2. 다구리 감쇠 gangMul / gangDmg
- *   여럿이 한 부대를 때릴 때 두 번째부터 피해가 줄어든다(TUNE.GANG_FALLOFF).
+ *   여럿이 한 부대를 때릴 때 두 번째 ×0.8, 세 번째 이후 ×0.5로 줄어든다.
  * ================================================================= */
 const victim = sq('inf');
 const b1 = { a: victim, b: sq('arc') };
 const b2 = { a: victim, b: sq('spear') };
 const b3 = { a: sq('arc'), b: victim };
+const b4 = { a: victim, b: sq('inf') };
 
 setBattles([b1]);
 near(gangMul(victim, b1), 1, '1:1 이면 감쇠가 없어야 한다');
 
-setBattles([b1, b2, b3]);
+setBattles([b1, b2, b3, b4]);
 near(gangMul(victim, b1), 1, '첫 번째 교전은 감쇠 없음');
 near(gangMul(victim, b2), TUNE.GANG_FALLOFF, '두 번째 교전은 GANG_FALLOFF 만큼');
-near(gangMul(victim, b3), TUNE.GANG_FALLOFF ** 2, '세 번째 교전은 제곱');
+near(gangMul(victim, b3), TUNE.GANG_FALLOFF_THIRD, '세 번째 교전은 GANG_FALLOFF_THIRD 만큼');
+near(gangMul(victim, b4), TUNE.GANG_FALLOFF_THIRD, '네 번째 이후도 세 번째 감쇠를 유지');
+near(TUNE.GANG_FALLOFF, 0.8, '협공 두 번째 피해 배수');
+near(TUNE.GANG_FALLOFF_THIRD, 0.5, '협공 세 번째 이후 피해 배수');
 ok(TUNE.GANG_FALLOFF > 0 && TUNE.GANG_FALLOFF <= 1, `GANG_FALLOFF 는 0~1 이어야 한다 (실제 ${TUNE.GANG_FALLOFF})`);
+ok(TUNE.GANG_FALLOFF_THIRD > 0 && TUNE.GANG_FALLOFF_THIRD <= 1,
+  `GANG_FALLOFF_THIRD 는 0~1 이어야 한다 (실제 ${TUNE.GANG_FALLOFF_THIRD})`);
 
 // 피해는 정수이고, 아무리 감쇠해도 **최소 1** — 0 이 되면 공짜 타격이라 전투가 안 끝난다
-setBattles([b1, b2, b3]);
+setBattles([b1, b2, b3, b4]);
 for (const dmg of [1, 2, 5, 37, 100]) {
   const d = gangDmg(dmg, victim, b3);
   finite(d, `gangDmg(${dmg})`);
@@ -100,6 +112,37 @@ for (const dmg of [1, 2, 5, 37, 100]) {
 }
 setBattles([b1]);
 ok(gangDmg(7, victim, b1) === 7, '1:1 이면 피해가 그대로여야 한다');
+
+// 다중 교전의 대기 자세는 가장 가까운 현재 상대를 본다. 죽거나 퇴각한 상대는 제외한다.
+const facingUnit = { pos: [127, 37.5], state: 'battle' };
+const nearFoe = { pos: [127.0001, 37.5], state: 'battle' };
+const farFoe = { pos: [127.001, 37.5], state: 'battle' };
+const goneFoe = { pos: [127.00001, 37.5], state: 'retreat' };
+setBattles([{ a: facingUnit, b: farFoe }, { a: nearFoe, b: facingUnit }, { a: facingUnit, b: goneFoe }]);
+const facingFoes = nearestBattleFoes();
+ok(facingFoes.get(facingUnit).foe === nearFoe, '다중 교전 대기 방향은 가장 가까운 생존 상대');
+ok(!facingFoes.has(goneFoe), '퇴각한 부대는 대기 방향 갱신에서 제외');
+
+// 타격 중에는 strike()가 정한 실제 대상 방향을 대기 자세 보정이 덮지 않는다.
+let facingToggles = 0;
+facingUnit.el = {
+  querySelector: sel => sel === '.char-wrap' ? { classList: { contains: c => c === 'strike' } } : null,
+  classList: { toggle: () => { facingToggles++; } },
+};
+faceCurrentBattleFoes();
+ok(facingToggles === 0, '타격 모션 중 실제 공격 방향 유지');
+facingUnit.el.querySelector = sel => sel === '.char-wrap' ? { classList: { contains: () => false } } : null;
+G.setMap({ project: pos => ({ x: pos[0] }) });
+faceCurrentBattleFoes();
+ok(facingToggles === 1, '타격 모션 밖에서는 가까운 교전 상대 방향 보정');
+
+// 전선 급행 좌표는 가까운 대량 교전을 합치고, 멀리 흩어진 전투도 상한 이상 쌓지 않는다.
+G.setGameTime(10); G.setFrontlines([]);
+addFrontline([127, 37.5]);
+addFrontline([127.0001, 37.5]);
+ok(G.getFrontlines().length === 1, '가까운 전선 좌표 병합');
+for (let i = 0; i < 80; i++) addFrontline([126 + i * 0.01, 36]);
+ok(G.getFrontlines().length <= 64, '전선 좌표 최대 64개 제한');
 
 // 양쪽 유휴 부대는 1:1로 붙고, 기존 교전에는 그 전투 당사자의 아군만 증원한다.
 const idleAi = { state: 'idle', hero: false, kingdom: 'ally' };
@@ -345,4 +388,4 @@ if (fails.length) {
   for (const f of fails) console.log('  · ' + f);
   process.exit(1);
 }
-console.log(`🎉 통과 — 승률 대칭·상성 방향·감쇠 지수·최소피해 1 모두 정상\n`);
+console.log(`🎉 통과 — 승률 대칭·상성 방향·협공 단계·최소피해 1 모두 정상\n`);

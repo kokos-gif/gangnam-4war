@@ -158,11 +158,14 @@ function initMap() {
 }
 
 function initUI() {
-  const input = document.getElementById('addr-input');
-  const err = document.getElementById('addr-error');
-  // 주둔지 분류: 강남 3구=국민(동 소속 그대로) / 그 외 전국=객장(용병, 1회 지정 후 고정)
-  // (시즌0: 경기·인천 지원군 시스템 비활성 — SUPPORT_GEO 빈 데이터라 supportAt은 항상 null)
+  // 본게임은 튜토리얼 뒤 4국 중 하나를 직접 고른다. 주소 지오코딩·객장 분기는
+  // 예전 저장본의 자동 재출정만 읽을 수 있게 남기고, 새 시작 화면에는 노출하지 않는다.
+  function selectedJoin(k, label) {
+    if (!KINGDOMS[k]) return null;
+    return { kingdom: k, role: '선택', label: label || `${KINGDOMS[k].label.split(' ')[0]}군` };
+  }
   function classifyJoin(g) {
+    if (g && g.kingdom && KINGDOMS[g.kingdom]) return selectedJoin(g.kingdom);
     if (guAt(g.pos)) return null; // 강남 3구 본토 — 동 소속 그대로
     const sup = supportAt(g.pos);
     if (sup) return { kingdom: sup.kingdom, role: '지원군', label: `${sup.city} 지원군` };
@@ -170,75 +173,20 @@ function initUI() {
     if (aux && KINGDOMS[aux]) return { kingdom: aux, role: '객장', label: `${g.name} 객장` };
     return 'need-aux'; // 객장 소속 미지정 → 선택 UI
   }
-  let pendingAux = null; // 원군 국가 선택 대기 중인 지오코딩 결과
-  let pendingSupport = null; // 지원군 확인 대기 { g, join } — 예: 김포 → 서울역 집결 안내
-  function proceed(g, join) {
-    const isChange = !document.getElementById('hud').classList.contains('hidden') || player;
-    if (isChange) {
-      addressChangeUsed = true;
-      const btn = document.getElementById('change-addr-btn');
-      btn.disabled = true;
-      btn.textContent = '변경 완료';
-    }
-    try { localStorage.setItem('lastAddr', JSON.stringify(g)); } catch (e) {} // 재시작용 저장
-    startGame(g.name, g.pos, !!isChange && player && player.state !== 'dead', join);
-  }
-  async function submit() {
-    err.textContent = '';
-    pendingAux = null; pendingSupport = null;
-    document.getElementById('aux-pick').classList.add('hidden');
-    document.getElementById('support-pick').classList.add('hidden');
-    const g = await geocodeDong(input.value);
-    if (!g) { err.textContent = '지역을 찾을 수 없습니다. 예: 반포동, 대치동, 잠실동 (강남 밖 지역도 입력 가능 — 객장 참전)'; return; }
-    const join = classifyJoin(g);
-    if (join === 'need-aux') {
-      pendingAux = g;
-      document.getElementById('aux-pick').classList.remove('hidden');
-      err.textContent = `${g.name}? 강남 밖이시군요 — 객장(客將·용병)으로 모십니다. 성을 고르세요 (서버 종료까지 고정!)`;
-      return;
-    }
-    // 지원군(경기·인천): 바로 순간이동하지 않고 소속·집결지 안내 창을 먼저 보여줌
-    if (join && join.role === '지원군') {
-      pendingSupport = { g, join };
-      const K = KINGDOMS[join.kingdom];
-      const st = STATIONS[join.kingdom];
-      const eun = (g.name.charCodeAt(g.name.length - 1) - 0xAC00) % 28 > 0 ? '은' : '는'; // 받침 유무로 은/는
-      document.getElementById('support-desc').textContent =
-        `${g.name}${eun} ${K.label} 지원군 지역입니다. 참전하면 ${K.label.split(' ')[0]} 소속(변경 불가)이 되어 ${st.name} 역참에서 집결·출정합니다.`;
-      const btn = document.getElementById('support-go');
-      btn.style.background = K.color;
-      btn.textContent = `🐎 ${g.name} → ${st.name} 역참으로 출정`;
-      document.getElementById('support-pick').classList.remove('hidden');
-      return;
-    }
-    proceed(g, join);
-  }
-  document.getElementById('support-go').addEventListener('click', () => {
-    if (!pendingSupport) return;
-    document.getElementById('support-pick').classList.add('hidden');
-    proceed(pendingSupport.g, pendingSupport.join);
-    pendingSupport = null;
-  });
-  document.querySelectorAll('.aux-btn').forEach(b => {
-    b.addEventListener('click', () => {
-      if (!pendingAux) return;
-      const k = b.dataset.k;
-      try { localStorage.setItem('auxKingdom', k); } catch (e) {}
-      document.getElementById('aux-pick').classList.add('hidden');
-      err.textContent = '';
-      proceed(pendingAux, { kingdom: k, role: '객장', label: `${pendingAux.name} 객장` });
-      pendingAux = null;
-    });
-  });
-  document.getElementById('start-btn').addEventListener('click', submit);
-  input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
-
-  document.getElementById('change-addr-btn').addEventListener('click', () => {
-    if (addressChangeUsed) return;
-    document.getElementById('start-overlay').classList.remove('hidden');
-    document.querySelector('#start-overlay .desc').textContent = '새 주둔지를 입력하세요 (⚠ 변경은 딱 1회!)';
-    input.value = ''; input.focus();
-  });
+  let nationStarting = false;
+  document.querySelectorAll('.main-kingdom-btn').forEach(b => b.addEventListener('click', async () => {
+    const k = b.dataset.k;
+    if (nationStarting || !KINGDOMS[k] || !STATIONS[k]) return;
+    nationStarting = true;
+    const short = KINGDOMS[k].label.split(' ')[0];
+    const g = { name: `${short} 역참`, pos: STATIONS[k].pos.slice(), kingdom: k };
+    try {
+      localStorage.setItem('mainKingdom_v1', k);
+      localStorage.setItem('lastAddr', JSON.stringify(g));
+    } catch (e) {}
+    try { await startGame(g.name, g.pos, false, selectedJoin(k)); }
+    finally { nationStarting = false; }
+  }));
 
   document.querySelectorAll('.speed-btn').forEach(b => {
     b.addEventListener('click', () => {
@@ -303,12 +251,11 @@ function initUI() {
     location.reload();
   });
 
-  // 이전 주둔지 복원: 입력창 미리 채우기 + 재시작 플래그면 즉시 출정
+  // 이전 선택 복원: 재시작 플래그가 있을 때만 즉시 출정한다.
   try {
     const savedRaw = localStorage.getItem('lastAddr');
     if (savedRaw) {
       const g = JSON.parse(savedRaw);
-      input.value = g.name;
       if (localStorage.getItem('autoResume') === '1') {
         localStorage.removeItem('autoResume');
         const j = classifyJoin(g);
@@ -446,7 +393,10 @@ function initUI() {
     const s = readSave();
     if (!s) { log(saveReadError || '저장된 게임이 없습니다', 't-info'); return; }
     // 저장된 주둔지에서 새 전장 시작 → 저장된 캐릭터/재산/전적을 덮어씌운다
-    const join = s.homeland ? null : { kingdom: s.kingdom, role: '객장', label: `${s.addr.name} 객장` };
+    const join = selectedJoin(s.kingdom, `${KINGDOMS[s.kingdom].label.split(' ')[0]}군`);
+    // 구 주소 기반 옛 저장본도 이제 저장된 국가가 정본이다. 이 값을 갱신하지 않으면
+    // 불러온 뒤 다시 저장할 때 다른 판의 lastAddr가 섞이고, 재시작 소속도 뒤집힐 수 있다.
+    try { localStorage.setItem('lastAddr', JSON.stringify({ ...s.addr, kingdom: s.kingdom })); } catch (e) {}
     document.getElementById('start-overlay').classList.add('hidden');
     // 🌫 탐사 기록은 startGame **전에** 넘긴다 — 첫 tickFog 가 초기화할 때 이걸 집어간다.
     //   뒤에 넣으면 이미 '새 판'으로 초기화된 뒤라 걸어 둔 기록이 날아간다.

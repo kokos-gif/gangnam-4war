@@ -116,7 +116,7 @@ function startBattle(a, b) {
   }
   return battle;
 }
-/* 다구리 감쇠 — 한 부대에 여러 전투가 동시에 물리면 2번째 공격자부터 피해가 체감한다.
+/* 협공 감쇠 — 한 부대에 여러 전투가 동시에 물리면 2번째·3번째 공격자의 피해를 나눠 받는다.
  * 없으면 포위당하는 순간 받는 피해가 공격자 수만큼 그대로 곱해져, 무슨 일이 벌어졌는지
  * 알아채기 전에 녹는다. 다중 교전은 플레이어만 하므로(AI는 부대당 1건) 이 감쇠도 사실상
  * 플레이어를 위한 것이다 — 포위는 여전히 불리하되 즉사는 아니게 만드는 것이 목적.
@@ -125,7 +125,12 @@ function gangMul(target, battle) {
   const mine = battles.filter(b => b.a === target || b.b === target);
   if (mine.length <= 1) return 1;
   const i = mine.indexOf(battle);
-  return Math.pow(TUNE.GANG_FALLOFF, i < 0 ? 0 : i);
+  if (i <= 0) return 1;
+  const second = typeof TUNE.GANG_FALLOFF === 'number' ? TUNE.GANG_FALLOFF : 0.6;
+  // 부모판처럼 새 키가 없는 환경은 기존 제곱 규칙으로 조용히 돌아간다.
+  const third = typeof TUNE.GANG_FALLOFF_THIRD === 'number'
+    ? TUNE.GANG_FALLOFF_THIRD : second * second;
+  return i === 1 ? second : third;
 }
 /* 감쇠를 먹인 피해 — 병력은 정수라 반올림하고, 최소 1은 남긴다(공짜 타격이 되면 안 된다) */
 function gangDmg(dmg, target, battle) {
@@ -148,6 +153,33 @@ function removeBattle(b) {
     if (s.state === 'battle' && !inAnyBattle(s)) { s.state = 'idle'; s.el.classList.remove('walking'); }
   }
 }
+/* 다중 교전 중인 부대가 공격 사이에 이전 이동 방향을 계속 보지 않게 한다.
+ * 타격 순간은 strike(target.pos)가 실제 타격 대상을 다시 바라보고, 그 사이에는 가장 가까운
+ * 현재 교전 상대를 바라본다. 한 부대가 여러 전투에 걸려도 화면 방향이 매 프레임 흔들리지 않는다. */
+function nearestBattleFoes() {
+  const nearest = new Map();
+  const consider = (s, foe, d) => {
+    if (!s || !foe || s.state !== 'battle' || foe.state === 'dead' || foe.state === 'retreat') return;
+    const old = nearest.get(s);
+    if (!old || d < old.d) nearest.set(s, { foe, d });
+  };
+  for (const b of battles) {
+    if (!b.a || !b.b) continue;
+    const d = haversine(b.a.pos, b.b.pos);
+    consider(b.a, b.b, d); consider(b.b, b.a, d);
+  }
+  return nearest;
+}
+function faceCurrentBattleFoes() {
+  for (const [s, hit] of nearestBattleFoes()) {
+    // 타격 모션 중에는 strike()가 정한 실제 공격 대상 방향을 보존한다.
+    // 여기서 매 틱 가장 가까운 적 방향으로 덮으면 다중 교전 때 뒤돌아 공격해 보인다.
+    const charWrap = s.el && s.el.querySelector('.char-wrap');
+    if (s.el && !(charWrap && charWrap.classList.contains('strike'))) {
+      s.el.classList.toggle('flip', facesLeft(s.pos, hit.foe.pos));
+    }
+  }
+}
 function endBattlesOf(sq) {
   for (const b of battles.filter(x => x.a === sq || x.b === sq)) {
     /* 상대가 AI 면 **판단 쿨다운을 지금 당장 끝낸다**(2026-08-08).
@@ -160,6 +192,7 @@ function endBattlesOf(sq) {
   }
 }
 function tickBattles(gdt) {
+  faceCurrentBattleFoes();
   for (const b of battles.slice()) {
     // 한쪽이라도 전투 상태가 아니면 유령 전투 → 정리 (영구 멈춤 방지)
     if (b.a.state !== 'battle' || b.b.state !== 'battle') { removeBattle(b); continue; }
@@ -336,17 +369,20 @@ function onEnemyGone(e) {
 
 /* ==================== 전선 ==================== */
 function addFrontline(pos) {
-  const el = document.createElement('div');
-  el.className = 'frontline-ring';
-  el.innerHTML = '<div class="front-inner"></div>'; // 펄스 애니메이션은 내부에만 (헌법 1조)
-  const marker = new maplibregl.Marker({ element: el }).setLngLat(pos).addTo(map);
-  frontlines.push({ pos: pos.slice(), expire: gameTime + FRONTLINE_LINGER, marker });
+  // 전선 급행 판정용 좌표만 보관한다. 같은 대량전 안의 가까운 교전은 한 점으로 합쳐
+  // nearFrontline()의 선형 검색 비용과 장시간 전투 중 좌표 누적을 제한한다.
+  const mergeRadius = Math.min(250, FRONTLINE_RADIUS * 0.25);
+  const nearby = frontlines.find(f => haversine(pos, f.pos) <= mergeRadius);
+  if (nearby) {
+    nearby.pos = pos.slice();
+    nearby.expire = gameTime + FRONTLINE_LINGER;
+    return;
+  }
+  frontlines.push({ pos: pos.slice(), expire: gameTime + FRONTLINE_LINGER });
+  if (frontlines.length > 64) frontlines.splice(0, frontlines.length - 64);
 }
 function tickFrontlines() {
-  frontlines = frontlines.filter(f => {
-    if (gameTime > f.expire) { f.marker.remove(); return false; }
-    return true;
-  });
+  frontlines = frontlines.filter(f => gameTime <= f.expire);
 }
 function nearFrontline(pos) {
   return frontlines.some(f => haversine(pos, f.pos) <= FRONTLINE_RADIUS);

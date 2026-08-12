@@ -38,7 +38,7 @@ button, input, select, textarea { font-family: inherit; }
    * 크롭 좌표(background-size/position)는 발끝을 맞춘 실측 보정값이라 건드리지 않는다.
    * 대신 transform: scale로 키운다 — 보정값이 함께 확대돼 정렬이 유지된다.
    * 1로 되돌리면 이전 크기 그대로. */
-  --char-scale: 1.7;   /* 부대 캐릭터(PNG·SVG 공통) */
+  --char-scale: 1.45;  /* 병사·영웅·도사 공통 표시 배율 */
   --item-scale: 1.5;   /* 보급 아이템(동전·봇짐) 마커 */
   /* 걷기 한 걸음의 주기(s) — 프레임 교체와 상하 흔들림이 같은 박자로 돌아야 하므로 한 변수로 묶는다.
    * 훈련장(test.html)에서 맞춘 값은 js/look.js가 이 변수를 덮어써 전 부대에 일괄 적용한다. */
@@ -72,8 +72,8 @@ button, input, select, textarea { font-family: inherit; }
    * 몹 표(MOB_TYPES)는 두 판이 같은 계약이므로 이 값들도 **양판 일괄**이다.
    * 이모지 몹과 시트 몹이 한 슬라이더로 같이 커지도록, 이모지 글자 크기도
    * 아래 높이에서 비례로 만든다(21/38 · 27/48 = 지금 보던 크기 그대로). */
-  --mob-h: 82px;        /* 일반 몹 높이 */
-  --mob-boss-h: 82px;   /* 우두머리 */
+  --mob-h: 72px;         /* 일반 몹 — 주인공 시트의 실제 표시 높이와 통일 */
+  --mob-boss-h: 72px;    /* 우두머리도 같은 크기 */
   --mob-walk: 1.38s;     /* 몹 걷기 한 걸음 주기 */
   /* 반격할 때의 크기 배율 (1 = 걷기와 같다). 몹은 병사와 **반대 방향**으로 어긋난다 —
    * 걷기 시트는 네발 자세(캔버스의 80~91%)인데 공격 시트는 선 자세(87~95%)라 때릴 때 커진다
@@ -110,31 +110,23 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .start-box h1 { font-size: 30px; margin-bottom: 6px; color: var(--ink); font-family: var(--font-display); }
 .subtitle { color: #8a7a5e; font-size: var(--fs-md); margin-bottom: 18px; }
 .desc { font-size: var(--fs-md); color: var(--ink); margin-bottom: 10px; font-weight: 600; }
-.input-row { display: flex; gap: 8px; }
-.input-row input {
-  flex: 1; padding: 12px 14px; font-size: var(--fs-md); border: 2px solid #cfc2a4;
-  border-radius: 10px; outline: none;
-}
-.input-row input:focus { border-color: var(--gilt); }
-.input-row button, #restart-btn {
+#restart-btn {
   padding: 12px 20px; font-size: var(--fs-md); font-weight: 700; color: #fff;
   background: linear-gradient(135deg, #8a6230, #6b4a20); border: none;
   border-radius: 10px; cursor: pointer;
 }
-.input-row button:hover, #restart-btn:hover { filter: brightness(1.1); }
+#restart-btn:hover { filter: brightness(1.1); }
 .error { color: #b03434; font-size: var(--fs-sm); min-height: 18px; margin-top: 8px; }
-#aux-pick { display: flex; gap: 8px; justify-content: center; margin-top: 6px; }
-#aux-pick.hidden { display: none; }
-/* 지원군(경기·인천) 집결 안내 창 — 예: 김포 → 서울역 역참 */
-#support-pick { margin-top: 10px; }
-#support-pick.hidden { display: none; }
-#support-pick .desc { margin-bottom: 8px; }
-#support-pick .aux-btn { width: 100%; padding: 12px 16px; }
-.aux-btn {
-  padding: 10px 16px; font-size: var(--fs-md); font-weight: 800; color: #fff;
-  border: none; border-radius: 10px; cursor: pointer;
+.main-kingdom-pick {
+  display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 10px; margin: 18px 0 12px;
 }
-.aux-btn:hover { filter: brightness(1.12); }
+.main-kingdom-btn {
+  padding: 15px 12px; border: 3px solid color-mix(in srgb, var(--kingdom-color) 74%, #fff);
+  border-radius: 12px; background: var(--kingdom-color); color: #fff; font-size: var(--fs-md);
+  font-weight: 900; cursor: pointer; box-shadow: 0 4px 0 color-mix(in srgb, var(--kingdom-color) 58%, #111);
+}
+.main-kingdom-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.main-kingdom-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 color-mix(in srgb, var(--kingdom-color) 58%, #111); }
 .hint { color: #9a8a6e; font-size: var(--fs-sm); margin-top: 14px; line-height: 1.7; }
 
 /* ===== 통합 정보 패널 (舊 HUD·로그·부대정보·서열) =====
@@ -309,11 +301,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 #panel-body {
   /* min() 안전핀 — 창이 낮으면(예: 600px) 320px 고정으로는 패널이 화면 밖으로 나가
      하단 도움말·인벤토리가 닿을 수 없게 된다. 375 = 상시 띠(331) + 상하 여백 */
-  /* ⚠ 375 → 455 (2026-08-08): 상시 띠에 빠른칸 2줄(54px×2 + 간격·여백 = 약 122px)이 들어와
-   *   상시 띠가 그만큼 길어졌다. 이 숫자를 안 따라 올리면 낮은 창에서 패널 바닥이 화면 밖으로
-   *   나가 가방 아랫줄에 손이 닿지 않는다(그게 이 min() 안전핀이 있는 이유다).
+  /* ⚠ 빠른칸 2줄이 들어간 현재 상시 영역의 실측 안전 여백은 390px이다.
+   *   이 숫자를 너무 낮추면 낮은 창에서 패널 바닥이 화면 밖으로 나가 가방 아랫줄에
+   *   손이 닿지 않는다(그게 이 min() 안전핀이 있는 이유다).
    *   ⚠ 빠른칸 줄 수를 또 바꾸면 여기도 같이 본다 — 한 줄당 58px. */
-  max-height: min(340px, calc(100vh - 455px)); overflow-y: auto; overflow-x: hidden;
+  /* 큰 화면에서는 장착창과 가방 4줄이 한 번에 보이게 충분히 연다.
+   * 낮은 화면은 기존 안전핀을 유지해 패널 자체가 화면 밖으로 밀리지 않게 한다. */
+  max-height: min(620px, calc(100vh - 390px)); overflow-y: auto; overflow-x: hidden;
   border: 1px solid var(--panel-gold); border-top: none; border-radius: 0 0 6px 6px;
   background: rgba(255,255,255,.35);
 }
@@ -495,19 +489,24 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   position: absolute; top: 100%; left: 50%;
   transform: translateX(-50%) scale(var(--bsv, 1)); transform-origin: top center;
 }
-/* 유니크 빌딩(성·기마훈련소) 2.5배: 150px 칸, 시트 450px */
-.gu-office .fort-sprite, .stable-marker .stable-sprite {
+/* 성은 전투의 중심으로 보이게 210px, 기마훈련소는 기존 150px을 유지한다. */
+.gu-office .fort-sprite {
+  width: 210px; height: 210px;
+  background-size: 630px 630px;
+  background-position: calc(var(--bx, 0) * 3.5) calc(var(--by, 0) * 3.5);
+}
+.stable-marker .stable-sprite {
   width: 150px; height: 150px;
   background-size: 450px 450px;
   background-position: calc(var(--bx, 0) * 2.5) calc(var(--by, 0) * 2.5);
 }
 /* 용산(중립) 성 = Boat_Bcasl-900.png의 오른쪽 '성' 부분만 크롭(성 bbox 323,40~589,272 → 267×233).
- * 진영 깃발 없는 중립 한국식 성 → 특정 진영 소유 오해 없음. 다른 구 성과 비슷한 150px 급 */
+ * 진영 깃발 없는 중립 한국식 성 → 특정 진영 소유 오해 없음. 다른 구 성과 같은 210px 급 */
 .neutral-gu .fort-sprite {
-  width: 150px; height: 131px;
+  width: 210px; height: 183px;
   background-image: url('img/png/Boat_Bcasl-900.png');
-  background-size: 346px 167px;
-  background-position: -181px -22px;
+  background-size: 484px 234px;
+  background-position: -253px -31px;
   filter: drop-shadow(0 3px 5px rgba(0,0,0,.5));
 }
 /* 무역·치료소·훈련도감·역참 1.5배: 90px 칸, 시트 270px */
@@ -822,7 +821,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .stable-marker, .caravan-marker, .ferry-marker, .dock-marker, .vill-marker, .barr-marker,
 .upmyun-marker, .market-marker, .armory-marker, .capital-marker, .world-marker,
 .mob-lair-marker { z-index: 1; }
-.item-marker, .battle-marker, .frontline-ring, .target-ring, .dest-flag { z-index: 20; }
+.item-marker, .battle-marker, .target-ring, .dest-flag { z-index: 20; }
 
 /* ===== 도적·탈주병 소굴 — 수도 사이 초반 성장 거점 ===== */
 .mob-lair-marker {
@@ -1062,7 +1061,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   width: calc(var(--sheet-frame) + 1.1px); height: calc(var(--sheet-h) + 2px);
   margin-top: calc(-1 * var(--sheet-grow)); margin-bottom: -3px;
   background-repeat: no-repeat; background-position: center bottom; background-size: auto 48px;
-  filter: drop-shadow(0 4px 3px rgba(0,0,0,.35));
+  filter: brightness(var(--unit-tone, 1)) drop-shadow(0 4px 3px rgba(0,0,0,.35));
 }
 /* ---- 진영별 아트 세트 (2026-07-30) — 강남 매핑: 반포(wei)=고구려(go) · 잠실(shu)=백제(bak) · 압구정(wu)=신라(shin) ----
  * map3go와 동일 엔진. 키프레임은 나라 무관 1세트, 아래 var(그림 URL)만 나라별로 갈아끼운다.
@@ -1085,6 +1084,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --hero-sheet:     url('img/sheet/npc/hero/hero_blue_walking_sheet_A.png');
   --hero-atk-sheet: url('img/sheet/npc/hero/hero_blue_atk_sheet_A.png');
   --hero-k: 1;      /* 영웅 확대 배수 — .hero-unit 만 1을 넘긴다(아래) */
+  --arc-atk-anim: sheetAtkArc;
+  --arc-atk-sheet: url('img/sheet/army/ko_archer_atk_sheet_A.png');
+  --arc-atk-h: 64px; --arc-atk-frame: 83.2px; /* 260×200 공격 시트 · 인물 높이를 걷기와 통일 */
 }
 .unit.f-shu {   /* 잠실 = 백제(bak) */
   --hero-sheet:     url('img/sheet/npc/hero/hero_green_walking_sheet_A.png');
@@ -1099,6 +1101,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
   --spr-atk-sheet: url('img/sheet/army/bak_spearman_atk_sheet_A.png');
+  --arc-atk-anim: pngAtkArc;
 }
 .unit.f-wu {    /* 압구정 = 신라(shin) */
   --hero-sheet:     url('img/sheet/npc/hero/hero_red_walking_sheet_A.png');
@@ -1113,6 +1116,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --spr-aa: url('img/png/ko/shin_spear_atk_A.png');  --spr-ab: url('img/png/ko/shin_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/shin_spearman_atk_sheet_A.png');
   --spr-atk-anim: sheetAtkSpr;
+  --arc-atk-anim: sheetAtkArc;
+  --arc-atk-sheet: url('img/sheet/army/shin_archer_atk_sheet_A.png');
+  --arc-atk-h: 52px; --arc-atk-frame: 67.6px;
 }
 .unit.f-jin {   /* 대치 = 전용 아트(dae) */
   /* ⚠ 대치 진영색은 보라인데 영웅 깃털은 노랑이다 — 아트가 그렇게 채택됐다(2026-08-07 사용자 결정).
@@ -1127,7 +1133,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-atk-anim: sheetAtkInf;
   --inf-aa: url('img/png/ko/dae_sword_atk_A.png');  --inf-ab: url('img/png/ko/dae_sword_atk_B.png');
   --spr-aa: url('img/png/ko/dae_spear_atk_A.png');  --spr-ab: url('img/png/ko/dae_spear_atk_B.png');
-  --spr-atk-anim: pngAtkSpear;
+  --spr-atk-anim: sheetAtkSpr;
+  --arc-atk-sheet: url('img/sheet/army/dae_archer_atk_sheet_A.png');
+  --arc-atk-anim: sheetAtkArc;
+  --arc-atk-h: 52px; --arc-atk-frame: 67.6px;
+  --spr-atk-sheet: url('img/sheet/army/dae_spearman_atk_sheet_A.png');
+  --spr-atk-h: 52px; --spr-atk-frame: 67.6px; /* 260×200 시트 — 340×270 걷기 시트와 별도 산수 */
 }
 /* ---- 걷기 상하 흔들림 = '아트로 주지 말고 코드로 준다' ----
  * 원칙: PNG는 **발끝을 항상 같은 높이에 맞추고**, 흔들림은 아래 pngBob 애니메이션이 만든다.
@@ -1147,7 +1158,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .char-png.c-spear { background-image: var(--spr-sheet); background-size: auto var(--sheet-h); background-position: 0 calc(100% + var(--sheet-foot)); }
 .char-png.c-hero  { background-image: var(--hero-sheet); background-size: auto var(--sheet-h); background-position: 0 calc(100% + var(--sheet-foot)); }
 .unit.flip .char-png { transform: scaleX(-1); }
-.unit.p-enemy .char-png { filter: drop-shadow(0 0 3px rgba(220,50,40,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+.unit.p-enemy .char-png { filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 3px rgba(220,50,40,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
 /* 4국 전부 전용 아트로 구분 (반포=go · 잠실=bak · 압구정=shin · 대치=dae) — 색조(hue-rotate) 없음. */
 /* 걷기 = [프레임 교체] + [상하 흔들림 pngBob] 두 애니메이션을 겹쳐 돌린다.
  * step-end: 두 프레임이 '툭' 바뀌게(보간하면 미끄러지듯 흔들려 오히려 지저분하다).
@@ -1250,13 +1261,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * 폴백(pngAtkArc·pngAtkSpear)은 남겨 둔다 — 시트를 아직 안 뽑은 나라는 옛 2프레임으로 돈다. */
 @keyframes sheetAtkArc {
   from { animation-timing-function: steps(4);
-         background-image: var(--arc-atk-sheet); background-size: auto var(--sheet-h); background-position-x: 0; }
-  to   { background-image: var(--arc-atk-sheet); background-size: auto var(--sheet-h); background-position-x: calc(var(--sheet-frame) * -4); }
+         background-image: var(--arc-atk-sheet); background-size: auto var(--arc-atk-h, var(--sheet-h));
+         background-position: 0 bottom; }
+  to   { background-image: var(--arc-atk-sheet); background-size: auto var(--arc-atk-h, var(--sheet-h));
+         background-position: calc(var(--arc-atk-frame, var(--sheet-frame)) * -4) bottom; }
 }
 @keyframes sheetAtkSpr {
   from { animation-timing-function: steps(4);
-         background-image: var(--spr-atk-sheet); background-size: auto var(--sheet-h); background-position-x: 0; }
-  to   { background-image: var(--spr-atk-sheet); background-size: auto var(--sheet-h); background-position-x: calc(var(--sheet-frame) * -4); }
+         background-image: var(--spr-atk-sheet); background-size: auto var(--spr-atk-h, var(--sheet-h));
+         background-position: 0 bottom; }
+  to   { background-image: var(--spr-atk-sheet); background-size: auto var(--spr-atk-h, var(--sheet-h));
+         background-position: calc(var(--spr-atk-frame, var(--sheet-frame)) * -4) bottom; }
 }
 /* 창병 옛 갈래(지금은 대치뿐) — 67px 은 실측: 인물 280~289px 기준 필요 높이 66.0~68.1 의 중앙.
  * 2.9px = 발밑 여백 17px × (67/385). 산수는 위 pngAtkArc 와 같다. */
@@ -1275,7 +1290,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * ⚠ --char-scale(훈련장 값)을 직접 덮지 않는다. 덮으면 훈련장에서 병사 크기를 조절해도
  *   영웅만 안 따라온다 — 곱셈으로 얹어야 둘 다 산다. */
 .unit.hero-unit { --hero-k: 1.28; }
-.unit.hero-unit .char-png { filter: drop-shadow(0 0 4px rgba(255,215,94,.9)) drop-shadow(0 4px 3px rgba(0,0,0,.4)); }
+.unit.hero-unit .char-png { filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 4px rgba(255,215,94,.9)) drop-shadow(0 4px 3px rgba(0,0,0,.4)); }
 .unit.hero-unit .name-tag { box-shadow: 0 0 0 1px rgba(255,215,94,.9); }
 /* ---- 도사 (js/npcs.js · 2026-08-07 그림 채택) ----
  * 마커 루트에 transform 을 걸지 않는다(헌법 1조) — 반전(flip)은 내부 요소에만.
@@ -1319,8 +1334,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .sage-marker .char-wrap.healing .char-png.c-sage {
   background-image: var(--sage-heal-sheet);
   animation: pngWalkSage .9s steps(8) 1;
+  /* 치유 시트는 걷기 시트보다 인물의 평균 점유 높이가 약 8% 작다.
+   * 발을 고정한 채 그림만 보정해 걷기→치유 전환 때 크기가 줄어 보이지 않게 한다. */
+  transform: scale(1.09); transform-origin: 50% 100%;
 }
-.sage-marker.flip .char-wrap.healing .char-png.c-sage { transform: scaleX(-1); }
+.sage-marker.flip .char-wrap.healing .char-png.c-sage { transform: scaleX(-1) scale(1.09); }
 /* 축복하는 순간의 금빛 — 그림의 빛과 겹쳐 "뭔가 해줬다"가 눈에 띄게 한다 */
 .sage-marker .char-wrap.healing { animation: sageGlow .9s ease-out; }
 @keyframes sageGlow {
@@ -1360,11 +1378,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 #tutorial-begin-btn, #tutorial-summary-next { min-height: 42px; padding: 9px 18px; background: #9a7229; }
 #tutorial-begin-btn:disabled { opacity: .45; cursor: default; }
 .tutorial-skip { position: absolute; top: 12px; right: 14px; border: 0; color: #c8ced8; background: none; cursor: pointer; }
-.start-type-pick { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
-.start-type-pick > span { margin-right: 3px; color: #75674f; font-size: var(--fs-xs); font-weight: 800; }
-.start-type-btn { padding: 6px 9px; border: 1px solid #b8aa91; border-radius: 7px; background: #f1eadf; cursor: pointer; }
-.start-type-btn.selected { border-color: #9a6b18; background: #ffe3a2; box-shadow: 0 0 0 2px rgba(154,107,24,.18); }
-
 .tutorial-guide {
   position: fixed; left: 50%; bottom: 18px; z-index: 1300; width: min(540px, calc(100vw - 32px));
   transform: translateX(-50%); padding: 11px 15px; border: 2px solid #ef4444; border-radius: 11px;
@@ -1505,13 +1518,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .battle-marker { font-size: 26px; } /* 루트 무변형(헌법 1조) */
 .battle-marker .battle-inner { display: inline-block; animation: clash .5s ease-in-out infinite; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
 @keyframes clash { 0%,100% { transform: scale(1) rotate(-8deg); } 50% { transform: scale(1.25) rotate(8deg); } }
-.frontline-ring { width: 60px; height: 60px; } /* 루트 무변형(헌법 1조) */
-.frontline-ring .front-inner {
-  width: 100%; height: 100%; border-radius: 50%;
-  border: 3px solid rgba(255, 60, 40, .8); background: rgba(255, 80, 50, .15);
-  animation: ringPulse 1.4s ease-out infinite;
-}
-@keyframes ringPulse { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
 .dest-flag { font-size: 22px; }
 .dest-flag .flag-inner { display: inline-block; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); animation: bob 1s infinite; }
 
@@ -1523,7 +1529,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 .float-text.good { color: #6ee66e; }
 .float-text.combat {
-  font-size: 24px; line-height: 1; letter-spacing: .3px;
+  font-size: 48px; line-height: 1; letter-spacing: .6px;
   -webkit-text-stroke: .7px rgba(25, 18, 12, .7);
   text-shadow: 0 2px 5px rgba(0,0,0,.85);
   animation-name: combatFloatUp; animation-duration: 1.15s;

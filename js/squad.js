@@ -109,6 +109,10 @@ class Squad {
     this.recalcMax();                // 병종 체력 배수 반영 (창병 ×1.2 · 궁병 ×0.9)
     this.troops = this.maxTroops;    // 시작은 만원 — 배수를 얹은 **뒤라야** 맞는다
     this.buildMarker();
+    // 같은 진영이 한 덩어리 색면처럼 보이지 않도록 100%·95%·90% 중 하나를 생성 때 한 번만 고른다.
+    // CSS 변수 하나라 틱마다 계산하지 않으며 이미지 복제도 없다.
+    this.toneStep = Math.floor(Math.random() * 3) * 5;
+    this.el.style.setProperty('--unit-tone', (1 - this.toneStep / 100).toFixed(2));
   }
   get typeName() {
     if (this.mounted) return TYPES[this.type].mountName;      // 기병/마창병/마궁수

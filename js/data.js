@@ -37,7 +37,7 @@ const ARCHER_RANGE = TUNE.ARCHER_RANGE; // 궁병 리치 +1 → 교전 거리 2�
 const DUEL_INTERVAL = TUNE.DUEL_INTERVAL; // 게임시간 기준 결투 간격(초)
 const DUEL_DAMAGE = TUNE.DUEL_DAMAGE;   // 결투 1회 사상자
 const FRONTLINE_RADIUS = TUNE.FRONTLINE_RADIUS; // 전선 급행 판정 반경(m) — TUNE 단일 출처
-const FRONTLINE_LINGER = TUNE.FRONTLINE_LINGER; // 전투 종료 후 전선 유지(게임초)
+const FRONTLINE_LINGER = TUNE.FRONTLINE_LINGER; // 전선 등록 후 급행 판정 유지(게임초)
 const HUNT_RANGE = TUNE.HUNT_RANGE;  // 적 AI가 플레이어를 추격하는 거리(m)
 
 /* ---------- 강남 4국 진영 — 반포·압구정·잠실·대치 (시즌0 데모) ----------
@@ -860,7 +860,7 @@ let player = null;
 let playerKingdom = 'shu'; // 주둔지가 속한 진영 (출정 시 자동 결정)
 let enemies = [];
 let battles = [];        // {a, b, timer, marker}
-let frontlines = [];     // {pos, expire(게임초), marker}
+let frontlines = [];     // {pos, expire(게임초)} — 전선 급행 판정 데이터(화면 마커 없음)
 let items = [];          // {type, pos, gu, expire(게임초), marker}
 let itemSpawnCd = 15;    // 첫 아이템은 15초 뒤 (게임초)
 let gameTime = 0;        // 게임 누적 시간(초)

@@ -1,32 +1,29 @@
 /* ===================================================================
- * 첫 출정 튜토리얼 — 첫 실행 국가/병종 선택, 15 대 15 전투, 조작 유도, 본게임 승계.
+ * 첫 출정 튜토리얼 — 병종 선택, 15 대 15 전투, 조작 유도, 본게임 국가 선택·승계.
  * 실제 캠페인 영토·저장 데이터와 섞지 않고 loop.js 의 튜토리얼 갈래에서만 돈다.
  * =================================================================== */
 'use strict';
 
 // 기존 저장 유무와 관계없이 이번 튜토리얼을 한 번 보여준다.
 // 개발 실측 때 기록된 v1 완료값도 새 사용자 흐름을 가리지 않도록 버전을 분리한다.
-const TUTORIAL_DONE_KEY = 'tutorialDone_v2';
-const TUTORIAL_FORCE_KEY = 'tutorialForce_v2';
+const TUTORIAL_DONE_KEY = 'tutorialDone_v3';
+const TUTORIAL_FORCE_KEY = 'tutorialForce_v3';
 const TUTORIAL_TYPE_KEY = 'startType_v1';
 const TUTORIAL_CARRY_KEY = 'tutorialCarry_v1';
 const TUTORIAL_REWARD_KEY = 'tutorialReward_v1';
-const TUTORIAL_MAX_SEC = 210;
-const TUTORIAL_FORCE_RETREAT_SEC = 190;
-const TUTORIAL_EARLY_RATIO = 0.2;
+const TUTORIAL_MAX_SEC = 180;
+const TUTORIAL_FORCE_RETREAT_SEC = 180;
 const TUTORIAL_HERO_TROOPS = 200;
 const TUTORIAL_GUIDE_SEC = 15;
 const TUTORIAL_QUICK_KEYS = ['ginseng', 'jerky', 'herbal_medicine', 'herbal_decoction', 'premium_herbal_pill'];
 const TUTORIAL_TYPE_CAT = { inf: 'sword', arc: 'bow', spear: 'spear' };
-const TUTORIAL_BATTLES = {
-  wei: { target: '논현동', enemy: 'wu' },
-  wu:  { target: '잠원동', enemy: 'wei' },
-  shu: { target: '대치동', enemy: 'jin' },
-  jin: { target: '삼성동', enemy: 'wu' },
-};
+const TUTORIAL_KINGDOM = 'wu';
+const TUTORIAL_BATTLES = { wu: { target: '잠실동', enemy: 'shu' } };
+const TUTORIAL_ATTACK_ARC = [-105, -88, -70, -52, -35, -18, 2, 20, 39, 58, 76, 94, 112];
+const TUTORIAL_DEFEND_ARC = [-118, -92, -73, -48, -27, -7, 16, 34, 55, 79, 103, 125, -58, 68];
 
 let tutorialState = null;
-let tutorialPickKingdom = null;
+let tutorialPickKingdom = TUTORIAL_KINGDOM;
 let tutorialPickType = null;
 let tutorialSelectedStartType = 'inf';
 
@@ -39,6 +36,12 @@ function tutorialSafeSet(key, value) {
 function tutorialSafeRemove(key) {
   try { localStorage.removeItem(key); } catch (e) {}
 }
+function tutorialSessionGet(key) {
+  try { return sessionStorage.getItem(key); } catch (e) { return null; }
+}
+function tutorialSessionSet(key, value) {
+  try { sessionStorage.setItem(key, value); } catch (e) {}
+}
 function tutorialBattleConfig(k) { return TUTORIAL_BATTLES[k] || null; }
 function tutorialQuickKeys() { return TUTORIAL_QUICK_KEYS.slice(); }
 function tutorialWeaponIds(type) {
@@ -49,9 +52,8 @@ function tutorialWeaponIds(type) {
     return d ? d.id : null;
   }).filter(Boolean);
 }
-function tutorialShouldRetreat(elapsed, aliveTroops, initialTroops) {
-  if (elapsed >= TUTORIAL_FORCE_RETREAT_SEC) return true;
-  return initialTroops > 0 && aliveTroops / initialTroops <= TUTORIAL_EARLY_RATIO;
+function tutorialShouldRetreat(elapsed, activeEnemyCount) {
+  return elapsed >= TUTORIAL_FORCE_RETREAT_SEC || activeEnemyCount <= 0;
 }
 function tutorialModeActive() { return !!(tutorialState && tutorialState.active); }
 function tutorialPulseQuickIndex() {
@@ -87,7 +89,6 @@ function tutorialSetStartType(type) {
   if (!TYPES[type] || TYPES[type].npc) return;
   tutorialSelectedStartType = type;
   tutorialSafeSet(TUTORIAL_TYPE_KEY, type);
-  document.querySelectorAll('.start-type-btn').forEach(b => b.classList.toggle('selected', b.dataset.type === type));
 }
 function tutorialShowAddress() {
   document.getElementById('tutorial-overlay').classList.add('hidden');
@@ -96,7 +97,7 @@ function tutorialShowAddress() {
   tutorialSetStartType(tutorialSelectedStartType);
 }
 function tutorialMarkDone(type) {
-  tutorialSafeSet(TUTORIAL_DONE_KEY, '1');
+  tutorialSessionSet(TUTORIAL_DONE_KEY, '1');
   // 설정의 '다시 보기'는 연습만 반복한다. 첫 보상은 아직 받지 않았고 대기 보상도 없을 때 한 번만 만든다.
   if (tutorialSafeGet(TUTORIAL_REWARD_KEY) !== '1' && !tutorialSafeGet(TUTORIAL_CARRY_KEY)) {
     tutorialSafeSet(TUTORIAL_CARRY_KEY, JSON.stringify({ type: type || null, rewardTier: 2 }));
@@ -109,25 +110,11 @@ function initTutorialUI() {
   tutorialSelectedStartType = TYPES[savedType] && !TYPES[savedType].npc ? savedType : 'inf';
   tutorialSetStartType(tutorialSelectedStartType);
 
-  document.querySelectorAll('.start-type-btn').forEach(b => b.addEventListener('click', () => tutorialSetStartType(b.dataset.type)));
-  document.querySelectorAll('.kingdom-choice').forEach(b => b.addEventListener('click', () => {
-    tutorialPickKingdom = b.dataset.k;
-    document.querySelectorAll('.kingdom-choice').forEach(x => x.classList.toggle('selected', x === b));
-    const c = tutorialBattleConfig(tutorialPickKingdom);
-    document.getElementById('tutorial-nation-step').classList.add('hidden');
-    document.getElementById('tutorial-type-step').classList.remove('hidden');
-    document.getElementById('tutorial-battle-desc').textContent =
-      `${KINGDOMS[tutorialPickKingdom].label}군으로 ${c.target.replace(/동$/, '')}성 앞 전투에 참가합니다.`;
-  }));
   document.querySelectorAll('.type-choice').forEach(b => b.addEventListener('click', () => {
     tutorialPickType = b.dataset.type;
     document.querySelectorAll('.type-choice').forEach(x => x.classList.toggle('selected', x === b));
     document.getElementById('tutorial-begin-btn').disabled = false;
   }));
-  document.getElementById('tutorial-back-btn').addEventListener('click', () => {
-    document.getElementById('tutorial-type-step').classList.add('hidden');
-    document.getElementById('tutorial-nation-step').classList.remove('hidden');
-  });
   document.getElementById('tutorial-begin-btn').addEventListener('click', tutorialBeginPicked);
   document.getElementById('tutorial-skip-btn').addEventListener('click', () => {
     tutorialMarkDone(null);
@@ -147,7 +134,7 @@ function initTutorialUI() {
   if (typeof running !== 'undefined' && (running || player)) return;
   const forced = tutorialSafeGet(TUTORIAL_FORCE_KEY) === '1';
   if (forced) tutorialSafeRemove(TUTORIAL_FORCE_KEY);
-  if (!forced && tutorialSafeGet(TUTORIAL_DONE_KEY) === '1') tutorialShowAddress();
+  if (!forced && tutorialSessionGet(TUTORIAL_DONE_KEY) === '1') tutorialShowAddress();
   else document.getElementById('tutorial-overlay').classList.remove('hidden');
 }
 
@@ -157,7 +144,7 @@ function tutorialBeginPicked() {
   const start = () => {
     document.getElementById('tutorial-overlay').classList.add('hidden');
     const cfg = tutorialBattleConfig(tutorialPickKingdom);
-    const target = DONG_CENTER[cfg.target].slice();
+    const target = CAPITAL_POS[KINGDOMS[cfg.enemy].capital].slice();
     const towardHome = bearingBetween(target, CAPITAL_POS[KINGDOMS[tutorialPickKingdom].capital]);
     const pos = offsetPoint(target, 420, towardHome);
     startGame(`${cfg.target.replace(/동$/, '')}성 전장`, pos, false, null,
@@ -172,7 +159,7 @@ function tutorialClearWorld() {
   for (const e of enemies) { endBattlesOf(e); e.marker.remove(); e.shadowMarker.remove(); }
   enemies = [];
   battles.forEach(b => b.marker.remove()); battles = [];
-  frontlines.forEach(f => f.marker.remove()); frontlines = [];
+  frontlines = [];
   clearTargetRing();
   if (destMarker) { destMarker.remove(); destMarker = null; }
   if (tutorialState) {
@@ -184,11 +171,16 @@ function tutorialClearWorld() {
 function tutorialLinePos(center, homeBearing, depth, lateral) {
   return offsetPoint(offsetPoint(center, depth, homeBearing), lateral, homeBearing + 90);
 }
+function tutorialSiegePos(center, homeBearing, radius, arcOffset) {
+  return offsetPoint(center, radius, homeBearing + arcOffset);
+}
+function tutorialSiegeSector(arcOffset) {
+  return arcOffset < -36 ? -1 : arcOffset > 36 ? 1 : 0;
+}
 function tutorialCreateUnit(kingdom, type, pos, name, troops, hero) {
   const s = new Squad('enemy', type, pos, name, troops, kingdom);
   s.tutorialUnit = true;
-  s.tutorialNoAutoRetreat = true;
-  s.tutorialFloor = 1;
+  s.startRetreat = function () { tutorialStartUnitRetreat(this); };
   if (hero) {
     s.hero = true; s.heroAtk = TUNE.HERO_ATK_MUL; s.heroDef = TUNE.HERO_DEF_MUL;
     s.el.classList.add('hero-unit');
@@ -213,14 +205,14 @@ function tutorialCreateSage(kingdom, index, pos, name) {
 
 function tutorialPopulateBattle(options) {
   const cfg = tutorialBattleConfig(options.kingdom);
-  const target = DONG_CENTER[cfg.target].slice();
+  const target = CAPITAL_POS[KINGDOMS[cfg.enemy].capital].slice();
   const homeBearing = bearingBetween(target, CAPITAL_POS[KINGDOMS[options.kingdom].capital]);
   const enemyBearing = (homeBearing + 180) % 360;
   tutorialState = {
     active: true, phase: 'battle', elapsed: 0, phaseElapsed: 0, kingdom: options.kingdom,
     enemyKingdom: cfg.enemy, type: options.type, targetName: cfg.target, target, homeBearing,
     enemyBearing, enemyInitial: 0, sages: [], guide: null, guideIndex: 0, guideElapsed: 0,
-    captureMarker: null, summaryIndex: 0,
+    captureMarker: null, summaryIndex: 0, previousTargetOwner: guFaction(cfg.target),
   };
   document.body.classList.add('tutorial-mode');
 
@@ -228,6 +220,7 @@ function tutorialPopulateBattle(options) {
   player.tutorialNoAutoRetreat = true;
   player.tutorialFloor = 10;
   player.tutorialEnemyCap = 3;
+  player.tutorialSector = 0;
   player.sageAtk = 1.3;
   player.sageDef = 1.3;
   player.ginseng = 5;
@@ -244,52 +237,53 @@ function tutorialPopulateBattle(options) {
   for (let i = 0; i < 13; i++) allyTypes.push(rand(['inf', 'arc', 'spear']));
   for (let i = 0; i < 14; i++) enemyTypes.push(rand(['inf', 'arc', 'spear']));
   const allied = [], foes = [];
-  // 첫 다섯 교전은 200m 간격, 후속 부대도 빈 슬롯에 세운다. 90m 궁병 사거리보다 넓어
-  // 옆 줄 상대를 잘못 물고 중앙 한 점으로 몰리지 않는다.
-  const engagedLateral = [-400, -200, 0, 200, 400];
-  const reserveLateral = [-600, -500, -300, -100, 100, 300, 500, 600, 700];
+  // 공격군은 잠실성 서쪽을 중심으로 약 217도 반원을 만들고, 수비군은 성 안팎에 불규칙하게 선다.
+  // 양측의 각도·반경을 다르게 둬 같은 횡선의 1:1 대진으로 수렴하지 않게 한다.
+  const attackRadius = [305, 278, 326, 292, 255, 314, 272, 330, 286, 310, 265, 322, 296];
+  const defendRadius = [128, 82, 154, 104, 176, 72, 142, 96, 164, 118, 78, 148, 112, 186];
   for (let i = 0; i < 13; i++) {
-    const front = i < 5;
-    const lateral = front ? engagedLateral[i] : reserveLateral[i - 5];
-    const depth = front ? 255 : 340 + ((i - 5) % 2) * 75;
-    allied.push(tutorialCreateUnit(options.kingdom, allyTypes[i], tutorialLinePos(target, homeBearing, depth, lateral),
-      `아${i + 1}`, RANKS[0].troops, false));
+    const unit = tutorialCreateUnit(options.kingdom, allyTypes[i],
+      tutorialSiegePos(target, homeBearing, attackRadius[i], TUTORIAL_ATTACK_ARC[i]),
+      `아${i + 1}`, RANKS[0].troops, false);
+    unit.tutorialSector = tutorialSiegeSector(TUTORIAL_ATTACK_ARC[i]);
+    unit.sageAtk = 1.08;
+    unit.sageDef = 1.08;
+    allied.push(unit);
   }
-  const allyHero = tutorialCreateUnit(options.kingdom, 'hero', tutorialLinePos(target, homeBearing, 305, -245),
+  const allyHero = tutorialCreateUnit(options.kingdom, 'hero', tutorialSiegePos(target, homeBearing, 250, -9),
     HERO_NAME[options.kingdom], TUTORIAL_HERO_TROOPS, true);
+  allyHero.tutorialSector = 0;
+  allyHero.sageAtk = 1.08;
+  allyHero.sageDef = 1.08;
   allied.push(allyHero);
   for (let i = 0; i < 14; i++) {
-    const front = i < 5;
-    const lateral = front ? engagedLateral[i] : reserveLateral[i - 5];
-    const depth = front ? 220 : 125 - ((i - 5) % 2) * 75;
-    foes.push(tutorialCreateUnit(cfg.enemy, enemyTypes[i], tutorialLinePos(target, homeBearing, depth, lateral),
-      `적${i + 1}`, RANKS[0].troops, false));
+    const unit = tutorialCreateUnit(cfg.enemy, enemyTypes[i],
+      tutorialSiegePos(target, homeBearing, defendRadius[i], TUTORIAL_DEFEND_ARC[i]),
+      `적${i + 1}`, RANKS[0].troops, false);
+    unit.tutorialSector = tutorialSiegeSector(TUTORIAL_DEFEND_ARC[i]);
+    foes.push(unit);
   }
-  const enemyHero = tutorialCreateUnit(cfg.enemy, 'hero', tutorialLinePos(target, homeBearing, 155, 245),
+  const enemyHero = tutorialCreateUnit(cfg.enemy, 'hero', tutorialSiegePos(target, homeBearing, 62, 176),
     HERO_NAME[cfg.enemy], TUTORIAL_HERO_TROOPS, true);
+  enemyHero.tutorialSector = 0;
   foes.push(enemyHero);
   tutorialState.enemyInitial = foes.reduce((sum, s) => sum + s.troops, 0);
 
-  // 전선 슬롯별 상대를 먼저 정한다. 상대가 쓰러지기 전에는 가장 가까운 중앙 부대로
-  // 갈아타지 않으므로 대형전투에서도 여러 교전점이 남는다.
-  for (let i = 0; i < 13; i++) {
-    allied[i].tutorialOpponent = foes[i];
-    foes[i].tutorialOpponent = allied[i];
-  }
-  foes[13].tutorialOpponent = allyHero;
-  allyHero.tutorialOpponent = enemyHero;
-  enemyHero.tutorialOpponent = allyHero;
-  for (let i = 0; i < 5; i++) startBattle(allied[i], foes[i]);
-  tutorialState.guideEnemy = foes[0]; // 중앙 성·마커에 가리지 않는 바깥 교전선
-  tutorialState.guideEnemyAlly = allied[0];
-  const sage1 = tutorialCreateSage(options.kingdom, 0, tutorialLinePos(target, homeBearing, 390, -45), '전담 치료 도사');
-  const sage2 = tutorialCreateSage(options.kingdom, 1, tutorialLinePos(target, homeBearing, 320, 220), '지원 치료 도사');
+  // 서로 엇갈린 각도의 다섯 교전을 먼저 붙여 진입 궤적이 교차하게 한다. 이후에는 가까운 적과
+  // 협공하므로 고정된 1:1 줄이 아니라 성 둘레의 난전으로 이어진다.
+  const openingPairs = [[1, 2], [3, 12], [5, 6], [7, 4], [9, 10]];
+  for (const [ai, fi] of openingPairs) startBattle(allied[ai], foes[fi]);
+  // 영웅끼리 직접 맞붙여 같은 방향으로 허공을 치지 않고 서로 바라보며 결투한다.
+  startBattle(allyHero, enemyHero);
+  tutorialState.guideEnemy = foes[2];
+  tutorialState.guideEnemyAlly = allied[1];
+  const sage1 = tutorialCreateSage(options.kingdom, 0, tutorialSiegePos(target, homeBearing, 355, -18), '전담 치료 도사');
+  const sage2 = tutorialCreateSage(options.kingdom, 1, tutorialSiegePos(target, homeBearing, 338, 55), '지원 치료 도사');
   tutorialState.sages.push(sage1, sage2);
 
-  map.flyTo({ center: tutorialLinePos(target, homeBearing, 235, 0), zoom: 15.35, pitch: 45, duration: 1600 });
+  map.flyTo({ center: tutorialSiegePos(target, homeBearing, 105, 0), zoom: 15.55, pitch: 45, duration: 1600 });
   document.getElementById('tutorial-battle-skip').classList.remove('hidden');
   document.getElementById('save-btn').disabled = true;
-  document.getElementById('change-addr-btn').disabled = true;
   document.getElementById('hud-addr').textContent = `${cfg.target.replace(/동$/, '')}성 전투`;
   document.querySelectorAll('.speed-btn').forEach(b => { b.disabled = +b.dataset.s !== 1; });
   setSpeed(1);
@@ -398,6 +392,43 @@ function tutorialNearest(unit, list) {
   }
   return best;
 }
+function tutorialVanishUnit(s, reason) {
+  if (!s || s.state === 'dead') return;
+  endBattlesOf(s);
+  s.state = 'dead';
+  s.el.style.transition = 'opacity .7s';
+  s.el.style.opacity = '0';
+  setTimeout(() => { s.marker.remove(); s.shadowMarker.remove(); }, 750);
+  log(`💨 [${s.name}] ${reason}`, 't-battle');
+}
+function tutorialStartUnitRetreat(s) {
+  if (!tutorialModeActive() || !s || s.state === 'retreat' || s.state === 'dead') return;
+  endBattlesOf(s);
+  s.path = null;
+  s.state = 'retreat';
+  s.el.classList.add('retreating');
+  const allied = s.kingdom === tutorialState.kingdom;
+  const bearing = allied ? tutorialState.homeBearing : tutorialState.enemyBearing;
+  s.tutorialRetreatTo = offsetPoint(s.pos, 820, bearing + (Math.random() * 32 - 16));
+  log(`🏳 [${s.name}] 병력 30% 이하 — 전장에서 퇴각합니다`, 't-battle');
+}
+function tutorialTickRetreatingUnits(gdt) {
+  for (const s of enemies) {
+    if (s.state !== 'retreat' || !s.tutorialRetreatTo) continue;
+    if (tutorialMoveActor(s, s.tutorialRetreatTo, BASE_SPEED * 3.2 * gdt)) tutorialVanishUnit(s, '퇴각 완료');
+  }
+}
+function tutorialPressBattles(gdt) {
+  const step = BASE_SPEED * 0.08 * gdt;
+  for (const b of battles) {
+    const mid = [(b.a.pos[0] + b.b.pos[0]) / 2, (b.a.pos[1] + b.b.pos[1]) / 2];
+    if (haversine(mid, tutorialState.target) <= 72) continue;
+    for (const s of [b.a, b.b]) {
+      if (s !== player && s.tutorialUnit && s.state === 'battle') tutorialMoveActor(s, tutorialState.target, step);
+    }
+    b.marker.setLngLat([(b.a.pos[0] + b.b.pos[0]) / 2, (b.a.pos[1] + b.b.pos[1]) / 2]);
+  }
+}
 function tutorialTickArmies(gdt) {
   const allied = enemies.filter(s => s.kingdom === playerKingdom && s.state !== 'dead' && s.state !== 'retreat');
   const foes = enemies.filter(s => s.kingdom !== playerKingdom && s.state !== 'dead' && s.state !== 'retreat');
@@ -406,9 +437,8 @@ function tutorialTickArmies(gdt) {
     if (s.state !== 'idle' || inAnyBattle(s)) continue;
     let targets = s.kingdom === playerKingdom ? foes : allied.slice();
     if (s.kingdom !== playerKingdom && playerFights < (player.tutorialEnemyCap || 3)) targets = targets.concat(player);
-    const assigned = s.tutorialOpponent;
-    const t = assigned && assigned.state !== 'dead' && assigned.state !== 'retreat'
-      ? assigned : tutorialNearest(s, targets);
+    const sectorTargets = targets.filter(t => (t.tutorialSector || 0) === (s.tutorialSector || 0));
+    const t = tutorialNearest(s, sectorTargets.length ? sectorTargets : targets);
     if (!t) continue;
     const stop = Math.max(s.engageRange, t.engageRange) * 0.82;
     if (haversine(s.pos, t.pos) > stop) tutorialMoveActor(s, t.pos, BASE_SPEED * .82 * gdt * typeMod(s.type).speed);
@@ -441,7 +471,9 @@ function tickTutorial(gdt, dt) {
   tutorialState.elapsed += dt;
   tutorialState.phaseElapsed += dt;
   if (tutorialState.phase === 'battle') {
+    tutorialTickRetreatingUnits(gdt);
     tutorialTickArmies(gdt);
+    tutorialPressBattles(gdt);
     for (const s of tutorialState.sages) tutorialHealSage(s, gdt);
     const step = TUTORIAL_GUIDES[tutorialState.guideIndex];
     if (step) {
@@ -449,14 +481,15 @@ function tickTutorial(gdt, dt) {
       if (!step.needsInjury || player.injured >= 1) tutorialState.guideElapsed += dt;
       if (tutorialState.guideElapsed >= TUTORIAL_GUIDE_SEC) tutorialNextGuide();
     }
-    const alive = enemies.filter(s => s.kingdom === tutorialState.enemyKingdom && s.state !== 'dead')
-      .reduce((sum, s) => sum + Math.max(0, s.troops), 0);
-    if (tutorialShouldRetreat(tutorialState.elapsed, alive, tutorialState.enemyInitial)
-        || tutorialState.elapsed >= TUTORIAL_MAX_SEC) tutorialBeginRetreat();
+    const activeEnemies = enemies.filter(s => s.kingdom === tutorialState.enemyKingdom
+      && s.state !== 'dead' && s.state !== 'retreat').length;
+    if (tutorialShouldRetreat(tutorialState.elapsed, activeEnemies)) {
+      tutorialBeginRetreat(activeEnemies <= 0 ? 'enemy-cleared' : 'time-limit');
+    }
   } else if (tutorialState.phase === 'retreat') {
     const foes = enemies.filter(s => s.kingdom === tutorialState.enemyKingdom && s.state !== 'dead');
     for (const s of foes) {
-      if (tutorialMoveActor(s, s.tutorialRetreatTo, BASE_SPEED * 3.2 * gdt)) s.vanish('훈련 퇴각');
+      if (tutorialMoveActor(s, s.tutorialRetreatTo, BASE_SPEED * 3.2 * gdt)) tutorialVanishUnit(s, '공성전 퇴각');
     }
     const allied = enemies.filter(s => s.kingdom === playerKingdom && s.state === 'idle');
     for (const s of allied) tutorialMoveActor(s, tutorialLinePos(tutorialState.target, tutorialState.homeBearing, 85, 0), BASE_SPEED * gdt);
@@ -466,9 +499,17 @@ function tickTutorial(gdt, dt) {
   }
 }
 
-function tutorialBeginRetreat() {
+function tutorialEmitEvent(id) {
+  if (typeof CustomEvent !== 'function' || !document || typeof document.dispatchEvent !== 'function') return;
+  document.dispatchEvent(new CustomEvent('gangnam:tutorial-event', {
+    detail: { id, elapsed: tutorialState.elapsed, target: tutorialState.targetName },
+  }));
+}
+function tutorialBeginRetreat(reason) {
   if (!tutorialModeActive() || tutorialState.phase !== 'battle') return;
   tutorialState.phase = 'retreat'; tutorialState.phaseElapsed = 0;
+  tutorialState.retreatReason = reason || 'time-limit';
+  tutorialEmitEvent(reason === 'time-limit' ? 'tutorial-final-retreat' : 'tutorial-enemy-cleared');
   tutorialClearPulse();
   document.getElementById('tutorial-guide').classList.add('hidden');
   const foes = enemies.filter(s => s.kingdom === tutorialState.enemyKingdom && s.state !== 'dead');
@@ -486,6 +527,12 @@ function tutorialBeginRetreat() {
 function tutorialBeginCapture() {
   if (tutorialState.phase === 'capture') return;
   tutorialState.phase = 'capture'; tutorialState.phaseElapsed = 0;
+  // 연습 전장의 잠실성만 압구정군 성으로 바꿔 점령 결과를 즉시 보여준다.
+  // 실제 캠페인 영토는 본게임 국가 선택 화면으로 나갈 때 원래 소유권으로 되돌린다.
+  if (guState[tutorialState.targetName]) guState[tutorialState.targetName].owner = tutorialState.kingdom;
+  guOwner[tutorialState.targetName] = tutorialState.kingdom;
+  updateGuPaint();
+  updateLegend();
   const el = document.createElement('div'); el.className = 'tutorial-capture-marker'; el.textContent = '🏯';
   tutorialState.captureMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(tutorialState.target).addTo(map);
   const banner = document.getElementById('tutorial-victory');
@@ -529,12 +576,20 @@ function tutorialSkipBattle() {
   tutorialLeaveForMain();
 }
 function tutorialLeaveForMain() {
-  if (tutorialModeActive() && !tutorialSafeGet(TUTORIAL_DONE_KEY)) tutorialMarkDone(tutorialState.type);
+  if (tutorialModeActive() && !tutorialSessionGet(TUTORIAL_DONE_KEY)) tutorialMarkDone(tutorialState.type);
   tutorialClearPulse();
   document.getElementById('tutorial-guide').classList.add('hidden');
   document.getElementById('tutorial-battle-skip').classList.add('hidden');
   document.getElementById('tutorial-victory').classList.add('hidden');
   document.getElementById('tutorial-summary').classList.add('hidden');
+  if (tutorialState && tutorialState.targetName && tutorialState.previousTargetOwner) {
+    const oldOwner = tutorialState.previousTargetOwner;
+    if (guState[tutorialState.targetName]) guState[tutorialState.targetName].owner = oldOwner;
+    guOwner[tutorialState.targetName] = oldOwner;
+    legendPrevTop = null;
+    updateGuPaint();
+    updateLegend();
+  }
   tutorialClearWorld();
   if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
   running = false; lastTs = null; player = null;
@@ -546,7 +601,6 @@ function tutorialLeaveForMain() {
   document.body.classList.remove('tutorial-mode');
   document.querySelectorAll('.speed-btn').forEach(b => { b.disabled = false; });
   document.getElementById('save-btn').disabled = false;
-  document.getElementById('change-addr-btn').disabled = false;
   tutorialState.active = false;
   tutorialShowAddress();
 }

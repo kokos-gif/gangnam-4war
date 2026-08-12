@@ -207,7 +207,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     for (const e of enemies) { e.marker.remove(); e.shadowMarker.remove(); }
     enemies = [];
     battles.forEach(b => b.marker.remove()); battles = [];
-    frontlines.forEach(f => f.marker.remove()); frontlines = [];
+    frontlines = [];
     clearItems();
     clearMobs(); // 몹은 tickMobs가 새 주둔지 주변에 자동 보충한다
     Object.keys(garrisonRespawn).forEach(k => delete garrisonRespawn[k]);
