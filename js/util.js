@@ -66,13 +66,14 @@ function sortMarkerDepth(force = false) {
     const m = MARKER_XY_RE.exec(el.style.transform);
     const row = depthBuf[i] || (depthBuf[i] = { el: null, y: 0 });
     row.el = el;
-    row.y = m ? +m[2] : 0;
+    row.y = (m ? +m[2] : 0) + (+(el.dataset.depthOffsetY || 0));
   }
   depthBuf.length = n; // 마커가 줄었을 때 이전 항목이 정렬에 남지 않게
   depthBuf.sort((a, b) => a.y - b.y); // 화면 위(먼 것)부터
   for (let i = 0; i < n; i++) {
     const el = depthBuf[i].el;
-    const z = i + 1; // 1부터 — 0 이면 지도 캔버스와 같은 층이 된다
+    // 혼전 분산으로 화면 y가 달라진 만큼 앞뒤 순서도 맞춘다. 플레이어는 혼전 최상단을 보장한다.
+    const z = i + 1 + (el.classList.contains('p-player') ? n + 100 : 0);
     if (markerDepthZ.get(el) === z) continue;
     markerDepthZ.set(el, z);
     el.style.zIndex = z;
@@ -98,8 +99,13 @@ function log(msg, cls = 't-info') {
   if (typeof IS_LOCAL_DEV !== 'undefined' && IS_LOCAL_DEV) console.debug(`[${cls}] ${msg}`);
 }
 
-function fireArrow(from, to) { // 궁병 화살 투사체 (화면 좌표 기반 fx)
-  const p1 = map.project(from), p2 = map.project(to);
+function fireArrow(from, to, sourceSquad = null, targetSquad = null) { // 궁병 화살 투사체 (화면 좌표 기반 fx)
+  const fromMap = map.project(from), toMap = map.project(to);
+  // 혼전에서 캐릭터만 옆으로 벌어졌다면 화살도 그 화면상 활과 상대에게 이어져야 한다.
+  const p1 = { x: fromMap.x + (sourceSquad && sourceSquad._crowdX || 0),
+    y: fromMap.y + (sourceSquad && sourceSquad._crowdY || 0) };
+  const p2 = { x: toMap.x + (targetSquad && targetSquad._crowdX || 0),
+    y: toMap.y + (targetSquad && targetSquad._crowdY || 0) };
   const d = document.createElement('div');
   d.className = 'arrow-fx';
   const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;

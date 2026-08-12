@@ -970,7 +970,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .ground-disc {
   width: 36px; height: 36px; border-radius: 50%;
   background: radial-gradient(circle, rgba(0,0,0,.38) 0%, rgba(0,0,0,.18) 45%, transparent 70%);
-  transform: scale(var(--us, 1)); /* 유닛과 같은 비율로 축소 */
+  /* 2026-08-12: 3명 이상 혼전에서 캐릭터와 그림자를 같은 화면 슬롯으로 분산한다. */
+  transform: translate(var(--crowd-x, 0px), var(--crowd-y, 0px)) scale(var(--us, 1));
   margin: -18px; /* 래퍼 기준 중앙 정렬 */
   position: absolute;
 }
@@ -986,7 +987,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .unit.p-player { z-index: 70; --hero-k: 1.1; }
 .unit-inner {
   width: 64px; display: flex; flex-direction: column; align-items: center;
-  transform: scale(var(--us, 1)); transform-origin: 50% 100%; /* 발 기준 축소 */
+  /* 2026-08-12: 지도 좌표는 보존하고 내부 그림만 혼전 슬롯으로 옮긴다. */
+  transform: translate(var(--crowd-x, 0px), var(--crowd-y, 0px)) scale(var(--us, 1));
+  transform-origin: 50% 100%; /* 발 기준 축소 */
 }
 /* 시야가 넓으면 글자를 숨긴다 — 도사도 같이 숨겨야 한다(안 그러면 줌아웃했을 때
  * 병사 이름표는 사라지는데 도사 이름표만 남아 지도를 덮는다). */

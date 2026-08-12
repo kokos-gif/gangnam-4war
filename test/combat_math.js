@@ -30,7 +30,7 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
   TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
-  nearestBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn, Squad,
+  nearestBattleFoes, pairedBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn, Squad,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   meritText, addWarMerit,
   getWins: () => wins, setWins: (v) => { wins = v; },
@@ -44,7 +44,7 @@ const G = loadGameJoined(COMBAT_FILES, `({
 })`);
 
 const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
-  nearestBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn,
+  nearestBattleFoes, pairedBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   Squad, setBattles, setFireArrow } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
@@ -83,7 +83,6 @@ ok(strikeMotions === 1 && strikeArrows === 1,
   '다중 교전 한 타격에서 모션 1회·화살 1발만 만든다');
 
 // 같은 결투 틱에서 포위된 부대의 실제 피해도 교전 수만큼 복제되지 않는다.
-const duelActors = new Set();
 let surroundedHits = 0;
 const surrounded = {
   type: 'arc', pos: [127, 37], engageRange: 100, atkMul: 1, defMul: 1,
@@ -95,9 +94,12 @@ const surrounder = x => ({
   strike() {}, critRoll: n => ({ dmg: n, crit: false }),
   loseTroop() { surroundedHits++; },
 });
-duel(surrounded, surrounder(127.0001), null, duelActors);
-duel(surrounded, surrounder(127.0002), null, duelActors);
-duel(surrounded, surrounder(127.0003), null, duelActors);
+const surrounders = [surrounder(127.0001), surrounder(127.0002), surrounder(127.0003)];
+const surroundedFocus = new Map([[surrounded, { foe: surrounders[0] }],
+  ...surrounders.map(foe => [foe, { foe: surrounded }])]);
+duel(surrounded, surrounders[0], null, surroundedFocus);
+duel(surrounded, surrounders[1], null, surroundedFocus);
+duel(surrounded, surrounders[2], null, surroundedFocus);
 ok(surroundedHits === 1, '포위된 궁병의 같은 틱 실제 공격도 한 대상에게만 적용');
 
 /* 검사용 가짜 부대 — winProb 이 실제로 읽는 세 가지만 있으면 된다 */
@@ -173,10 +175,22 @@ const facingUnit = { pos: [127, 37.5], state: 'battle' };
 const nearFoe = { pos: [127.0001, 37.5], state: 'battle' };
 const farFoe = { pos: [127.001, 37.5], state: 'battle' };
 const goneFoe = { pos: [127.00001, 37.5], state: 'retreat' };
-setBattles([{ a: facingUnit, b: farFoe }, { a: nearFoe, b: facingUnit }, { a: facingUnit, b: goneFoe }]);
+const facingBattles = [{ a: facingUnit, b: farFoe }, { a: nearFoe, b: facingUnit },
+  { a: facingUnit, b: goneFoe }];
+setBattles(facingBattles);
 const facingFoes = nearestBattleFoes();
 ok(facingFoes.get(facingUnit).foe === nearFoe, '다중 교전 대기 방향은 가장 가까운 생존 상대');
 ok(!facingFoes.has(goneFoe), '퇴각한 부대는 대기 방향 갱신에서 제외');
+
+// 밀집 다대다에서도 독립 최근접이 아니라 양쪽이 서로를 고른 1차 교전쌍을 먼저 만든다.
+const leftLine = [0, 1, 2].map(i => ({ pos: [127 + i * 0.001, 37.5], state: 'battle' }));
+const rightLine = [0, 1, 2].map(i => ({ pos: [127.0001 + i * 0.001, 37.5], state: 'battle' }));
+setBattles(leftLine.flatMap(a => rightLine.map(b => ({ a, b }))));
+const pairedFoes = pairedBattleFoes();
+ok(pairedFoes.size === 6, '밀집 다대다의 모든 부대에 주 교전 상대를 배정');
+ok([...pairedFoes].every(([s, hit]) => pairedFoes.get(hit.foe).foe === s),
+  '동수 다대다의 주 교전 상대는 모두 상호 쌍으로 배정');
+setBattles(facingBattles);
 
 // 타격 중에는 strike()가 정한 실제 대상 방향을 대기 자세 보정이 덮지 않는다.
 let facingToggles = 0;

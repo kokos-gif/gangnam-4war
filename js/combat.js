@@ -96,15 +96,15 @@ function startBattle(a, b) {
   // 이전 이동 방향으로 한 번 공격해 전원이 한쪽만 보는 것처럼 보인다(2026-08-12 실측).
   // 이미 싸우는 부대는 최초 교전 상대를 계속 본다. 협공자가 새로 붙을 때마다 방향을
   // 덮으면 공격 모션 중 가장 늦게 등록된 상대 쪽으로 전원이 돌아선다(2026-08-12 실측).
-  if (!aHadBattle) a.el.classList.toggle('flip', facesLeft(a.pos, b.pos));
-  if (!bHadBattle) b.el.classList.toggle('flip', facesLeft(b.pos, a.pos));
+  if (!aHadBattle) a.el.classList.toggle('flip', squadFacesLeft(a, b));
+  if (!bHadBattle) b.el.classList.toggle('flip', squadFacesLeft(b, a));
   addFrontline(mid);
   // 궁병 선제 사격 (리치 우위) — 메커니즘은 양쪽 동일, 로그는 플레이어 관련 전투만
   const archers = [a, b].filter(s => s.type === 'arc');
   for (const ar of archers) {
     const target = ar === a ? b : a;
     // 이미 다른 교전에 선제 사격 중이면 새로 붙은 상대에게 같은 화살·피해를 복제하지 않는다.
-    if (ar.strike(target.pos) === false) continue; // 구판 Squad.strike(undefined 반환)도 기존 동작 유지
+    if (ar.strike(target.pos, target) === false) continue; // 구판 Squad.strike(undefined 반환)도 기존 동작 유지
     if (pvp) log(`🏹 [${ar.name}] 궁병 선제 사격!`, 't-battle');
     const c = ar.critRoll(1);
     target.loseTroop(c.dmg, c.crit, ar);
@@ -161,30 +161,130 @@ function removeBattle(b) {
     if (s.state === 'battle' && !inAnyBattle(s)) { s.state = 'idle'; s.el.classList.remove('walking'); }
   }
 }
-/* 다중 교전 중인 부대가 공격 사이에 이전 이동 방향을 계속 보지 않게 한다.
- * 타격 순간은 strike(target.pos)가 실제 타격 대상을 다시 바라보고, 그 사이에는 가장 가까운
- * 현재 교전 상대를 바라본다. 한 부대가 여러 전투에 걸려도 화면 방향이 매 프레임 흔들리지 않는다. */
-function nearestBattleFoes() {
+/* 각자 가장 가까운 적을 따로 고르면 A→B, B→C가 되어 바로 붙은 A·B가 같은 방향을 본다.
+ * 먼저 가까운 전투부터 **서로 짝을 확정**하고, 홀로 남은 협공자만 가까운 짝에 붙인다.
+ * 한 몸으로 여러 방향을 볼 수 없는 다대다 혼전에서 상호 마주보기를 최대화하는 정본이다. */
+function battleEdges(source = battles) {
+  const edges = [];
+  for (let i = 0; i < source.length; i++) {
+    const b = source[i];
+    if (!b || !b.a || !b.b) continue;
+    if (b.a.state !== 'battle' || b.b.state !== 'battle') continue;
+    edges.push({ a: b.a, b: b.b, battle: b, d: haversine(b.a.pos, b.b.pos), i });
+  }
+  edges.sort((x, y) => x.d - y.d || x.i - y.i);
+  return edges;
+}
+function nearestBattleFoes(source = battles) {
   const nearest = new Map();
   const consider = (s, foe, d) => {
     if (!s || !foe || s.state !== 'battle' || foe.state === 'dead' || foe.state === 'retreat') return;
     const old = nearest.get(s);
     if (!old || d < old.d) nearest.set(s, { foe, d });
   };
-  for (const b of battles) {
-    if (!b.a || !b.b) continue;
-    const d = haversine(b.a.pos, b.b.pos);
-    consider(b.a, b.b, d); consider(b.b, b.a, d);
+  for (const e of battleEdges(source)) {
+    consider(e.a, e.b, e.d); consider(e.b, e.a, e.d);
   }
   return nearest;
 }
-function faceCurrentBattleFoes() {
-  for (const [s, hit] of nearestBattleFoes()) {
+function pairedBattleFoes(source = battles) {
+  const focus = new Map(), edges = battleEdges(source);
+  const assign = (s, foe, e) => focus.set(s, { foe, d: e.d, battle: e.battle });
+  // 1차: 양쪽 모두 비어 있는 가장 가까운 간선부터 상호 짝을 만든다.
+  for (const e of edges) {
+    if (focus.has(e.a) || focus.has(e.b)) continue;
+    assign(e.a, e.b, e); assign(e.b, e.a, e);
+  }
+  // 2차: 수적 우세로 남은 부대는 가장 가까운 기존 교전 상대를 지원한다.
+  for (const e of edges) {
+    if (!focus.has(e.a)) assign(e.a, e.b, e);
+    if (!focus.has(e.b)) assign(e.b, e.a, e);
+  }
+  return focus;
+}
+function squadScreenX(s) { return screenXOf(s.pos) + (s._crowdX || 0); }
+function squadFacesLeft(s, foe) { return squadScreenX(foe) < squadScreenX(s); }
+
+const CROWD_JOIN_PX = 76, CROWD_PAIR_GAP = 60, CROWD_LANE_X = 94, CROWD_LANE_Y = 66;
+let crowdOrderSeq = 0, crowdShown = new Set(), lastCrowdAt = -Infinity;
+function setCrowdOffset(s, x, y) {
+  if (!s || !s.el) return;
+  x = Math.round(Math.max(-112, Math.min(112, x)) * 10) / 10;
+  y = Math.round(Math.max(-82, Math.min(82, y)) * 10) / 10;
+  if (Math.abs((s._crowdX || 0) - x) < 0.2 && Math.abs((s._crowdY || 0) - y) < 0.2) return;
+  s._crowdX = x; s._crowdY = y;
+  s.el.style.setProperty('--crowd-x', `${x}px`);
+  s.el.style.setProperty('--crowd-y', `${y}px`);
+  s.el.dataset.depthOffsetY = String(y);
+  const shadowEl = s.shadowMarker && s.shadowMarker.getElement ? s.shadowMarker.getElement() : null;
+  if (shadowEl) {
+    shadowEl.style.setProperty('--crowd-x', `${x}px`);
+    shadowEl.style.setProperty('--crowd-y', `${y}px`);
+  }
+}
+/* 실제 좌표·사거리·점령 판정은 그대로 두고, 3명 이상이 76px 안에 뭉친 경우에만
+ * 캐릭터·이름표·게이지·지면 그림자를 화면 슬롯으로 분산한다(2026-08-12 사용자 지시). */
+function spreadBattleCrowds(focus, force = false) {
+  const now = performance.now();
+  if (!force && now - lastCrowdAt < 120) return;
+  lastCrowdAt = now;
+  const units = [...focus.keys()].filter(s => s && s.el && s.state === 'battle');
+  const point = new Map(units.map(s => [s, map.project(s.pos)]));
+  const parent = units.map((_, i) => i);
+  const root = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const join = (i, j) => { i = root(i); j = root(j); if (i !== j) parent[j] = i; };
+  for (let i = 0; i < units.length; i++) for (let j = i + 1; j < units.length; j++) {
+    const a = point.get(units[i]), b = point.get(units[j]);
+    if (Math.hypot(a.x - b.x, a.y - b.y) < CROWD_JOIN_PX) join(i, j);
+  }
+  const groups = new Map();
+  for (let i = 0; i < units.length; i++) {
+    const r = root(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(units[i]);
+  }
+  const nextShown = new Set();
+  for (const group of groups.values()) {
+    if (group.length < 3) continue;
+    const inside = new Set(group), used = new Set(), items = [];
+    for (const s of group) {
+      if (used.has(s)) continue;
+      const foe = focus.get(s) && focus.get(s).foe;
+      if (foe && inside.has(foe) && !used.has(foe) && focus.get(foe) && focus.get(foe).foe === s) {
+        items.push([s, foe]); used.add(s); used.add(foe);
+      }
+    }
+    for (const s of group) if (!used.has(s)) items.push([s]);
+    for (const s of group) if (!s._crowdOrder) s._crowdOrder = ++crowdOrderSeq;
+    items.sort((x, y) => {
+      const xp = x.includes(player) ? -1 : 0, yp = y.includes(player) ? -1 : 0;
+      return xp - yp || Math.min(...x.map(s => s._crowdOrder)) - Math.min(...y.map(s => s._crowdOrder));
+    });
+    const center = group.reduce((p, s) => ({ x: p.x + point.get(s).x, y: p.y + point.get(s).y }), { x: 0, y: 0 });
+    center.x /= group.length; center.y /= group.length;
+    const cols = items.length >= 3 ? 2 : 1, rows = Math.ceil(items.length / cols);
+    for (let k = 0; k < items.length; k++) {
+      const row = Math.floor(k / cols), rowStart = row * cols;
+      const rowCount = Math.min(cols, items.length - rowStart), col = k - rowStart;
+      const laneX = (col - (rowCount - 1) / 2) * CROWD_LANE_X;
+      const laneY = (row - (rows - 1) / 2) * CROWD_LANE_Y;
+      const item = items[k].slice().sort((a, b) => point.get(a).x - point.get(b).x || a._crowdOrder - b._crowdOrder);
+      for (let n = 0; n < item.length; n++) {
+        const s = item[n], p = point.get(s);
+        const pairX = item.length === 2 ? (n ? CROWD_PAIR_GAP / 2 : -CROWD_PAIR_GAP / 2) : 0;
+        setCrowdOffset(s, center.x + laneX + pairX - p.x, center.y + laneY - p.y);
+        nextShown.add(s);
+      }
+    }
+  }
+  for (const s of crowdShown) if (!nextShown.has(s)) setCrowdOffset(s, 0, 0);
+  crowdShown = nextShown;
+}
+function faceCurrentBattleFoes(focus = pairedBattleFoes()) {
+  for (const [s, hit] of focus) {
     // 타격 모션 중에는 strike()가 정한 실제 공격 대상 방향을 보존한다.
     // 여기서 매 틱 가장 가까운 적 방향으로 덮으면 다중 교전 때 뒤돌아 공격해 보인다.
     const charWrap = s.el && s.el.querySelector('.char-wrap');
     if (s.el && !(charWrap && (charWrap.classList.contains('strike') || charWrap.classList.contains('skill1')))) {
-      s.el.classList.toggle('flip', facesLeft(s.pos, hit.foe.pos));
+      s.el.classList.toggle('flip', squadFacesLeft(s, hit.foe));
     }
   }
 }
@@ -200,11 +300,7 @@ function endBattlesOf(sq) {
   }
 }
 function tickBattles(gdt) {
-  /* 한 부대가 여러 battle에 들어가도 같은 틱의 기본 결투·추가타는 각각 한 번만 행동한다.
-   * 피해 수치나 간격을 바꾸는 것이 아니라, 동일 부대의 공격 판정을 교전 수만큼 복제하던
-   * 다중 교전 루프를 막는 장치다(2026-08-12: 궁병 1명이 동시 화살 3발 실측). */
-  const duelActors = new Set(), extraActors = new Set();
-  faceCurrentBattleFoes();
+  const ready = [];
   for (const b of battles.slice()) {
     // 한쪽이라도 전투 상태가 아니면 유령 전투 → 정리 (영구 멈춤 방지)
     if (b.a.state !== 'battle' || b.b.state !== 'battle') { removeBattle(b); continue; }
@@ -213,29 +309,31 @@ function tickBattles(gdt) {
     b.timer += gdt;
     if (b.timer >= DUEL_INTERVAL) {
       b.timer = 0;
-      duel(b.a, b.b, b, duelActors);
+      ready.push(b);
     }
-    // 공격속도(육포) — 정규 결투는 서로 주고받는 '한 합'이라 간격을 줄이면 양쪽이 같이 빨라진다.
-    // 그래서 버프 보유 측에만 '추가 타격'을 준다: 초과분(×1.5 → 0.5)만큼 일방적으로 더 때린다.
-    // ⚠ 직전 duel()이 한쪽을 죽였을 수 있다 — 죽은 부대를 또 때리면 die()가 이중 발동
-    //   (처치 카운트 2회·게임오버 2회)하므로 양쪽 모두 전투 상태일 때만.
-    for (const s of [b.a, b.b]) {
-      if (b.a.state !== 'battle' || b.b.state !== 'battle') break;
-      const extra = s.atkSpeedMul - 1;
-      if (extra <= 0) continue;
-      s.extraTimer = (s.extraTimer || 0) + gdt * extra;
-      if (s.extraTimer < DUEL_INTERVAL) continue;
-      if (extraActors.has(s)) continue;
-      s.extraTimer = 0;
-      extraActors.add(s);
-      const foe = s === b.a ? b.b : b.a;
-      // ⚠ 추가타격도 거리 판정을 받는다 — 빠뜨리면 '사거리 밖이라 못 때리는데 추가타는 들어가는' 구멍이 난다
-      if (!canReach(s, foe)) continue;
-      s.strike(foe.pos);
-      if (Math.random() < winProb(s, foe)) {
-        const c = s.critRoll(duelHitDamage(s, foe));
-        foe.loseTroop(gangDmg(c.dmg, foe, b), c.crit, s);
-      }
+  }
+  const faceFoes = pairedBattleFoes();
+  spreadBattleCrowds(faceFoes);
+  faceCurrentBattleFoes(faceFoes);
+  // 준비된 battle끼리 다시 짝을 뽑으면 타이머가 어긋날 때 주 상대가 매 타격마다 바뀐다.
+  // 화면이 보고 있는 전역 짝을 그 틱의 공격도 그대로 사용한다.
+  const duelFoes = faceFoes;
+  for (const b of ready) {
+    if (b.a.state !== 'battle' || b.b.state !== 'battle') continue;
+    duel(b.a, b.b, b, duelFoes);
+  }
+  // 공격속도 추가타는 부대별 타이머다. 교전 수만큼 타이머를 더하던 옛 루프를 제거한다.
+  for (const [s, hit] of pairedBattleFoes()) {
+    if (s.state !== 'battle' || hit.foe.state !== 'battle') continue;
+    const extra = s.atkSpeedMul - 1;
+    if (extra <= 0) continue;
+    s.extraTimer = (s.extraTimer || 0) + gdt * extra;
+    if (s.extraTimer < DUEL_INTERVAL || !canReach(s, hit.foe)) continue;
+    s.extraTimer = 0;
+    s.strike(hit.foe.pos, hit.foe);
+    if (Math.random() < winProb(s, hit.foe)) {
+      const c = s.critRoll(duelHitDamage(s, hit.foe));
+      hit.foe.loseTroop(gangDmg(c.dmg, hit.foe, hit.battle), c.crit, s);
     }
   }
 }
@@ -285,14 +383,15 @@ function closeIn(s, foe, battle, gdt) {
   else if (dxs > 0.02) s.el.classList.remove('flip');
   battle.marker.setLngLat([(battle.a.pos[0] + battle.b.pos[0]) / 2, (battle.a.pos[1] + battle.b.pos[1]) / 2]);
 }
-function duel(a, b, battle, actors = null) {
+function duel(a, b, battle, focus = null) {
   // 맨 앞 병사 1명끼리 1:1 결투, 상성·공격력·방어력이 승률 결정
   const aHit = canReach(a, b), bHit = canReach(b, a);
   if (!aHit && !bHit) return;          // 둘 다 못 닿는다 — 서로 노려보는 상태(추격이 붙이면 다시 시작)
-  const aActs = aHit && (!actors || !actors.has(a));
-  const bActs = bHit && (!actors || !actors.has(b));
-  if (aActs) { if (actors) actors.add(a); a.strike(b.pos); }
-  if (bActs) { if (actors) actors.add(b); b.strike(a.pos); }
+  const aActs = aHit && (!focus || (focus.get(a) && focus.get(a).foe === b));
+  const bActs = bHit && (!focus || (focus.get(b) && focus.get(b).foe === a));
+  if (!aActs && !bActs) return;
+  if (aActs) a.strike(b.pos, b);
+  if (bActs) b.strike(a.pos, a);
   /* 한쪽만 닿으면 그쪽이 **무조건** 이긴다(일방적 사격). 승률을 굴리지 않는 이유:
    * 못 닿는 쪽이 이긴다는 것은 '닿지 않는데 피해를 준다'는 뜻이라 규칙과 모순이다. */
   const pa = !bHit ? 1 : !aHit ? 0 : winProb(a, b);
@@ -347,7 +446,7 @@ function usePlayerSkill1() {
   const cost = playerSkill1Cost();
   if (!spendMp(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
   player.skill1ReadyAt = gameTime + playerSkill1Cooldown();
-  player.skill1(hit.foe.pos);
+  player.skill1(hit.foe.pos, hit.foe);
   const c = player.critRoll(playerSkill1Damage(player, hit.foe));
   const dealt = gangDmg(c.dmg, hit.foe, hit.battle);
   hit.foe.loseTroop(dealt, c.crit, player,

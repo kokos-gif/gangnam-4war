@@ -418,26 +418,33 @@ class Squad {
     this.el.querySelector('.gauge-fill').style.width = pct + '%';
     this.el.querySelector('.troops-label').textContent = `${Math.max(0, this.troops)}명`;
   }
-  strike(targetPos) { // 공격 모션 (창·검 동일 런지, 궁병은 화살 발사 추가)
+  strike(targetPos, targetSquad = null) { // 공격 모션 (창·검 동일 런지, 궁병은 화살 발사 추가)
     /* 한 부대가 여러 battle에 걸리면 같은 틱에 strike()가 교전 수만큼 호출된다.
      * 모션을 매번 재시작하면 궁병은 화살을 동시에 여러 발 쏘고, 마지막 상대가 방향까지
      * 덮어쓴다. 진행 중인 한 타격은 한 대상으로 끝까지 재생한다(2026-08-12 실측). */
     if (this.combatMotionTimer) return false;
-    this.playCombatMotion('strike', targetPos, 380);
-    if (this.type === 'arc' && targetPos) fireArrow(this.pos, targetPos);
+    this.playCombatMotion('strike', targetPos, 380, targetSquad);
+    if (this.type === 'arc' && targetPos) fireArrow(this.pos, targetPos, this, targetSquad);
     return true;
   }
   /* 보병·창병 스킬1의 시각 연결점. 피해·공력 판정은 combat.js 한 곳에서 처리한다. */
-  skill1(targetPos) {
-    if (this.type !== 'inf' && this.type !== 'spear') { this.playCombatMotion('strike', targetPos, 380); return false; }
-    this.playCombatMotion('skill1', targetPos, 580);
+  skill1(targetPos, targetSquad = null) {
+    if (this.type !== 'inf' && this.type !== 'spear') {
+      this.playCombatMotion('strike', targetPos, 380, targetSquad); return false;
+    }
+    this.playCombatMotion('skill1', targetPos, 580, targetSquad);
     return true;
   }
-  playCombatMotion(kind, targetPos, duration) {
+  playCombatMotion(kind, targetPos, duration, targetSquad = null) {
     const w = this.el.querySelector('.char-wrap');
     if (!w) return;
     // 대상 방향으로 몸 돌리기
-    if (targetPos) this.el.classList.toggle('flip', facesLeft(this.pos, targetPos));
+    if (targetPos) {
+      const left = targetSquad && typeof squadFacesLeft === 'function'
+        ? squadFacesLeft(this, targetSquad)
+        : facesLeft(this.pos, targetPos);
+      this.el.classList.toggle('flip', left);
+    }
     w.classList.remove('strike', 'skill1');
     void w.offsetWidth; // 리플로우로 애니메이션 재시작
     w.classList.add(kind);
