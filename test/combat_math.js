@@ -30,7 +30,8 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
   TUNE, TYPES, winProb, gangMul, gangDmg, relation, canStartAiPair,
-  nearestBattleFoes, faceCurrentBattleFoes, addFrontline, Squad,
+  nearestBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn, Squad,
+  playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown,
   meritText, addWarMerit,
   getWins: () => wins, setWins: (v) => { wins = v; },
   setBattles: (v) => { battles = v; },
@@ -42,8 +43,14 @@ const G = loadGameJoined(COMBAT_FILES, `({
 })`);
 
 const { TUNE, TYPES, winProb, gangMul, gangDmg, relation, canStartAiPair,
-  nearestBattleFoes, faceCurrentBattleFoes, addFrontline, Squad, setBattles } = G;
+  nearestBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn,
+  playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown,
+  Squad, setBattles } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
+near(playerSkill1Cost(), TUNE.MP_MAX * 0.1, '스킬1 공력 소모는 최대 공력의 10%');
+near(playerSkill1Damage(2), 4, '스킬1 공격 피해는 평타의 2배');
+near(playerSkill1Cooldown(), 5, '스킬1 재사용 대기시간은 5게임초');
+near(TUNE.MP_REGEN, 1, '공력은 게임초당 1 회복');
 
 /* 검사용 가짜 부대 — winProb 이 실제로 읽는 세 가지만 있으면 된다 */
 const sq = (type, atkMul = 1, defMul = 1) => ({ type, atkMul, defMul });
@@ -143,6 +150,8 @@ addFrontline([127.0001, 37.5]);
 ok(G.getFrontlines().length === 1, '가까운 전선 좌표 병합');
 for (let i = 0; i < 80; i++) addFrontline([126 + i * 0.01, 36]);
 ok(G.getFrontlines().length <= 64, '전선 좌표 최대 64개 제한');
+G.setFrontlines([{ pos: [127, 37.5], expire: 999 }]);
+ok(!frontlineRushOn([127, 37.5]), '전선 아이템 미정 상태에서는 급행 비활성');
 
 // 양쪽 유휴 부대는 1:1로 붙고, 기존 교전에는 그 전투 당사자의 아군만 증원한다.
 const idleAi = { state: 'idle', hero: false, kingdom: 'ally' };

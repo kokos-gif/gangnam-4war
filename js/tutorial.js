@@ -295,13 +295,13 @@ function tutorialPopulateBattle(options) {
 
 const TUTORIAL_GUIDES = [
   { id: 'attack', title: '전투에 합류', text: '빨간 테두리의 적 부대를 눌러 아군 전투에 가세하세요.', enemy: true },
-  { id: 'ginseng', title: '1 · 인삼', text: '인삼은 이동속도를 ×3으로 높입니다. 속도는 더 곱해지지 않고 지속시간이 최대 5분까지 누적됩니다.', quick: 0 },
-  { id: 'jerky', title: '2 · 육포', text: '육포는 공격속도를 ×1.5로 높이며 지속시간이 누적됩니다.', quick: 1 },
-  { id: 'heal', title: '3 · 한약첩', text: '부상병이 생기면 3번이나 빠른칸을 눌러 15명을 즉시 복귀시킬 수 있습니다.', quick: 2, needsInjury: true },
+  { id: 'ginseng', title: 'Q · 인삼', text: '인삼은 이동속도를 ×3으로 높입니다. 전선 급행과는 별개이며 지속시간은 최대 5분까지 누적됩니다.', quick: 0 },
+  { id: 'jerky', title: 'W · 육포', text: '육포는 공격속도를 ×1.5로 높이며 지속시간이 누적됩니다.', quick: 1 },
+  { id: 'heal', title: 'E · 한약첩', text: '부상병이 생기면 E나 빠른칸을 눌러 15명을 즉시 복귀시킬 수 있습니다.', quick: 2, needsInjury: true },
   { id: 'bag', title: '가방', text: '부대 탭을 열면 장비와 물약을 관리할 수 있습니다.', selector: '.ptab[data-tab="unit"]' },
   { id: 'equip', title: '무기 교체', text: '가방의 무기를 한 번 누르면 설명, 더블클릭하면 장착합니다.', itemTier: 2 },
-  { id: 'decoction', title: '4 · 고급 탕약', text: '고급 탕약은 10초 동안 매초 부상병 3명을 복귀시킵니다.', quick: 3 },
-  { id: 'pill', title: '5 · 고급 환약', text: '고급 환약은 전사자 10명을 되살립니다. 받을 효과가 없으면 소모되지 않습니다.', quick: 4 },
+  { id: 'decoction', title: 'R · 고급 탕약', text: '고급 탕약은 10초 동안 매초 부상병 3명을 복귀시킵니다.', quick: 3 },
+  { id: 'pill', title: '빠른칸 · 고급 환약', text: '고급 환약은 전사자 10명을 되살립니다. 빠른칸을 눌러 사용하며 받을 효과가 없으면 소모되지 않습니다.', quick: 4 },
 ];
 
 function tutorialClearPulse() {
@@ -362,9 +362,14 @@ function tutorialHotkey(e) {
   if (!player || e.ctrlKey || e.altKey || e.metaKey) return;
   const tag = e.target && e.target.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
-  let idx = -1;
-  if (/^Digit[1-5]$/.test(e.code)) idx = +e.code.slice(-1) - 1;
-  else if (/^Numpad[1-5]$/.test(e.code)) idx = +e.code.slice(-1) - 1;
+  // 숫자 1은 스킬1 전용. 아이템은 Q/W/E/R로 분리한다.
+  if (e.code === 'Digit1' || e.code === 'Numpad1') {
+    e.preventDefault();
+    usePlayerSkill1();
+    return;
+  }
+  const idx = ({ KeyQ: 0, KeyW: 1, KeyE: 2, KeyR: 3 })[e.code];
+  if (!Number.isInteger(idx)) return;
   if (idx < 0 || !quickBar[idx] || !TIMED_ITEMS[quickBar[idx]]) return;
   e.preventDefault();
   const key = quickBar[idx], before = potionCount(TIMED_ITEMS[key]);

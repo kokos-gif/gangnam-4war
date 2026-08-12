@@ -1073,6 +1073,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-sheet: url('img/sheet/army/ko_footman_walking_sheet_A.png'); /* 반포 보병 걷기 8프레임 */
   --inf-atk-sheet: url('img/sheet/army/ko_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
+  --inf-sk1-sheet: url('img/sheet/army/ko_footman_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/go_sword_atk_A.png');  --inf-ab: url('img/png/ko/go_sword_atk_B.png');
   --spr-aa: url('img/png/ko/go_spear_atk_A.png');  --spr-ab: url('img/png/ko/go_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/ko_spearman_atk_sheet_A.png');
@@ -1097,11 +1098,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-sheet: url('img/sheet/army/bak_footman_walking_sheet_A.png'); /* 잠실 */
   --inf-atk-sheet: url('img/sheet/army/bak_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
+  --inf-sk1-sheet: url('img/sheet/army/bak_footman_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/bak_sword_atk_A.png');  --inf-ab: url('img/png/ko/bak_sword_atk_B.png');
   --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
   --spr-atk-sheet: url('img/sheet/army/bak_spearman_atk_sheet_A.png');
-  --arc-atk-anim: pngAtkArc;
+  --arc-atk-anim: sheetAtkArc;
+  --arc-atk-sheet: url('img/sheet/army/bak_archer_atk_sheet_A.png');
 }
 .unit.f-wu {    /* 압구정 = 신라(shin) */
   --hero-sheet:     url('img/sheet/npc/hero/hero_red_walking_sheet_A.png');
@@ -1112,6 +1115,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-sheet: url('img/sheet/army/shin_footman_walking_sheet_A.png'); /* 압구정 */
   --inf-atk-sheet: url('img/sheet/army/shin_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
+  --inf-sk1-sheet: url('img/sheet/army/shin_footman_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/shin_sword_atk_A.png');  --inf-ab: url('img/png/ko/shin_sword_atk_B.png');
   --spr-aa: url('img/png/ko/shin_spear_atk_A.png');  --spr-ab: url('img/png/ko/shin_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/shin_spearman_atk_sheet_A.png');
@@ -1131,6 +1135,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-sheet: url('img/sheet/army/dae_footman_walking_sheet_A.png'); /* 대치 전용 */
   --inf-atk-sheet: url('img/sheet/army/dae_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
+  --inf-sk1-sheet: url('img/sheet/army/dae_footman_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/dae_sword_atk_A.png');  --inf-ab: url('img/png/ko/dae_sword_atk_B.png');
   --spr-aa: url('img/png/ko/dae_spear_atk_A.png');  --spr-ab: url('img/png/ko/dae_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
@@ -1221,6 +1226,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * ✅ 2026-08-01: 이 판의 **전 나라가 선언 완료** — 지금 폴백(pngAtkInf)으로 도는 나라는 없다.
  *   그래도 폴백은 남겨 둔다(새 나라를 열었는데 시트가 아직 없을 때의 안전망). */
 .unit .char-wrap.strike .char-png.c-inf   { animation: var(--inf-atk-anim, pngAtkInf) .35s step-end; }
+.unit .char-wrap.skill1 .char-png.c-inf   { animation: sheetSkill1Inf .55s step-end; }
 /* 대치 보병 공격 시트만 원본 프레임이 칼질 완료→준비 순서다. 걷기·방향 반전은 정상이라
  * 이미지나 공통 애니메이션을 뒤집지 않고 이 공격 재생 방향만 거꾸로 돌린다. */
 .unit.f-jin .char-wrap.strike .char-png.c-inf { animation-direction: reverse; }
@@ -1251,6 +1257,27 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
          background-image: var(--inf-atk-sheet); background-size: auto var(--sheet-h); background-position-x: 0; }
   to   { background-image: var(--inf-atk-sheet); background-size: auto var(--sheet-h); background-position-x: calc(var(--sheet-frame) * -4); }
 }
+.skill-btn {
+  width: 100%; min-height: 27px; padding: 3px 7px; border: 1px solid #8e6828; border-radius: 4px;
+  background: linear-gradient(#f2c35e, #b67820); color: #2c1d0b; font-size: var(--fs-xs);
+  font-weight: 900; cursor: pointer; box-shadow: inset 0 1px rgba(255,255,255,.45);
+}
+.skill-btn:disabled { opacity: .45; cursor: default; filter: grayscale(.45); }
+/* 보병 스킬1 — 340×270 프레임 4칸. 평타 시트와 같은 규격이라 공통 표시 산수를 쓴다. */
+@keyframes sheetSkill1Inf {
+  from { animation-timing-function: steps(4);
+         background-image: var(--inf-sk1-sheet); background-size: auto var(--sheet-h); background-position-x: 0; }
+  to   { background-image: var(--inf-sk1-sheet); background-size: auto var(--sheet-h); background-position-x: calc(var(--sheet-frame) * -4); }
+}
+/* 스킬 충격은 전장만 짧게 흔든다. HUD까지 흔들면 숫자를 읽기 어렵고 멀미가 커진다. */
+#map.skill-impact { animation: skillImpact .22s ease-out; }
+@keyframes skillImpact {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-3px, 1px); }
+  50% { transform: translate(3px, -2px); }
+  75% { transform: translate(-2px, 1px); }
+}
+@media (prefers-reduced-motion: reduce) { #map.skill-impact { animation: none; } }
 /* 궁병·창병 공격 4칸 시트 (2026-08-05) — 보병(sheetAtkInf)과 **같은 산수**다.
  * 예전엔 보병만 시트 재생 틀이 있었다. 그래서 궁병·창병 공격 시트를 채택해 게임에 넣어도
  * 화면은 옛 2프레임 그대로였고, 설치는 "완료" 라고 말했다(에셋 툴이 그걸 ×로 알려 주긴 했다).

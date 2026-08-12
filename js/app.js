@@ -195,6 +195,7 @@ function initUI() {
       updateHUD();
     });
   });
+  { const b = document.getElementById('skill1-btn'); if (b) b.addEventListener('click', usePlayerSkill1); }
 
   document.getElementById('tonic-btn').addEventListener('click', () => {
     if (player && player.drinkTonic()) updateTonicBtn();

@@ -175,7 +175,7 @@ function faceCurrentBattleFoes() {
     // 타격 모션 중에는 strike()가 정한 실제 공격 대상 방향을 보존한다.
     // 여기서 매 틱 가장 가까운 적 방향으로 덮으면 다중 교전 때 뒤돌아 공격해 보인다.
     const charWrap = s.el && s.el.querySelector('.char-wrap');
-    if (s.el && !(charWrap && charWrap.classList.contains('strike'))) {
+    if (s.el && !(charWrap && (charWrap.classList.contains('strike') || charWrap.classList.contains('skill1')))) {
       s.el.classList.toggle('flip', facesLeft(s.pos, hit.foe.pos));
     }
   }
@@ -287,6 +287,50 @@ function duel(a, b, battle) {
    * 유효 체력 -26% 짜리였는데, 그 대가인 선제사격은 1명이라 부대전에서 약 1% 였다.
    * 숨은 확률 굴리기 대신 눈에 보이는 병력 숫자(TYPE_MOD.arc.hp)로 옮겼다. */
 }
+
+/* ==================== 플레이어 스킬 ==================== */
+function playerSkill1Cost() { return TUNE.MP_MAX * 0.1; }
+function playerSkill1Damage(base = DUEL_DAMAGE) { return base * 2; }
+function playerSkill1Cooldown() { return TUNE.SKILL1_COOLDOWN || 5; }
+function playerSkill1CooldownRemain() {
+  return player ? Math.max(0, (player.skill1ReadyAt || 0) - gameTime) : 0;
+}
+function playerSkill1Battle() {
+  if (!player || player.type !== 'inf' || player.state !== 'battle') return null;
+  const candidates = battles.filter(b => b.a === player || b.b === player).map(b => ({
+    battle: b, foe: b.a === player ? b.b : b.a,
+  })).filter(x => x.foe && x.foe.state === 'battle' && canReach(player, x.foe));
+  candidates.sort((x, y) => haversine(player.pos, x.foe.pos) - haversine(player.pos, y.foe.pos));
+  return candidates[0] || null;
+}
+function triggerSkillImpact() {
+  const battlefield = document.getElementById('map');
+  if (!battlefield) return;
+  battlefield.classList.remove('skill-impact');
+  void battlefield.offsetWidth;
+  battlefield.classList.add('skill-impact');
+  setTimeout(() => battlefield.classList.remove('skill-impact'), 240);
+}
+/* 스킬1 — 보병 전용 즉시 타격. 공력 10%를 먼저 확인하되 유효 대상이 없으면 차감하지 않는다. */
+function usePlayerSkill1() {
+  if (!player || player.type !== 'inf') { log('스킬 1은 보병만 사용할 수 있습니다', 't-info'); return false; }
+  const remain = playerSkill1CooldownRemain();
+  if (remain > 0) { log(`스킬 1 재사용 대기 ${remain.toFixed(1)}초`, 't-info'); return false; }
+  const hit = playerSkill1Battle();
+  if (!hit) { log('스킬 1을 사용할 수 있는 근접 교전 대상이 없습니다', 't-info'); return false; }
+  const cost = playerSkill1Cost();
+  if (!spendMp(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
+  player.skill1ReadyAt = gameTime + playerSkill1Cooldown();
+  player.skill1(hit.foe.pos);
+  const c = player.critRoll(playerSkill1Damage());
+  const dealt = gangDmg(c.dmg, hit.foe, hit.battle);
+  hit.foe.loseTroop(dealt, c.crit);
+  triggerSkillImpact();
+  floatText(hit.foe.pos, c.crit ? `스킬 1 치명타! -${dealt}` : `스킬 1 -${dealt}`, false, true);
+  log(`⚔️ 스킬 1 발동! 공력 -${cost} · 공격력 ×2`, 't-battle');
+  updateHUD();
+  return true;
+}
 function nextRank() {
   return player && player.rankIdx < RANKS.length - 1 ? RANKS[player.rankIdx + 1] : null;
 }
@@ -387,6 +431,10 @@ function tickFrontlines() {
 function nearFrontline(pos) {
   return frontlines.some(f => haversine(pos, f.pos) <= FRONTLINE_RADIUS);
 }
+function frontlineRushOn(pos) {
+  // 전선 급행 아이템이 정해질 때 별도 조건을 연결한다. 인삼과는 중첩·공유하지 않는다.
+  return false;
+}
 function setFrontBadge(on) {
   document.getElementById('front-badge').classList.toggle('hidden', !on);
 }
@@ -429,9 +477,9 @@ async function commandAttack(enemy) {
   player.retargetCd = 0;
   setTargetRing(enemy);
   log(`🎯 [${enemy.name}] 공격 목표 지정! 접근합니다`, 't-battle');
-  const toFront = nearFrontline(enemy.pos);
+  const toFront = frontlineRushOn(enemy.pos);
   setFrontBadge(toFront);
-  await player.moveTo(enemy.pos.slice(), (toFront ? 3 : 1) * player.moveMul);
+  await player.moveTo(enemy.pos.slice(), player.moveMul);
 }
 function tickTargeting(dt) { // 타겟이 움직이면 주기적으로 재추적
   if (!player || !player.attackTarget) return;
@@ -523,12 +571,12 @@ async function commandMove(dest, flagIcon = '🚩') { // flagIcon: 목적지 깃
   el.className = 'dest-flag';
   el.innerHTML = `<span class="flag-inner">${flagIcon}</span>`; // bob은 내부에만 (헌법 1조)
   destMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(dest).addTo(map);
-  // 목적지가 전선 부근이면 급행 (기병이면 추가 가속)
-  const toFront = nearFrontline(dest);
+  // 인삼 효과 중 전선 부근으로 이동할 때만 급행. 실제 ×3은 moveBoost가 한 번만 적용한다.
+  const toFront = frontlineRushOn(dest);
   setFrontBadge(toFront);
   const mounted = player.mounted;
   log(toFront ? `🔥 전선으로 급행! 이동속도 ×${mounted ? 5 : 3}` : (mounted ? '🐎 기병 기동 — 실제 도로를 따라 질주' : '🧭 경로 탐색 중... 실제 도로를 따라 행군합니다'), toFront ? 't-battle' : 't-info');
-  await player.moveTo(dest, (toFront ? 3 : 1) * player.moveMul);
+  await player.moveTo(dest, player.moveMul);
 }
 
 /* ==================== 적 AI ==================== */

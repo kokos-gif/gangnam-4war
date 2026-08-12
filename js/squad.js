@@ -74,6 +74,8 @@ class Squad {
     this.state = 'idle';             // idle | moving | battle | retreat | dead
     this.path = null; this.progress = 0; this.speedMul = 1;
     this.duelCd = 0; this.aiCd = Math.random() * 4;
+    this.skill1ReadyAt = 0;          // 보병 스킬1 재사용 가능 gameTime
+    this.combatMotionTimer = null;   // 이전 모션 타이머가 새 모션 클래스를 지우지 않게 한 곳에서 관리
     this.injured = 0;                // 부상병 (10초당 1명 복귀, 구청에서 일괄 회복)
     this.permaLost = 0;              // 영구 손실 (피해의 20%)
     this.healTimer = 0;
@@ -209,7 +211,7 @@ class Squad {
    *   새 TUNE 키를 읽기 시작하면 그 키가 없는 부모판이 undefined 곱셈으로 조용히 NaN 이 된다. */
   get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1) * this.itemMul(this.moveBonus) * this.potionMul('move'); }
   /* 이동속도(인삼) — 행군 도중 먹어도 즉시 반영되게 tick에서 매번 곱한다.
-   * 배속(×1/×20 버튼)과 다른 축: 배속은 세상 전체가 빨라지고, 이쪽은 내 행군만 빨라진다.
+   * 배속(×1/×10 버튼)과 다른 축: 배속은 세상 전체가 빨라지고, 이쪽은 내 행군만 빨라진다.
    * ⚠ 2026-08-06 개편으로 이 축의 주인이 홍삼 → 인삼으로 바뀌었다. */
   get moveBoost() { return this.faction === 'player' && ginsengUntil > Date.now() ? TUNE.GINSENG_MOVE_MUL : 1; }
   /* 병참 병기수선이 주는 이동속도 — 영구형에서는 이 트랙 자체가 이속을 담당하고,
@@ -398,16 +400,28 @@ class Squad {
     this.el.querySelector('.troops-label').textContent = `${Math.max(0, this.troops)}명`;
   }
   strike(targetPos) { // 공격 모션 (창·검 동일 런지, 궁병은 화살 발사 추가)
+    this.playCombatMotion('strike', targetPos, 380);
+    if (this.type === 'arc' && targetPos) fireArrow(this.pos, targetPos);
+  }
+  /* 보병 스킬1의 시각 연결점. 피해·공력 판정은 combat.js 한 곳에서 처리한다. */
+  skill1(targetPos) {
+    if (this.type !== 'inf') { this.playCombatMotion('strike', targetPos, 380); return false; }
+    this.playCombatMotion('skill1', targetPos, 580);
+    return true;
+  }
+  playCombatMotion(kind, targetPos, duration) {
     const w = this.el.querySelector('.char-wrap');
     if (!w) return;
     // 대상 방향으로 몸 돌리기
     if (targetPos) this.el.classList.toggle('flip', facesLeft(this.pos, targetPos));
-    w.classList.remove('strike');
+    w.classList.remove('strike', 'skill1');
     void w.offsetWidth; // 리플로우로 애니메이션 재시작
-    w.classList.add('strike');
-    // 공격 모션(~0.35s) 후 strike 제거 — PNG 캐릭터에서 공격 프레임 규칙이 걷기 프레임을 계속 덮어쓰는 것 방지
-    setTimeout(() => { if (w) w.classList.remove('strike'); }, 380);
-    if (this.type === 'arc' && targetPos) fireArrow(this.pos, targetPos);
+    w.classList.add(kind);
+    if (this.combatMotionTimer) clearTimeout(this.combatMotionTimer);
+    this.combatMotionTimer = setTimeout(() => {
+      if (w) w.classList.remove(kind);
+      this.combatMotionTimer = null;
+    }, duration);
   }
   reveal(quiet) { // quiet: AI끼리의 교전 — 플레이어 정보전 로그를 남기지 않는다
     if (!this.revealed) {

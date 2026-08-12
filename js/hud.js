@@ -28,11 +28,22 @@ function updateHUD() {
   if (!player) return;
   const pct = Math.max(0, player.troops / player.maxTroops * 100);
   document.getElementById('hud-gauge-fill').style.width = pct + '%';
-  // 공력(파란 바) — 스킬 자원. 소모처가 생기기 전까지는 가득 찬 채로 있다.
+  // 공력(파란 바) — 보병 스킬1이 최대치의 10%를 소모한다.
   const mpFill = document.getElementById('hud-mp-fill');
   if (mpFill) mpFill.style.width = Math.max(0, playerMp / mpMax() * 100) + '%';
   const mpTxt = document.getElementById('hud-mp');
   if (mpTxt) mpTxt.textContent = `${Math.floor(playerMp)} / ${mpMax()}`;
+  const skill1Btn = document.getElementById('skill1-btn');
+  if (skill1Btn) {
+    const cost = typeof playerSkill1Cost === 'function' ? playerSkill1Cost() : mpMax() * 0.1;
+    const infantry = player.type === 'inf';
+    const target = infantry && typeof playerSkill1Battle === 'function' ? playerSkill1Battle() : null;
+    const cd = typeof playerSkill1CooldownRemain === 'function' ? playerSkill1CooldownRemain() : 0;
+    skill1Btn.disabled = !infantry || !target || !canSpendMp(cost) || cd > 0;
+    skill1Btn.textContent = !infantry ? '1 · 스킬 1 (보병 전용)'
+      : cd > 0 ? `1 · 스킬 1 (${cd.toFixed(1)}초)` : `1 · 스킬 1 (공력 ${cost})`;
+    skill1Btn.title = '보병 전용 · 현재 근접 교전 대상에게 공격력 2배 · 최대 공력의 10% 소모 · 재사용 5초';
+  }
   // 계급 단계 — 디아블로의 레벨 자리. 계급 이름은 글자라 원 안에 안 들어간다.
   const lv = document.getElementById('prof-level');
   if (lv) lv.textContent = (player.rankIdx || 0) + 1;
@@ -111,8 +122,7 @@ function updateHUD() {
 }
 
 /* ==================== 공력 (스킬 자원 · 프로필의 파란 바) ====================
- * 스킬 시스템이 오면 **여기 말고 spendMp() 를 부르면 된다** — 바·수치·상한은 이미 붙어 있다.
- * 지금은 소모처가 없어 늘 가득 찬다. 미완이 아니라 예정된 상태다(사용자 결정 2026-08-06). */
+ * 모든 스킬은 spendMp() 한 곳을 통해 소모한다 — 부족할 때 부분 차감되지 않는다. */
 function mpMax() { return TUNE.MP_MAX; }
 function tickMp(gdt) {
   if (!player || player.state === 'dead') return;
@@ -211,7 +221,7 @@ function addGold(n) {
   return player.gold - before;
 }
 
-/* ---------- 배속 (×1 / ×20 버튼) ----------
+/* ---------- 배속 (×1 / ×10 버튼) ----------
  * ⚠ 2026-08-06 개편 이후 **배속을 바꾸는 것은 이 버튼뿐이다.** 옛 인삼이 배속을 건드렸는데,
  *   아이템이 세상의 시간을 바꾸면 다른 모든 지속시간이 함께 왜곡돼 읽을 수 없었다. */
 function setSpeed(s) {

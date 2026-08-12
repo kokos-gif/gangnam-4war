@@ -66,9 +66,10 @@ function renderQuick() {
     cell.className = 'q-slot';
     cell.dataset.idx = i;
     const key = quickBar[i], c = key && TIMED_ITEMS[key];
-    if (i < 5) {
+    const hotkeys = ['Q', 'W', 'E', 'R'];
+    if (i < hotkeys.length) {
       const hot = document.createElement('span');
-      hot.className = 'q-hotkey'; hot.textContent = i + 1;
+      hot.className = 'q-hotkey'; hot.textContent = hotkeys[i];
       cell.appendChild(hot);
     }
     if (typeof tutorialPulseQuickIndex === 'function' && tutorialPulseQuickIndex() === i) {
@@ -83,6 +84,7 @@ function renderQuick() {
       cell.draggable = true;
       cell.title = `${c.name} — 보유 ${n}개`
         + (remain > 0 ? `\n효과 ${Math.ceil(remain / 1000)}초 남음` : '')
+        + (i < hotkeys.length ? `\n단축키 ${hotkeys[i]}` : '')
         + '\n클릭하면 사용 · 끌어서 자리 옮기기 · 격자 밖에 놓으면 해제';
       if (c.png) {
         const im = document.createElement('img');
