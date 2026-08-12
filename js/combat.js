@@ -91,6 +91,10 @@ function startBattle(a, b) {
   const marker = new maplibregl.Marker({ element: el }).setLngLat(mid).addTo(map);
   const battle = { a, b, timer: 0, marker };
   battles.push(battle);
+  // 전투 등록 순간부터 서로 바라본다. 다음 틱의 방향 교정 전에 선제 타격이 나오면
+  // 이전 이동 방향으로 한 번 공격해 전원이 한쪽만 보는 것처럼 보인다(2026-08-12 실측).
+  a.el.classList.toggle('flip', facesLeft(a.pos, b.pos));
+  b.el.classList.toggle('flip', facesLeft(b.pos, a.pos));
   addFrontline(mid);
   // 궁병 선제 사격 (리치 우위) — 메커니즘은 양쪽 동일, 로그는 플레이어 관련 전투만
   const archers = [a, b].filter(s => s.type === 'arc');
@@ -99,7 +103,7 @@ function startBattle(a, b) {
     if (pvp) log(`🏹 [${ar.name}] 궁병 선제 사격!`, 't-battle');
     ar.strike(target.pos); // 발사 모션 + 화살
     const c = ar.critRoll(1);
-    target.loseTroop(c.dmg, c.crit);
+    target.loseTroop(c.dmg, c.crit, ar);
   }
   if (pvp) {
     b.reveal(); // 대면 → 적 병종 공개
@@ -220,7 +224,7 @@ function tickBattles(gdt) {
       s.strike(foe.pos);
       if (Math.random() < winProb(s, foe)) {
         const c = s.critRoll(duelHitDamage(s, foe));
-        foe.loseTroop(gangDmg(c.dmg, foe, b), c.crit);
+        foe.loseTroop(gangDmg(c.dmg, foe, b), c.crit, s);
       }
     }
   }
@@ -287,7 +291,7 @@ function duel(a, b, battle) {
   const c1 = winner.critRoll(duelHitDamage(winner, loser));
   if (c1.crit && (winner.faction === 'player' || loser.faction === 'player'))
     log(`💥 [${winner.name}] 치명타! 피해 ×${winner.critMul.toFixed(2).replace(/0$/, '')}`, 't-battle');
-  loser.loseTroop(gangDmg(c1.dmg, loser, battle), c1.crit);
+  loser.loseTroop(gangDmg(c1.dmg, loser, battle), c1.crit, winner);
   /* 옛 '궁병 추가 사상'(frail 은 2026-08-05 에 폐지) — 여기 있던 35% 추가피해는
    * 유효 체력 -26% 짜리였는데, 그 대가인 선제사격은 1명이라 부대전에서 약 1% 였다.
    * 숨은 확률 굴리기 대신 눈에 보이는 병력 숫자(TYPE_MOD.arc.hp)로 옮겼다. */
@@ -332,9 +336,9 @@ function usePlayerSkill1() {
   player.skill1(hit.foe.pos);
   const c = player.critRoll(playerSkill1Damage(player, hit.foe));
   const dealt = gangDmg(c.dmg, hit.foe, hit.battle);
-  hit.foe.loseTroop(dealt, c.crit);
+  hit.foe.loseTroop(dealt, c.crit, player,
+    Math.round(player.attackTotal * (TUNE.SKILL1_DMG_MUL ?? 2)));
   triggerSkillImpact();
-  floatText(hit.foe.pos, c.crit ? `스킬 1 치명타! -${dealt}` : `스킬 1 -${dealt}`, false, true);
   log(`⚔️ 스킬 1 발동! 공력 -${cost} · 공격력 ×${TUNE.SKILL1_DMG_MUL ?? 2}`, 't-battle');
   updateHUD();
   return true;

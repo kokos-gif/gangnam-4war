@@ -301,6 +301,9 @@ class Squad {
       * this.potionMul('def')                                       // 복용 중인 물약
       * this.villageMul;
   }
+  /* 화면 전투 숫자용 공격력 총합 — 실제 병력 차감 공식과 분리한다.
+   * 병력과 atkMul만 읽으므로 무기·정예·기병·버프·아이템은 atkMul 정본을 그대로 따른다. */
+  get attackTotal() { return Math.max(0, Math.round(this.troops * this.atkMul)); }
   /* 최대 병력 재계산 — **병력 상한을 바꾸는 길은 여기 하나뿐이다.**
    * ⚠ baseMax 는 언제나 '병종 배수를 얹기 전' 계급표의 숫자다(100·150·200).
    *   배수를 얹은 값을 baseMax 에 넣으면 저장→복원·부활 때마다 다시 곱해져 병력이
@@ -520,7 +523,7 @@ class Squad {
       }
     }
   }
-  loseTroop(n = 1, crit = false) {
+  loseTroop(n = 1, crit = false, attacker = null, shownDamage = null) {
     /* 테스트용 무적 — 플레이어 부대만. 병력 감소·부상·후퇴·전멸을 통째로 건너뛴다.
      * 여기 한 곳이면 되는 이유: 결투(combat.js)·몹 반격(mob.js)·수비 피해가
      * 전부 loseTroop 으로 모인다(실측: 호출 5곳 전부). 길목이 하나라 새는 데가 없다.
@@ -555,9 +558,15 @@ class Squad {
       this.injured += n * (1 - PERMA_RATE);
     }
     this.renderGauge();
-    // ⚠ 치명타를 **따로 띄우지 않는다**. 원래 뜨던 피해 숫자의 모양만 바꾼다 —
-    //   20배속에서 타격마다 DOM 을 하나 더 만들면 화면이 멈춘다(무적 표시로 실측했다).
-    floatText(this.pos, crit ? `💥 -${n}` : `-${n}`, false, true);
+    /* 피해 숫자는 플레이어가 맞거나 플레이어가 때린 대상에만 표시한다(2026-08-12 사용자 지시).
+     * AI끼리 전부 띄우면 대규모 전투에서 숫자가 화면을 덮는다. 표시값은 실제 사상자 n이 아니라
+     * 공격자의 병력×atkMul인 공격력 총합이며, 실제 병력 차감 밸런스는 바꾸지 않는다. */
+    if (this.faction === 'player' || (attacker && attacker.faction === 'player')) {
+      const shown = shownDamage == null
+        ? (attacker && Number.isFinite(attacker.attackTotal) ? attacker.attackTotal : n)
+        : shownDamage;
+      floatText(this.pos, crit ? `💥 -${shown}` : `-${shown}`, false, true);
+    }
     if (this.troops <= 0) { this.die(); return; }
     if (this.troops <= this.retreatThreshold && this.state !== 'retreat' && !this.tutorialNoAutoRetreat) this.startRetreat();
   }

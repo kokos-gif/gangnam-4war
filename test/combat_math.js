@@ -47,6 +47,8 @@ const { TUNE, TYPES, winProb, duelHitDamage, gangMul, gangDmg, relation, canStar
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   Squad, setBattles } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
+near(Object.getOwnPropertyDescriptor(Squad.prototype, 'attackTotal').get.call({ troops: 90, atkMul: 1.22 }),
+  110, '화면 공격력 총합은 병력 × atkMul');
 near(playerSkill1Cost(), TUNE.MP_MAX * TUNE.SKILL1_MP_COST, '스킬1 공력 소모는 TUNE 비율을 따른다');
 const skillTarget = { defMul: 1 };
 const skillT1 = { atkMul: TUNE.WEAPON_T1_ATK };
