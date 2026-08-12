@@ -419,8 +419,13 @@ class Squad {
     this.el.querySelector('.troops-label').textContent = `${Math.max(0, this.troops)}명`;
   }
   strike(targetPos) { // 공격 모션 (창·검 동일 런지, 궁병은 화살 발사 추가)
+    /* 한 부대가 여러 battle에 걸리면 같은 틱에 strike()가 교전 수만큼 호출된다.
+     * 모션을 매번 재시작하면 궁병은 화살을 동시에 여러 발 쏘고, 마지막 상대가 방향까지
+     * 덮어쓴다. 진행 중인 한 타격은 한 대상으로 끝까지 재생한다(2026-08-12 실측). */
+    if (this.combatMotionTimer) return false;
     this.playCombatMotion('strike', targetPos, 380);
     if (this.type === 'arc' && targetPos) fireArrow(this.pos, targetPos);
+    return true;
   }
   /* 보병·창병 스킬1의 시각 연결점. 피해·공력 판정은 combat.js 한 곳에서 처리한다. */
   skill1(targetPos) {

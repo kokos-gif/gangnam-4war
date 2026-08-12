@@ -29,7 +29,7 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * expr 안은 게임과 **같은 렉시컬 스코프**라, 최상위 let(battles)도 여기서 바꿀 수 있다.
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
-  TUNE, TYPES, winProb, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
+  TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
   nearestBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn, Squad,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   meritText, addWarMerit,
@@ -39,13 +39,14 @@ const G = loadGameJoined(COMBAT_FILES, `({
   setFrontlines: (v) => { frontlines = v; },
   setGameTime: (v) => { gameTime = v; },
   setMap: (v) => { map = v; },
+  setFireArrow: (v) => { fireArrow = v; },
   setPotionOn: (v) => { POTION_ON = v; },
 })`);
 
-const { TUNE, TYPES, winProb, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
+const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
   nearestBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
-  Squad, setBattles } = G;
+  Squad, setBattles, setFireArrow } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
 near(Object.getOwnPropertyDescriptor(Squad.prototype, 'attackTotal').get.call({ troops: 90, atkMul: 1.22 }),
   110, '화면 공격력 총합은 병력 × atkMul');
@@ -66,6 +67,38 @@ ok(playerSkill1Allowed({ type: 'inf' }), '보병은 스킬1 사용 가능');
 ok(playerSkill1Allowed({ type: 'spear' }), '창병은 스킬1 사용 가능');
 ok(!playerSkill1Allowed({ type: 'arc' }), '궁병은 스킬1 사용 불가');
 near(TUNE.MP_REGEN, 1, '공력은 게임초당 1 회복');
+
+// 다중 교전이 같은 공격 모션을 재호출해 궁병 화살과 방향을 복제하지 않는다.
+let strikeMotions = 0, strikeArrows = 0;
+setFireArrow(() => { strikeArrows++; });
+const busyArcher = {
+  type: 'arc', pos: [127, 37], combatMotionTimer: null,
+  playCombatMotion() { strikeMotions++; this.combatMotionTimer = {}; },
+};
+ok(Squad.prototype.strike.call(busyArcher, [127.001, 37]) === true,
+  '첫 교전 타격은 재생한다');
+ok(Squad.prototype.strike.call(busyArcher, [126.999, 37]) === false,
+  '진행 중인 타격에는 다른 교전의 중복 타격을 거부한다');
+ok(strikeMotions === 1 && strikeArrows === 1,
+  '다중 교전 한 타격에서 모션 1회·화살 1발만 만든다');
+
+// 같은 결투 틱에서 포위된 부대의 실제 피해도 교전 수만큼 복제되지 않는다.
+const duelActors = new Set();
+let surroundedHits = 0;
+const surrounded = {
+  type: 'arc', pos: [127, 37], engageRange: 100, atkMul: 1, defMul: 1,
+  strike() {}, critRoll: n => ({ dmg: n, crit: false }),
+  loseTroop() {},
+};
+const surrounder = x => ({
+  type: 'inf', pos: [x, 37], engageRange: 0, atkMul: 1, defMul: 1,
+  strike() {}, critRoll: n => ({ dmg: n, crit: false }),
+  loseTroop() { surroundedHits++; },
+});
+duel(surrounded, surrounder(127.0001), null, duelActors);
+duel(surrounded, surrounder(127.0002), null, duelActors);
+duel(surrounded, surrounder(127.0003), null, duelActors);
+ok(surroundedHits === 1, '포위된 궁병의 같은 틱 실제 공격도 한 대상에게만 적용');
 
 /* 검사용 가짜 부대 — winProb 이 실제로 읽는 세 가지만 있으면 된다 */
 const sq = (type, atkMul = 1, defMul = 1) => ({ type, atkMul, defMul });

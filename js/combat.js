@@ -79,6 +79,7 @@ function tryStartBattles() {
 let lastAiWarLog = 0; // AI전 로그 스로틀 — 전선이 커지면 교전 개시가 분당 수십 건이라 전부 찍으면 도배
 function startBattle(a, b) {
   if (!a || !b || a === b || pairInBattle(a, b)) return null;
+  const aHadBattle = inAnyBattle(a), bHadBattle = inAnyBattle(b);
   a.stop(); b.stop();
   a.patrolTo = b.patrolTo = null; // 순찰 중이었다면 목표 해제 — 전투가 끝나면 새로 뽑는다
   a.state = 'battle'; b.state = 'battle';
@@ -93,15 +94,18 @@ function startBattle(a, b) {
   battles.push(battle);
   // 전투 등록 순간부터 서로 바라본다. 다음 틱의 방향 교정 전에 선제 타격이 나오면
   // 이전 이동 방향으로 한 번 공격해 전원이 한쪽만 보는 것처럼 보인다(2026-08-12 실측).
-  a.el.classList.toggle('flip', facesLeft(a.pos, b.pos));
-  b.el.classList.toggle('flip', facesLeft(b.pos, a.pos));
+  // 이미 싸우는 부대는 최초 교전 상대를 계속 본다. 협공자가 새로 붙을 때마다 방향을
+  // 덮으면 공격 모션 중 가장 늦게 등록된 상대 쪽으로 전원이 돌아선다(2026-08-12 실측).
+  if (!aHadBattle) a.el.classList.toggle('flip', facesLeft(a.pos, b.pos));
+  if (!bHadBattle) b.el.classList.toggle('flip', facesLeft(b.pos, a.pos));
   addFrontline(mid);
   // 궁병 선제 사격 (리치 우위) — 메커니즘은 양쪽 동일, 로그는 플레이어 관련 전투만
   const archers = [a, b].filter(s => s.type === 'arc');
   for (const ar of archers) {
     const target = ar === a ? b : a;
+    // 이미 다른 교전에 선제 사격 중이면 새로 붙은 상대에게 같은 화살·피해를 복제하지 않는다.
+    if (ar.strike(target.pos) === false) continue; // 구판 Squad.strike(undefined 반환)도 기존 동작 유지
     if (pvp) log(`🏹 [${ar.name}] 궁병 선제 사격!`, 't-battle');
-    ar.strike(target.pos); // 발사 모션 + 화살
     const c = ar.critRoll(1);
     target.loseTroop(c.dmg, c.crit, ar);
   }
@@ -196,6 +200,10 @@ function endBattlesOf(sq) {
   }
 }
 function tickBattles(gdt) {
+  /* 한 부대가 여러 battle에 들어가도 같은 틱의 기본 결투·추가타는 각각 한 번만 행동한다.
+   * 피해 수치나 간격을 바꾸는 것이 아니라, 동일 부대의 공격 판정을 교전 수만큼 복제하던
+   * 다중 교전 루프를 막는 장치다(2026-08-12: 궁병 1명이 동시 화살 3발 실측). */
+  const duelActors = new Set(), extraActors = new Set();
   faceCurrentBattleFoes();
   for (const b of battles.slice()) {
     // 한쪽이라도 전투 상태가 아니면 유령 전투 → 정리 (영구 멈춤 방지)
@@ -205,7 +213,7 @@ function tickBattles(gdt) {
     b.timer += gdt;
     if (b.timer >= DUEL_INTERVAL) {
       b.timer = 0;
-      duel(b.a, b.b, b);
+      duel(b.a, b.b, b, duelActors);
     }
     // 공격속도(육포) — 정규 결투는 서로 주고받는 '한 합'이라 간격을 줄이면 양쪽이 같이 빨라진다.
     // 그래서 버프 보유 측에만 '추가 타격'을 준다: 초과분(×1.5 → 0.5)만큼 일방적으로 더 때린다.
@@ -217,7 +225,9 @@ function tickBattles(gdt) {
       if (extra <= 0) continue;
       s.extraTimer = (s.extraTimer || 0) + gdt * extra;
       if (s.extraTimer < DUEL_INTERVAL) continue;
+      if (extraActors.has(s)) continue;
       s.extraTimer = 0;
+      extraActors.add(s);
       const foe = s === b.a ? b.b : b.a;
       // ⚠ 추가타격도 거리 판정을 받는다 — 빠뜨리면 '사거리 밖이라 못 때리는데 추가타는 들어가는' 구멍이 난다
       if (!canReach(s, foe)) continue;
@@ -275,12 +285,14 @@ function closeIn(s, foe, battle, gdt) {
   else if (dxs > 0.02) s.el.classList.remove('flip');
   battle.marker.setLngLat([(battle.a.pos[0] + battle.b.pos[0]) / 2, (battle.a.pos[1] + battle.b.pos[1]) / 2]);
 }
-function duel(a, b, battle) {
+function duel(a, b, battle, actors = null) {
   // 맨 앞 병사 1명끼리 1:1 결투, 상성·공격력·방어력이 승률 결정
   const aHit = canReach(a, b), bHit = canReach(b, a);
   if (!aHit && !bHit) return;          // 둘 다 못 닿는다 — 서로 노려보는 상태(추격이 붙이면 다시 시작)
-  if (aHit) a.strike(b.pos);           // 공격 모션도 닿는 쪽만 — 안 그러면 허공에 칼질하는 그림이 된다
-  if (bHit) b.strike(a.pos);
+  const aActs = aHit && (!actors || !actors.has(a));
+  const bActs = bHit && (!actors || !actors.has(b));
+  if (aActs) { if (actors) actors.add(a); a.strike(b.pos); }
+  if (bActs) { if (actors) actors.add(b); b.strike(a.pos); }
   /* 한쪽만 닿으면 그쪽이 **무조건** 이긴다(일방적 사격). 승률을 굴리지 않는 이유:
    * 못 닿는 쪽이 이긴다는 것은 '닿지 않는데 피해를 준다'는 뜻이라 규칙과 모순이다. */
   const pa = !bHit ? 1 : !aHit ? 0 : winProb(a, b);
@@ -288,6 +300,8 @@ function duel(a, b, battle) {
   // 치명타는 **이긴 쪽**이 굴린다. 아이템 보정은 공격자의 것이라 맞는 쪽에서 굴리면
   // 내 아이템으로 적의 피해가 커지는 거꾸로 된 일이 벌어진다.
   const winner = loser === a ? b : a;
+  // 이 틱에 이미 다른 교전을 공격한 승자는 같은 타격을 새 상대에게 복제하지 않는다.
+  if ((winner === a && !aActs) || (winner === b && !bActs)) return;
   const c1 = winner.critRoll(duelHitDamage(winner, loser));
   if (c1.crit && (winner.faction === 'player' || loser.faction === 'player'))
     log(`💥 [${winner.name}] 치명타! 피해 ×${winner.critMul.toFixed(2).replace(/0$/, '')}`, 't-battle');
