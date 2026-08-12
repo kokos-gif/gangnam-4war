@@ -29,9 +29,9 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * expr 안은 게임과 **같은 렉시컬 스코프**라, 최상위 let(battles)도 여기서 바꿀 수 있다.
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
-  TUNE, TYPES, winProb, gangMul, gangDmg, relation, canStartAiPair,
+  TUNE, TYPES, winProb, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
   nearestBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn, Squad,
-  playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown,
+  playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   meritText, addWarMerit,
   getWins: () => wins, setWins: (v) => { wins = v; },
   setBattles: (v) => { battles = v; },
@@ -42,14 +42,27 @@ const G = loadGameJoined(COMBAT_FILES, `({
   setPotionOn: (v) => { POTION_ON = v; },
 })`);
 
-const { TUNE, TYPES, winProb, gangMul, gangDmg, relation, canStartAiPair,
+const { TUNE, TYPES, winProb, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
   nearestBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn,
-  playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown,
+  playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   Squad, setBattles } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
-near(playerSkill1Cost(), TUNE.MP_MAX * 0.1, '스킬1 공력 소모는 최대 공력의 10%');
-near(playerSkill1Damage(2), 4, '스킬1 공격 피해는 평타의 2배');
+near(playerSkill1Cost(), TUNE.MP_MAX * TUNE.SKILL1_MP_COST, '스킬1 공력 소모는 TUNE 비율을 따른다');
+const skillTarget = { defMul: 1 };
+const skillT1 = { atkMul: TUNE.WEAPON_T1_ATK };
+const skillT4 = { atkMul: TUNE.WEAPON_T4_ATK };
+near(playerSkill1Damage(skillT1, skillTarget), 4, '1등급 스킬1은 실제 평타의 TUNE 배수');
+near(playerSkill1Damage(skillT4, skillTarget), 5, '4등급 스킬1은 무기 공격 배수를 반영');
+ok(gangDmg(playerSkill1Damage(skillT1, skillTarget), skillTarget, null) === 4,
+  '1등급 스킬1 실제 사상자는 4명');
+ok(gangDmg(playerSkill1Damage(skillT4, skillTarget), skillTarget, null) === 5,
+  '4등급 스킬1 실제 사상자는 5명');
+near(duelHitDamage({ atkMul: 1.5 }, { defMul: 1.25 }), Math.round(TUNE.DUEL_DAMAGE * 1.5 / 1.25),
+  '평타 피해는 공격자 atkMul과 방어자 defMul을 한 경로에서 반영');
 near(playerSkill1Cooldown(), 5, '스킬1 재사용 대기시간은 5게임초');
+ok(playerSkill1Allowed({ type: 'inf' }), '보병은 스킬1 사용 가능');
+ok(playerSkill1Allowed({ type: 'spear' }), '창병은 스킬1 사용 가능');
+ok(!playerSkill1Allowed({ type: 'arc' }), '궁병은 스킬1 사용 불가');
 near(TUNE.MP_REGEN, 1, '공력은 게임초당 1 회복');
 
 /* 검사용 가짜 부대 — winProb 이 실제로 읽는 세 가지만 있으면 된다 */

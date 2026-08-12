@@ -28,7 +28,7 @@ function updateHUD() {
   if (!player) return;
   const pct = Math.max(0, player.troops / player.maxTroops * 100);
   document.getElementById('hud-gauge-fill').style.width = pct + '%';
-  // 공력(파란 바) — 보병 스킬1이 최대치의 10%를 소모한다.
+  // 공력(파란 바) — 보병·창병 스킬1이 최대치의 10%를 소모한다.
   const mpFill = document.getElementById('hud-mp-fill');
   if (mpFill) mpFill.style.width = Math.max(0, playerMp / mpMax() * 100) + '%';
   const mpTxt = document.getElementById('hud-mp');
@@ -36,13 +36,13 @@ function updateHUD() {
   const skill1Btn = document.getElementById('skill1-btn');
   if (skill1Btn) {
     const cost = typeof playerSkill1Cost === 'function' ? playerSkill1Cost() : mpMax() * 0.1;
-    const infantry = player.type === 'inf';
-    const target = infantry && typeof playerSkill1Battle === 'function' ? playerSkill1Battle() : null;
+    const allowed = typeof playerSkill1Allowed === 'function' ? playerSkill1Allowed() : player.type === 'inf';
+    const target = allowed && typeof playerSkill1Battle === 'function' ? playerSkill1Battle() : null;
     const cd = typeof playerSkill1CooldownRemain === 'function' ? playerSkill1CooldownRemain() : 0;
-    skill1Btn.disabled = !infantry || !target || !canSpendMp(cost) || cd > 0;
-    skill1Btn.textContent = !infantry ? '1 · 스킬 1 (보병 전용)'
+    skill1Btn.disabled = !allowed || !target || !canSpendMp(cost) || cd > 0;
+    skill1Btn.textContent = !allowed ? '1 · 스킬 1 (보병·창병)'
       : cd > 0 ? `1 · 스킬 1 (${cd.toFixed(1)}초)` : `1 · 스킬 1 (공력 ${cost})`;
-    skill1Btn.title = '보병 전용 · 현재 근접 교전 대상에게 공격력 2배 · 최대 공력의 10% 소모 · 재사용 5초';
+    skill1Btn.title = '보병·창병 전용 · 현재 근접 교전 대상에게 공격력 2배 · 최대 공력의 10% 소모 · 재사용 5초';
   }
   // 계급 단계 — 디아블로의 레벨 자리. 계급 이름은 글자라 원 안에 안 들어간다.
   const lv = document.getElementById('prof-level');

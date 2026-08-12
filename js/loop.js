@@ -224,7 +224,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
       log(`🚩 ${addrName}에 주둔! 당신은 ${RANKS[0].name}, 병사 ${player.troops}명을 이끕니다.`, 't-win');
       if (join) {
         log(`🤝 ${join.label}으로 참전! 소속: ${pk.label} — 소속 변경 불가${join.role === '객장' ? ' (서버 종료까지 고정)' : ''}`, 't-win');
-        log(`🐎 ${STATIONS[playerKingdom].name} 역참에서 집결 완료! 전선으로 진군하세요 (전선 급행 ×3)`, 't-info');
+        log(`🐎 ${STATIONS[playerKingdom].name} 역참에서 집결 완료! 전선으로 진군하세요`, 't-info');
       } else {
         log(`🏯 소속: ${pk.label} (주요거점 ${guShort(pk.capital)}성) — 적은 우리 영토에 들어올 수 없습니다`, 't-win');
       }

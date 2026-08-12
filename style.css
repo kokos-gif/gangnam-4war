@@ -33,7 +33,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 /* 캐릭터 걷기 상하 흔들림 폭(px) — PNG 3병종 공통. 아트가 아니라 여기서 조절한다 (0 = 흔들림 없음) */
 :root {
-  --char-bob: 3px;
+  --char-bob: 1px;
   /* ── 표시 배율 (아트 재수출 없이 크기만 조절) ──────────────────────────
    * 크롭 좌표(background-size/position)는 발끝을 맞춘 실측 보정값이라 건드리지 않는다.
    * 대신 transform: scale로 키운다 — 보정값이 함께 확대돼 정렬이 유지된다.
@@ -982,6 +982,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
    z-index는 maplibre가 쓰는 position/transform과 무관하므로 헌법 1조에 저촉되지 않는다.
    (건물 마커는 아래 .bldg-layer 규칙에서 낮은 값으로 고정) */
 .unit { cursor: default; z-index: 30; }
+/* 내 캐릭터는 혼전에서도 다른 마커 뒤로 묻히지 않고, 발 기준으로 10% 크게 보인다. */
+.unit.p-player { z-index: 70; --hero-k: 1.1; }
 .unit-inner {
   width: 64px; display: flex; flex-direction: column; align-items: center;
   transform: scale(var(--us, 1)); transform-origin: 50% 100%; /* 발 기준 축소 */
@@ -1014,7 +1016,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * 도사 25.7px(정확히 1/1.5). 선택자를 나누지 말고 여기 한 줄에 같이 둘 것. */
 .unit .char-wrap, .sage-marker .char-wrap {
   margin-bottom: -4px;
-  /* --hero-k: 영웅만 1을 넘긴다(.unit.hero-unit). 병사·도사는 1이라 곱해도 값이 안 바뀐다 */
+  /* --hero-k: 내 캐릭터(1.1)와 장군(1.536)의 표시 배수. 나머지 병사·도사는 1이다. */
   margin-top: calc(58px * (var(--char-scale, 1) * var(--hero-k, 1) - 1));
   transform: scale(calc(var(--char-scale, 1) * var(--hero-k, 1))); transform-origin: 50% 100%;
 }
@@ -1074,6 +1076,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-atk-sheet: url('img/sheet/army/ko_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
   --inf-sk1-sheet: url('img/sheet/army/ko_footman_sk1_sheet_A.png');
+  --spr-sk1-sheet: url('img/sheet/army/ko_spearman_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/go_sword_atk_A.png');  --inf-ab: url('img/png/ko/go_sword_atk_B.png');
   --spr-aa: url('img/png/ko/go_spear_atk_A.png');  --spr-ab: url('img/png/ko/go_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/ko_spearman_atk_sheet_A.png');
@@ -1099,12 +1102,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-atk-sheet: url('img/sheet/army/bak_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
   --inf-sk1-sheet: url('img/sheet/army/bak_footman_sk1_sheet_A.png');
+  --spr-sk1-sheet: url('img/sheet/army/bak_spearman_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/bak_sword_atk_A.png');  --inf-ab: url('img/png/ko/bak_sword_atk_B.png');
   --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
   --spr-atk-sheet: url('img/sheet/army/bak_spearman_atk_sheet_A.png');
   --arc-atk-anim: sheetAtkArc;
   --arc-atk-sheet: url('img/sheet/army/bak_archer_atk_sheet_A.png');
+  --arc-atk-h: var(--sheet-h); --arc-atk-frame: var(--sheet-frame); /* 1360×270 · 340×270 4칸 */
 }
 .unit.f-wu {    /* 압구정 = 신라(shin) */
   --hero-sheet:     url('img/sheet/npc/hero/hero_red_walking_sheet_A.png');
@@ -1116,6 +1121,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-atk-sheet: url('img/sheet/army/shin_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
   --inf-sk1-sheet: url('img/sheet/army/shin_footman_sk1_sheet_A.png');
+  --spr-sk1-sheet: url('img/sheet/army/shin_spearman_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/shin_sword_atk_A.png');  --inf-ab: url('img/png/ko/shin_sword_atk_B.png');
   --spr-aa: url('img/png/ko/shin_spear_atk_A.png');  --spr-ab: url('img/png/ko/shin_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/shin_spearman_atk_sheet_A.png');
@@ -1136,6 +1142,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-atk-sheet: url('img/sheet/army/dae_footman_atk_sheet_A.png'); /* 보병 공격 4프레임 */
   --inf-atk-anim: sheetAtkInf;
   --inf-sk1-sheet: url('img/sheet/army/dae_footman_sk1_sheet_A.png');
+  --spr-sk1-sheet: url('img/sheet/army/dae_spearman_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/dae_sword_atk_A.png');  --inf-ab: url('img/png/ko/dae_sword_atk_B.png');
   --spr-aa: url('img/png/ko/dae_spear_atk_A.png');  --spr-ab: url('img/png/ko/dae_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
@@ -1164,6 +1171,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .char-png.c-hero  { background-image: var(--hero-sheet); background-size: auto var(--sheet-h); background-position: 0 calc(100% + var(--sheet-foot)); }
 .unit.flip .char-png { transform: scaleX(-1); }
 .unit.p-enemy .char-png { filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 3px rgba(220,50,40,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+.unit.p-player .char-png {
+  filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 2px #ffe08a)
+    drop-shadow(0 0 5px rgba(255,190,45,.95)) drop-shadow(0 4px 3px rgba(0,0,0,.4));
+}
 /* 4국 전부 전용 아트로 구분 (반포=go · 잠실=bak · 압구정=shin · 대치=dae) — 색조(hue-rotate) 없음. */
 /* 걷기 = [프레임 교체] + [상하 흔들림 pngBob] 두 애니메이션을 겹쳐 돌린다.
  * step-end: 두 프레임이 '툭' 바뀌게(보간하면 미끄러지듯 흔들려 오히려 지저분하다).
@@ -1227,6 +1238,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  *   그래도 폴백은 남겨 둔다(새 나라를 열었는데 시트가 아직 없을 때의 안전망). */
 .unit .char-wrap.strike .char-png.c-inf   { animation: var(--inf-atk-anim, pngAtkInf) .35s step-end; }
 .unit .char-wrap.skill1 .char-png.c-inf   { animation: sheetSkill1Inf .55s step-end; }
+.unit .char-wrap.skill1 .char-png.c-spear { animation: sheetSkill1Spear .55s step-end; }
 /* 대치 보병 공격 시트만 원본 프레임이 칼질 완료→준비 순서다. 걷기·방향 반전은 정상이라
  * 이미지나 공통 애니메이션을 뒤집지 않고 이 공격 재생 방향만 거꾸로 돌린다. */
 .unit.f-jin .char-wrap.strike .char-png.c-inf { animation-direction: reverse; }
@@ -1268,6 +1280,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   from { animation-timing-function: steps(4);
          background-image: var(--inf-sk1-sheet); background-size: auto var(--sheet-h); background-position-x: 0; }
   to   { background-image: var(--inf-sk1-sheet); background-size: auto var(--sheet-h); background-position-x: calc(var(--sheet-frame) * -4); }
+}
+/* 창병 스킬1도 340×270 프레임 4칸으로 보병과 표시 규격이 같다. */
+@keyframes sheetSkill1Spear {
+  from { animation-timing-function: steps(4);
+         background-image: var(--spr-sk1-sheet); background-size: auto var(--sheet-h); background-position-x: 0; }
+  to   { background-image: var(--spr-sk1-sheet); background-size: auto var(--sheet-h); background-position-x: calc(var(--sheet-frame) * -4); }
 }
 /* 스킬 충격은 전장만 짧게 흔든다. HUD까지 흔들면 숫자를 읽기 어렵고 멀미가 커진다. */
 #map.skill-impact { animation: skillImpact .22s ease-out; }
@@ -1316,7 +1334,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * 곱해져 있다 — 한쪽만 곱하면 공격할 때만 원래 크기로 돌아간다(--char-atk-k 가 겪은 그 버그).
  * ⚠ --char-scale(훈련장 값)을 직접 덮지 않는다. 덮으면 훈련장에서 병사 크기를 조절해도
  *   영웅만 안 따라온다 — 곱셈으로 얹어야 둘 다 산다. */
-.unit.hero-unit { --hero-k: 1.28; }
+.unit.hero-unit { --hero-k: 1.536; } /* 1.28 × 1.2 — 2026-08-12 사용자 지시 */
 .unit.hero-unit .char-png { filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 4px rgba(255,215,94,.9)) drop-shadow(0 4px 3px rgba(0,0,0,.4)); }
 .unit.hero-unit .name-tag { box-shadow: 0 0 0 1px rgba(255,215,94,.9); }
 /* ---- 도사 (js/npcs.js · 2026-08-07 그림 채택) ----
@@ -1453,8 +1471,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
   color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.5); white-space: nowrap;
 }
-.unit.p-player .name-tag { background: rgba(47, 95, 179, .88); }
+.unit.p-player .name-tag {
+  font-size: 11px; box-shadow: 0 0 0 2px #ffd45c, 0 2px 8px rgba(0,0,0,.45);
+}
 .unit.p-enemy .name-tag { background: rgba(180, 40, 40, .88); }
+/* 일반 부대는 병력 숫자와 게이지만 남긴다. 장군은 짧은 식별표를 유지한다. */
+.unit.p-enemy:not(.hero-unit) .name-tag { display: none; }
+/* 줌아웃해도 내 캐릭터 식별표 하나는 남긴다. */
+.far-zoom .unit.p-player .name-tag { display: block; }
 
 @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes breathe { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.955); } }

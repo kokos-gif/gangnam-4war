@@ -74,7 +74,7 @@ class Squad {
     this.state = 'idle';             // idle | moving | battle | retreat | dead
     this.path = null; this.progress = 0; this.speedMul = 1;
     this.duelCd = 0; this.aiCd = Math.random() * 4;
-    this.skill1ReadyAt = 0;          // 보병 스킬1 재사용 가능 gameTime
+    this.skill1ReadyAt = 0;          // 보병·창병 스킬1 재사용 가능 gameTime
     this.combatMotionTimer = null;   // 이전 모션 타이머가 새 모션 클래스를 지우지 않게 한 곳에서 관리
     this.injured = 0;                // 부상병 (10초당 1명 복귀, 구청에서 일괄 회복)
     this.permaLost = 0;              // 영구 손실 (피해의 20%)
@@ -386,12 +386,28 @@ class Squad {
     for (const kk in KINGDOMS) this.el.classList.remove('f-' + kk);
     if (k) this.el.classList.add('f-' + k);
     if (k && KINGDOMS[k]) this.el.querySelector('.name-tag').style.background = KINGDOMS[k].color;
+    this.renderNameTag();
+  }
+  renderNameTag() {
+    if (!this.el) return;
+    const tag = this.el.querySelector('.name-tag');
+    const nation = this.kingdom && KINGDOMS[this.kingdom]
+      ? KINGDOMS[this.kingdom].label.split(' ')[0] : '아군';
+    if (this.faction === 'player') {
+      tag.textContent = `[${nation}-${this.typeName}]`;
+      return;
+    }
+    if (this.type === 'hero') {
+      tag.textContent = `[${nation}-장군]`;
+      return;
+    }
+    const mount = this.mounted ? '🐎' : '';
+    const type = this.revealed ? `${mount}${TYPES[this.type].icon} ${this.typeName}` : '❓ 미확인';
+    tag.textContent = `${this.name} · ${type}`;
   }
   renderChar() {
     this.el.querySelector('.char-wrap').innerHTML = charSVG(this.type, this.faction, !this.revealed, this.mounted);
-    const mount = this.mounted ? '🐎' : '';
-    const t = this.revealed ? `${mount}${TYPES[this.type].icon} ${this.typeName}` : '❓ 미확인';
-    this.el.querySelector('.name-tag').textContent = `${this.name} · ${t}`;
+    this.renderNameTag();
     this.el.classList.toggle('mounted', this.mounted);
   }
   renderGauge() {
@@ -403,9 +419,9 @@ class Squad {
     this.playCombatMotion('strike', targetPos, 380);
     if (this.type === 'arc' && targetPos) fireArrow(this.pos, targetPos);
   }
-  /* 보병 스킬1의 시각 연결점. 피해·공력 판정은 combat.js 한 곳에서 처리한다. */
+  /* 보병·창병 스킬1의 시각 연결점. 피해·공력 판정은 combat.js 한 곳에서 처리한다. */
   skill1(targetPos) {
-    if (this.type !== 'inf') { this.playCombatMotion('strike', targetPos, 380); return false; }
+    if (this.type !== 'inf' && this.type !== 'spear') { this.playCombatMotion('strike', targetPos, 380); return false; }
     this.playCombatMotion('skill1', targetPos, 580);
     return true;
   }

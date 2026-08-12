@@ -967,7 +967,7 @@ function spawnHero(k) {
    *   그래서 조금 걸어 들어간 자리에서 시작한다. heroAt 도 같은 값이어야 순찰이 안 튄다. */
   const start = r.path ? Math.min(220, r.path.total / 2) : 0;
   const pos = (r.path ? pointAlong(r.path, start) : (GU_OFFICE[cap] || CAPITAL_POS[cap])).slice();
-  const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '대장군', TUNE.HERO_TROOPS, k);
+  const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '장군', TUNE.HERO_TROOPS, k);
   h.hero = true;
   /* 공격력·방어력은 일반 병사의 2배 (TUNE.HERO_ATK_MUL·HERO_DEF_MUL).
    * ⚠ 값을 **부대에 심어 준다** — squad.js(0-diff 공유 파일)는 `(this.heroAtk || 1)` 로
@@ -1073,7 +1073,7 @@ function tickHero(gdt, dt) {
         delete heroRespawn[k];
         heroes[k] = null; heroRoute[k] = null;
         spawnHero(k);
-        log(`🏵 ${HERO_NAME[k] || '대장군'}이(가) 전열에 복귀했습니다`,
+        log(`🏵 ${HERO_NAME[k] || '장군'}이(가) 전열에 복귀했습니다`,
           k === playerKingdom ? 't-win' : 't-info');
       }
       continue;

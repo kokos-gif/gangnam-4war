@@ -245,7 +245,7 @@ function killMobByHero(mob) {
   if (!mob || mob.dead || mob.isLair) return false;
   const K = MOB_KIND[mob.kind];
   const nearPlayer = player && haversine(player.pos, mob.pos) <= 700;
-  if (nearPlayer) floatText(mob.pos, `${mob.type.icon} 대장군 사냥`, true);
+  if (nearPlayer) floatText(mob.pos, `${mob.type.icon} 장군 사냥`, true);
   removeMob(mob);
   mobRespawn.push({ kind: mob.kind, at: gameTime + TUNE[K.respawn || 'MOB_RESPAWN'] });
   return true;

@@ -36,6 +36,7 @@ function tutorialSafeSet(key, value) {
 function tutorialSafeRemove(key) {
   try { localStorage.removeItem(key); } catch (e) {}
 }
+// 세션마다 재노출은 의도 — 대회 심사 첫 방문 기준(2026-08-12).
 function tutorialSessionGet(key) {
   try { return sessionStorage.getItem(key); } catch (e) { return null; }
 }

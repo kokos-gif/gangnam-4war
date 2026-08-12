@@ -6,7 +6,7 @@
 <title>강남 4국 대장전 — 시즌0 데모</title>
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet"
       integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
-<link href="style.css?v=20260812-skill1" rel="stylesheet">
+<link href="style.css?v=20260812-hero120" rel="stylesheet">
 </head>
 <body>
 <div id="map"></div>
@@ -90,7 +90,7 @@
           <span class="bar-txt" id="hud-troops">10 / 10</span></div>
         <div class="bar mp"><div id="hud-mp-fill" class="bar-fill"></div>
           <span class="bar-txt" id="hud-mp">100 / 100</span></div>
-        <button id="skill1-btn" class="skill-btn" disabled>1 · 스킬 1 (보병 전용)</button>
+        <button id="skill1-btn" class="skill-btn" disabled>1 · 스킬 1 (보병·창병)</button>
       </div>
     </div>
     <!-- 버프 4칸 (속도·공격·방어·치명) — 축이 늘면 hud.js 의 BUFF_SLOTS 에 한 줄만 더한다 -->
@@ -273,12 +273,12 @@
 
 <!-- 舊 game.js 분할 (원본 순서 그대로 — 로드 순서 변경 금지, 각 파일 배너 참조) -->
 <script src="item_defs.js"></script><!-- 🎁 장착 아이템 표 — 에셋 툴의 [게임에 넣기]가 적는다(tune_override 와 같은 방식). data.js 앞 -->
-<script src="js/data.js"></script>
+<script src="js/data.js?v=20260812-review1"></script>
 <script src="js/util.js"></script>
-<script src="js/squad.js?v=20260812-skill1"></script>
-<script src="js/combat.js?v=20260812-skill1"></script>
-<script src="js/hud.js?v=20260812-skill1"></script>
-<script src="js/loop.js"></script>
+<script src="js/squad.js?v=20260812-crowd1"></script>
+<script src="js/combat.js?v=20260812-spear-skill1"></script>
+<script src="js/hud.js?v=20260812-spear-skill1"></script>
+<script src="js/loop.js?v=20260812-review1"></script>
 <script src="js/territory.js"></script>
 <script src="js/npcs.js?v=20260811-narration"></script><!-- 도사·영웅 근접 대화 골격. 캐시된 옛 npcs.js를 배포 브라우저가 재사용하지 않게 버전 표식 -->
 <script src="js/power.js"></script><!-- ⚡ 전투력 — 강남 전용. hud 가 typeof 로 부른다(부모판엔 이 파일이 없다) -->

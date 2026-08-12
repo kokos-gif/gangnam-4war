@@ -219,7 +219,7 @@ function tickBattles(gdt) {
       if (!canReach(s, foe)) continue;
       s.strike(foe.pos);
       if (Math.random() < winProb(s, foe)) {
-        const c = s.critRoll(DUEL_DAMAGE);
+        const c = s.critRoll(duelHitDamage(s, foe));
         foe.loseTroop(gangDmg(c.dmg, foe, b), c.crit);
       }
     }
@@ -234,6 +234,11 @@ function winProb(a, b) {
   const sa = base * a.atkMul * a.defMul;
   const sb = (1 - base) * b.atkMul * b.defMul;
   return sa / (sa + sb);
+}
+/* 평타 피해의 단일 경로. 공격·방어 배수의 정본은 Squad.atkMul/defMul 이며,
+ * 결투·추가타·스킬이 이 함수를 공유해야 전투 공식 변경 때 한쪽만 어긋나지 않는다. */
+function duelHitDamage(attacker, defender, damageMul = 1) {
+  return Math.max(1, Math.round(DUEL_DAMAGE * attacker.atkMul / defender.defMul * damageMul));
 }
 /* 지금 이 순간 그쪽이 상대에게 닿는가 — **자기 사거리**로만 판정한다(2026-08-08 비대칭 전투).
  * 이게 없으면 교전 거리가 '둘 중 긴 쪽'이라 궁병과 붙은 검병이 90m 밖에서 칼을 휘둘렀다.
@@ -279,7 +284,7 @@ function duel(a, b, battle) {
   // 치명타는 **이긴 쪽**이 굴린다. 아이템 보정은 공격자의 것이라 맞는 쪽에서 굴리면
   // 내 아이템으로 적의 피해가 커지는 거꾸로 된 일이 벌어진다.
   const winner = loser === a ? b : a;
-  const c1 = winner.critRoll(DUEL_DAMAGE);
+  const c1 = winner.critRoll(duelHitDamage(winner, loser));
   if (c1.crit && (winner.faction === 'player' || loser.faction === 'player'))
     log(`💥 [${winner.name}] 치명타! 피해 ×${winner.critMul.toFixed(2).replace(/0$/, '')}`, 't-battle');
   loser.loseTroop(gangDmg(c1.dmg, loser, battle), c1.crit);
@@ -289,14 +294,17 @@ function duel(a, b, battle) {
 }
 
 /* ==================== 플레이어 스킬 ==================== */
-function playerSkill1Cost() { return TUNE.MP_MAX * 0.1; }
-function playerSkill1Damage(base = DUEL_DAMAGE) { return base * 2; }
+function playerSkill1Cost() { return TUNE.MP_MAX * (TUNE.SKILL1_MP_COST ?? 0.1); }
+function playerSkill1Damage(attacker, defender) {
+  return duelHitDamage(attacker, defender, TUNE.SKILL1_DMG_MUL ?? 2);
+}
 function playerSkill1Cooldown() { return TUNE.SKILL1_COOLDOWN || 5; }
+function playerSkill1Allowed(sq = player) { return !!sq && (sq.type === 'inf' || sq.type === 'spear'); }
 function playerSkill1CooldownRemain() {
   return player ? Math.max(0, (player.skill1ReadyAt || 0) - gameTime) : 0;
 }
 function playerSkill1Battle() {
-  if (!player || player.type !== 'inf' || player.state !== 'battle') return null;
+  if (!playerSkill1Allowed() || player.state !== 'battle') return null;
   const candidates = battles.filter(b => b.a === player || b.b === player).map(b => ({
     battle: b, foe: b.a === player ? b.b : b.a,
   })).filter(x => x.foe && x.foe.state === 'battle' && canReach(player, x.foe));
@@ -311,9 +319,9 @@ function triggerSkillImpact() {
   battlefield.classList.add('skill-impact');
   setTimeout(() => battlefield.classList.remove('skill-impact'), 240);
 }
-/* 스킬1 — 보병 전용 즉시 타격. 공력 10%를 먼저 확인하되 유효 대상이 없으면 차감하지 않는다. */
+/* 스킬1 — 보병·창병 즉시 타격. 공력 10%를 먼저 확인하되 유효 대상이 없으면 차감하지 않는다. */
 function usePlayerSkill1() {
-  if (!player || player.type !== 'inf') { log('스킬 1은 보병만 사용할 수 있습니다', 't-info'); return false; }
+  if (!playerSkill1Allowed()) { log('스킬 1은 보병과 창병만 사용할 수 있습니다', 't-info'); return false; }
   const remain = playerSkill1CooldownRemain();
   if (remain > 0) { log(`스킬 1 재사용 대기 ${remain.toFixed(1)}초`, 't-info'); return false; }
   const hit = playerSkill1Battle();
@@ -322,12 +330,12 @@ function usePlayerSkill1() {
   if (!spendMp(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
   player.skill1ReadyAt = gameTime + playerSkill1Cooldown();
   player.skill1(hit.foe.pos);
-  const c = player.critRoll(playerSkill1Damage());
+  const c = player.critRoll(playerSkill1Damage(player, hit.foe));
   const dealt = gangDmg(c.dmg, hit.foe, hit.battle);
   hit.foe.loseTroop(dealt, c.crit);
   triggerSkillImpact();
   floatText(hit.foe.pos, c.crit ? `스킬 1 치명타! -${dealt}` : `스킬 1 -${dealt}`, false, true);
-  log(`⚔️ 스킬 1 발동! 공력 -${cost} · 공격력 ×2`, 't-battle');
+  log(`⚔️ 스킬 1 발동! 공력 -${cost} · 공격력 ×${TUNE.SKILL1_DMG_MUL ?? 2}`, 't-battle');
   updateHUD();
   return true;
 }

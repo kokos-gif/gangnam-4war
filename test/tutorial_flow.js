@@ -28,6 +28,8 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
   weapons: Object.fromEntries(['inf','arc','spear'].map(t => [t, tutorialWeaponIds(t)])),
   shouldRetreat: tutorialShouldRetreat,
   potions: Object.fromEntries(POTION_DEFS.map(p => [p.id, p])),
+  heroType: TYPES.hero,
+  heroNames: HERO_NAME,
   constants: { hero: TUTORIAL_HERO_TROOPS, force: TUTORIAL_FORCE_RETREAT_SEC, max: TUTORIAL_MAX_SEC },
   balance: { melee: TUNE.ENGAGE_RANGE, archer: TUNE.ARCHER_RANGE, critChance: TUNE.CRIT_CHANCE, critMul: TUNE.CRIT_MUL }
 })`);
@@ -45,6 +47,10 @@ assert.deepStrictEqual(Array.from(g.weapons.spear), ['wooden_spear', 'iron_spear
 assert.strictEqual(g.constants.hero, 200);
 assert.strictEqual(g.constants.force, 180);
 assert.strictEqual(g.constants.max, 180);
+assert.strictEqual(g.heroType.name, '장군');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(g.heroNames)), {
+  wei: '반포 장군', shu: '잠실 장군', wu: '압구정 장군', jin: '대치 장군',
+});
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.balance)), { melee: 30, archer: 90, critChance: 0.2, critMul: 2 });
 assert.strictEqual(g.shouldRetreat(179, 1), false);
 assert.strictEqual(g.shouldRetreat(179, 0), true);
@@ -57,6 +63,14 @@ assert(tutorialSource.includes('startBattle(allyHero, enemyHero);'));
 assert(tutorialSource.includes('guOwner[tutorialState.targetName] = tutorialState.kingdom;'));
 assert(squadSource.includes('Math.floor(Math.random() * 3) * 5'));
 assert(styleSource.includes('brightness(var(--unit-tone, 1))'));
+assert(styleSource.includes('--char-bob: 1px;'));
+assert(styleSource.includes('--arc-atk-h: var(--sheet-h); --arc-atk-frame: var(--sheet-frame);'));
+assert(styleSource.includes('.unit.p-player { z-index: 70; --hero-k: 1.1; }'));
+assert(styleSource.includes('.unit.hero-unit { --hero-k: 1.536; }'));
+assert(styleSource.includes('.unit.p-enemy:not(.hero-unit) .name-tag { display: none; }'));
+assert(styleSource.includes('.far-zoom .unit.p-player .name-tag { display: block; }'));
+assert(squadSource.includes('`[${nation}-${this.typeName}]`'));
+assert(squadSource.includes('`[${nation}-장군]`'));
 assert(styleSource.includes('--char-scale: 1.45;'));
 assert(styleSource.includes('--mob-h: 72px;'));
 assert(styleSource.includes('scaleX(-1) scale(1.09)'));
@@ -67,18 +81,22 @@ assert(styleSource.includes('var(--arc-atk-frame, var(--sheet-frame)) * -4'));
 assert(styleSource.includes('var(--spr-atk-frame, var(--sheet-frame)) * -4'));
 for (const nation of ['ko', 'bak', 'shin', 'dae']) {
   assert(styleSource.includes(`img/sheet/army/${nation}_footman_sk1_sheet_A.png`));
+  assert(styleSource.includes(`img/sheet/army/${nation}_spearman_sk1_sheet_A.png`));
 }
 assert(styleSource.includes('.char-wrap.skill1 .char-png.c-inf'));
+assert(styleSource.includes('.char-wrap.skill1 .char-png.c-spear'));
 assert(styleSource.includes('@keyframes sheetSkill1Inf'));
+assert(styleSource.includes('@keyframes sheetSkill1Spear'));
 assert(squadSource.includes("this.playCombatMotion('skill1', targetPos, 580)"));
 assert(!squadSource.includes('skill1HitCount'));
 assert(indexSource.includes('id="skill1-btn"'));
 assert(combatSource.includes('function usePlayerSkill1()'));
-assert(combatSource.includes('function playerSkill1Cost() { return TUNE.MP_MAX * 0.1; }'));
-assert(combatSource.includes('function playerSkill1Damage(base = DUEL_DAMAGE) { return base * 2; }'));
+assert(combatSource.includes('function playerSkill1Cost() { return TUNE.MP_MAX * (TUNE.SKILL1_MP_COST ?? 0.1); }'));
+assert(combatSource.includes('return duelHitDamage(attacker, defender, TUNE.SKILL1_DMG_MUL ?? 2);'));
 assert(combatSource.includes('function playerSkill1Cooldown() { return TUNE.SKILL1_COOLDOWN || 5; }'));
+assert(combatSource.includes("sq.type === 'inf' || sq.type === 'spear'"));
 assert(combatSource.includes('player.skill1ReadyAt = gameTime + playerSkill1Cooldown()'));
-assert(combatSource.includes('player.critRoll(playerSkill1Damage())'));
+assert(combatSource.includes('player.critRoll(playerSkill1Damage(player, hit.foe))'));
 assert(tutorialSource.includes("e.code === 'Digit1' || e.code === 'Numpad1'"));
 assert(tutorialSource.includes('KeyQ: 0, KeyW: 1, KeyE: 2, KeyR: 3'));
 assert(!tutorialSource.includes('/^Digit[1-5]$/'));
@@ -90,14 +108,16 @@ assert(!combatSource.includes('(toFront ? 3 : 1) * player.moveMul'));
 assert(indexSource.includes('class="mini-btn speed-btn" data-s="10">×10</button>'));
 assert(!indexSource.includes('data-s="20"'));
 assert(styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260812-skill1'));
-assert(indexSource.includes('js/squad.js?v=20260812-skill1'));
-assert(indexSource.includes('js/combat.js?v=20260812-skill1'));
-assert(indexSource.includes('js/hud.js?v=20260812-skill1'));
+assert(indexSource.includes('style.css?v=20260812-hero120'));
+assert(indexSource.includes('js/data.js?v=20260812-review1'));
+assert(indexSource.includes('js/loop.js?v=20260812-review1'));
+assert(indexSource.includes('js/squad.js?v=20260812-crowd1'));
+assert(indexSource.includes('js/combat.js?v=20260812-spear-skill1'));
+assert(indexSource.includes('js/hud.js?v=20260812-spear-skill1'));
 assert(indexSource.includes('js/tutorial.js?v=20260812-skill1'));
 assert(indexSource.includes('js/app.js?v=20260812-skill1'));
 assert(indexSource.includes('data-tab="unit">인벤토리</button>'));
-assert(indexSource.includes('js/combat.js?v=20260812-skill1'));
+assert(indexSource.includes('js/combat.js?v=20260812-spear-skill1'));
 assert(styleSource.includes('max-height: min(620px, calc(100vh - 390px))'));
 assert(!styleSource.includes('.frontline-ring'));
 assert(!combatSource.includes("el.className = 'frontline-ring'"));
