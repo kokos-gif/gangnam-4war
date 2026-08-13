@@ -11,10 +11,12 @@ const TUTORIAL_FORCE_KEY = 'tutorialForce_v3';
 const TUTORIAL_TYPE_KEY = 'startType_v1';
 const TUTORIAL_CARRY_KEY = 'tutorialCarry_v1';
 const TUTORIAL_REWARD_KEY = 'tutorialReward_v1';
-const TUTORIAL_MAX_SEC = 180;
-const TUTORIAL_FORCE_RETREAT_SEC = 180;
-const TUTORIAL_HERO_TROOPS = 200;
-const TUTORIAL_GUIDE_SEC = 15;
+// 2026-08-12 사용자 지시: 전체 튜토리얼 3분→2분, 튜토리얼 영웅 체력도 25% 감축.
+// 전투 100초 + 퇴각 15초 + 점령 5초 = 요약 화면까지 최대 120초다.
+const TUTORIAL_MAX_SEC = 120;
+const TUTORIAL_FORCE_RETREAT_SEC = 100;
+const TUTORIAL_HERO_TROOPS = 150;
+const TUTORIAL_GUIDE_SEC = 10;
 const TUTORIAL_QUICK_KEYS = ['ginseng', 'jerky', 'herbal_medicine', 'herbal_decoction', 'premium_herbal_pill'];
 const TUTORIAL_TYPE_CAT = { inf: 'sword', arc: 'bow', spear: 'spear' };
 const TUTORIAL_KINGDOM = 'wu';
@@ -378,7 +380,10 @@ function tutorialHotkey(e) {
   if (potionCount(TIMED_ITEMS[key]) < before) tutorialNoteAction('quick', key);
 }
 
-function tutorialMoveActor(actor, dest, meters) {
+/* keepFacing: 교전 중 전선 압축(tutorialPressBattles)처럼 '이동은 하되 몸은 계속 상대를
+ * 보는' 이동. 여기서 flip 을 덮으면 loop.js 가 먼저 돌린 faceCurrentBattleFoes(상대 방향)를
+ * 매 틱 이동 방향으로 도로 덮어써 — 양 진영 전원이 성 쪽 한 방향만 보게 된다(2026-08-12 실측). */
+function tutorialMoveActor(actor, dest, meters, keepFacing = false) {
   const d = haversine(actor.pos, dest);
   if (d < 1) { actor.el.classList.remove('walking'); return true; }
   const prev = actor.pos.slice();
@@ -386,7 +391,7 @@ function tutorialMoveActor(actor, dest, meters) {
   actor.marker.setLngLat(actor.pos);
   if (actor.shadowMarker) actor.shadowMarker.setLngLat(actor.pos);
   actor.el.classList.add('walking');
-  actor.el.classList.toggle('flip', facesLeft(prev, actor.pos));
+  if (!keepFacing) actor.el.classList.toggle('flip', facesLeft(prev, actor.pos));
   return d <= meters;
 }
 function tutorialNearest(unit, list) {
@@ -430,7 +435,7 @@ function tutorialPressBattles(gdt) {
     const mid = [(b.a.pos[0] + b.b.pos[0]) / 2, (b.a.pos[1] + b.b.pos[1]) / 2];
     if (haversine(mid, tutorialState.target) <= 72) continue;
     for (const s of [b.a, b.b]) {
-      if (s !== player && s.tutorialUnit && s.state === 'battle') tutorialMoveActor(s, tutorialState.target, step);
+      if (s !== player && s.tutorialUnit && s.state === 'battle') tutorialMoveActor(s, tutorialState.target, step, true); // 싸우면서 밀리는 중 — 몸은 상대를 본다
     }
     b.marker.setLngLat([(b.a.pos[0] + b.b.pos[0]) / 2, (b.a.pos[1] + b.b.pos[1]) / 2]);
   }
@@ -476,6 +481,13 @@ function tickTutorial(gdt, dt) {
   if (!tutorialModeActive()) return;
   tutorialState.elapsed += dt;
   tutorialState.phaseElapsed += dt;
+  // 프레임 지연이나 퇴각 경로 문제로도 2분을 넘기지 않는다. 요약 카드 열림이 시간 계약의 끝이다.
+  if (tutorialState.elapsed >= TUTORIAL_MAX_SEC && tutorialState.phase !== 'summary') {
+    if (tutorialState.phase === 'battle') tutorialBeginRetreat('time-limit');
+    if (tutorialState.phase === 'retreat') tutorialBeginCapture();
+    if (tutorialState.phase === 'capture') tutorialShowSummary();
+    return;
+  }
   if (tutorialState.phase === 'battle') {
     tutorialTickRetreatingUnits(gdt);
     tutorialTickArmies(gdt);

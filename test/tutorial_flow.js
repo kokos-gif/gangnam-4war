@@ -10,6 +10,7 @@ const squadSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'squad.js')
 const styleSource = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
 const combatSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'combat.js'), 'utf8');
 const quickSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'quick.js'), 'utf8');
+const iconSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'icons.js'), 'utf8');
 assert(tutorialSource.includes("const TUTORIAL_DONE_KEY = 'tutorialDone_v3'"));
 assert(!tutorialSource.includes("tutorialSafeGet('gangnamSave_v1')"));
 assert(tutorialSource.includes('sessionStorage.setItem(key, value)'));
@@ -31,6 +32,8 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
   heroType: TYPES.hero,
   heroNames: HERO_NAME,
   constants: { hero: TUTORIAL_HERO_TROOPS, force: TUTORIAL_FORCE_RETREAT_SEC, max: TUTORIAL_MAX_SEC },
+  troops: { ranks: RANKS.map(r => r.troops), garrison: TUNE.GARRISON_TROOPS,
+    minor: TUNE.GARRISON_TROOPS_MINOR, roam: TUNE.ROAM_ENEMY_TROOPS, mainHero: TUNE.HERO_TROOPS },
   balance: { melee: TUNE.ENGAGE_RANGE, archer: TUNE.ARCHER_RANGE, critChance: TUNE.CRIT_CHANCE, critMul: TUNE.CRIT_MUL }
 })`);
 
@@ -44,22 +47,30 @@ assert.deepStrictEqual(Array.from(g.quick), [
 assert.deepStrictEqual(Array.from(g.weapons.inf), ['worn_dagger', 'dagger', 'silver_dagger']);
 assert.deepStrictEqual(Array.from(g.weapons.arc), ['bamboo_bow', 'oak_bow', 'bone_bow']);
 assert.deepStrictEqual(Array.from(g.weapons.spear), ['wooden_spear', 'iron_spear', 'sharp_spear']);
-assert.strictEqual(g.constants.hero, 200);
-assert.strictEqual(g.constants.force, 180);
-assert.strictEqual(g.constants.max, 180);
+assert.strictEqual(g.constants.hero, 150);
+assert.strictEqual(g.constants.force, 100);
+assert.strictEqual(g.constants.max, 120);
+assert.deepStrictEqual(Array.from(g.troops.ranks), [100, 150, 200]);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(g.troops)), {
+  ranks: [100, 150, 200], garrison: 100, minor: 30, roam: 100, mainHero: 225,
+});
 assert.strictEqual(g.heroType.name, '장군');
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.heroNames)), {
   wei: '반포 장군', shu: '잠실 장군', wu: '압구정 장군', jin: '대치 장군',
 });
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.balance)), { melee: 30, archer: 90, critChance: 0.2, critMul: 2 });
-assert.strictEqual(g.shouldRetreat(179, 1), false);
-assert.strictEqual(g.shouldRetreat(179, 0), true);
-assert.strictEqual(g.shouldRetreat(180, 15), true);
+assert.strictEqual(g.shouldRetreat(99, 1), false);
+assert.strictEqual(g.shouldRetreat(99, 0), true);
+assert.strictEqual(g.shouldRetreat(100, 15), true);
+assert(tutorialSource.includes("tutorialState.elapsed >= TUTORIAL_MAX_SEC"));
 assert(tutorialSource.includes("'tutorial-final-retreat'"));
 assert(tutorialSource.includes('s.startRetreat = function () { tutorialStartUnitRetreat(this); }'));
 assert(!tutorialSource.includes('tutorialOpponent'));
 assert(tutorialSource.includes('tutorialSiegeSector'));
 assert(tutorialSource.includes('startBattle(allyHero, enemyHero);'));
+assert(tutorialSource.includes('function tutorialMoveActor(actor, dest, meters, keepFacing = false)'));
+assert(tutorialSource.includes("if (!keepFacing) actor.el.classList.toggle('flip', facesLeft(prev, actor.pos));"));
+assert(tutorialSource.includes('tutorialMoveActor(s, tutorialState.target, step, true)'));
 assert(tutorialSource.includes('guOwner[tutorialState.targetName] = tutorialState.kingdom;'));
 assert(squadSource.includes('Math.floor(Math.random() * 3) * 5'));
 assert(styleSource.includes('brightness(var(--unit-tone, 1))'));
@@ -100,6 +111,8 @@ assert(combatSource.includes("if (!bHadBattle) b.el.classList.toggle('flip', squ
 assert(squadSource.includes('if (this.combatMotionTimer) return false;'));
 assert(combatSource.includes('function pairedBattleFoes(source = battles)'));
 assert(combatSource.includes('spreadBattleCrowds(faceFoes)'));
+assert(combatSource.includes('if (!crowdShown.has(s))'));
+assert(combatSource.includes("if (s.state === 'battle' && focus.has(s)) nextShown.add(s)"));
 assert(squadSource.includes('get attackTotal()'));
 assert(squadSource.includes("this.faction === 'player' || (attacker && attacker.faction === 'player')"));
 assert(combatSource.includes('function playerSkill1Cost() { return TUNE.MP_MAX * (TUNE.SKILL1_MP_COST ?? 0.1); }'));
@@ -119,17 +132,20 @@ assert(!combatSource.includes('(toFront ? 3 : 1) * player.moveMul'));
 assert(indexSource.includes('class="mini-btn speed-btn" data-s="10">×10</button>'));
 assert(!indexSource.includes('data-s="20"'));
 assert(styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260812-crowdfocus1'));
-assert(indexSource.includes('js/data.js?v=20260812-review1'));
-assert(indexSource.includes('js/loop.js?v=20260812-review1'));
+assert(indexSource.includes('style.css?v=20260813-motion1'));
+assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
+assert(indexSource.includes('tune_defaults.js?v=20260812-troops2'));
+assert(indexSource.includes('js/data.js?v=20260812-jamsil-castle1'));
+assert(indexSource.includes('js/loop.js?v=20260812-troops2'));
 assert(indexSource.includes('js/util.js?v=20260812-crowdfocus1'));
 assert(indexSource.includes('js/squad.js?v=20260812-crowdfocus1'));
-assert(indexSource.includes('js/combat.js?v=20260812-crowdfocus1'));
+assert(indexSource.includes('js/combat.js?v=20260812-tremor1'));
 assert(indexSource.includes('js/hud.js?v=20260812-spear-skill1'));
-assert(indexSource.includes('js/tutorial.js?v=20260812-skill1'));
-assert(indexSource.includes('js/app.js?v=20260812-skill1'));
+assert(indexSource.includes('js/tutorial.js?v=20260813-facing1'));
+assert(indexSource.includes('js/save.js?v=20260812-troops2'));
+assert(indexSource.includes('js/app.js?v=20260812-troops2'));
 assert(indexSource.includes('data-tab="unit">인벤토리</button>'));
-assert(indexSource.includes('js/combat.js?v=20260812-crowdfocus1'));
+assert(indexSource.includes('js/combat.js?v=20260812-tremor1'));
 assert(styleSource.includes('max-height: min(620px, calc(100vh - 390px))'));
 assert(!styleSource.includes('.frontline-ring'));
 assert(!combatSource.includes("el.className = 'frontline-ring'"));
@@ -143,4 +159,10 @@ assert.strictEqual(g.potions.herbal_decoction.healRate, 3);
 assert.strictEqual(g.potions.herbal_decoction.dur, 10);
 assert.strictEqual(g.potions.premium_herbal_pill.revive, 10);
 
-console.log('tutorial_flow: 84 assertions passed');
+const iconIds = Array.from(iconSource.matchAll(/'([a-z]+)'/g), m => m[1])
+  .filter((id, i, all) => all.indexOf(id) === i && fs.existsSync(path.join(__dirname, '..', 'img', 'ui', 'icons', `${id}.png`)));
+assert.strictEqual(iconIds.length, 36);
+assert.strictEqual(new Set(iconIds).size, 36);
+assert(styleSource.includes('.game-icon'));
+
+console.log('tutorial_flow: core + 36 generated icon assertions passed');

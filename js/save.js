@@ -29,8 +29,13 @@ function normalizeGameSave(raw) {
   if (!KINGDOMS[raw.kingdom] || raw.kingdom === 'neutral') return null;
   if (!TYPES[c.type] || TYPES[c.type].npc) return null;
   if (!Number.isInteger(rankIdx) || rankIdx < 0 || rankIdx >= RANKS.length) return null;
-  const baseMax = Number(c.baseMax), troops = Number(c.troops);
-  if (!Number.isFinite(baseMax) || baseMax <= 0 || !Number.isFinite(troops) || troops < 0) return null;
+  const rawBaseMax = Number(c.baseMax), rawTroops = Number(c.troops);
+  if (!Number.isFinite(rawBaseMax) || rawBaseMax <= 0 || !Number.isFinite(rawTroops) || rawTroops < 0) return null;
+  // 2026-08-12 병력 원복: 잘못 30%로 축소된 v1 저장본만 한 번 100/30배 복구한다.
+  // 표식이 없는 원래 저장본은 이미 100명 기준이므로 그대로 두고, v2부터는 반복 적용하지 않는다.
+  const troopMul = c.troopScaleVersion === 1 ? (10 / 3) : 1;
+  const baseMax = Math.max(1, Math.round(rawBaseMax * troopMul));
+  const troops = Math.max(0, Math.round(rawTroops * troopMul));
 
   return {
     ...raw,
@@ -46,10 +51,11 @@ function normalizeGameSave(raw) {
       rank: typeof c.rank === 'string' && c.rank ? c.rank : RANKS[rankIdx].name,
       elite: !!c.elite,
       mounted: !!c.mounted,
+      troopScaleVersion: 2,
       baseMax,
       troops,
-      injured: saveFinite(c.injured),
-      permaLost: saveFinite(c.permaLost),
+      injured: Math.round(saveFinite(c.injured) * troopMul),
+      permaLost: Math.round(saveFinite(c.permaLost) * troopMul),
       research: savePlainObject(c.research),
       researchPending: savePlainObject(c.researchPending),
     },

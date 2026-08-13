@@ -307,6 +307,7 @@ function initUI() {
       // 캐릭터 (임시 병참 버프만 빼고, 병종 체력·영구 모병 상한은 보존)
       char: {
         type: player.type, rankIdx: player.rankIdx, rank: player.rank, elite: player.elite, mounted: player.mounted,
+        troopScaleVersion: 2, // 2026-08-12: 병력 원복 완료 표식(v1은 잘못 30%로 축소된 저장본)
         baseMax: player.baseMax, troops: Math.min(Math.max(0, player.troops), player.permanentMaxTroops), injured: player.injured, permaLost: player.permaLost,
         research: bResearchSnapshot(), researchPending: buildingSnapshot(),
       },

@@ -257,6 +257,23 @@ checks++;
     fail('정상 저장본을 거부하거나 전과를 바꾼다', JSON.stringify(normalized),
       'save.js의 필수 필드·소수 전과 정규화를 확인할 것');
   }
+  if (normalized.char.baseMax !== 100 || normalized.char.troops !== 90 || normalized.char.troopScaleVersion !== 2) {
+    fail('구 저장본 병력을 30%로 한 번만 이관하지 않는다', JSON.stringify(normalized.char),
+      'troopScaleVersion이 없는 v1 저장본만 현재·최대 병력을 0.3배하고 표식을 남길 것');
+  }
+  const scaled = S.normalizeGameSave({
+    ...valid, char: { ...valid.char, troopScaleVersion: 1, baseMax: 30, troops: 27, injured: 3, permaLost: 6 },
+  });
+  if (!scaled || scaled.char.baseMax !== 100 || scaled.char.troops !== 90
+      || scaled.char.injured !== 10 || scaled.char.permaLost !== 20 || scaled.char.troopScaleVersion !== 2) {
+    fail('30% 적용 저장본 병력이 원래 규모로 복구되지 않는다', JSON.stringify(scaled && scaled.char),
+      'troopScaleVersion=1 저장본만 현재·최대·부상·영구손실 병력을 10/3배하고 v2를 남길 것');
+  }
+  const normalizedAgain = S.normalizeGameSave({ ...valid, char: { ...scaled.char } });
+  if (!normalizedAgain || normalizedAgain.char.baseMax !== 100 || normalizedAgain.char.troops !== 90) {
+    fail('병력 30% 저장 이관이 반복 적용된다', JSON.stringify(normalizedAgain && normalizedAgain.char),
+      'troopScaleVersion=1 저장본은 다시 줄이지 말 것');
+  }
   const bad = [null, {}, { ...valid, v: 2 }, { ...valid, addr: { name: '깨짐', pos: ['x', 37] } },
     { ...valid, char: { ...valid.char, type: 'ghost' } }];
   if (bad.some(s => S.normalizeGameSave(s) !== null)) {

@@ -270,12 +270,20 @@ function spreadBattleCrowds(focus, force = false) {
       for (let n = 0; n < item.length; n++) {
         const s = item[n], p = point.get(s);
         const pairX = item.length === 2 ? (n ? CROWD_PAIR_GAP / 2 : -CROWD_PAIR_GAP / 2) : 0;
-        setCrowdOffset(s, center.x + laneX + pairX - p.x, center.y + laneY - p.y);
+        /* 2026-08-12 떨림 실측: 전투 짝·연결 그룹은 이동 중 계속 바뀌므로 120ms마다
+         * 슬롯을 재계산하면 같은 부대가 한 프레임에 60~147px씩 왕복했다.
+         * 한 번 받은 화면 슬롯은 그 부대의 전투가 끝날 때까지 고정한다. */
+        if (!crowdShown.has(s))
+          setCrowdOffset(s, center.x + laneX + pairX - p.x, center.y + laneY - p.y);
         nextShown.add(s);
       }
     }
   }
-  for (const s of crowdShown) if (!nextShown.has(s)) setCrowdOffset(s, 0, 0);
+  for (const s of crowdShown) if (!nextShown.has(s)) {
+    // 3명 경계가 잠깐 깨져도 전투 중이면 슬롯을 유지한다. 실제 교전 종료 때만 원위치한다.
+    if (s.state === 'battle' && focus.has(s)) nextShown.add(s);
+    else setCrowdOffset(s, 0, 0);
+  }
   crowdShown = nextShown;
 }
 function faceCurrentBattleFoes(focus = pairedBattleFoes()) {

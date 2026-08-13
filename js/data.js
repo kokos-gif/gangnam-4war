@@ -79,7 +79,7 @@ const KINGDOMS = {
 const CAPITAL_OFFICE = {
   '반포동':   [126.99829, 37.50448], // 반포2동 주민센터
   '압구정동': [127.03062, 37.53058], // 압구정동 주민센터
-  '잠실동':   [127.08856, 37.51193], // 잠실2동 주민센터
+  '잠실동':   [127.08200, 37.51050], // 2026-08-12 사용자 지정: 잠실동 주택가 블록으로 이동
   '대치동':   [127.06421, 37.50231], // 대치2동 주민센터
 };
 const CAPITAL_POS = {
@@ -263,8 +263,8 @@ const TYPE_MOD = {
   inf:   { hp: 1,           critC: 1,               critM: 1,               speed: 1,               atk: 1 },
   arc:   { hp: TUNE.ARC_HP, critC: TUNE.ARC_CRIT_C, critM: TUNE.ARC_CRIT_M, speed: TUNE.ARC_SPEED, atk: TUNE.ARC_ATK },
   spear: { hp: TUNE.SPR_HP, critC: TUNE.SPR_CRIT_C, critM: TUNE.SPR_CRIT_M, speed: TUNE.SPR_SPEED, atk: 1 },
-  // 영웅: 병력(HERO_TROOPS)이 이미 크므로 hp 배수는 1로 둔다 — 두 축을 다 키우면
-  // 나중에 세진 원인을 못 찾는다(위 '공격력·방어력은 안 건드린다'와 같은 이유).
+  // 영웅 체력은 HERO_TROOPS 한 축에서만 조정한다(2026-08-12: 25% 감축).
+  // hp 배수까지 같이 내리면 같은 지시를 두 번 적용하므로 1을 유지한다.
   hero:  { hp: 1, critC: TUNE.HERO_CRIT_C, critM: TUNE.HERO_CRIT_M, speed: 1 },
 };
 function typeMod(t) { return TYPE_MOD[t] || TYPE_MOD.inf; } // 모르는 병종은 보병 취급(설치 실패로 게임이 멎지 않게)
@@ -273,7 +273,7 @@ function typeMod(t) { return TYPE_MOD[t] || TYPE_MOD.inf; } // 모르는 병종�
 // [테스트] 궁병만 등장 — PNG 캐릭터 스프라이트 검증용. 테스트 완료 → false(창·검·활 3병종 복귀)
 const TEST_ARCHER_ONLY = false;
 
-/* ---------- 계급 체계: 백인대(100)로 시작, 처치할수록 승급 (단위 완만하게) ---------- */
+/* ---------- 계급 체계: 100명으로 시작, 처치할수록 승급 (단위 완만하게) ---------- */
 /* ⚠ '백인대'는 2026-08-08 사용자 지시로 **전 시스템에서 뺐다**(부대 이름·계급 둘 다).
  *   계급은 규모를 그대로 읽히게 바꿨다 — 이름만 바뀌고 병력·조건은 그대로다.
  *   저장에는 이름 문자열이 그대로 들어가므로 옛 세이브는 옛 이름으로 보인다(표시용이라 무해). */

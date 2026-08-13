@@ -34,13 +34,14 @@ button, input, select, textarea { font-family: inherit; }
 /* 캐릭터 걷기 상하 흔들림 폭(px) — PNG 3병종 공통. 아트가 아니라 여기서 조절한다 (0 = 흔들림 없음) */
 :root {
   --char-bob: 1px;
+  --char-bob-walk: .8s; /* 2026-08-12: 빠른 프레임 교체와 상하 흔들림 주기를 분리 */
   /* ── 표시 배율 (아트 재수출 없이 크기만 조절) ──────────────────────────
    * 크롭 좌표(background-size/position)는 발끝을 맞춘 실측 보정값이라 건드리지 않는다.
    * 대신 transform: scale로 키운다 — 보정값이 함께 확대돼 정렬이 유지된다.
    * 1로 되돌리면 이전 크기 그대로. */
   --char-scale: 1.45;  /* 병사·영웅·도사 공통 표시 배율 */
   --item-scale: 1.5;   /* 보급 아이템(동전·봇짐) 마커 */
-  /* 걷기 한 걸음의 주기(s) — 프레임 교체와 상하 흔들림이 같은 박자로 돌아야 하므로 한 변수로 묶는다.
+  /* 걷기 프레임 교체 주기(s). 상하 흔들림은 --char-bob-walk로 따로 조절한다.
    * 훈련장(test.html)에서 맞춘 값은 js/look.js가 이 변수를 덮어써 전 부대에 일괄 적용한다. */
   --char-walk: .45s;  /* 8프레임을 빠르게 밟아 실제 이동속도는 그대로 두고 종종걸음 느낌만 준다 */
   /* ── 시트 칸 규격 (2026-08-07: 260x200 → 340x270) ────────────────────────
@@ -244,6 +245,15 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   font-size: var(--fs-xs); font-weight: 800; color: #fff; letter-spacing: .2px;
   text-shadow: 0 1px 2px rgba(0,0,0,.85);
 }
+
+/* 2026-08-12: OS별 모양이 달랐던 이모지 글꼴을 6×6 생성 시트 절단본으로 통일한다. */
+.game-icon {
+  display: inline-block; width: 1.18em; height: 1.18em; object-fit: contain;
+  vertical-align: -.22em; line-height: 1; pointer-events: none; user-select: none;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,.28));
+}
+.type-choice .game-icon, .main-kingdom-btn .game-icon { width: 1.3em; height: 1.3em; }
+.view-btn > .game-icon { width: 21px; height: 21px; vertical-align: middle; }
 
 /* ---- 버프 4칸 ---- */
 #buff-slots { display: flex; gap: 5px; margin-bottom: 6px; }
@@ -1180,22 +1190,22 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 /* 4국 전부 전용 아트로 구분 (반포=go · 잠실=bak · 압구정=shin · 대치=dae) — 색조(hue-rotate) 없음. */
 /* 걷기 = [프레임 교체] + [상하 흔들림 pngBob] 두 애니메이션을 겹쳐 돌린다.
- * step-end: 두 프레임이 '툭' 바뀌게(보간하면 미끄러지듯 흔들려 오히려 지저분하다).
+ * 프레임은 steps(8), 상하 흔들림은 별도 .8s ease-in-out으로 부드럽게 움직인다.
  * 흔들림 폭은 :root의 --char-bob 하나로 전 병종 동시 조절. flip(서진)일 땐 scaleX(-1)을 유지해야
  * 하므로 SVG 캐릭터의 walk/walkFlip과 같은 방식으로 키프레임을 한 벌 더 둔다. */
-.unit.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
-.unit.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
-.unit.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
-.unit.walking .char-png.c-hero  { animation: pngWalkHero var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
-.unit.flip.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
-.unit.flip.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
-.unit.flip.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
-.unit.flip.walking .char-png.c-hero  { animation: pngWalkHero var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
+.unit.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-bob-walk, .8s) ease-in-out infinite; }
+.unit.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-bob-walk, .8s) ease-in-out infinite; }
+.unit.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-bob-walk, .8s) ease-in-out infinite; }
+.unit.walking .char-png.c-hero  { animation: pngWalkHero var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-bob-walk, .8s) ease-in-out infinite; }
+.unit.flip.walking .char-png.c-arc   { animation: pngWalkArc var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-bob-walk, .8s) ease-in-out infinite; }
+.unit.flip.walking .char-png.c-inf   { animation: pngWalkInf var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-bob-walk, .8s) ease-in-out infinite; }
+.unit.flip.walking .char-png.c-spear { animation: pngWalkSpear var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-bob-walk, .8s) ease-in-out infinite; }
+.unit.flip.walking .char-png.c-hero  { animation: pngWalkHero var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-bob-walk, .8s) ease-in-out infinite; }
 /* 도사는 게임에선 `.sage-marker`(부대가 아니라)로 서지만, **훈련장에서는 `.unit`** 으로 선다.
  * 두 자리 다 걸어야 훈련장에서 맞춘 걸음이 곧 게임의 걸음이 된다 — 한쪽만 걸면 훈련장에서
  * 멀쩡한 것이 게임에선 멈춰 있거나 그 반대가 된다(실측: 여기가 빠져 훈련장만 정지했다). */
-.unit.walking .char-png.c-sage       { animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-walk, .5s) step-end infinite; }
-.unit.flip.walking .char-png.c-sage  { animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-walk, .5s) step-end infinite; }
+.unit.walking .char-png.c-sage       { animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-bob-walk, .8s) ease-in-out infinite; }
+.unit.flip.walking .char-png.c-sage  { animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-bob-walk, .8s) ease-in-out infinite; }
 @keyframes pngBob   { 0% { transform: translateY(0); }             50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); } }
 @keyframes pngBobFlip { 0% { transform: scaleX(-1) translateY(0); }  50% { transform: scaleX(-1) translateY(calc(-1 * var(--char-bob, 2px))); } }
 /* 궁병 걷기 = 8프레임 시트. 보병(pngWalkInf)과 같은 산수 — 칸 수만 --sheet-frame 에 곱한다 */
