@@ -137,8 +137,6 @@ function initTutorialUI() {
     tutorialSafeSet(TUTORIAL_FORCE_KEY, '1');
     location.reload();
   });
-  document.addEventListener('keydown', tutorialHotkey);
-
   // 자동 재출정·저장 불러오기가 이미 게임을 시작했다면 시작 화면을 덮지 않는다.
   if (typeof running !== 'undefined' && (running || player)) return;
   const forced = tutorialSafeGet(TUTORIAL_FORCE_KEY) === '1';
@@ -151,8 +149,9 @@ function tutorialBeginPicked() {
   if (!tutorialPickKingdom || !tutorialPickType) return;
   tutorialSetStartType(tutorialPickType);
   const start = () => {
-    document.getElementById('tutorial-overlay').classList.add('hidden');
     const cfg = tutorialBattleConfig(tutorialPickKingdom);
+    if (!cfg || !KINGDOMS[cfg.enemy] || !CAPITAL_POS[KINGDOMS[cfg.enemy].capital]) return;
+    document.getElementById('tutorial-overlay').classList.add('hidden');
     const target = CAPITAL_POS[KINGDOMS[cfg.enemy].capital].slice();
     const towardHome = bearingBetween(target, CAPITAL_POS[KINGDOMS[tutorialPickKingdom].capital]);
     const pos = offsetPoint(target, 420, towardHome);
@@ -367,25 +366,6 @@ function tutorialNoteAttack(enemy) {
 }
 function tutorialNoteAction(action, detail) { tutorialAdvanceGuide(action, detail); }
 
-function tutorialHotkey(e) {
-  if (!player || e.ctrlKey || e.altKey || e.metaKey) return;
-  const tag = e.target && e.target.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
-  // 숫자 1은 스킬1 전용. 아이템은 Q/W/E/R로 분리한다.
-  if (e.code === 'Digit1' || e.code === 'Numpad1') {
-    e.preventDefault();
-    usePlayerSkill1();
-    return;
-  }
-  const idx = ({ KeyQ: 0, KeyW: 1, KeyE: 2, KeyR: 3 })[e.code];
-  if (!Number.isInteger(idx)) return;
-  if (idx < 0 || !quickBar[idx] || !TIMED_ITEMS[quickBar[idx]]) return;
-  e.preventDefault();
-  const key = quickBar[idx], before = potionCount(TIMED_ITEMS[key]);
-  useTimedItem(key);
-  if (potionCount(TIMED_ITEMS[key]) < before) tutorialNoteAction('quick', key);
-}
-
 /* keepFacing: 교전 중 전선 압축(tutorialPressBattles)처럼 '이동은 하되 몸은 계속 상대를
  * 보는' 이동. 여기서 flip 을 덮으면 loop.js 가 먼저 돌린 faceCurrentBattleFoes(상대 방향)를
  * 매 틱 이동 방향으로 도로 덮어써 — 양 진영 전원이 성 쪽 한 방향만 보게 된다(2026-08-12 실측). */
@@ -568,7 +548,7 @@ function tutorialBeginCapture() {
 const TUTORIAL_SUMMARY_CARDS = [
   { id: 'tutorial-territory', title: '영토와 성', text: '지도 위 성은 각 나라의 영토를 지킵니다. 적 수비대를 물리치고 성을 점령하면 전선과 순위가 달라집니다.' },
   { id: 'tutorial-assist', title: '이동·전투·협공', text: '지도를 눌러 이동하고 적 부대를 눌러 공격합니다. 적을 아군 가까이 유인하면 주변 아군이 함께 싸웁니다.' },
-  { id: 'tutorial-items', title: '아이템·상점·장비', text: '가방에서 장비를 교체하고 소모품을 빠른칸에 배치할 수 있습니다. 앞의 다섯 칸은 숫자키 1~5로 사용합니다.' },
+  { id: 'tutorial-items', title: '아이템·상점·장비', text: '가방에서 장비를 교체하고 소모품을 빠른칸에 배치할 수 있습니다. Q/W/E/R은 빠른칸 아이템, 숫자 1은 스킬을 사용합니다.' },
   { id: 'tutorial-save', title: '저장과 목표', text: '메뉴에서 캐릭터와 재산을 저장할 수 있습니다. 성을 확보하고 전과를 쌓아 강남의 대장 자리를 노리세요.' },
 ];
 function tutorialRenderSummary() {
@@ -599,6 +579,11 @@ function tutorialSkipBattle() {
   tutorialMarkDone(tutorialState.type);
   tutorialLeaveForMain();
 }
+function tutorialResetRuntimeState() {
+  // 새 전역 상태는 튜토리얼 종료 후 본게임에 새어 나오지 않도록 여기에 등록한다.
+  ginsengUntil = 0; jerkyUntil = 0; POTION_ON = {}; potionBag = {}; bag = {};
+  HEAL_OVER = { until: 0, rate: 0, carry: 0 };
+}
 function tutorialLeaveForMain() {
   if (tutorialModeActive() && !tutorialSessionGet(TUTORIAL_DONE_KEY)) tutorialMarkDone(tutorialState.type);
   tutorialClearPulse();
@@ -617,8 +602,7 @@ function tutorialLeaveForMain() {
   tutorialClearWorld();
   if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
   running = false; lastTs = null; player = null;
-  ginsengUntil = 0; jerkyUntil = 0; POTION_ON = {}; potionBag = {}; bag = {};
-  HEAL_OVER = { until: 0, rate: 0, carry: 0 };
+  tutorialResetRuntimeState();
   document.getElementById('hud').classList.add('hidden');
   document.getElementById('view-btns').classList.add('hidden');
   document.getElementById('chat').classList.add('hidden');

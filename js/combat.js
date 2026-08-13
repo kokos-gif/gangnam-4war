@@ -237,6 +237,12 @@ function crowdGroupPoint(pos) {
 }
 function refreshCrowdSlotOffset(s) {
   if (!s || !s._crowdSlotPos) return;
+  if (s._crowdSlotAnchor && haversine(s._crowdSlotAnchor, s.pos) >= 40) {
+    const moved = haversine(s._crowdSlotAnchor, s.pos);
+    const direction = bearingBetween(s._crowdSlotAnchor, s.pos);
+    s._crowdSlotPos = offsetPoint(s._crowdSlotPos, moved, direction);
+    s._crowdSlotAnchor = s.pos.slice();
+  }
   const slot = map.project(s._crowdSlotPos);
   const actual = map.project(s.pos);
   setCrowdOffset(s, slot.x - actual.x, slot.y - actual.y);
@@ -247,11 +253,13 @@ function refreshBattleCrowdOffsets() {
 function assignCrowdSlot(s, x, y) {
   const slot = map.unproject([x, y]);
   s._crowdSlotPos = [slot.lng, slot.lat];
+  s._crowdSlotAnchor = s.pos.slice();
   refreshCrowdSlotOffset(s);
 }
 function clearCrowdSlot(s) {
   if (!s) return;
   s._crowdSlotPos = null;
+  s._crowdSlotAnchor = null;
   setCrowdOffset(s, 0, 0);
 }
 /* 실제 좌표·사거리·점령 판정은 그대로 두고, 3명 이상이 76px 안에 뭉친 경우에만

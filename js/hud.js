@@ -605,4 +605,27 @@ function initPanel() {
     if (saved && ['unit', 'war', 'power'].includes(saved)) panelTab = saved;
   } catch (e) {}
   setPanelTab(panelTab); // 접힌 채로 탭만 표시해 둔다
+  document.addEventListener('keydown', playerHotkey);
+}
+
+/* 본게임 조작의 정본. 튜토리얼은 성공한 조작을 콜백으로 관찰만 한다. */
+function playerHotkey(e) {
+  if (typeof player === 'undefined' || !player || e.ctrlKey || e.altKey || e.metaKey) return;
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
+  if (e.code === 'Digit1' || e.code === 'Numpad1') {
+    if (typeof usePlayerSkill1 !== 'function') return;
+    e.preventDefault();
+    usePlayerSkill1();
+    return;
+  }
+  const idx = ({ KeyQ: 0, KeyW: 1, KeyE: 2, KeyR: 3 })[e.code];
+  if (!Number.isInteger(idx) || typeof quickBar === 'undefined' || typeof TIMED_ITEMS === 'undefined') return;
+  if (!quickBar[idx] || !TIMED_ITEMS[quickBar[idx]] || typeof useTimedItem !== 'function') return;
+  e.preventDefault();
+  const key = quickBar[idx];
+  const before = typeof potionCount === 'function' ? potionCount(TIMED_ITEMS[key]) : null;
+  useTimedItem(key);
+  if (before !== null && typeof potionCount === 'function' && potionCount(TIMED_ITEMS[key]) < before
+      && typeof tutorialNoteAction === 'function') tutorialNoteAction('quick', key);
 }
