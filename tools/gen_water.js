@@ -7,7 +7,7 @@
  * 근사를 손보는 대신 **진짜 수면 폴리곤**을 받아 점-다각형 판정으로 바꾼다.
  *
  * 쓰는 법:  node tools/gen_water.js
- * 결과   :  js/water.js  (WATER_POLYS — 게임은 읽기만 한다)
+ * 결과   :  js/water.js  (WATER_NAMES + WATER_POLYS — 게임은 읽기만 한다)
  *
  * ⚠ 출력은 **재생성 가능한 파생물**이다. 손으로 고치지 말고 이 스크립트를 고칠 것.
  * ⚠ 단순화 허용오차 15m — 물 판정은 25m 여유(해안선 버퍼)를 두고 쓰므로 이 정도면 충분하고,
@@ -126,18 +126,20 @@ function simplify(ring, tolM) {           // Douglas-Peucker (m 단위)
   const body = picked.map(p =>
     `  /* ${p.nm || '수면'} · ${(p.a / 1e6).toFixed(2)}km² */\n  [${p.ring.map(c => `[${c[0].toFixed(5)},${c[1].toFixed(5)}]`).join(',')}]`
   ).join(',\n');
+  const names = picked.map(p => JSON.stringify(p.nm || '')).join(', ');
 
   const out = `/* ===================================================================
  * water.js — 물 위 판정용 수면 폴리곤 (자동 생성 · 손으로 고치지 말 것)
  *
  * 생성:  node tools/gen_water.js      (원본: OSM natural=water · Overpass)
- * 쓰는 곳: js/territory.js 의 nearHanRiver() — 몹·아이템 스폰과 영웅 순찰선이 물을 피하는 근거.
+ * 쓰는 곳: js/territory.js 의 물 판정 — 몹·아이템 스폰과 부대 이동이 물을 피하는 근거.
  *
  * ⚠ 옛 방식(다리 좌표 중심선 + 반경 350m)은 강이 넓거나 굽는 곳에 구멍이 있었다 —
  *   실측 한강 11지점 중 5곳이 '물 아님'으로 새어 몹이 강 위를 걸어다녔다(2026-08-08).
  *   그래서 근사를 버리고 진짜 수면 폴리곤으로 바꿨다. 지천(탄천·중랑천)도 이제 덮인다.
  * ⚠ 링은 큰 것부터다. bbox 선판정을 territory.js 가 하므로 순서를 섞어도 결과는 같다.
  * =================================================================== */
+const WATER_NAMES = [${names}];
 const WATER_POLYS = [
 ${body}
 ];

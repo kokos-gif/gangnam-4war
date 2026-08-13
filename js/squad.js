@@ -461,45 +461,25 @@ class Squad {
       if (!quiet) log(`👁 적 부대 [${this.name}] 병종 확인: ${TYPES[this.type].name}!`, 't-battle');
     }
   }
-  /* 이동 명령 — **먼저 걷고, 도로 경로는 오는 대로 갈아탄다.**
-   * ⚠ 예전에는 fetchRoute 를 await 한 뒤에야 출발했다. 공개 라우팅 서버 왕복이
-   *   실측 **271~807ms**(2026-08-08)라, 그동안 부대가 제자리에 서 있는 것이
-   *   "지도를 클릭해도 살짝 늦게 움직인다" 의 정체였다. 네트워크를 빠르게 만들 수는
-   *   없으니 **기다리는 동안 직선으로 출발**시킨다 — 어차피 첫 몇 미터는 도로와 거의 같다.
-   * ⚠ 경로가 도착하면 **이미 걸어온 만큼의 도로 점을 버리고 지금 자리에서 이어 붙인다.**
-   *   통째로 갈아끼우면 배속(×20)에서 이미 꽤 걸어간 부대가 출발점으로 되돌아가 보인다. */
+  /* 이동 명령 — 목적지까지 직선 행군한다(2026-08-13 사용자 결정: 도로 라우팅 폐지).
+   * 강남판은 clampMoveBeforeHan()이 있을 때 한강 본류 진입 직전에만 멈춘다.
+   * 공유 부모판에는 그 함수가 없으므로 원래 목적지를 그대로 쓰는 호환 가드를 둔다. */
   async moveTo(dest, speedMul = 1) {
     /* ⚠ 'battle' 이 여기 없으면 **도망이 조용히 실패한다**(2026-08-08). 교전 중 이동은
      *   combat.js 의 commandMove 가 fleeFromBattle 로 전투를 먼저 끊고 부르지만,
      *   그 사이 한 프레임이라도 battle 로 남아 있으면 이 검사에 걸려 아무 일도 안 일어난다.
      *   ⚠ 'dead' · 'ferry' 는 여전히 막힌다 — 죽은 부대와 승선 중인 배는 걸어다니면 안 된다. */
     if (!['idle', 'moving', 'retreat', 'battle'].includes(this.state)) return;
-    const seq = this.moveSeq = (this.moveSeq || 0) + 1;
-    // ① 직선으로 즉시 출발
-    this.path = buildPath([this.pos.slice(), dest.slice()]);
+    const target = typeof clampMoveBeforeHan === 'function'
+      ? clampMoveBeforeHan(this.pos, dest)
+      : dest.slice();
+    this.path = buildPath([this.pos.slice(), target]);
     this.progress = 0;
     this.speedMul = speedMul;
     this.state = this.state === 'retreat' ? 'retreat' : 'moving';
     this.el.classList.add('walking');
-    if (this.faction === 'player') drawPlayerRoute([this.pos.slice(), dest.slice()]);
-
-    const r = await fetchRoute(this.pos, dest);
-    // 경로 응답 대기 중 상황이 바뀌면(새 이동명령·전투 개시·승선·사망) 이 경로는 폐기.
-    // 늦게 도착한 경로가 전투를 유령으로 만들거나 승선 상태를 덮어쓰는 꼬임 방지.
-    if (seq !== this.moveSeq) return;
-    if (!['moving', 'retreat'].includes(this.state)) return;
-    // ② 걸어온 거리만큼의 도로 점은 지나간 것으로 보고 버린다
-    const walked = this.progress || 0;
-    const rest = [];
-    let acc = 0;
-    for (let i = 1; i < r.coords.length; i++) {
-      acc += haversine(r.coords[i - 1], r.coords[i]);
-      if (acc > walked) rest.push(r.coords[i]);
-    }
-    const coords = [this.pos.slice(), ...(rest.length ? rest : [dest.slice()])];
-    this.path = buildPath(coords);
-    this.progress = 0;
-    if (this.faction === 'player') drawPlayerRoute(coords);
+    if (this.faction === 'player') drawPlayerRoute([this.pos.slice(), target]);
+    return target;
   }
   stop() {
     this.path = null;

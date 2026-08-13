@@ -42,7 +42,8 @@ function contract(actual, expected, what) {
 
 const G = loadGameJoined(TERRITORY_FILES, `({
   GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG,
-  ALLY_MUL, dongPoints, inOwnArea, nearHanRiver, DONG_ALIAS, dongShort,
+  ALLY_MUL, dongPoints, inOwnArea, nearHanRiver, nearHanMain, pointInHanRiver, clampMoveBeforeHan,
+  haversine, DONG_ALIAS, dongShort,
   captureSwitchProbe: () => {
     const name = Object.keys(GU_OFFICE).find(n => n !== '용산구' && guFaction(n) !== playerKingdom);
     const owner = guFaction(name);
@@ -63,7 +64,8 @@ const G = loadGameJoined(TERRITORY_FILES, `({
 })`);
 
 const { GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG,
-        ALLY_MUL, dongPoints, inOwnArea, nearHanRiver, DONG_ALIAS, dongShort } = G;
+        ALLY_MUL, dongPoints, inOwnArea, nearHanRiver, nearHanMain, pointInHanRiver, clampMoveBeforeHan,
+        haversine, DONG_ALIAS, dongShort } = G;
 
 /* 용산구는 중립지대라 점령 대상이 아니다 — 영토 계산에서 늘 빠진다 */
 const DONGS = Object.keys(GU_OFFICE).filter(n => n !== '용산구');
@@ -88,6 +90,19 @@ for (const n of DONGS) {
   ok(GU_POINTS[n] >= 0, `'${n}' 승점이 음수다 (실제 ${GU_POINTS[n]}) — 가질수록 손해가 된다`);
   ok(FACTIONS.includes(guFaction(n)), `'${n}' 의 주인이 없다 (${guFaction(n)}) — 아무도 못 뺏는 땅이 된다`);
 }
+
+/* 도로 라우팅 폐지 계약 — 직선 이동은 한강 본류만 막고 지천은 통과시킨다. */
+const south = [127.02, 37.50], north = [127.02, 37.55];
+const hanStop = clampMoveBeforeHan(south, north);
+ok(haversine(hanStop, north) > 1000 && !nearHanMain(hanStop) && !pointInHanRiver(hanStop),
+  `남안→북안 직선 이동이 한강 앞에서 멈추지 않았다 (${hanStop.join(',')})`);
+const landDest = [127.06, 37.50];
+ok(haversine(clampMoveBeforeHan(south, landDest), landDest) < 1,
+  '한강을 지나지 않는 직선 이동까지 잘렸다');
+const tanWest = [127.065, 37.505], tanEast = [127.075, 37.505];
+ok(nearHanRiver([127.07, 37.505]) && !pointInHanRiver([127.07, 37.505])
+    && haversine(clampMoveBeforeHan(tanWest, tanEast), tanEast) < 1,
+  '탄천 횡단을 한강으로 잘못 막았다');
 for (const k of FACTIONS) {
   const own = DONGS.filter(n => guFaction(n) === k);
   ok(own.length > 0, `${k} 진영의 시작 영토가 0 이다`);

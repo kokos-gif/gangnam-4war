@@ -1,5 +1,5 @@
 /* ===================================================================
- * 서울 점령전 — util.js (2/10): 거리/방위/조사(josa)/로그/툴팁/이펙트 + 지오코딩(Nominatim) + OSRM 라우팅
+ * 서울 점령전 — util.js (2/10): 거리/방위/조사(josa)/로그/툴팁/이펙트 + 지오코딩(Nominatim)
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
  *   data → util → squad → combat → hud → loop → territory → sites_lairs → mob → sites → save → app
@@ -217,53 +217,6 @@ async function geocodeDong(q) {
   return null;
 }
 
-/* ==================== 도로 라우팅 (OSRM) ==================== */
-/* 라우팅 동시요청 제한 — 대규모 AI 투입 시 공개 서버 요청 폭주 방지 (헌법 3조) */
-let routeInflight = 0;
-let routeWaiting = 0;                  // 차례를 기다리는 호출 수 — 폭주 판정은 **이걸로** 한다
-const ROUTE_MAX_INFLIGHT = 4;
-const ROUTE_MAX_WAITING = 24;          // 이보다 많이 밀리면 줄 서지 말고 직선으로 간다
-
-async function fetchRoute(from, to) {
-  /* 대기 폭주 시 즉시 직선 폴백 (스트레스 상황에서 무한 대기 방지)
-   * ⚠ 예전엔 `routeInflight >= ROUTE_MAX_INFLIGHT * 6`(=24)로 판정했는데, 대기자는
-   *   routeInflight 를 올리지 않으므로 그 값은 4 를 절대 못 넘는다 — **영영 실행되지 않는
-   *   죽은 분기**였다(2026-08-07 감사). 헌법 3조가 경계하는 바로 그 폭주 상황에서
-   *   안전장치가 장식이었고, 대기자들이 120ms 폴링 타이머를 든 채 무한정 쌓였다.
-   *   대기 수(routeWaiting)로 세야 실제로 작동한다. */
-  if (routeWaiting >= ROUTE_MAX_WAITING) {
-    return { coords: [from, to], distance: haversine(from, to) };
-  }
-  routeWaiting++;
-  try {
-    while (routeInflight >= ROUTE_MAX_INFLIGHT) await new Promise(r => setTimeout(r, 120));
-  } finally {
-    routeWaiting--;
-  }
-  routeInflight++;
-  try {
-    return await fetchRouteRaw(from, to);
-  } finally {
-    routeInflight--;
-  }
-}
-async function fetchRouteRaw(from, to) {
-  // 1) 보행자 라우팅 (병사는 걸어서 이동) → 2) OSRM 차량 → 3) 직선 폴백
-  const urls = [
-    `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${from[0]},${from[1]};${to[0]},${to[1]}?overview=full&geometries=geojson`,
-    `https://router.project-osrm.org/route/v1/driving/${from[0]},${from[1]};${to[0]},${to[1]}?overview=full&geometries=geojson`,
-  ];
-  for (const url of urls) {
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(5000) }); // 5초 안에 응답 없으면 폴백
-      const j = await r.json();
-      if (j.routes && j.routes.length) {
-        return { coords: j.routes[0].geometry.coordinates, distance: j.routes[0].distance };
-      }
-    } catch (e) { /* 다음 폴백 */ }
-  }
-  return { coords: [from, to], distance: haversine(from, to) };
-}
 function buildPath(coords) { // 누적거리 계산
   const cum = [0];
   for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + haversine(coords[i - 1], coords[i]));

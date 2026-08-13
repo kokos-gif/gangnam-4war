@@ -1,0 +1,14 @@
+{
+  "version": 8,
+  "name": "Gangnam 4 War Local Base",
+  "sources": {},
+  "layers": [
+    {
+      "id": "base-ground",
+      "type": "background",
+      "paint": {
+        "background-color": "#d8ddc7"
+      }
+    }
+  ]
+}

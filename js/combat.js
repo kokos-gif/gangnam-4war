@@ -612,7 +612,11 @@ async function commandAttack(enemy) {
   log(`🎯 [${enemy.name}] 공격 목표 지정! 접근합니다`, 't-battle');
   const toFront = frontlineRushOn(enemy.pos);
   setFrontBadge(toFront);
-  await player.moveTo(enemy.pos.slice(), player.moveMul);
+  const reached = await player.moveTo(enemy.pos.slice(), player.moveMul);
+  if (reached && haversine(reached, enemy.pos) > 1) {
+    player.attackTarget = null; clearTargetRing(); setFrontBadge(false);
+    log('🌊 한강 너머 부대는 걸어서 공격할 수 없습니다 — 나룻배를 이용하세요', 't-info');
+  }
 }
 function tickTargeting(dt) { // 타겟이 움직이면 주기적으로 재추적
   if (!player || !player.attackTarget) return;
@@ -629,7 +633,7 @@ function tickTargeting(dt) { // 타겟이 움직이면 주기적으로 재추적
   }
   player.retargetCd = (player.retargetCd || 0) - dt;
   if (player.retargetCd <= 0 && player.state === 'moving' && player.path) {
-    player.retargetCd = 5; // 실시간 5초마다 재경로 (라우팅 서버 보호)
+    player.retargetCd = 5; // 움직이는 목표 위치를 실시간 5초마다 갱신
     const routeEnd = player.path.coords[player.path.coords.length - 1];
     if (haversine(routeEnd, t.pos) > 150) player.moveTo(t.pos.slice(), player.speedMul);
   }
@@ -708,8 +712,11 @@ async function commandMove(dest, flagIcon = '🚩') { // flagIcon: 목적지 깃
   const toFront = frontlineRushOn(dest);
   setFrontBadge(toFront);
   const mounted = player.mounted;
-  log(toFront ? `🔥 전선으로 급행! 이동속도 ×${mounted ? 5 : 3}` : (mounted ? '🐎 기병 기동 — 실제 도로를 따라 질주' : '🧭 경로 탐색 중... 실제 도로를 따라 행군합니다'), toFront ? 't-battle' : 't-info');
-  await player.moveTo(dest, player.moveMul);
+  log(toFront ? `🔥 전선으로 급행! 이동속도 ×${mounted ? 5 : 3}` : (mounted ? '🐎 기병 기동 — 목적지를 향해 질주' : '🧭 목적지를 향해 직선 행군합니다'), toFront ? 't-battle' : 't-info');
+  const reached = await player.moveTo(dest, player.moveMul);
+  if (reached && haversine(reached, dest) > 1) {
+    log('🌊 한강은 걸어서 건널 수 없습니다 — 나룻배를 이용하세요', 't-info');
+  }
 }
 
 /* ==================== 적 AI ==================== */
@@ -743,7 +750,7 @@ function formationDest(e, center, radius = 70) {
 }
 /* ---------- AI 전쟁 지휘부 — 진영이 돌아가며 서로의 거점에 공세를 편다 ----------
  * 팔콘 4.0식 캠페인 감각의 원천: 플레이어가 없는 곳에서도 전선이 실제로 움직인다.
- * 주기는 실시간 기준(헌법 3조 — 배속과 무관, 라우팅 요청 폭주 방지). */
+ * 주기는 실시간 기준이라 게임 배속을 올려도 판단 횟수는 늘지 않는다. */
 let warCd = 15, warIdx = 0; // 시작 15초 뒤 첫 공세
 function tickWar(dt) {
   warCd -= dt;
@@ -758,7 +765,12 @@ function tickWar(dt) {
   // 목표: 다른 AI 진영 소유 거점 중 자국 수도에서 가장 가까운 곳 (플레이어·중립 제외 — 헌법 4조)
   const targets = Object.keys(GU_OFFICE).filter(n => {
     const f = guFaction(n);
-    return n !== '용산구' && f !== k && f !== playerKingdom && f !== 'neutral';
+    /* 강남판의 직선 이동은 한강 본류 앞에서 멈춘다. 수도→목적지가 강에 막히는 동을
+     * 공세 목표로 잡으면 부대가 강가에서 영구 대기하므로 처음부터 후보에서 제외한다.
+     * 공유 부모판에는 clampMoveBeforeHan 이 없어서 기존 후보 판정을 그대로 쓴다. */
+    const canReach = typeof clampMoveBeforeHan !== 'function'
+      || haversine(clampMoveBeforeHan(cap, GU_OFFICE[n]), GU_OFFICE[n]) <= 1;
+    return n !== '용산구' && f !== k && f !== playerKingdom && f !== 'neutral' && canReach;
   });
   if (!targets.length) return;
   // 목표 선정 — '가장 가까운 동'만 노리면 값싼 1★·동맹성만 뺏고 뺏겨 서열(★)이 정지한 채
@@ -794,9 +806,9 @@ function tickWar(dt) {
   party.forEach((e, i) => { e.warTarget = target; e.warSlot = i; e.aiCd = 0; });
   log(`🔥 ${K.label.split(' ')[0]}군 ${party.length}개 부대가 ${target} 공세를 개시!`, 't-battle');
 }
-function tickAI(dt) { // 실제 시간 기준 — 배속을 올려도 라우팅 서버에 요청 폭주 방지
+function tickAI(dt) { // 실제 시간 기준 — 배속을 올려도 AI 판단 횟수는 늘지 않는다
   tickWar(dt);
-  // 적응형 쿨다운: 부대 수에 비례해 개별 결정 주기를 늘려 총 요청량을 일정하게 유지
+  // 적응형 쿨다운: 부대 수에 비례해 개별 결정 주기를 늘려 총 판단량을 일정하게 유지
   const alive = enemies.filter(x => x.state !== 'dead').length;
   const cdScale = Math.max(1, alive / 12);
   for (const e of enemies) {
@@ -905,7 +917,6 @@ window.perfStats = function () {
     가동부대: enemies.filter(e => e.state !== 'dead').length + 1,
     평균틱ms: +(perfAcc.tickMs / Math.max(1, perfAcc.frames)).toFixed(2),
     초당틱수: +(perfAcc.frames / Math.max(0.001, sec)).toFixed(1),
-    라우팅동시요청: routeInflight,
     전투수: battles.length,
     마커수: document.querySelectorAll('.maplibregl-marker').length,
   };
@@ -916,7 +927,7 @@ window.perfStats = function () {
  * 배속/이동속도/공격속도가 실제로 적용됐는지 눈이 아니라 숫자로 확인할 때 쓴다. */
 window.dbgState = function () {
   return {
-    timescale, gameTime: +gameTime.toFixed(1), routeInflight,
+    timescale, gameTime: +gameTime.toFixed(1),
     state: player ? player.state : null,
     speedMul: player ? player.speedMul : null,
     moveBoost: player ? player.moveBoost : null,

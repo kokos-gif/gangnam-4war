@@ -56,11 +56,27 @@ function initChat() {
 }
 
 /* ==================== 초기화 ==================== */
-function initMap() {
+const REMOTE_MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+const LOCAL_MAP_STYLE = 'map-style.json';
+
+async function chooseMapStyle() {
+  try {
+    const response = await fetch(REMOTE_MAP_STYLE, { signal: AbortSignal.timeout(4000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    await response.json();
+    return { style: REMOTE_MAP_STYLE, local: false };
+  } catch (e) {
+    console.warn('[map] 원격 스타일을 불러오지 못해 로컬 지도로 시작합니다.', e);
+    return { style: LOCAL_MAP_STYLE, local: true };
+  }
+}
+
+async function initMap() {
+  const mapStyle = await chooseMapStyle();
   map = new maplibregl.Map({
     container: 'map',
-    // 2026-08-13 사용자 확인: 단색 로컬판은 지도가 안 뜬 것처럼 보여 상세 지도를 복원한다.
-    style: 'https://tiles.openfreemap.org/styles/liberty',
+    // 2026-08-13 사용자 확인: 정상망은 상세 지도, 원격 스타일 불능일 때만 로컬판으로 시작한다.
+    style: mapStyle.style,
     center: [127.0450, 37.5070], // 강남 3구 중심 (역삼·대치 사이)
     zoom: 12.9,
     pitch: 45,      // 3D 기울이기
@@ -126,6 +142,27 @@ function initMap() {
   map.on('zoom', updateUnitScale);
   updateUnitScale();
   map.on('load', async () => {
+    if (mapStyle.local) {
+      const waterGeo = {
+        type: 'FeatureCollection',
+        features: WATER_POLYS.map((ring) => ({
+          type: 'Feature', properties: {},
+          geometry: { type: 'Polygon', coordinates: [ring] },
+        })),
+      };
+      map.addSource('base-water', {
+        type: 'geojson', data: waterGeo,
+        attribution: '&copy; OpenStreetMap contributors',
+      });
+      map.addLayer({
+        id: 'base-water-fill', type: 'fill', source: 'base-water',
+        paint: {
+          'fill-color': '#79b9d0',
+          'fill-opacity': 0.92,
+          'fill-outline-color': '#5798b2',
+        },
+      });
+    }
     map.addSource('player-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({
       id: 'player-route-line', type: 'line', source: 'player-route',
@@ -415,7 +452,10 @@ function initUI() {
   refreshLoadBtn();
 }
 
-initMap();
-initUI();
-if (typeof initTutorialUI === 'function') initTutorialUI();
-initChat();
+async function initApp() {
+  await initMap();
+  initUI();
+  if (typeof initTutorialUI === 'function') initTutorialUI();
+  initChat();
+}
+initApp();

@@ -230,7 +230,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
       }
       if (pk.slogan) log(`📣 "${pk.slogan}"`, 't-info');
       log(`🛡 병종 선택: ${TYPES[player.type].name} ${TYPES[player.type].icon}`, 't-info');
-      log('🗺 지도를 클릭해 이동 명령을 내리세요. (실제 도로를 따라 행군)', 't-info');
+      log('🗺 지도를 클릭해 이동 명령을 내리세요. (목적지까지 직선 행군 · 한강은 나룻배 이용)', 't-info');
       if (typeof tutorialApplyMainCarry === 'function') tutorialApplyMainCarry();
       spawnInitialEnemies();
       spawnAllGarrisons(); // 구청 수비대 배치

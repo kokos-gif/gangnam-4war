@@ -551,7 +551,7 @@ function captureGu(name, k) {
  *   (영웅 순찰선 퍼즈가 이 함수를 21만 번 부른다 — 여기가 느려지면 그게 먼저 티가 난다.)
  * ⚠ SHORE_M(25m) 만큼 물가도 물로 본다 — 발만 뭍에 걸친 채 강에 서 있는 꼴을 막는다. */
 const SHORE_M = 25;
-const WATER_RINGS = (typeof WATER_POLYS !== 'undefined' ? WATER_POLYS : []).map((r) => {
+const WATER_RINGS = (typeof WATER_POLYS !== 'undefined' ? WATER_POLYS : []).map((r, i) => {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of r) {
     if (p[0] < x0) x0 = p[0];
@@ -559,8 +559,10 @@ const WATER_RINGS = (typeof WATER_POLYS !== 'undefined' ? WATER_POLYS : []).map(
     if (p[1] < y0) y0 = p[1];
     if (p[1] > y1) y1 = p[1];
   }
-  return { r, x0, y0, x1, y1 };
+  const name = typeof WATER_NAMES !== 'undefined' ? WATER_NAMES[i] : '';
+  return { name, r, x0, y0, x1, y1 };
 });
+const HAN_WATER_RINGS = WATER_RINGS.filter(w => w.name === '한강');
 function pointInRing(pos, r) { // 사출선(ray casting) — 링은 닫힌 것으로 본다
   let inside = false;
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
@@ -569,6 +571,64 @@ function pointInRing(pos, r) { // 사출선(ray casting) — 링은 닫힌 것�
         pos[0] < (xj - xi) * (pos[1] - yi) / (yj - yi) + xi) inside = !inside;
   }
   return inside;
+}
+function pointInHanRiver(pos) {
+  return HAN_WATER_RINGS.some(w =>
+    pos[0] >= w.x0 && pos[0] <= w.x1 && pos[1] >= w.y0 && pos[1] <= w.y1
+      && pointInRing(pos, w.r));
+}
+function nearHanMain(pos) {
+  const dLat = SHORE_M / 111320;
+  const dLng = SHORE_M / (Math.cos(pos[1] * Math.PI / 180) * 111320);
+  for (const w of HAN_WATER_RINGS) {
+    if (pos[0] < w.x0 - dLng || pos[0] > w.x1 + dLng ||
+        pos[1] < w.y0 - dLat || pos[1] > w.y1 + dLat) continue;
+    if (pointInRing(pos, w.r) ||
+        pointInRing([pos[0] + dLng, pos[1]], w.r) || pointInRing([pos[0] - dLng, pos[1]], w.r) ||
+        pointInRing([pos[0], pos[1] + dLat], w.r) || pointInRing([pos[0], pos[1] - dLat], w.r)) return true;
+  }
+  return false;
+}
+function segmentRingEntryT(from, to, ring) {
+  const rx = to[0] - from[0], ry = to[1] - from[1];
+  let first = Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[j], b = ring[i];
+    const sx = b[0] - a[0], sy = b[1] - a[1];
+    const den = rx * sy - ry * sx;
+    if (Math.abs(den) < 1e-12) continue;
+    const qx = a[0] - from[0], qy = a[1] - from[1];
+    const t = (qx * sy - qy * sx) / den;
+    const u = (qx * ry - qy * rx) / den;
+    if (t <= 1e-8 || t > 1 || u < 0 || u > 1) continue;
+    const after = Math.min(1, t + 1e-7);
+    const probe = [from[0] + rx * after, from[1] + ry * after];
+    if (pointInRing(probe, ring) && t < first) first = t;
+  }
+  return first;
+}
+/* 도로 라우팅 폐지 뒤의 유일한 지형 장벽. 한강 본류만 막고 탄천·호수·지천은
+ * 직선 이동을 허용한다. 시작점이 수면 안이면 스폰 오류를 가두지 않고 뭍으로 빠져나가게 둔다. */
+function clampMoveBeforeHan(from, requested) {
+  const dest = requested.slice();
+  if (!HAN_WATER_RINGS.length || pointInHanRiver(from)) return dest;
+  let hitT = Infinity;
+  for (const w of HAN_WATER_RINGS) hitT = Math.min(hitT, segmentRingEntryT(from, dest, w.r));
+  if (!Number.isFinite(hitT)) return dest;
+  const total = haversine(from, dest);
+  if (total <= 0) return dest;
+  let safeT = Math.max(0, hitT - SHORE_M / total);
+  let safe = [
+    from[0] + (dest[0] - from[0]) * safeT,
+    from[1] + (dest[1] - from[1]) * safeT,
+  ];
+  /* 해안 25m 판정은 사방 표본이라 사선 경계에서 몇 m 더 필요할 수 있다. 5m씩 뒤로
+   * 보정해 실제 한강 해안 판정 밖에 놓는다(최대 100m, 고정 과잉 여유 방지). */
+  for (let extra = 5; nearHanMain(safe) && extra <= 100; extra += 5) {
+    safeT = Math.max(0, hitT - (SHORE_M + extra) / total);
+    safe = [from[0] + (dest[0] - from[0]) * safeT, from[1] + (dest[1] - from[1]) * safeT];
+  }
+  return safe;
 }
 function nearHanRiver(pos) {
   const dLat = SHORE_M / 111320;
@@ -795,11 +855,8 @@ function removeGarrison(gu) { // 점령 등으로 수비대 해산 (조용히 �
   delete garrisonRespawn[gu];
 }
 /* ---------- 수비대 순찰 ----------
- * 왜 직선 이동인가: 수비대는 상시 존재 부대가 **강남 91**(감축 후, GARRISON_SQ_* 기본값 기준)
- * + 영웅 4 / 서울 54 다. 이들을
- * moveTo(=fetchRoute)로 움직이면 공개 OSRM 서버에 라우팅 요청이 폭주한다 —
- * 헌법 3조가 경계하는 바로 그 상황이다. 그래서 몹과 같은 방식(직선 드리프트)을 쓴다.
- * ⚠ 절대 fetchRoute를 부르지 말 것. 순찰은 '분위기'지 이동 정확도가 목적이 아니다.
+ * 수비대는 일반 부대 moveTo와 별개로 자기 거점 둘레를 짧게 직선 드리프트한다.
+ * 순찰은 '분위기'지 이동 정확도가 목적이 아니다.
  * 자기 동 밖·강물로는 나가지 않는다(경계에서 새 목표를 다시 뽑는다). */
 function tickPatrol(gdt) {
   const step = BASE_SPEED * TUNE.GARRISON_PATROL_SPEED * gdt;
@@ -851,8 +908,8 @@ function tickPatrol(gdt) {
  * 마커가 하나 더 느는 것뿐이다. 국경만 돌면 순찰 자체가 대비가 되고, **전선이 움직이면
  * 루트도 따라 움직인다** — 사람이 명령을 안 줘도 배치가 상황을 따라가는, 그 캠페인 감각.
  *
- * ⚠ 이동은 직선 보간이다(buildPath/pointAlong — 떠돌이 상단과 같은 방식). fetchRoute 금지,
- *   헌법 3조. 순찰은 '분위기'지 도로 정확도가 목적이 아니다.
+ * ⚠ 이동은 직선 보간이다(buildPath/pointAlong — 떠돌이 상단과 같은 방식).
+ *   순찰은 '분위기'지 도로 정확도가 목적이 아니다.
  * ⚠ 영지 밖으로 안 나간다. 그래서 헌법 4조(적은 플레이어 영토 진입 금지)가 따로 검사 없이
  *   지켜진다 — 적 영웅의 순찰선에는 플레이어 동이 애초에 안 들어간다. 루트를 만들 때
  *   구간마다 '자기 영지 안인가'를 실제로 재기 때문이다(heroSegOK).

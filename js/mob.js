@@ -8,8 +8,7 @@
 
 /* ==================== 몹 (야수·도적) ====================
  * 플레이어 주변을 느긋하게 배회하는 단일 개체. 부대(Squad) 전투와 별개로 '클릭 사냥'만 한다.
- * ⚠ 이동은 직선 배회 — 절대 fetchRoute를 쓰지 말 것(헌법 3조: 공개 OSRM에 요청 폭주).
- *   몹은 짧은 거리만 어슬렁대므로 도로 라우팅이 필요 없다.
+ * ⚠ 이동은 직선 배회 — 몹은 짧은 거리만 어슬렁대므로 일반 부대 경로와 분리한다.
  * [아이콘 교체 지점] 지금은 이모지. PNG 준비되면 각 종류에 png: '경로'만 채우면
  *   mobIconHTML()이 자동으로 <div class="mob-png">로 바꿔 그린다(코드 수정 불필요).
  * [시트 재생] MOB_TYPES 항목에 sheet:{fam,vars} 를 달면 그림 한 장 대신 8칸 걷기 시트를 쓴다
@@ -52,8 +51,8 @@ function mobDmg(t, kind) { return mobStat(t, kind, 'dmg', 0) * TUNE.MOB_ATK_MUL;
 let mobs = [];            // {type, kind, pos, home, target, marker, el, dead, hp, maxHp, aggro, boss}
 let mobRespawn = [];      // 처치 후 재등장 예정 시각(gameTime) 목록 — {kind, at}
 let mobTarget = null;     // 지금 교전(추격) 중인 몹 — 클릭으로 지정
-let mobChaseCd = 0;       // 추격 재경로 쿨다운(실시간 초) — 헌법 3조: 라우팅은 실시간 기준 제한
-let mobChaseTries = 0;    // 재경로 횟수 — 계속 놓치면 추격 포기(무한 라우팅 방지)
+let mobChaseCd = 0;       // 추격 목적지 갱신 쿨다운(실시간 초)
+let mobChaseTries = 0;    // 목적지 갱신 횟수 — 계속 놓치면 추격 포기
 
 function mobInFight(mob) {
   return !!(mob && !mob.dead && (mob.aggro || mobTarget === mob));
@@ -306,7 +305,7 @@ function mobLootDrop(mob, flees) {
     + (usable ? ' · 가방에서 눌러 장착' : ` · ${typeof itemWhyNot === 'function' ? itemWhyNot(d, player.type) : ''}이라 팔 물건입니다`), 't-win');
   renderInventory();
 }
-/* 클릭 = 공격 명령. 멀면 자동 추격(도로 라우팅) → 사거리에 들면 tickMobFight가 공방을 시작한다.
+/* 클릭 = 공격 명령. 멀면 자동 직선 추격 → 사거리에 들면 tickMobFight가 공방을 시작한다.
  * 부대 전투(battles)와는 별개 계통 — 몹은 Squad가 아니라 단일 개체다. */
 function huntMob(mob) {
   if (!player || ['dead', 'ferry', 'retreat'].includes(player.state)) return;
@@ -338,9 +337,9 @@ function tickMobFight(gdt, dt) {
   const d = haversine(player.pos, mob.pos);
   if (d > mobEngageRange()) {
     // 아직 접근 중. 몹이 어슬렁대며 옮겨갔고 내가 멈춰 있으면 경로를 다시 잡는다.
-    // ⚠ 라우팅 호출은 실시간 쿨다운으로만 — 게임시간 기준이면 배속 시 OSRM에 폭주 (헌법 3조)
+    // 추격 목적지 갱신은 실시간 쿨다운으로만 — 게임 배속을 올려도 판단 횟수는 늘리지 않는다
     if (player.state === 'idle' && mobChaseCd <= 0) {
-      if (++mobChaseTries > 8) { // 계속 놓치면 포기 — 무한 재경로로 OSRM을 두드리지 않게
+      if (++mobChaseTries > 8) { // 계속 놓치면 포기 — 무한 추격 방지
         log(`${mob.type.icon} ${mob.name}${josa(mob.name, '을', '를')} 놓쳤습니다`, 't-info');
         mobTarget = null; return;
       }
@@ -403,7 +402,7 @@ function tickMobs(gdt, dt) {
   }
   // 이동: 평소엔 home 주변 배회, 얻어맞으면(aggro) 플레이어를 쫓는다.
   // 단 좀도둑(flee)은 반대로 플레이어에게서 달아난다.
-  // ⚠ 전부 직선 이동 — 절대 fetchRoute 금지 (헌법 3조)
+  // 전부 짧은 직선 이동 — 일반 부대의 장거리 목적지와 분리한다
   const wanderStep = BASE_SPEED * TUNE.MOB_SPEED_MUL * gdt;
   const chaseStep = BASE_SPEED * TUNE.MOB_CHASE_SPEED_MUL * gdt;
   const fleeStep = BASE_SPEED * TUNE.MOB_THIEF_SPEED_MUL * gdt;
