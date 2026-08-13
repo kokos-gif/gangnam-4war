@@ -86,11 +86,9 @@ const server = http.createServer((req, res) => {
       const evalSrc = DEV_MODE ? " 'unsafe-eval'" : '';
       headers['Content-Security-Policy'] = [
         "default-src 'self'",
-        // ⚠ 예전엔 `https://unpkg.com` 전체였다. SRI 는 index.html 에 **정적으로 적힌 태그에만**
-        //   걸리므로, HTML 주입이 한 번 생기면 unpkg 의 아무 패키지나 불러올 수 있었다.
-        //   실제로 쓰는 파일 하나만 허용한다 — 버전을 올릴 때 index.html 과 **여기를 같이** 고칠 것.
-        `script-src 'self' https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js${evalSrc}`,
-        "style-src 'self' https://unpkg.com 'unsafe-inline'", // 마커 인라인 style 속성 허용
+        // MapLibre 런타임과 CSS는 저장소에서 자체 서빙한다. 외부 스크립트·스타일 출처는 허용하지 않는다.
+        `script-src 'self'${evalSrc}`,
+        "style-src 'self' 'unsafe-inline'", // 마커 인라인 style 속성 허용
         "img-src 'self' data: blob: https://tiles.openfreemap.org",
         // ⚠ 예전엔 `ws: wss:` 였다 — 스킴만 쓰면 **임의 호스트**가 허용된다. XSS 가 한 번 뚫리면
         //   new WebSocket('wss://공격자') 로 데이터를 실어 내보내는 길이 CSP 를 그대로 통과했다.

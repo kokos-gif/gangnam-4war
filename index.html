@@ -4,8 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>강남 4국 대장전 — 시즌0 데모</title>
-<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet"
-      integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous">
+<link href="vendor/maplibre-gl/maplibre-gl.css" rel="stylesheet">
 <link href="style.css?v=20260813-motion1" rel="stylesheet">
 </head>
 <body>
@@ -262,9 +261,7 @@
   </div>
 </div>
 
-<!-- integrity(SRI): CDN이 해킹돼 파일이 바뀌면 브라우저가 로드를 거부 -->
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"
-        integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
+<script src="vendor/maplibre-gl/maplibre-gl.js"></script>
 <script src="js/icons.js?v=20260812-icons2"></script><!-- 6×6 생성 시트 절단본으로 화면 이모지를 치환 -->
 <script src="tune_defaults.js?v=20260812-troops2"></script>
 <script src="tune_override.js"></script><!-- 에셋 툴의 관리자가 적는 밸런스 값 — tune_defaults 다음·data.js 앞 -->
