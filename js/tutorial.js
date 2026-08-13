@@ -583,6 +583,7 @@ function tutorialResetRuntimeState() {
   // 새 전역 상태는 튜토리얼 종료 후 본게임에 새어 나오지 않도록 여기에 등록한다.
   ginsengUntil = 0; jerkyUntil = 0; POTION_ON = {}; potionBag = {}; bag = {};
   HEAL_OVER = { until: 0, rate: 0, carry: 0 };
+  if (typeof resetCombatFeedbackState === 'function') resetCombatFeedbackState();
 }
 function tutorialLeaveForMain() {
   if (tutorialModeActive() && !tutorialSessionGet(TUTORIAL_DONE_KEY)) tutorialMarkDone(tutorialState.type);

@@ -13,6 +13,7 @@ const TUNE_DEFAULTS = {
   // 세 번째 이후를 더 깎지 않아 포위가 오래 끌리면서도 공격자가 무의미해지지 않게 한다.
   GANG_FALLOFF: 0.8,
   GANG_FALLOFF_THIRD: 0.5,
+  HIT_FLASH_MS: 80, HIT_KNOCKBACK_PX: 3, HIT_FLOAT_LIMIT_PER_SEC: 4,
   // 전직·기병
   ELITE_MUL: 1.25, MOUNT_ATK_BONUS: 0.3, MOUNT_SPEED_MUL: 5 / 3,
   // 무기 8등급 (검·활·창 셋트) — 공격 배수
@@ -351,6 +352,9 @@ const TUNE_GROUPS = [
     ['ARCHER_RANGE', '궁병 사거리', 'm — 궁병 선제 리치'],
     ['DUEL_INTERVAL', '결투 간격', '게임초 — 작을수록 전투 빠름'],
     ['DUEL_DAMAGE', '결투 1회 사상자', '명'],
+    ['HIT_FLASH_MS', '피격 흰 플래시', '실시간 ms — 맞은 순간 내부 캐릭터가 밝아지는 시간'],
+    ['HIT_KNOCKBACK_PX', '피격 넉백', 'px — 맞은 반대 방향으로 내부 캐릭터만 밀리는 거리'],
+    ['HIT_FLOAT_LIMIT_PER_SEC', '피해 숫자 상한', '개/실시간 초 — 플레이어 교전 전체 합계'],
     ['GANG_FALLOFF', '협공 2번째 피해', '0.8 = 두 번째 공격 피해 ×0.8'],
     ['GANG_FALLOFF_THIRD', '협공 3번째+ 피해', '0.5 = 세 번째 이후 공격 피해 ×0.5'],
     ['HUNT_RANGE', '적 추격 거리', 'm'],

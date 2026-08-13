@@ -61,6 +61,19 @@ function charSVG(type, faction, hidden, mounted) {
 }
 
 /* ==================== 부대(Squad) ==================== */
+let combatFloatWindowAt = 0, combatFloatCount = 0;
+function resetCombatFeedbackState() {
+  combatFloatWindowAt = 0; combatFloatCount = 0;
+}
+function allowCombatFloat() {
+  const now = performance.now();
+  if (now - combatFloatWindowAt >= 1000) { combatFloatWindowAt = now; combatFloatCount = 0; }
+  const limit = Math.max(0, Math.floor((typeof TUNE === 'object' && TUNE.HIT_FLOAT_LIMIT_PER_SEC) ?? 4));
+  if (combatFloatCount >= limit) return false;
+  combatFloatCount++;
+  return true;
+}
+
 class Squad {
   constructor(faction, type, pos, name, troops, kingdom) {
     this.faction = faction;          // 'player' | 'enemy'
@@ -409,9 +422,26 @@ class Squad {
     tag.textContent = `${this.name} · ${type}`;
   }
   renderChar() {
-    this.el.querySelector('.char-wrap').innerHTML = charSVG(this.type, this.faction, !this.revealed, this.mounted);
+    this.el.querySelector('.char-wrap').innerHTML = `<div class="hit-react">${charSVG(this.type, this.faction, !this.revealed, this.mounted)}</div>`;
     this.renderNameTag();
     this.el.classList.toggle('mounted', this.mounted);
+  }
+  playHitReaction(attacker = null) {
+    const w = this.el && this.el.querySelector('.hit-react');
+    if (!w) return;
+    const px = Math.max(0, Number((typeof TUNE === 'object' && TUNE.HIT_KNOCKBACK_PX) ?? 3));
+    let direction = this.el.classList.contains('flip') ? 1 : -1;
+    if (attacker && attacker.pos) direction = screenXOf(this.pos) >= screenXOf(attacker.pos) ? 1 : -1;
+    w.style.setProperty('--hit-x', `${direction * px}px`);
+    w.style.setProperty('--hit-ms', `${Math.max(0, Number((typeof TUNE === 'object' && TUNE.HIT_FLASH_MS) ?? 80))}ms`);
+    w.classList.remove('hit');
+    void w.offsetWidth;
+    w.classList.add('hit');
+    if (this.hitReactionTimer) clearTimeout(this.hitReactionTimer);
+    this.hitReactionTimer = setTimeout(() => {
+      if (w) w.classList.remove('hit');
+      this.hitReactionTimer = null;
+    }, Math.max(0, Number((typeof TUNE === 'object' && TUNE.HIT_FLASH_MS) ?? 80)));
   }
   renderGauge() {
     const pct = Math.max(0, this.troops / this.maxTroops * 100);
@@ -543,6 +573,7 @@ class Squad {
      * ⚠ 글자를 **더** 띄우지 않는다 — 원래 뜨던 피해 숫자를 '회피' 로 바꿔 다는 것뿐이다.
      *   무적 표시가 20배속에서 화면을 멈추게 했던 것과 같은 계열의 사고를 피한다. */
     if (Math.random() < this.dodgeChance) { floatText(this.pos, '회피', false, true); return; }
+    this.playHitReaction(attacker);
     this.troops -= n;
     // 피해의 20%는 영구 손실, 80%는 부상병 (부상병은 시간/구청 회복 가능)
     if (this.faction === 'player') {
@@ -553,7 +584,7 @@ class Squad {
     /* 피해 숫자는 플레이어가 맞거나 플레이어가 때린 대상에만 표시한다(2026-08-12 사용자 지시).
      * AI끼리 전부 띄우면 대규모 전투에서 숫자가 화면을 덮는다. 표시값은 실제 사상자 n이 아니라
      * 공격자의 병력×atkMul인 공격력 총합이며, 실제 병력 차감 밸런스는 바꾸지 않는다. */
-    if (this.faction === 'player' || (attacker && attacker.faction === 'player')) {
+    if ((this.faction === 'player' || (attacker && attacker.faction === 'player')) && allowCombatFloat()) {
       const shown = shownDamage == null
         ? (attacker && Number.isFinite(attacker.attackTotal) ? attacker.attackTotal : n)
         : shownDamage;
