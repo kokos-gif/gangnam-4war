@@ -59,7 +59,7 @@ function initChat() {
 function initMap() {
   map = new maplibregl.Map({
     container: 'map',
-    style: 'https://tiles.openfreemap.org/styles/liberty', // 무료, API 키 불필요
+    style: 'map-style.json', // 로컬 단색 지면 — 수면은 아래에서 WATER_POLYS를 재사용해 얹는다
     center: [127.0450, 37.5070], // 강남 3구 중심 (역삼·대치 사이)
     zoom: 12.9,
     pitch: 45,      // 3D 기울이기
@@ -125,6 +125,25 @@ function initMap() {
   map.on('zoom', updateUnitScale);
   updateUnitScale();
   map.on('load', async () => {
+    const waterGeo = {
+      type: 'FeatureCollection',
+      features: WATER_POLYS.map((ring) => ({
+        type: 'Feature', properties: {},
+        geometry: { type: 'Polygon', coordinates: [ring] },
+      })),
+    };
+    map.addSource('base-water', {
+      type: 'geojson', data: waterGeo,
+      attribution: '&copy; OpenStreetMap contributors',
+    });
+    map.addLayer({
+      id: 'base-water-fill', type: 'fill', source: 'base-water',
+      paint: {
+        'fill-color': '#79b9d0',
+        'fill-opacity': 0.92,
+        'fill-outline-color': '#5798b2',
+      },
+    });
     map.addSource('player-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     map.addLayer({
       id: 'player-route-line', type: 'line', source: 'player-route',

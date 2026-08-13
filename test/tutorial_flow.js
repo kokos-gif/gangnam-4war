@@ -143,7 +143,7 @@ assert(indexSource.includes('js/combat.js?v=20260812-tremor1'));
 assert(indexSource.includes('js/hud.js?v=20260812-spear-skill1'));
 assert(indexSource.includes('js/tutorial.js?v=20260813-facing1'));
 assert(indexSource.includes('js/save.js?v=20260812-troops2'));
-assert(indexSource.includes('js/app.js?v=20260812-troops2'));
+assert(indexSource.includes('js/app.js?v=20260813-localmap1'));
 assert(indexSource.includes('data-tab="unit">인벤토리</button>'));
 assert(indexSource.includes('js/combat.js?v=20260812-tremor1'));
 assert(styleSource.includes('max-height: min(620px, calc(100vh - 390px))'));
