@@ -205,7 +205,8 @@ function pairedBattleFoes(source = battles) {
 function squadScreenX(s) { return screenXOf(s.pos) + (s._crowdX || 0); }
 function squadFacesLeft(s, foe) { return squadScreenX(foe) < squadScreenX(s); }
 
-const CROWD_JOIN_PX = 76, CROWD_PAIR_GAP = 60, CROWD_LANE_X = 94, CROWD_LANE_Y = 66;
+const CROWD_JOIN_PX = 76, CROWD_GROUP_ZOOM = 15;
+const CROWD_PAIR_GAP = 60, CROWD_LANE_X = 94, CROWD_LANE_Y = 66;
 let crowdOrderSeq = 0, crowdShown = new Set(), lastCrowdAt = -Infinity;
 function setCrowdOffset(s, x, y) {
   if (!s || !s.el) return;
@@ -222,6 +223,37 @@ function setCrowdOffset(s, x, y) {
     shadowEl.style.setProperty('--crowd-y', `${y}px`);
   }
 }
+/* 현재 줌과 무관한 z15 투영으로 그룹을 가른다. 현재 화면 투영을 쓰면 줌아웃 중 시작된
+ * 서로 먼 전투까지 한 그룹으로 합쳐진다(2026-08-13 FUN-5). */
+function crowdGroupPoint(pos) {
+  const lng = Number(pos[0]);
+  const lat = Math.max(-85.05112878, Math.min(85.05112878, Number(pos[1])));
+  const sin = Math.sin(lat * Math.PI / 180);
+  const worldSize = 512 * Math.pow(2, CROWD_GROUP_ZOOM);
+  return {
+    x: (lng + 180) / 360 * worldSize,
+    y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * worldSize,
+  };
+}
+function refreshCrowdSlotOffset(s) {
+  if (!s || !s._crowdSlotPos) return;
+  const slot = map.project(s._crowdSlotPos);
+  const actual = map.project(s.pos);
+  setCrowdOffset(s, slot.x - actual.x, slot.y - actual.y);
+}
+function refreshBattleCrowdOffsets() {
+  for (const s of crowdShown) refreshCrowdSlotOffset(s);
+}
+function assignCrowdSlot(s, x, y) {
+  const slot = map.unproject([x, y]);
+  s._crowdSlotPos = [slot.lng, slot.lat];
+  refreshCrowdSlotOffset(s);
+}
+function clearCrowdSlot(s) {
+  if (!s) return;
+  s._crowdSlotPos = null;
+  setCrowdOffset(s, 0, 0);
+}
 /* 실제 좌표·사거리·점령 판정은 그대로 두고, 3명 이상이 76px 안에 뭉친 경우에만
  * 캐릭터·이름표·게이지·지면 그림자를 화면 슬롯으로 분산한다(2026-08-12 사용자 지시). */
 function spreadBattleCrowds(focus, force = false) {
@@ -230,11 +262,12 @@ function spreadBattleCrowds(focus, force = false) {
   lastCrowdAt = now;
   const units = [...focus.keys()].filter(s => s && s.el && s.state === 'battle');
   const point = new Map(units.map(s => [s, map.project(s.pos)]));
+  const groupPoint = new Map(units.map(s => [s, crowdGroupPoint(s.pos)]));
   const parent = units.map((_, i) => i);
   const root = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   const join = (i, j) => { i = root(i); j = root(j); if (i !== j) parent[j] = i; };
   for (let i = 0; i < units.length; i++) for (let j = i + 1; j < units.length; j++) {
-    const a = point.get(units[i]), b = point.get(units[j]);
+    const a = groupPoint.get(units[i]), b = groupPoint.get(units[j]);
     if (Math.hypot(a.x - b.x, a.y - b.y) < CROWD_JOIN_PX) join(i, j);
   }
   const groups = new Map();
@@ -272,9 +305,9 @@ function spreadBattleCrowds(focus, force = false) {
         const pairX = item.length === 2 ? (n ? CROWD_PAIR_GAP / 2 : -CROWD_PAIR_GAP / 2) : 0;
         /* 2026-08-12 떨림 실측: 전투 짝·연결 그룹은 이동 중 계속 바뀌므로 120ms마다
          * 슬롯을 재계산하면 같은 부대가 한 프레임에 60~147px씩 왕복했다.
-         * 한 번 받은 화면 슬롯은 그 부대의 전투가 끝날 때까지 고정한다. */
+         * 한 번 받은 슬롯의 지리 좌표는 전투가 끝날 때까지 고정하고, 화면 델타만 갱신한다. */
         if (!crowdShown.has(s))
-          setCrowdOffset(s, center.x + laneX + pairX - p.x, center.y + laneY - p.y);
+          assignCrowdSlot(s, center.x + laneX + pairX, center.y + laneY);
         nextShown.add(s);
       }
     }
@@ -282,9 +315,11 @@ function spreadBattleCrowds(focus, force = false) {
   for (const s of crowdShown) if (!nextShown.has(s)) {
     // 3명 경계가 잠깐 깨져도 전투 중이면 슬롯을 유지한다. 실제 교전 종료 때만 원위치한다.
     if (s.state === 'battle' && focus.has(s)) nextShown.add(s);
-    else setCrowdOffset(s, 0, 0);
+    else clearCrowdSlot(s);
   }
   crowdShown = nextShown;
+  // 120ms 틱마다 현재 실제 위치와 고정 지리 슬롯을 다시 투영한다. 슬롯 배정은 바꾸지 않는다.
+  refreshBattleCrowdOffsets();
 }
 function faceCurrentBattleFoes(focus = pairedBattleFoes()) {
   for (const [s, hit] of focus) {

@@ -30,7 +30,8 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
   TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
-  nearestBattleFoes, pairedBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn, Squad,
+  nearestBattleFoes, pairedBattleFoes, faceCurrentBattleFoes, spreadBattleCrowds,
+  refreshBattleCrowdOffsets, crowdGroupPoint, addFrontline, frontlineRushOn, Squad,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   meritText, addWarMerit,
   getWins: () => wins, setWins: (v) => { wins = v; },
@@ -44,7 +45,8 @@ const G = loadGameJoined(COMBAT_FILES, `({
 })`);
 
 const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
-  nearestBattleFoes, pairedBattleFoes, faceCurrentBattleFoes, addFrontline, frontlineRushOn,
+  nearestBattleFoes, pairedBattleFoes, faceCurrentBattleFoes, spreadBattleCrowds,
+  refreshBattleCrowdOffsets, crowdGroupPoint, addFrontline, frontlineRushOn,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   Squad, setBattles, setFireArrow } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
@@ -204,6 +206,65 @@ facingUnit.el.querySelector = sel => sel === '.char-wrap' ? { classList: { conta
 G.setMap({ project: pos => ({ x: pos[0] }) });
 faceCurrentBattleFoes();
 ok(facingToggles === 1, '타격 모션 밖에서는 가까운 교전 상대 방향 보정');
+
+// 전투 혼잡 슬롯은 지리 좌표로 한 번만 배정하고 줌 때 화면 델타만 다시 투영한다.
+const crowdEl = () => ({ style: { setProperty() {} }, dataset: {} });
+const crowdUnit = pos => ({ pos, state: 'battle', el: crowdEl() });
+let crowdScale = 100000;
+const crowdMap = {
+  project(pos) {
+    return { x: (pos[0] - 127) * crowdScale + 500, y: (37.5 - pos[1]) * crowdScale + 400 };
+  },
+  unproject(point) {
+    return { lng: (point[0] - 500) / crowdScale + 127, lat: 37.5 - (point[1] - 400) / crowdScale };
+  },
+};
+G.setMap(crowdMap);
+const crowdA = crowdUnit([127, 37.5]);
+const crowdB = crowdUnit([127.0001, 37.5]);
+const crowdC = crowdUnit([127.00005, 37.50005]);
+const crowdFocus = new Map([
+  [crowdA, { foe: crowdB }], [crowdB, { foe: crowdA }], [crowdC, { foe: crowdA }],
+]);
+spreadBattleCrowds(crowdFocus, true);
+ok([crowdA, crowdB, crowdC].every(s => Array.isArray(s._crowdSlotPos)),
+  '3명 이상 교전은 화면 슬롯을 지리 좌표로 저장');
+const originalSlots = [crowdA, crowdB, crowdC].map(s => s._crowdSlotPos.slice());
+const originalOffsets = [crowdA, crowdB, crowdC].map(s => [s._crowdX, s._crowdY]);
+crowdScale = 160000;
+refreshBattleCrowdOffsets();
+ok([crowdA, crowdB, crowdC].every((s, i) =>
+  s._crowdSlotPos[0] === originalSlots[i][0] && s._crowdSlotPos[1] === originalSlots[i][1]),
+  '줌 갱신은 슬롯 배정을 바꾸지 않는다');
+ok([crowdA, crowdB, crowdC].some((s, i) =>
+  Math.abs(s._crowdX - originalOffsets[i][0]) > 0.2 || Math.abs(s._crowdY - originalOffsets[i][1]) > 0.2),
+  '줌 갱신은 고정 슬롯과 현재 위치의 화면 델타를 다시 계산');
+for (const s of [crowdA, crowdB, crowdC]) {
+  const slot = crowdMap.project(s._crowdSlotPos), actual = crowdMap.project(s.pos);
+  const expectedX = Math.round(Math.max(-112, Math.min(112, slot.x - actual.x)) * 10) / 10;
+  const expectedY = Math.round(Math.max(-82, Math.min(82, slot.y - actual.y)) * 10) / 10;
+  near(s._crowdX, expectedX, '줌 뒤 crowd-x 재투영·클램프', 0.11);
+  near(s._crowdY, expectedY, '줌 뒤 crowd-y 재투영·클램프', 0.11);
+}
+crowdA.pos = [127.00002, 37.5];
+spreadBattleCrowds(crowdFocus, true);
+ok(crowdA._crowdSlotPos[0] === originalSlots[0][0] && crowdA._crowdSlotPos[1] === originalSlots[0][1],
+  '120ms 전투 갱신에서도 기존 슬롯 지리 좌표를 유지');
+
+// 현재 화면에서는 한 점처럼 보이는 줌아웃이어도 실제로 먼 전투는 합치지 않는다.
+for (const s of [crowdA, crowdB, crowdC]) s.state = 'idle';
+spreadBattleCrowds(new Map(), true);
+crowdScale = 1;
+const farCrowd = [0, 0.02, 0.04].map(d => crowdUnit([127 + d, 37.5]));
+const farFocus = new Map(farCrowd.map((s, i) => [s, { foe: farCrowd[(i + 1) % farCrowd.length] }]));
+spreadBattleCrowds(farFocus, true);
+ok(farCrowd.every(s => !s._crowdSlotPos),
+  '줌아웃 화면에서 가까워 보여도 지리적으로 먼 전투는 한 혼잡 그룹이 아니다');
+const fixedA = crowdGroupPoint([127, 37.5]), fixedB = crowdGroupPoint([127.02, 37.5]);
+ok(Math.hypot(fixedA.x - fixedB.x, fixedA.y - fixedB.y) > 76,
+  '혼잡 그룹 판정은 현재 줌이 아닌 고정 투영을 사용');
+for (const s of farCrowd) s.state = 'idle';
+spreadBattleCrowds(new Map(), true);
 
 // 전선 급행 좌표는 가까운 대량 교전을 합치고, 멀리 흩어진 전투도 상한 이상 쌓지 않는다.
 G.setGameTime(10); G.setFrontlines([]);
