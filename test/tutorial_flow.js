@@ -79,7 +79,7 @@ assert(tutorialSource.includes('tutorialMoveActor(s, tutorialState.target, step,
 assert(tutorialSource.includes('guOwner[tutorialState.targetName] = tutorialState.kingdom;'));
 assert(squadSource.includes('Math.floor(Math.random() * 3) * 5'));
 assert(styleSource.includes('brightness(var(--unit-tone, 1))'));
-assert(styleSource.includes('--char-bob: 1px;'));
+assert(styleSource.includes('--char-bob: 0;'));
 assert(styleSource.includes('--arc-atk-h: var(--sheet-h); --arc-atk-frame: var(--sheet-frame);'));
 assert(styleSource.includes('width: var(--arc-atk-frame, var(--sheet-frame));'));
 assert(styleSource.includes('width: var(--spr-atk-frame, var(--sheet-frame));'));

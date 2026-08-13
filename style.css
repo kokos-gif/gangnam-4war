@@ -33,7 +33,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 /* 캐릭터 걷기 상하 흔들림 폭(px) — PNG 3병종 공통. 아트가 아니라 여기서 조절한다 (0 = 흔들림 없음) */
 :root {
-  --char-bob: 1px;
+  --char-bob: 0;
   --char-bob-walk: .8s; /* 2026-08-12: 빠른 프레임 교체와 상하 흔들림 주기를 분리 */
   /* ── 표시 배율 (아트 재수출 없이 크기만 조절) ──────────────────────────
    * 크롭 좌표(background-size/position)는 발끝을 맞춘 실측 보정값이라 건드리지 않는다.
