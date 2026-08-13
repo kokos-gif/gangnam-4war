@@ -113,6 +113,12 @@ function initTutorialUI() {
   tutorialSelectedStartType = TYPES[savedType] && !TYPES[savedType].npc ? savedType : 'inf';
   tutorialSetStartType(tutorialSelectedStartType);
 
+  // 2026-08-13: 첫 화면에서도 공성 시작 버튼이 죽어 보이지 않도록 저장 병종(기본 보병)을 선선택한다.
+  tutorialPickType = tutorialSelectedStartType;
+  document.querySelectorAll('.type-choice').forEach(b =>
+    b.classList.toggle('selected', b.dataset.type === tutorialPickType));
+  document.getElementById('tutorial-begin-btn').disabled = false;
+
   document.querySelectorAll('.type-choice').forEach(b => b.addEventListener('click', () => {
     tutorialPickType = b.dataset.type;
     document.querySelectorAll('.type-choice').forEach(x => x.classList.toggle('selected', x === b));
