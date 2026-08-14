@@ -190,6 +190,7 @@ function sageBless(s) {
   log(`${b.icon} [${s.name}]의 축복 — ${b.name} ${pct} (${Math.round(TUNE.SAGE_BUFF_TIME)}초)`, 't-win');
   floatText(player.pos, `${b.icon} ${b.name} ${pct}`, true);
   sageHealMotion(s);
+  if (typeof questTourEvent === 'function') questTourEvent('sage');
 }
 /** 치유 동작 1회 재생 — 축복이 **화면에 보이게** 하는 자리. 그림이 없는 개체면 조용히 지나간다.
  *  병사의 strike 관용구와 같다: 클래스를 뗐다가 리플로우로 애니메이션을 되감아 다시 건다. */

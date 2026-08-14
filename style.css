@@ -355,6 +355,25 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   text-align: center; animation: pulse 1s infinite;
 }
 
+/* 15분 밈 투어 — 상시 HUD 안에서 현재 할 일 하나와 전체 순서를 함께 보인다. */
+#quest-tour {
+  margin: 6px 0; padding: 6px 7px; border: 1px solid rgba(138, 109, 31, .42);
+  border-radius: 7px; background: rgba(255, 236, 174, .34);
+}
+.quest-tour-head { display: flex; justify-content: space-between; gap: 6px; font-size: var(--fs-xs); }
+.quest-tour-head span { color: #8a7a5e; }
+#quest-tour-list { list-style: none; margin: 4px 0; padding: 0; }
+#quest-tour-list li {
+  display: grid; grid-template-columns: 13px 1fr auto; align-items: center; gap: 3px;
+  min-height: 17px; font-size: var(--fs-xs); color: #8a7a5e;
+}
+#quest-tour-list li.current { color: #7b4a0b; font-weight: 800; }
+#quest-tour-list li.done { color: #28784d; }
+#quest-tour-list li.locked { opacity: .55; }
+#quest-tour-list em { font-style: normal; font-size: 10px; color: #9a6e18; }
+#quest-tour-list small { font-size: 10px; }
+#quest-siege-btn { width: 100%; padding: 5px 8px; }
+
 /* ===== 시점 버튼 ===== */
 #view-btns { position: absolute; top: 12px; right: 52px; z-index: 600; }
 .view-btn {
@@ -913,6 +932,25 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   background: rgba(120,80,10,.9); color: #ffe9a8; border: 1px solid rgba(255,214,110,.75);
 }
 .mob-marker.mob-boss .mob-hp > i { background: linear-gradient(#ffd166, #e07a1f); }
+.mob-marker.quest-contract-mob .mob-label {
+  background: rgba(111, 72, 8, .94); color: #fff0b0;
+  box-shadow: 0 0 7px rgba(255, 198, 55, .9);
+}
+/* 계약 마커 루트는 MapLibre 위치 transform 전용. 맥박은 내부 래퍼에만 건다. */
+.quest-contract-marker { pointer-events: none; z-index: 45; }
+.quest-contract-inner {
+  width: var(--quest-contract-size, 52px); height: var(--quest-contract-size, 52px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border: 2px dashed #ffd35a; border-radius: 50%; background: rgba(80, 49, 8, .72);
+  color: #fff6cf; filter: drop-shadow(0 0 6px rgba(255, 199, 55, .9));
+  animation: questContractPulse var(--quest-contract-pulse, 900ms) ease-in-out infinite;
+}
+.quest-contract-inner b { font-size: 18px; line-height: 1; }
+.quest-contract-inner span { font-size: 9px; font-weight: 800; white-space: nowrap; }
+@keyframes questContractPulse {
+  0%, 100% { transform: scale(.92); opacity: .78; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
 /* 좀도둑 — 황금 보따리 느낌. 반짝이며 도망친다 */
 .mob-marker.mob-thief .mob-emoji { filter: drop-shadow(0 0 6px rgba(255,205,60,.95)); }
 .mob-marker.mob-thief .mob-label { background: rgba(150,110,10,.92); color: #fff0bd; }

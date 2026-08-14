@@ -296,6 +296,19 @@ const TUNE_DEFAULTS = {
   CONTINUOUS_RAID_GOLD_BONUS: 18,
   CONTINUOUS_RAID_MAX_ACTIVE: 1,
   CONTINUOUS_RAID_RING_MAX: 2,
+  /* 밈 투어 체크리스트 — 모두 임시값이며 G-8 측정에서 확정. */
+  QUEST_TOUR_REWARD_CAPTURE: 8,
+  QUEST_TOUR_REWARD_WEAPON: 10,
+  QUEST_TOUR_REWARD_ACADEMY: 12,
+  QUEST_TOUR_REWARD_CONTRACT: 15,
+  QUEST_TOUR_REWARD_SAGE: 12,
+  QUEST_TOUR_REWARD_SIEGE: 20,
+  QUEST_TOUR_CONTRACT_COUNT: 3,
+  QUEST_TOUR_CONTRACT_RING_MAX: 2,
+  QUEST_TOUR_CONTRACT_RADIUS_M: 1800,
+  QUEST_TOUR_CONTRACT_RETRY_SEC: 2,
+  QUEST_TOUR_MARKER_SIZE_PX: 52,
+  QUEST_TOUR_MARKER_PULSE_MS: 900,
   MOB_BEAST_COUNT: 12,      // 유지할 야수 수 — 기존 9 대비 약 33% 증가
   MOB_BANDIT_COUNT: 5,      // 유지할 도적·탈주병 수 — 기존 4 대비 약 25%, 전체 몹은 약 31% 증가
   MOB_MERIT: 0.25,          // 소굴 몹 1명당 전과 — 적 부대는 1, 몹 40명은 전과 10
@@ -754,6 +767,20 @@ const TUNE_GROUPS = [
     ['CONTINUOUS_RAID_GOLD_BONUS', '전원 격퇴 보너스', '냥'],
     ['CONTINUOUS_RAID_MAX_ACTIVE', '최대 동시 습격', '0=끔 · 1=한 무리'],
     ['CONTINUOUS_RAID_RING_MAX', '습격 허용 바깥 링', '2=링1·2까지만'],
+  ]},
+  { cat: 'world', title: '📋 밈 투어 체크리스트', note: '임시값 — G-8 측정에서 확정. 진행은 저장하지 않는 15분 데모 세션 전용이다.', items: [
+    ['QUEST_TOUR_REWARD_CAPTURE', '첫 동 점령 보상', '냥'],
+    ['QUEST_TOUR_REWARD_WEAPON', '무기 매수 보상', '냥'],
+    ['QUEST_TOUR_REWARD_ACADEMY', '학당 연구 보상', '냥'],
+    ['QUEST_TOUR_REWARD_CONTRACT', '표시 무리 소탕 보상', '냥'],
+    ['QUEST_TOUR_REWARD_SAGE', '거사 호재 보상', '냥'],
+    ['QUEST_TOUR_REWARD_SIEGE', '공성 이동 보상', '냥'],
+    ['QUEST_TOUR_CONTRACT_COUNT', '계약 물량 규모', '마리'],
+    ['QUEST_TOUR_CONTRACT_RING_MAX', '계약 허용 바깥 링', '2=링1·2까지만'],
+    ['QUEST_TOUR_CONTRACT_RADIUS_M', '계약 물량 검색 반경', 'm — 시작 사냥 링1·2'],
+    ['QUEST_TOUR_CONTRACT_RETRY_SEC', '계약 재탐색 간격', '게임초'],
+    ['QUEST_TOUR_MARKER_SIZE_PX', '계약 마커 크기', 'px'],
+    ['QUEST_TOUR_MARKER_PULSE_MS', '계약 마커 맥박', '실시간 ms'],
   ]},
   { cat: 'mob', title: '🐺 몹 · 동물 (기존 야수)', note: '⚠ 여우·곰·표범의 체력·드롭·출현빈도는 data.js의 MOB_TYPES에 직접 박혀 있어 여기서 조절되지 않는다(개체별 편차를 표 한 줄로 두려는 설계 — mobStat 참조). 신규 4종은 위 시작 사냥 링에서 별도 조절한다. 아래 값은 늑대와 기존 야수 공통 기본값이다. ⚠ 들개는 2026-08-08에 표에서 뺐다 — 아래 들개 체력은 지금 아무 데도 안 쓰인다(되살릴 때를 위해 남겨 둔 값).', items: [
     ['MOB_BEAST_COUNT', '기존 야수 수', '마리 — 늑대·여우·곰·표범'],

@@ -39,7 +39,8 @@ function continuousRaidCandidate(mob) {
   const maxRing = Math.max(1, Math.floor(continuousRaidTune('CONTINUOUS_RAID_RING_MAX', 2)));
   const ring = mob && mob.type ? Number(mob.type.spawnRing) : 0;
   return !!(mob && !mob.dead && !mob.boss && ring >= 1 && ring <= maxRing
-    && !mob.continuousRaidId && !(typeof mobInFight === 'function' && mobInFight(mob)));
+    && !mob.continuousRaidId && !mob.questContractId
+    && !(typeof mobInFight === 'function' && mobInFight(mob)));
 }
 function continuousRaidGroupSize(random = Math.random) {
   const min = Math.max(1, Math.floor(continuousRaidTune('CONTINUOUS_RAID_GROUP_MIN', 3)));

@@ -536,6 +536,9 @@ function captureGu(name, k) {
   }
   floatText(GU_OFFICE[name], name + ' 점령!', k === playerKingdom);
   if (typeof playGameSound === 'function') playGameSound('capture');
+  if (k === playerKingdom && player && prev !== k
+      && haversine(player.pos, GU_OFFICE[name]) <= OFFICE_RADIUS
+      && typeof questTourEvent === 'function') questTourEvent('capture');
 }
 
 /* ==================== 랜덤 아이템 ==================== */

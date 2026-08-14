@@ -249,6 +249,7 @@ function mobRespawnTicket(mob, at) {
 }
 function removeMob(mob) {
   if (typeof continuousRaidMobRemoved === 'function') continuousRaidMobRemoved(mob);
+  if (typeof questTourMobRemoved === 'function') questTourMobRemoved(mob);
   mob.dead = true;
   mob.marker.remove();
   mobs = mobs.filter(m => m !== mob);
@@ -304,6 +305,7 @@ function killMob(mob) {
   mobLootDrop(mob, !!K.flee);   // 확률·티어 판정은 안에서 (도망꾼 여부는 옛 판 호환용)
   if (typeof awardMobExperience === 'function') awardMobExperience(mob);
   if (typeof continuousRaidMobDefeated === 'function') continuousRaidMobDefeated(mob);
+  if (typeof questTourMobDefeated === 'function') questTourMobDefeated(mob);
   removeMob(mob);
   mobRespawn.push(mobRespawnTicket(mob, gameTime + TUNE[K.respawn || 'MOB_RESPAWN']));
   renderInventory();

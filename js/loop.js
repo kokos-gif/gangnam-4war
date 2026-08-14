@@ -59,6 +59,7 @@ function tick() {
   if (typeof tickSites === 'function') tickSites(gdt, dt); // 상단·나룻배·지원·연구는 sites가 내부 순서를 책임진다
   tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
   if (typeof tickContinuousRaid === 'function') tickContinuousRaid();
+  if (typeof tickQuestTour === 'function') tickQuestTour();
   tickTimedItems(); // 인삼(이동속도)·육포(공격속도) 만료 처리
   tickHealOver(gdt); // 순차회복(탕약류) — 전투 중에도 돈다(자연 회복과 달리)
   if (typeof tickFog === 'function') tickFog(dt); // 🌫 안개 — 표시 전용(js/fog.js). 실시간 dt 로 스로틀
@@ -147,6 +148,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     if (typeof resetKillStreak === 'function') resetKillStreak();
     if (typeof resetContinuousRaid === 'function') resetContinuousRaid();
     if (typeof resetHitFx === 'function') resetHitFx();
+    if (typeof resetQuestTour === 'function') resetQuestTour();
   }
   const startTroops = RANKS[0].troops; // 정규대 100명으로 시작
   // ⚠ .npc 갈래(영웅)는 플레이어가 될 수 없다 — 거르지 않으면 대장군으로 시작하는 판이 나온다
@@ -240,6 +242,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
       spawnAllGarrisons(); // 구청 수비대 배치
       spawnAllHeroes();    // 진영별 영웅 1부대 — 국경 순찰선 위에 선다
       if (typeof spawnAllSages === 'function') spawnAllSages(); // 진영별 도사 — 영지 배회(js/npcs.js)
+      if (typeof startQuestTour === 'function') startQuestTour();
     }
   } else {
     log(`📍 주둔지 이동: ${addrName} (변경 기회 소진)`, 't-info');

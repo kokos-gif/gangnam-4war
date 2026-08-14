@@ -2,7 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { loadGameJoined, ITEM_FILES } = require('./_load');
+const { loadGameJoined, ITEM_FILES, LAIR_FILES } = require('./_load');
 
 const tutorialSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'tutorial.js'), 'utf8');
 const indexSource = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -20,6 +20,10 @@ const mobSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'mob.js'), 'u
 const utilSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'util.js'), 'utf8');
 const loopSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'loop.js'), 'utf8');
 const raidSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'raid.js'), 'utf8');
+const questSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'quests.js'), 'utf8');
+const territorySource = fs.readFileSync(path.join(__dirname, '..', 'js', 'territory.js'), 'utf8');
+const sitesSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'sites.js'), 'utf8');
+const npcSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'npcs.js'), 'utf8');
 assert(fs.existsSync(path.join(__dirname, '..', 'map-style.json')), '오프라인 지도 폴백 map-style.json 누락');
 assert(tutorialSource.includes("const TUTORIAL_DONE_KEY = 'tutorialDone_v3'"));
 assert(!tutorialSource.includes("tutorialSafeGet('gangnamSave_v1')"));
@@ -50,6 +54,51 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
   balance: { melee: TUNE.ENGAGE_RANGE, archer: TUNE.ARCHER_RANGE, critChance: TUNE.CRIT_CHANCE, critMul: TUNE.CRIT_MUL }
 })`);
 
+const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
+  probe: () => {
+    player = { gold: 0, rankIdx: 0, state: 'idle', pos: CAPITAL_POS[KINGDOMS.wei.capital].slice() };
+    playerKingdom = 'wei';
+    resetQuestTour();
+    startQuestTour();
+    const outOfOrder = questTourEvent('weapon');
+    const ordered = ['capture', 'weapon', 'academy', 'contract', 'sage'].map(questTourEvent);
+    const beforeRank = questTourCanSiege();
+    player.rankIdx = RANKS.length - 1;
+    const afterRank = questTourCanSiege();
+    const target = questTourNearestEnemyCapital(player.pos);
+    const goldBeforeSiege = player.gold;
+    const stepBeforeSiege = questTourState.step;
+    let moved = null;
+    const originalCommandMove = commandMove;
+    commandMove = (dest, icon) => { moved = { dest, icon }; };
+    const siegeBegan = questTourBeginSiege();
+    commandMove = originalCommandMove;
+    return { outOfOrder, ordered, beforeRank, afterRank, stepBeforeSiege, step: questTourState.step,
+      completed: questTourState.completed.slice(), goldBeforeSiege, gold: player.gold, target,
+      siegeBegan, siegeActive: siegeTravelActive(), moved };
+  },
+})`);
+
+const contractG = loadGameJoined(LAIR_FILES.concat(['js/quests.js']), `({
+  probe: () => {
+    player = { gold: 0, rankIdx: 0, state: 'idle', pos: [127, 37.5] };
+    playerKingdom = 'wei'; gameTime = 10;
+    map = { project: p => ({ x: p[0], y: p[1] }) };
+    const make = (ring, meters, extra = {}) => ({ dead: false, isLair: false,
+      type: { spawnRing: ring }, pos: offsetPoint(player.pos, meters, 90),
+      el: document.createElement('div'), ...extra });
+    mobs = [make(1, 100), make(2, 200), make(2, 300), make(3, 400),
+      make(1, 500, { continuousRaidId: 7 })];
+    resetQuestTour(); startQuestTour();
+    ['capture', 'weapon', 'academy'].forEach(questTourEvent);
+    const marked = [...questTourState.contractMembers];
+    const raidCanStealMarked = marked.some(continuousRaidCandidate);
+    marked.forEach(questTourMobDefeated);
+    return { marked: marked.length, allTagged: marked.every(m => m.questContractId === 0),
+      raidCanStealMarked, step: questTourState.step, cleared: questTourState.contractMembers.size };
+  },
+})`);
+
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.config)), { target: '잠실동', enemy: 'shu' });
 assert.strictEqual(g.attackArc.length, 13);
 assert.strictEqual(g.defendArc.length, 14);
@@ -72,6 +121,25 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(g.heroNames)), {
   wei: '반포 장군', shu: '잠실 장군', wu: '압구정 장군', jin: '대치 장군',
 });
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.balance)), { melee: 30, archer: 90, critChance: 0.2, critMul: 2 });
+const questProbe = questG.probe();
+assert.strictEqual(questProbe.outOfOrder, false, '밈 투어가 순서를 건너뛰었다');
+assert(questProbe.ordered.every(Boolean) && questProbe.stepBeforeSiege === 5,
+  '점령→무기→학당→표시 무리→거사 진행이 순서대로 이어지지 않았다');
+assert.strictEqual(questProbe.goldBeforeSiege, 57, '앞 5단계 임시 TUNE 보상 합계가 실제 금에 반영되지 않았다');
+assert.strictEqual(questProbe.beforeRank, false, '특임대 전인데 공성 이동이 열렸다');
+assert.strictEqual(questProbe.afterRank, true, '특임대 달성 뒤 공성 이동이 열리지 않았다');
+assert(questProbe.target && questProbe.target.kingdom !== 'wei', '가장 가까운 적 주요거점을 고르지 못했다');
+assert(questProbe.siegeBegan && questProbe.siegeActive && questProbe.step === 6
+    && questProbe.completed.every(Boolean), '공성 이동 버튼이 마지막 단계·습격 차단 상태를 함께 완료하지 않았다');
+assert(questProbe.moved && questProbe.moved.icon === '🏯'
+    && questProbe.moved.dest.join(',') === questProbe.target.pos.join(','),
+  '공성 이동이 선택한 적 주요거점을 기존 이동 명령에 넘기지 않았다');
+assert.strictEqual(questProbe.gold, 77, '6단계 임시 TUNE 보상 합계가 실제 금에 반영되지 않았다');
+const contractProbe = contractG.probe();
+assert.strictEqual(contractProbe.marked, 3, '링1·2 계약 물량을 TUNE 수만큼 표시하지 않았다');
+assert.strictEqual(contractProbe.raidCanStealMarked, false, '계약 물량이 연속 습격 대상으로 중복 배정됐다');
+assert(contractProbe.allTagged && contractProbe.step === 4 && contractProbe.cleared === 0,
+  '표시 물량 전원 소탕 뒤 계약 표식·명단을 정리하고 다음 단계로 넘어가지 않았다');
 assert.strictEqual(g.shouldRetreat(99, 1), false);
 assert.strictEqual(g.shouldRetreat(99, 0), true);
 assert.strictEqual(g.shouldRetreat(100, 15), true);
@@ -172,6 +240,27 @@ assert(loopSource.includes("typeof resetContinuousRaid === 'function'"));
 assert(raidSource.includes("CONTINUOUS_RAID_WARNING = '지금 안 치면 늦는다!"));
 assert(raidSource.includes("typeof siegeTravelActive === 'function'"));
 assert(raidSource.includes("mob.continuousRaidId = id"));
+assert(raidSource.includes('!mob.questContractId'));
+assert(questSource.includes("const QUEST_TOUR_EVENTS = ['capture', 'weapon', 'academy', 'contract', 'sage', 'siege']"));
+assert(questSource.includes("player.rankIdx >= RANKS.length - 1"));
+assert(questSource.includes("commandMove(target.pos.slice(), '🏯')"));
+assert(questSource.includes('function siegeTravelActive()'));
+assert(questSource.includes("el.className = 'quest-contract-marker'"));
+assert(questSource.includes("el.innerHTML = '<div class=\"quest-contract-inner\""));
+assert(territorySource.includes("typeof questTourEvent === 'function') questTourEvent('capture')"));
+assert(sitesSource.includes("questTourEvent('weapon')"));
+assert(sitesSource.includes("questTourEvent('academy')"));
+assert(npcSource.includes("questTourEvent('sage')"));
+assert(mobSource.includes('questTourMobDefeated(mob)'));
+assert(loopSource.includes("typeof tickQuestTour === 'function'"));
+assert(loopSource.includes("typeof startQuestTour === 'function'"));
+assert(loopSource.includes("typeof resetQuestTour === 'function'"));
+assert(tutorialSource.includes("typeof resetQuestTour === 'function'"));
+assert(indexSource.includes('id="quest-tour"'));
+assert(indexSource.includes('id="quest-siege-btn"'));
+assert(styleSource.includes('.quest-contract-inner'));
+assert(styleSource.includes('animation: questContractPulse var(--quest-contract-pulse, 900ms)'));
+assert(!styleSource.includes('.quest-contract-marker { animation:'));
 assert(hudSource.includes("typeof updateKillStreakHUD === 'function'"));
 assert(streakSource.includes('function recordPlayerKill(pos, now = gameTime)'));
 assert(streakSource.includes('function bestKillStreak()'));
@@ -236,23 +325,26 @@ assert(!combatSource.includes('(toFront ? 3 : 1) * player.moveMul'));
 assert(indexSource.includes('class="mini-btn speed-btn" data-s="10">×10</button>'));
 assert(!indexSource.includes('data-s="20"'));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260814-g5-hitfx1'));
+assert(indexSource.includes('style.css?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260814-g5-hitfx1'));
+assert(indexSource.includes('tune_defaults.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/data.js?v=20260814-g2-drop1'));
-assert(indexSource.includes('js/loop.js?v=20260814-g5-hitfx1'));
+assert(indexSource.includes('js/loop.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/util.js?v=20260814-g5-hitfx1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260814-g5-hitfx1'));
 assert(indexSource.includes('js/combat.js?v=20260814-g5-hitfx1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260814-route1'));
-assert(indexSource.includes('js/mob.js?v=20260814-g5-hitfx1'));
+assert(indexSource.includes('js/territory.js?v=20260814-g6-quests1'));
+assert(indexSource.includes('js/mob.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/hud.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/tutorial.js?v=20260814-g5-hitfx1'));
+assert(indexSource.includes('js/tutorial.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/audio.js?v=20260814-g5-hitfx1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260814-g5-hitfx1'));
-assert(indexSource.includes('js/raid.js?v=20260814-g4-raid1'));
+assert(indexSource.includes('js/raid.js?v=20260814-g6-quests1'));
+assert(indexSource.includes('js/quests.js?v=20260814-g6-quests1'));
+assert(indexSource.includes('js/sites.js?v=20260814-g6-quests1'));
+assert(indexSource.includes('js/npcs.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/save.js?v=20260812-troops2'));
 assert(indexSource.includes('js/app.js?v=20260814-hitguard1'));
 assert(indexSource.includes('data-tab="unit">인벤토리</button>'));

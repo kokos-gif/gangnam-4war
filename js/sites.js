@@ -148,6 +148,7 @@ function buyItem(id) {
   if (player.gold < it.price) return;
   player.gold -= it.price;
   player.weaponTier = it.tier;                // 등급만 갈아끼운다 (이름은 병종따라 자동)
+  if (typeof questTourEvent === 'function') questTourEvent('weapon');
   log(`${it.icon} [${it.name}] 구매! ${it.tier}등급 · 공격력 ${pctUp(weaponOf(it.tier).atk)} (남은 돈 ${player.gold}냥)`, 't-win');
   floatText(player.pos, `${it.icon} ${it.name}!`, true);
   renderShop();
@@ -984,6 +985,7 @@ function tickAcademy() {
     floatText(player.pos, `${r.icon} ${r.name} 완성!`, true);
     log(`${r.icon} [${r.name}] 연구 완료 (Lv.${lv}/${spec.max}) — ${r.stat} 영구 +${(p.inc * 100).toFixed(2)}%`
       + ` (누적 +${(total * 100).toFixed(2)}%)${lv >= spec.max ? ' · 최대 단계 도달!' : ''}`, 't-win');
+    if (typeof questTourEvent === 'function') questTourEvent('academy');
     if (!document.getElementById('academy').classList.contains('hidden')) openAcademy();
   }
 }

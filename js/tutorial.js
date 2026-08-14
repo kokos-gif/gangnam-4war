@@ -586,6 +586,7 @@ function tutorialResetRuntimeState() {
   if (typeof resetKillStreak === 'function') resetKillStreak();
   if (typeof resetContinuousRaid === 'function') resetContinuousRaid();
   if (typeof resetHitFx === 'function') resetHitFx();
+  if (typeof resetQuestTour === 'function') resetQuestTour();
   if (typeof resetCombatFeedbackState === 'function') resetCombatFeedbackState();
   if (typeof resetGameAudioTransient === 'function') resetGameAudioTransient();
 }
