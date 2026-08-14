@@ -20,6 +20,8 @@ const TUNE_DEFAULTS = {
   SFX_COIN_VOLUME: 0.18, SFX_COIN_FREQ: 880, SFX_COIN_MS: 140,
   SFX_CAPTURE_VOLUME: 0.22, SFX_CAPTURE_FREQ: 392, SFX_CAPTURE_MS: 480,
   TARGET_RING_SIZE_PX: 68, TARGET_RING_PULSE_MS: 900, TARGET_HP_SCALE: 1.35,
+  BATTLE_PAIR_RING_SIZE_PX: 58, BATTLE_PAIR_HUE_BASE: 8, BATTLE_PAIR_HUE_STEP: 67,
+  BATTLE_IDLE_BRIGHTNESS: 0.62, BATTLE_IDLE_SATURATION: 0.4,
   // 전직·기병
   ELITE_MUL: 1.25, MOUNT_ATK_BONUS: 0.3, MOUNT_SPEED_MUL: 5 / 3,
   // 무기 8등급 (검·활·창 셋트) — 공격 배수
@@ -365,6 +367,11 @@ const TUNE_GROUPS = [
     ['TARGET_RING_SIZE_PX', '공격 대상 링 크기', 'px — 플레이어가 공격 중인 대상의 내부 표식'],
     ['TARGET_RING_PULSE_MS', '공격 대상 링 맥동', '실시간 ms — 작을수록 빠름'],
     ['TARGET_HP_SCALE', '공격 대상 체력바 배율', '× — 지정 대상 하나만 확대'],
+    ['BATTLE_PAIR_RING_SIZE_PX', '교전쌍 링 크기', 'px — 혼전 슬롯 아래에서 같은 쌍은 같은 색'],
+    ['BATTLE_PAIR_HUE_BASE', '교전쌍 첫 색상', '0~359 — HSL 색상각'],
+    ['BATTLE_PAIR_HUE_STEP', '교전쌍 색상 간격', '색상각 — 인접 쌍을 구분'],
+    ['BATTLE_IDLE_BRIGHTNESS', '비교전 병사 밝기', '0~1 — 전투가 있을 때 플레이어 외 비교전 병사'],
+    ['BATTLE_IDLE_SATURATION', '비교전 병사 채도', '0~1 — 투명도는 바꾸지 않는다'],
     ['GANG_FALLOFF', '협공 2번째 피해', '0.8 = 두 번째 공격 피해 ×0.8'],
     ['GANG_FALLOFF_THIRD', '협공 3번째+ 피해', '0.5 = 세 번째 이후 공격 피해 ×0.5'],
     ['HUNT_RANGE', '적 추격 거리', 'm'],

@@ -1001,6 +1001,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   transform: translate(var(--crowd-x, 0px), var(--crowd-y, 0px)) scale(var(--us, 1));
   transform-origin: 50% 100%; /* 발 기준 축소 */
 }
+/* 2026-08-14: 같은 교전쌍은 같은 색의 내부 지면 링으로 묶어 혼전에서도 상대를 읽게 한다. */
+.battle-pair-ring {
+  display: none; position: absolute; left: 50%; bottom: -4px;
+  width: var(--battle-pair-ring-size, 58px);
+  height: calc(var(--battle-pair-ring-size, 58px) * .34);
+  transform: translateX(-50%); border: 2px solid hsl(var(--battle-pair-hue, 8) 88% 54% / .9);
+  border-radius: 50%; background: hsl(var(--battle-pair-hue, 8) 88% 54% / .09);
+  box-shadow: 0 0 7px hsl(var(--battle-pair-hue, 8) 88% 54% / .55);
+  pointer-events: none;
+}
+.unit.battle-paired .battle-pair-ring { display: block; }
 /* 시야가 넓으면 글자를 숨긴다 — 도사도 같이 숨겨야 한다(안 그러면 줌아웃했을 때
  * 병사 이름표는 사라지는데 도사 이름표만 남아 지도를 덮는다). */
 .far-zoom .unit .name-tag, .far-zoom .unit .gauge, .far-zoom .unit .troops-label,
@@ -1063,7 +1074,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .unit .char {
   animation: breathe 2.4s ease-in-out infinite;
   transform-origin: 50% 100%;
-  filter: drop-shadow(0 4px 3px rgba(0,0,0,.35));
+  filter: drop-shadow(0 4px 3px rgba(0,0,0,.35))
+    brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1));
 }
 .unit.walking .char { animation: walk .45s ease-in-out infinite; }
 .unit.flip .char { animation: breatheFlip 2.4s ease-in-out infinite; }
@@ -1081,7 +1093,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   width: calc(var(--sheet-frame) + 1.1px); height: calc(var(--sheet-h) + 2px);
   margin-top: calc(-1 * var(--sheet-grow)); margin-bottom: -3px;
   background-repeat: no-repeat; background-position: center bottom; background-size: auto 48px;
-  filter: brightness(var(--unit-tone, 1)) drop-shadow(0 4px 3px rgba(0,0,0,.35));
+  filter: brightness(var(--unit-tone, 1)) drop-shadow(0 4px 3px rgba(0,0,0,.35))
+    brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1));
 }
 /* ---- 진영별 아트 세트 (2026-07-30) — 강남 매핑: 반포(wei)=고구려(go) · 잠실(shu)=백제(bak) · 압구정(wu)=신라(shin) ----
  * map3go와 동일 엔진. 키프레임은 나라 무관 1세트, 아래 var(그림 URL)만 나라별로 갈아끼운다.
@@ -1195,10 +1208,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .char-png.c-spear { background-image: var(--spr-sheet); background-size: auto var(--sheet-h); background-position: 0 calc(100% + var(--sheet-foot)); }
 .char-png.c-hero  { background-image: var(--hero-sheet); background-size: auto var(--sheet-h); background-position: 0 calc(100% + var(--sheet-foot)); }
 .unit.flip .char-png { transform: scaleX(-1); }
-.unit.p-enemy .char-png { filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 3px rgba(220,50,40,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+.unit.p-enemy .char-png { filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 3px rgba(220,50,40,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)) brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1)); }
 .unit.p-player .char-png {
   filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 2px #ffe08a)
-    drop-shadow(0 0 5px rgba(255,190,45,.95)) drop-shadow(0 4px 3px rgba(0,0,0,.4));
+    drop-shadow(0 0 5px rgba(255,190,45,.95)) drop-shadow(0 4px 3px rgba(0,0,0,.4))
+    brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1));
 }
 /* 4국 전부 전용 아트로 구분 (반포=go · 잠실=bak · 압구정=shin · 대치=dae) — 색조(hue-rotate) 없음. */
 /* 걷기 = [프레임 교체] + [상하 흔들림 pngBob] 두 애니메이션을 겹쳐 돌린다.
@@ -1374,7 +1388,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * ⚠ --char-scale(훈련장 값)을 직접 덮지 않는다. 덮으면 훈련장에서 병사 크기를 조절해도
  *   영웅만 안 따라온다 — 곱셈으로 얹어야 둘 다 산다. */
 .unit.hero-unit { --hero-k: 1.536; } /* 1.28 × 1.2 — 2026-08-12 사용자 지시 */
-.unit.hero-unit .char-png { filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 4px rgba(255,215,94,.9)) drop-shadow(0 4px 3px rgba(0,0,0,.4)); }
+.unit.hero-unit .char-png { filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 4px rgba(255,215,94,.9)) drop-shadow(0 4px 3px rgba(0,0,0,.4)) brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1)); }
 .unit.hero-unit .name-tag { box-shadow: 0 0 0 1px rgba(255,215,94,.9); }
 /* ---- 도사 (js/npcs.js · 2026-08-07 그림 채택) ----
  * 마커 루트에 transform 을 걸지 않는다(헌법 1조) — 반전(flip)은 내부 요소에만.

@@ -358,6 +358,7 @@ class Squad {
     // 줌 스케일(--us)은 내부 래퍼에 적용 (기준점: 발 = bottom center)
     el.innerHTML = `
       <div class="unit-inner">
+        <div class="battle-pair-ring" aria-hidden="true"></div>
         <div class="name-tag"></div>
         <div class="gauge"><div class="gauge-fill"></div></div>
         <div class="troops-label"></div>

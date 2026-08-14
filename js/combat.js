@@ -161,6 +161,7 @@ function removeBattle(b) {
     if (s.state === 'battle' && !inAnyBattle(s)) { s.state = 'idle'; s.el.classList.remove('walking'); }
   }
   syncPlayerTargetIndicator();
+  syncBattleFocusVisuals();
 }
 /* 각자 가장 가까운 적을 따로 고르면 A→B, B→C가 되어 바로 붙은 A·B가 같은 방향을 본다.
  * 먼저 가까운 전투부터 **서로 짝을 확정**하고, 홀로 남은 협공자만 가까운 짝에 붙인다.
@@ -202,6 +203,51 @@ function pairedBattleFoes(source = battles) {
     if (!focus.has(e.b)) assign(e.b, e.a, e);
   }
   return focus;
+}
+let battlePairHueSeq = 0;
+function syncBattleFocusVisuals(focus = pairedBattleFoes()) {
+  const active = new Set(focus.keys());
+  const ringSize = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.BATTLE_PAIR_RING_SIZE_PX ?? 58) : 58));
+  const hueBase = Number(typeof TUNE === 'object' ? (TUNE.BATTLE_PAIR_HUE_BASE ?? 8) : 8);
+  const hueStep = Number(typeof TUNE === 'object' ? (TUNE.BATTLE_PAIR_HUE_STEP ?? 67) : 67);
+  const idleBrightness = Math.max(0, Math.min(1, Number(typeof TUNE === 'object' ? (TUNE.BATTLE_IDLE_BRIGHTNESS ?? 0.62) : 0.62)));
+  const idleSaturation = Math.max(0, Math.min(1, Number(typeof TUNE === 'object' ? (TUNE.BATTLE_IDLE_SATURATION ?? 0.4) : 0.4)));
+  for (const [s, hit] of focus) {
+    if (!s || !s.el || !hit || !hit.battle) continue;
+    if (!Number.isFinite(hit.battle._pairHue)) {
+      hit.battle._pairHue = ((hueBase + battlePairHueSeq++ * hueStep) % 360 + 360) % 360;
+    }
+    if (s._battlePairVisual !== hit.battle) {
+      s._battlePairVisual = hit.battle;
+      s.el.classList.add('battle-paired');
+      s.el.style.setProperty('--battle-pair-ring-size', `${ringSize}px`);
+      s.el.style.setProperty('--battle-pair-hue', String(hit.battle._pairHue));
+    }
+  }
+  const all = [];
+  if (typeof player !== 'undefined' && player) all.push(player);
+  if (typeof enemies !== 'undefined' && Array.isArray(enemies)) all.push(...enemies);
+  for (const s of all) {
+    if (!s || !s.el) continue;
+    if (!active.has(s) && s._battlePairVisual) {
+      s._battlePairVisual = null;
+      s.el.classList.remove('battle-paired');
+      s.el.style.removeProperty('--battle-pair-ring-size');
+      s.el.style.removeProperty('--battle-pair-hue');
+    }
+    const muted = active.size > 0 && s !== player && !active.has(s) && s.state !== 'dead';
+    if (s._battleMutedVisual !== muted) {
+      s._battleMutedVisual = muted;
+      s.el.classList.toggle('battle-muted', muted);
+      if (muted) {
+        s.el.style.setProperty('--battle-idle-brightness', String(idleBrightness));
+        s.el.style.setProperty('--battle-idle-saturation', String(idleSaturation));
+      } else {
+        s.el.style.removeProperty('--battle-idle-brightness');
+        s.el.style.removeProperty('--battle-idle-saturation');
+      }
+    }
+  }
 }
 function squadScreenX(s) { return screenXOf(s.pos) + (s._crowdX || 0); }
 function squadFacesLeft(s, foe) { return squadScreenX(foe) < squadScreenX(s); }
@@ -366,6 +412,7 @@ function tickBattles(gdt) {
   }
   const faceFoes = pairedBattleFoes();
   syncPlayerTargetIndicator(faceFoes);
+  syncBattleFocusVisuals(faceFoes);
   spreadBattleCrowds(faceFoes);
   faceCurrentBattleFoes(faceFoes);
   // 준비된 battle끼리 다시 짝을 뽑으면 타이머가 어긋날 때 주 상대가 매 타격마다 바뀐다.
