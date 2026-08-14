@@ -859,7 +859,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .stable-marker, .caravan-marker, .ferry-marker, .dock-marker, .vill-marker, .barr-marker,
 .upmyun-marker, .market-marker, .armory-marker, .capital-marker, .world-marker,
 .mob-lair-marker { z-index: 1; }
-.item-marker, .battle-marker, .target-ring, .dest-flag { z-index: 20; }
+.item-marker, .target-ring, .dest-flag { z-index: 20; }
 
 /* ===== 도적·탈주병 소굴 — 수도 사이 초반 성장 거점 ===== */
 .mob-lair-marker {
@@ -1032,6 +1032,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   margin: -18px; /* 래퍼 기준 중앙 정렬 */
   position: absolute;
 }
+.crowd-ease > .ground-disc {
+  transition: transform var(--crowd-ease-ms, 300ms) ease-out;
+}
 
 /* ===== 유닛 마커 ===== */
 /* 주의: position을 지정하면 maplibre의 absolute 배치를 덮어써서
@@ -1047,6 +1050,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   /* 2026-08-12: 지도 좌표는 보존하고 내부 그림만 혼전 슬롯으로 옮긴다. */
   transform: translate(var(--crowd-x, 0px), var(--crowd-y, 0px)) scale(var(--us, 1));
   transform-origin: 50% 100%; /* 발 기준 축소 */
+}
+.unit.crowd-ease > .unit-inner {
+  transition: transform var(--crowd-ease-ms, 300ms) ease-out;
 }
 /* 2026-08-14: 같은 교전쌍은 같은 색의 내부 지면 링으로 묶어 혼전에서도 상대를 읽게 한다. */
 .battle-pair-ring {
@@ -1673,9 +1679,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 #inv-hint { padding: 6px 0 2px; font-size: var(--fs-xs); color: #8a7a5e; line-height: 1.4; }
 
 /* ===== 전투/전선 이펙트 ===== */
-.battle-marker { font-size: 26px; } /* 루트 무변형(헌법 1조) */
-.battle-marker .battle-inner { display: inline-block; animation: clash .5s ease-in-out infinite; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
-@keyframes clash { 0%,100% { transform: scale(1) rotate(-8deg); } 50% { transform: scale(1.25) rotate(8deg); } }
 .dest-flag { font-size: 22px; }
 .dest-flag .flag-inner { display: inline-block; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); animation: bob 1s infinite; }
 

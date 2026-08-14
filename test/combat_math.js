@@ -30,8 +30,9 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
   TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
-  nearestBattleFoes, pairedBattleFoes, faceCurrentBattleFoes, spreadBattleCrowds,
+  nearestBattleFoes, pairedBattleFoes, squadFacesLeft, faceCurrentBattleFoes, spreadBattleCrowds,
   refreshBattleCrowdOffsets, crowdGroupPoint, addFrontline, frontlineRushOn, Squad,
+  crowdLaneX: CROWD_LANE_X,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   meritText, addWarMerit,
   killStreakStage, killStreakRewardProfile, killStreakGoldAmount, killStreakDropRate,
@@ -78,7 +79,7 @@ const G = loadGameJoined(COMBAT_FILES, `({
 })`);
 
 const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
-  nearestBattleFoes, pairedBattleFoes, faceCurrentBattleFoes, spreadBattleCrowds,
+  nearestBattleFoes, pairedBattleFoes, squadFacesLeft, faceCurrentBattleFoes, spreadBattleCrowds,
   refreshBattleCrowdOffsets, crowdGroupPoint, addFrontline, frontlineRushOn,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   Squad, setBattles, setFireArrow } = G;
@@ -231,7 +232,7 @@ setBattles(facingBattles);
 let facingToggles = 0;
 facingUnit.el = {
   querySelector: sel => sel === '.char-wrap' ? { classList: { contains: c => c === 'strike' } } : null,
-  classList: { toggle: () => { facingToggles++; } },
+  classList: { toggle: () => { facingToggles++; }, contains: () => false },
 };
 faceCurrentBattleFoes();
 ok(facingToggles === 0, '타격 모션 중 실제 공격 방향 유지');
@@ -240,9 +241,36 @@ G.setMap({ project: pos => ({ x: pos[0] }) });
 faceCurrentBattleFoes();
 ok(facingToggles === 1, '타격 모션 밖에서는 가까운 교전 상대 방향 보정');
 
+// 화면 X가 데드존 안에서 오락가락해도 현재 방향을 유지한다.
+let retainedFlip = false;
+const facingEl = { classList: { contains: c => c === 'flip' && retainedFlip } };
+const hysteresisUnit = { pos: [100, 0], el: facingEl };
+const hysteresisFoe = { pos: [95, 0] };
+near(TUNE.FACE_FLIP_DEADZONE_PX, 8, '방향 히스테리시스 기본값');
+ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === false, '데드존 안에서 오른쪽 방향 유지');
+retainedFlip = true; hysteresisFoe.pos[0] = 105;
+ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === true, '데드존 안에서 왼쪽 방향 유지');
+hysteresisFoe.pos[0] = 91;
+ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === true, '데드존 밖 왼쪽 상대를 보도록 갱신');
+hysteresisFoe.pos[0] = 109;
+ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === false, '데드존 밖 오른쪽 상대를 보도록 갱신');
+
 // 전투 혼잡 슬롯은 지리 좌표로 한 번만 배정하고 줌 때 화면 델타만 다시 투영한다.
-const crowdEl = () => ({ style: { setProperty() {} }, dataset: {} });
-const crowdUnit = pos => ({ pos, state: 'battle', el: crowdEl() });
+const crowdEl = () => {
+  const classes = new Set();
+  return {
+    style: { setProperty() {} }, dataset: {}, classes,
+    classList: {
+      add: c => classes.add(c), remove: c => classes.delete(c),
+      contains: c => classes.has(c), toggle: (c, on) => on ? classes.add(c) : classes.delete(c),
+    },
+  };
+};
+const crowdUnit = pos => {
+  const shadowEl = crowdEl();
+  return { pos, state: 'battle', el: crowdEl(), shadowEl,
+    shadowMarker: { getElement: () => shadowEl } };
+};
 let crowdScale = 100000;
 const crowdMap = {
   project(pos) {
@@ -262,10 +290,20 @@ const crowdFocus = new Map([
 spreadBattleCrowds(crowdFocus, true);
 ok([crowdA, crowdB, crowdC].every(s => Array.isArray(s._crowdSlotPos)),
   '3명 이상 교전은 화면 슬롯을 지리 좌표로 저장');
+near(TUNE.CROWD_EASE_MS, 300, '혼전 슬롯 전이 기본값');
+ok([crowdA, crowdB, crowdC].every(s => s.el.classList.contains('crowd-ease')
+    && s.shadowEl.classList.contains('crowd-ease')),
+  '슬롯 배정 순간에만 캐릭터·지면 마커 루트에 전이 게이트 적용');
+const firstCrowdEaseTimer = crowdA._crowdEaseTimer;
+const pairSlotCenterX = (crowdMap.project(crowdA._crowdSlotPos).x + crowdMap.project(crowdB._crowdSlotPos).x) / 2;
+near(Math.abs(crowdMap.project(crowdC._crowdSlotPos).x - pairSlotCenterX), G.crowdLaneX / 2,
+  '인접한 혼전 슬롯 행은 X를 반 칸 엇갈림', 0.01);
 const originalSlots = [crowdA, crowdB, crowdC].map(s => s._crowdSlotPos.slice());
 const originalOffsets = [crowdA, crowdB, crowdC].map(s => [s._crowdX, s._crowdY]);
 crowdScale = 160000;
 refreshBattleCrowdOffsets();
+ok(crowdA._crowdEaseTimer === firstCrowdEaseTimer,
+  '줌 보정은 혼전 슬롯 전이 타이머를 다시 켜지 않음');
 ok([crowdA, crowdB, crowdC].every((s, i) =>
   s._crowdSlotPos[0] === originalSlots[i][0] && s._crowdSlotPos[1] === originalSlots[i][1]),
   '줌 갱신은 슬롯 배정을 바꾸지 않는다');
@@ -287,6 +325,9 @@ ok(crowdA._crowdSlotPos[0] === originalSlots[0][0] && crowdA._crowdSlotPos[1] ==
 // 현재 화면에서는 한 점처럼 보이는 줌아웃이어도 실제로 먼 전투는 합치지 않는다.
 for (const s of [crowdA, crowdB, crowdC]) s.state = 'idle';
 spreadBattleCrowds(new Map(), true);
+ok(crowdA._crowdEaseTimer !== firstCrowdEaseTimer
+    && crowdA.el.classList.contains('crowd-ease') && crowdA.shadowEl.classList.contains('crowd-ease'),
+  '교전 종료 슬롯 해제는 기존 타이머를 갱신하고 원위치 전이 적용');
 crowdScale = 1;
 const farCrowd = [0, 0.02, 0.04].map(d => crowdUnit([127 + d, 37.5]));
 const farFocus = new Map(farCrowd.map((s, i) => [s, { foe: farCrowd[(i + 1) % farCrowd.length] }]));

@@ -166,7 +166,7 @@ function tutorialClearWorld() {
   if (player) { endBattlesOf(player); player.marker.remove(); player.shadowMarker.remove(); }
   for (const e of enemies) { endBattlesOf(e); e.marker.remove(); e.shadowMarker.remove(); }
   enemies = [];
-  battles.forEach(b => b.marker.remove()); battles = [];
+  battles = [];
   frontlines = [];
   clearTargetRing();
   if (destMarker) { destMarker.remove(); destMarker = null; }
@@ -415,15 +415,21 @@ function tutorialTickRetreatingUnits(gdt) {
     if (tutorialMoveActor(s, s.tutorialRetreatTo, BASE_SPEED * 3.2 * gdt)) tutorialVanishUnit(s, '퇴각 완료');
   }
 }
+function tutorialPressStep(s, foe, maxStep) {
+  const hold = Math.min(s.engageRange, foe.engageRange) * 0.82;
+  return Math.min(maxStep, Math.max(0, haversine(s.pos, foe.pos) - hold));
+}
 function tutorialPressBattles(gdt) {
   const step = BASE_SPEED * 0.08 * gdt;
   for (const b of battles) {
     const mid = [(b.a.pos[0] + b.b.pos[0]) / 2, (b.a.pos[1] + b.b.pos[1]) / 2];
     if (haversine(mid, tutorialState.target) <= 72) continue;
     for (const s of [b.a, b.b]) {
-      if (s !== player && s.tutorialUnit && s.state === 'battle') tutorialMoveActor(s, tutorialState.target, step, true); // 싸우면서 밀리는 중 — 몸은 상대를 본다
+      if (s === player || !s.tutorialUnit || s.state !== 'battle') continue;
+      const foe = s === b.a ? b.b : b.a;
+      const safeStep = tutorialPressStep(s, foe, step);
+      if (safeStep > 0) tutorialMoveActor(s, tutorialState.target, safeStep, true); // 싸우면서 밀리되 상대를 통과하지 않는다
     }
-    b.marker.setLngLat([(b.a.pos[0] + b.b.pos[0]) / 2, (b.a.pos[1] + b.b.pos[1]) / 2]);
   }
 }
 function tutorialTickArmies(gdt) {

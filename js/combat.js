@@ -86,11 +86,7 @@ function startBattle(a, b) {
   a.lastFoe = b; b.lastFoe = a; // 처치 귀속 — AI가 잡은 부대에 플레이어 승수를 주지 않기 위함
   const pvp = a.faction === 'player' || b.faction === 'player';
   const mid = [(a.pos[0] + b.pos[0]) / 2, (a.pos[1] + b.pos[1]) / 2];
-  const el = document.createElement('div');
-  el.className = 'battle-marker';
-  el.innerHTML = '<span class="battle-inner">⚔️</span>'; // 애니메이션은 내부에만 (헌법 1조)
-  const marker = new maplibregl.Marker({ element: el }).setLngLat(mid).addTo(map);
-  const battle = { a, b, timer: 0, marker };
+  const battle = { a, b, timer: 0 };
   battles.push(battle);
   // 전투 등록 순간부터 서로 바라본다. 다음 틱의 방향 교정 전에 선제 타격이 나오면
   // 이전 이동 방향으로 한 번 공격해 전원이 한쪽만 보는 것처럼 보인다(2026-08-12 실측).
@@ -154,7 +150,6 @@ function inAnyBattle(sq) {
   return battles.some(b => b.a === sq || b.b === sq);
 }
 function removeBattle(b) {
-  b.marker.remove();
   battles = battles.filter(x => x !== b);
   // 다른 전투가 남아있지 않은 쪽만 전투 해제 (다중 교전 시 상태 꼬임 방지)
   for (const s of [b.a, b.b]) {
@@ -251,11 +246,35 @@ function syncBattleFocusVisuals(focus = pairedBattleFoes()) {
   }
 }
 function squadScreenX(s) { return screenXOf(s.pos) + (s._crowdX || 0); }
-function squadFacesLeft(s, foe) { return squadScreenX(foe) < squadScreenX(s); }
+function squadFacesLeft(s, foe) {
+  const dx = squadScreenX(foe) - squadScreenX(s);
+  const deadzone = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.FACE_FLIP_DEADZONE_PX ?? 8) : 8));
+  if (Math.abs(dx) < deadzone) return s.el.classList.contains('flip');
+  return dx < 0;
+}
 
 const CROWD_JOIN_PX = 76, CROWD_GROUP_ZOOM = 15;
 const CROWD_PAIR_GAP = 60, CROWD_LANE_X = 94, CROWD_LANE_Y = 66;
 let crowdOrderSeq = 0, crowdShown = new Set(), lastCrowdAt = -Infinity;
+function crowdEaseRoots(s) {
+  const shadowEl = s && s.shadowMarker && s.shadowMarker.getElement
+    ? s.shadowMarker.getElement() : null;
+  return [s && s.el, shadowEl].filter(Boolean);
+}
+function enableCrowdEase(s) {
+  if (!s || !s.el) return;
+  const raw = typeof TUNE === 'object' ? (TUNE.CROWD_EASE_MS ?? 300) : 300;
+  const ms = Number.isFinite(Number(raw)) ? Math.max(0, Number(raw)) : 300;
+  for (const root of crowdEaseRoots(s)) {
+    root.style.setProperty('--crowd-ease-ms', `${ms}ms`);
+    root.classList.add('crowd-ease');
+  }
+  if (s._crowdEaseTimer) clearTimeout(s._crowdEaseTimer);
+  s._crowdEaseTimer = setTimeout(() => {
+    for (const root of crowdEaseRoots(s)) root.classList.remove('crowd-ease');
+    s._crowdEaseTimer = null;
+  }, ms + 50);
+}
 function setCrowdOffset(s, x, y) {
   if (!s || !s.el) return;
   x = Math.round(Math.max(-112, Math.min(112, x)) * 10) / 10;
@@ -299,6 +318,7 @@ function refreshBattleCrowdOffsets() {
   for (const s of crowdShown) refreshCrowdSlotOffset(s);
 }
 function assignCrowdSlot(s, x, y) {
+  enableCrowdEase(s);
   const slot = map.unproject([x, y]);
   s._crowdSlotPos = [slot.lng, slot.lat];
   s._crowdSlotAnchor = s.pos.slice();
@@ -306,6 +326,7 @@ function assignCrowdSlot(s, x, y) {
 }
 function clearCrowdSlot(s) {
   if (!s) return;
+  enableCrowdEase(s);
   s._crowdSlotPos = null;
   s._crowdSlotAnchor = null;
   setCrowdOffset(s, 0, 0);
@@ -353,7 +374,8 @@ function spreadBattleCrowds(focus, force = false) {
     for (let k = 0; k < items.length; k++) {
       const row = Math.floor(k / cols), rowStart = row * cols;
       const rowCount = Math.min(cols, items.length - rowStart), col = k - rowStart;
-      const laneX = (col - (rowCount - 1) / 2) * CROWD_LANE_X;
+      const rowStaggerX = (row % 2) * (CROWD_LANE_X / 2);
+      const laneX = (col - (rowCount - 1) / 2) * CROWD_LANE_X + rowStaggerX;
       const laneY = (row - (rows - 1) / 2) * CROWD_LANE_Y;
       const item = items[k].slice().sort((a, b) => point.get(a).x - point.get(b).x || a._crowdOrder - b._crowdOrder);
       for (let n = 0; n < item.length; n++) {
@@ -403,8 +425,8 @@ function tickBattles(gdt) {
   for (const b of battles.slice()) {
     // 한쪽이라도 전투 상태가 아니면 유령 전투 → 정리 (영구 멈춤 방지)
     if (b.a.state !== 'battle' || b.b.state !== 'battle') { removeBattle(b); continue; }
-    closeIn(b.a, b.b, b, gdt); // 사거리 밖인 쪽이 걸어 들어간다 — 닿는 쪽은 첫 줄에서 바로 나간다
-    closeIn(b.b, b.a, b, gdt);
+    closeIn(b.a, b.b, gdt); // 사거리 밖인 쪽이 걸어 들어간다 — 닿는 쪽은 첫 줄에서 바로 나간다
+    closeIn(b.b, b.a, gdt);
     b.timer += gdt;
     if (b.timer >= DUEL_INTERVAL) {
       b.timer = 0;
@@ -468,21 +490,18 @@ function canReach(s, foe) {
  *   '전투 중에만 빨라지는' 유령 배수가 생긴다.
  * ⚠ 멈추는 지점은 자기 사거리의 90% — 정확히 사거리에 세우면 부동소수 오차로
  *   canReach 가 참·거짓을 오가며 한 발짝씩 떤다. */
-function closeIn(s, foe, battle, gdt) {
+function closeIn(s, foe, gdt) {
   if (canReach(s, foe)) { s.el.classList.remove('walking'); return; }
   const dist = haversine(s.pos, foe.pos);
   const step = Math.min(
     BASE_SPEED * gdt * s.speedMul * s.moveBoost * typeMod(s.type).speed * (1 + s.depotSpeedBonus),
     dist - s.engageRange * 0.9);
   if (step <= 0) return;
-  const prev = s.pos.slice();
   s.pos = offsetPoint(s.pos, step, bearingBetween(s.pos, foe.pos)).slice();
   s.marker.setLngLat(s.pos); s.shadowMarker.setLngLat(s.pos);
   s.el.classList.add('walking');
-  const dxs = screenXOf(s.pos) - screenXOf(prev); // 진행 방향 좌우 반전 — squad.tick 과 같은 기준
-  if (dxs < -0.02) s.el.classList.add('flip');
-  else if (dxs > 0.02) s.el.classList.remove('flip');
-  battle.marker.setLngLat([(battle.a.pos[0] + battle.b.pos[0]) / 2, (battle.a.pos[1] + battle.b.pos[1]) / 2]);
+  // 교전 접근도 대기·타격과 같은 데드존을 탄다. 이동량으로 직접 뒤집으면 두 판정이 매 틱 충돌한다.
+  s.el.classList.toggle('flip', squadFacesLeft(s, foe));
 }
 function duel(a, b, battle, focus = null) {
   // 맨 앞 병사 1명끼리 1:1 결투, 상성·공격력·방어력이 승률 결정

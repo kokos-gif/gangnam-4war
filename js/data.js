@@ -859,7 +859,7 @@ let map;
 let player = null;
 let playerKingdom = 'shu'; // 주둔지가 속한 진영 (출정 시 자동 결정)
 let enemies = [];
-let battles = [];        // {a, b, timer, marker}
+let battles = [];        // {a, b, timer}
 let frontlines = [];     // {pos, expire(게임초)} — 전선 급행 판정 데이터(화면 마커 없음)
 let items = [];          // {type, pos, gu, expire(게임초), marker}
 let itemSpawnCd = 15;    // 첫 아이템은 15초 뒤 (게임초)

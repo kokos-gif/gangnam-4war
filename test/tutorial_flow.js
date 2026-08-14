@@ -45,6 +45,8 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
   quick: tutorialQuickKeys(),
   weapons: Object.fromEntries(['inf','arc','spear'].map(t => [t, tutorialWeaponIds(t)])),
   shouldRetreat: tutorialShouldRetreat,
+  pressStep: tutorialPressStep,
+  offsetPoint, haversine,
   potions: Object.fromEntries(POTION_DEFS.map(p => [p.id, p])),
   heroType: TYPES.hero,
   heroNames: HERO_NAME,
@@ -140,6 +142,14 @@ assert.strictEqual(contractProbe.marked, 3, '링1·2 계약 물량을 TUNE 수�
 assert.strictEqual(contractProbe.raidCanStealMarked, false, '계약 물량이 연속 습격 대상으로 중복 배정됐다');
 assert(contractProbe.allTagged && contractProbe.step === 4 && contractProbe.cleared === 0,
   '표시 물량 전원 소탕 뒤 계약 표식·명단을 정리하고 다음 단계로 넘어가지 않았다');
+const pressA = { pos: [127, 37.5], engageRange: 30 };
+const pressB = { pos: g.offsetPoint(pressA.pos, 30, 90), engageRange: 30 };
+const safePressStep = g.pressStep(pressA, pressB, 10);
+assert(Math.abs(safePressStep - 5.4) < 1e-6, '교전 거리를 남기고 성 쪽 압착 거리를 제한하지 않았다');
+assert(g.haversine(g.offsetPoint(pressA.pos, safePressStep, 90), pressB.pos) >= 30 * 0.82 - 1e-6,
+  '성 쪽으로 밀린 부대가 상대의 교전 거리를 침범했다');
+pressB.pos = g.offsetPoint(pressA.pos, 20, 90);
+assert.strictEqual(g.pressStep(pressA, pressB, 10), 0, '이미 교전 거리 안인 부대를 상대 너머로 밀었다');
 assert.strictEqual(g.shouldRetreat(99, 1), false);
 assert.strictEqual(g.shouldRetreat(99, 0), true);
 assert.strictEqual(g.shouldRetreat(100, 15), true);
@@ -151,7 +161,9 @@ assert(tutorialSource.includes('tutorialSiegeSector'));
 assert(tutorialSource.includes('startBattle(allyHero, enemyHero);'));
 assert(tutorialSource.includes('function tutorialMoveActor(actor, dest, meters, keepFacing = false)'));
 assert(tutorialSource.includes("if (!keepFacing) actor.el.classList.toggle('flip', facesLeft(prev, actor.pos));"));
-assert(tutorialSource.includes('tutorialMoveActor(s, tutorialState.target, step, true)'));
+assert(tutorialSource.includes('function tutorialPressStep(s, foe, maxStep)'));
+assert(tutorialSource.includes('Math.min(s.engageRange, foe.engageRange) * 0.82'));
+assert(tutorialSource.includes('tutorialMoveActor(s, tutorialState.target, safeStep, true)'));
 assert(tutorialSource.includes('guOwner[tutorialState.targetName] = tutorialState.kingdom;'));
 assert(squadSource.includes('Math.floor(Math.random() * 3) * 5'));
 assert(styleSource.includes('brightness(var(--unit-tone, 1))'));
@@ -191,7 +203,28 @@ assert(combatSource.includes("if (!aHadBattle) a.el.classList.toggle('flip', squ
 assert(combatSource.includes("if (!bHadBattle) b.el.classList.toggle('flip', squadFacesLeft(b, a));"));
 assert(squadSource.includes('if (this.combatMotionTimer) return false;'));
 assert(combatSource.includes('function pairedBattleFoes(source = battles)'));
+assert(!combatSource.includes('battle-marker'));
+assert(!combatSource.includes('battle-inner'));
+assert(!combatSource.includes('battle.marker'));
+assert(!tutorialSource.includes('b.marker'));
+assert(!loopSource.includes('b.marker'));
+assert(!styleSource.includes('.battle-marker'));
+assert(!styleSource.includes('@keyframes clash'));
 assert(combatSource.includes('function syncBattleFocusVisuals(focus = pairedBattleFoes())'));
+assert(combatSource.includes('TUNE.FACE_FLIP_DEADZONE_PX ?? 8'));
+assert(combatSource.includes("if (Math.abs(dx) < deadzone) return s.el.classList.contains('flip')"));
+assert(combatSource.includes("s.el.classList.toggle('flip', squadFacesLeft(s, foe))"));
+assert(!combatSource.includes("s.el.classList.add('flip')"));
+assert(!combatSource.includes("s.el.classList.remove('flip')"));
+assert(combatSource.includes('const rowStaggerX = (row % 2) * (CROWD_LANE_X / 2)'));
+assert(combatSource.includes('TUNE.CROWD_EASE_MS ?? 300'));
+assert(combatSource.includes("root.classList.add('crowd-ease')"));
+assert(combatSource.includes("root.classList.remove('crowd-ease')"));
+assert(styleSource.includes('.unit.crowd-ease > .unit-inner'));
+assert(styleSource.includes('.crowd-ease > .ground-disc'));
+assert(styleSource.includes('transition: transform var(--crowd-ease-ms, 300ms) ease-out'));
+assert(!styleSource.includes('.unit-inner { transition: transform'));
+assert(!styleSource.includes('.ground-disc { transition: transform'));
 assert(combatSource.includes("s.el.classList.add('battle-paired')"));
 assert(combatSource.includes("s.el.classList.toggle('battle-muted', muted)"));
 assert(combatSource.includes("typeof player !== 'undefined' && player && active.has(player)"));
@@ -325,7 +358,7 @@ assert(!combatSource.includes('(toFront ? 3 : 1) * player.moveMul'));
 assert(indexSource.includes('class="mini-btn speed-btn" data-s="10">×10</button>'));
 assert(!indexSource.includes('data-s="20"'));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260814-g6-quests1'));
+assert(indexSource.includes('style.css?v=20260814-r7crowd1'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
 assert(indexSource.includes('tune_defaults.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/data.js?v=20260814-g2-drop1'));
@@ -333,12 +366,12 @@ assert(indexSource.includes('js/loop.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/util.js?v=20260814-g5-hitfx1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260814-g5-hitfx1'));
-assert(indexSource.includes('js/combat.js?v=20260814-g5-hitfx1'));
+assert(indexSource.includes('js/combat.js?v=20260814-r7crowd1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/mob.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/hud.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/tutorial.js?v=20260814-g6-quests1'));
+assert(indexSource.includes('js/tutorial.js?v=20260814-r7crowd1'));
 assert(indexSource.includes('js/audio.js?v=20260814-g5-hitfx1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260814-g5-hitfx1'));
 assert(indexSource.includes('js/raid.js?v=20260814-g6-quests1'));
@@ -348,7 +381,7 @@ assert(indexSource.includes('js/npcs.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/save.js?v=20260812-troops2'));
 assert(indexSource.includes('js/app.js?v=20260814-hitguard1'));
 assert(indexSource.includes('data-tab="unit">인벤토리</button>'));
-assert(indexSource.includes('js/combat.js?v=20260814-g5-hitfx1'));
+assert(indexSource.includes('js/combat.js?v=20260814-r7crowd1'));
 assert(styleSource.includes('max-height: min(620px, calc(100vh - 390px))'));
 assert(!styleSource.includes('.frontline-ring'));
 assert(!combatSource.includes("el.className = 'frontline-ring'"));

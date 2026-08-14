@@ -212,7 +212,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     document.getElementById('hud-wins').textContent = '0';
     for (const e of enemies) { e.marker.remove(); e.shadowMarker.remove(); }
     enemies = [];
-    battles.forEach(b => b.marker.remove()); battles = [];
+    battles = [];
     frontlines = [];
     clearItems();
     clearMobs(); // 몹은 tickMobs가 새 주둔지 주변에 자동 보충한다

@@ -35,6 +35,8 @@ const TUNE_DEFAULTS = {
   TARGET_RING_SIZE_PX: 68, TARGET_RING_PULSE_MS: 900, TARGET_HP_SCALE: 1.35,
   BATTLE_PAIR_RING_SIZE_PX: 58, BATTLE_PAIR_HUE_BASE: 8, BATTLE_PAIR_HUE_STEP: 67,
   BATTLE_IDLE_BRIGHTNESS: 0.62, BATTLE_IDLE_SATURATION: 0.4,
+  FACE_FLIP_DEADZONE_PX: 8,
+  CROWD_EASE_MS: 300,
   // 전직·기병
   ELITE_MUL: 1.25, MOUNT_ATK_BONUS: 0.3, MOUNT_SPEED_MUL: 5 / 3,
   // 무기 8등급 (검·활·창 셋트) — 공격 배수
@@ -427,6 +429,8 @@ const TUNE_GROUPS = [
     ['BATTLE_PAIR_HUE_STEP', '교전쌍 색상 간격', '색상각 — 인접 쌍을 구분'],
     ['BATTLE_IDLE_BRIGHTNESS', '비교전 병사 밝기', '0~1 — 전투가 있을 때 플레이어 외 비교전 병사'],
     ['BATTLE_IDLE_SATURATION', '비교전 병사 채도', '0~1 — 투명도는 바꾸지 않는다'],
+    ['FACE_FLIP_DEADZONE_PX', '교전 방향 유지 구간', 'px — 상대와 화면 X 차이가 이 값보다 작으면 현재 방향 유지'],
+    ['CROWD_EASE_MS', '혼전 슬롯 이동 완화', '실시간 ms — 슬롯 편입·해제 때만 내부 캐릭터와 지면 원반을 부드럽게 이동'],
     ['GANG_FALLOFF', '협공 2번째 피해', '0.8 = 두 번째 공격 피해 ×0.8'],
     ['GANG_FALLOFF_THIRD', '협공 3번째+ 피해', '0.5 = 세 번째 이후 공격 피해 ×0.5'],
     ['HUNT_RANGE', '적 추격 거리', 'm'],
