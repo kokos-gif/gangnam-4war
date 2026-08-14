@@ -207,6 +207,7 @@ function pairedBattleFoes(source = battles) {
 let battlePairHueSeq = 0;
 function syncBattleFocusVisuals(focus = pairedBattleFoes()) {
   const active = new Set(focus.keys());
+  const playerInBattle = typeof player !== 'undefined' && player && active.has(player);
   const ringSize = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.BATTLE_PAIR_RING_SIZE_PX ?? 58) : 58));
   const hueBase = Number(typeof TUNE === 'object' ? (TUNE.BATTLE_PAIR_HUE_BASE ?? 8) : 8);
   const hueStep = Number(typeof TUNE === 'object' ? (TUNE.BATTLE_PAIR_HUE_STEP ?? 67) : 67);
@@ -235,7 +236,7 @@ function syncBattleFocusVisuals(focus = pairedBattleFoes()) {
       s.el.style.removeProperty('--battle-pair-ring-size');
       s.el.style.removeProperty('--battle-pair-hue');
     }
-    const muted = active.size > 0 && s !== player && !active.has(s) && s.state !== 'dead';
+    const muted = playerInBattle && s !== player && !active.has(s) && s.state !== 'dead';
     if (s._battleMutedVisual !== muted) {
       s._battleMutedVisual = muted;
       s.el.classList.toggle('battle-muted', muted);

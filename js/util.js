@@ -233,10 +233,10 @@ function routeFallback(from, to) {
   const dest = typeof clampMoveBeforeHan === 'function'
     ? clampMoveBeforeHan(from, to)
     : to.slice();
-  return { coords: [from.slice(), dest.slice()], distance: haversine(from, dest) };
+  return { coords: [from.slice(), dest.slice()], distance: haversine(from, dest), fallback: true };
 }
 function cloneRoute(route) {
-  return { coords: route.coords.map(p => p.slice()), distance: route.distance };
+  return { coords: route.coords.map(p => p.slice()), distance: route.distance, fallback: route.fallback === true };
 }
 function rememberRoute(key, route) {
   if (routeCache.has(key)) routeCache.delete(key);
@@ -256,7 +256,6 @@ async function fetchRoute(from, to) {
    * inflight는 상한 4를 넘지 않으므로 그 값으로 폭주를 판정하면 분기가 영원히 죽는다. */
   if (routeWaiting >= ROUTE_MAX_WAITING) {
     const fallback = routeFallback(from, to);
-    rememberRoute(key, fallback);
     return cloneRoute(fallback);
   }
   routeWaiting++;
@@ -268,7 +267,7 @@ async function fetchRoute(from, to) {
   routeInflight++;
   try {
     const route = await fetchRouteRaw(from, to);
-    rememberRoute(key, route);
+    if (!route.fallback) rememberRoute(key, route);
     return cloneRoute(route);
   } finally {
     routeInflight--;

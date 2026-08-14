@@ -32,6 +32,10 @@ function loadRouting(fetchImpl, clampMoveBeforeHan = (_from, to) => to.slice()) 
   const fallback = await offline.fetchRoute([127, 37.5], [127, 37.55]);
   assert.strictEqual(failures, 2, '보행·차량 서버 폴백 순서가 달라졌다');
   assert.deepStrictEqual(Array.from(fallback.coords[1]), safeDest, '오프라인 직선 폴백이 한강 clamp를 거치지 않았다');
+  assert.strictEqual(fallback.fallback, true, '직선 폴백 표식이 유실됐다');
+  await offline.fetchRoute([127, 37.5], [127, 37.55]);
+  assert.strictEqual(failures, 4, '일시 폴백이 캐시되어 동일 경로를 다시 요청하지 않았다');
+  assert.strictEqual(offline.routeCache.size, 0, '직선 폴백이 경로 캐시에 남았다');
 
   let bulkRequests = 0;
   const capped = loadRouting(async () => {
