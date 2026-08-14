@@ -287,10 +287,11 @@ const crowdUnit = pos => {
   return { pos, state: 'battle', el: crowdEl(), shadowEl,
     shadowMarker: { getElement: () => shadowEl } };
 };
-let crowdScale = 100000;
+const crowdBaseScale = 512 * Math.pow(2, 15) / 360;
+let crowdScale = crowdBaseScale;
 let crowdBearing = 0;
 const crowdMap = {
-  getZoom() { return 15 + Math.log2(crowdScale / 100000); },
+  getZoom() { return 15 + Math.log2(crowdScale / crowdBaseScale); },
   getBearing() { return crowdBearing; },
   getPitch() { return 45; },
   project(pos) {
@@ -307,6 +308,10 @@ const crowdMap = {
   },
 };
 G.setMap(crowdMap);
+// 기본값 계약: 혼전 분산은 **꺼져** 출고된다(2=끔 — 배정·해제 미끄러짐이 순간이동으로 보였던 실측).
+ok(TUNE.CROWD_SPREAD_MAX === 2, '혼전 분산 기본값은 끔(2)이어야 한다');
+// 아래 슬롯 검사는 기계 자체의 계약이다 — 테스트 안에서만 켠다(admin 이 켰을 때의 동작 보증).
+TUNE.CROWD_SPREAD_MAX = 12;
 const crowdA = crowdUnit([127, 37.5]);
 const crowdB = crowdUnit([127.0001, 37.5]);
 const crowdC = crowdUnit([127.00005, 37.50005]);
@@ -359,7 +364,7 @@ const originalSlots = [crowdA, crowdB, crowdC].map(s => s._crowdSlotPos.slice())
 const originalOffsets = [crowdA, crowdB, crowdC].map(s => [
   s.el.style.values['--crowd-x'], s.el.style.values['--crowd-y'],
 ]);
-crowdScale = 160000;
+crowdScale = crowdBaseScale * 1.6;
 // 그룹 재계산은 120ms 제한에 걸려도 기존 슬롯의 카메라 투영은 즉시 따라가야 한다.
 spreadBattleCrowds(crowdFocus);
 ok(crowdA._crowdEaseTimer === firstCrowdEaseTimer,
@@ -413,23 +418,95 @@ ok(crowdA._crowdEaseTimer === beforeReanchorEaseTimer
     && G.haversine(visualBeforeReanchor, G.squadVisualGeo(crowdA)) < 0.01,
   '40m 재앵커는 전이 재시작이나 표시 좌표 점프 없이 기준만 접어 넣음');
 
-// 현재 화면에서는 한 점처럼 보이는 줌아웃이어도 실제로 먼 전투는 합치지 않는다.
+// 배정 시점 줌이 달라도 레인 상수는 화면 픽셀 크기로 보인다.
 for (const s of [crowdA, crowdB, crowdC]) s.state = 'idle';
 spreadBattleCrowds(new Map(), true);
 ok(crowdA._crowdEaseTimer !== firstCrowdEaseTimer
     && crowdA.el.classList.contains('crowd-ease') && crowdA.shadowEl.classList.contains('crowd-ease'),
   '교전 종료 슬롯 해제는 기존 타이머를 갱신하고 원위치 전이 적용');
-crowdScale = 1;
-const farCrowd = [0, 0.02, 0.04].map(d => crowdUnit([127 + d, 37.5]));
-const farFocus = new Map(farCrowd.map((s, i) => [s, { foe: farCrowd[(i + 1) % farCrowd.length] }]));
-spreadBattleCrowds(farFocus, true);
-ok(farCrowd.every(s => !s._crowdSlotPos),
-  '줌아웃 화면에서 가까워 보여도 지리적으로 먼 전투는 한 혼잡 그룹이 아니다');
-const fixedA = crowdGroupPoint([127, 37.5]), fixedB = crowdGroupPoint([127.02, 37.5]);
-ok(Math.hypot(fixedA.x - fixedB.x, fixedA.y - fixedB.y) > 76,
-  '혼잡 그룹 판정은 현재 줌이 아닌 고정 투영을 사용');
-for (const s of farCrowd) s.state = 'idle';
+const makePairCrowd = () => {
+  const units = Array.from({ length: 6 }, (_, i) => crowdUnit([127 + i * 0.000005, 37.5]));
+  const focus = new Map();
+  for (let i = 0; i < units.length; i += 2) {
+    focus.set(units[i], { foe: units[i + 1] });
+    focus.set(units[i + 1], { foe: units[i] });
+  }
+  return { units, focus };
+};
+const pairScreenCenterX = (a, b) => (renderedCrowdPoint(a).x + renderedCrowdPoint(b).x) / 2;
+for (const [zoom, label] of [[15.5, '공성'], [12.9, '기본 시점']]) {
+  crowdScale = crowdBaseScale * Math.pow(2, zoom - 15);
+  const sample = makePairCrowd();
+  spreadBattleCrowds(sample.focus, true);
+  const firstX = pairScreenCenterX(sample.units[0], sample.units[1]);
+  const secondX = pairScreenCenterX(sample.units[2], sample.units[3]);
+  near(Math.abs(firstX - secondX), G.crowdLaneX,
+    `${label} 줌 ${zoom}에서 옆 레인 화면 간격`, 0.2);
+  near(Math.abs(renderedCrowdPoint(sample.units[0]).x - renderedCrowdPoint(sample.units[1]).x),
+    G.crowdPairGap, `${label} 줌 ${zoom}에서 교전쌍 화면 간격`, 0.2);
+  for (const s of sample.units) s.state = 'idle';
+  spreadBattleCrowds(new Map(), true);
+}
+
+// 상한(CROWD_SPREAD_MAX) 초과 덩어리(공성)는 분산하지 않는다 — 격자가 실제 전투
+// 위치에서 화면 수백 px 떨어져 "흩어져 서 있는데 어디선가 맞는" 화면이 되기 때문.
+crowdScale = crowdBaseScale;
+const siegeCrowd = Array.from({ length: 14 }, (_, i) => crowdUnit([127 + i * 0.000005, 37.5]));
+const siegeFocus = new Map();
+for (let i = 0; i < siegeCrowd.length; i += 2) {
+  siegeFocus.set(siegeCrowd[i], { foe: siegeCrowd[i + 1] });
+  siegeFocus.set(siegeCrowd[i + 1], { foe: siegeCrowd[i] });
+}
+// 먼저 소그룹(6명)으로 정식 경로에서 슬롯을 받는다 — 실제 게임에서 슬롯은 이 길뿐이다.
+const smallFocus = new Map();
+for (let i = 0; i < 6; i += 2) {
+  smallFocus.set(siegeCrowd[i], { foe: siegeCrowd[i + 1] });
+  smallFocus.set(siegeCrowd[i + 1], { foe: siegeCrowd[i] });
+}
+spreadBattleCrowds(smallFocus, true);
+ok(siegeCrowd.slice(0, 6).every(s => Array.isArray(s._crowdSlotPos)),
+  '상한 이하 소그룹은 기존대로 슬롯 분산');
+// 전투가 커져 14명 한 덩어리가 되면 — 새 부대는 슬롯을 안 받고, 이미 받은 6명도 걷힌다.
+spreadBattleCrowds(siegeFocus, true);
+ok(siegeCrowd.every(s => !s._crowdSlotPos),
+  '상한 초과 덩어리는 신규 배정도 기존 유지도 없이 실제 위치로 그린다');
+for (const s of siegeCrowd) s.state = 'idle';
 spreadBattleCrowds(new Map(), true);
+
+// 새 합류 그룹은 현재 화면 거리로 가른다. 슬롯 중심·저장만 z15 지리 투영을 유지한다.
+crowdScale = crowdBaseScale * Math.pow(2, 12.9 - 15);
+const zoomedOutCrowd = [0, 0.002, 0.004].map(d => crowdUnit([127 + d, 37.5]));
+const zoomedOutFocus = new Map(zoomedOutCrowd.map((s, i) =>
+  [s, { foe: zoomedOutCrowd[(i + 1) % zoomedOutCrowd.length] }]));
+spreadBattleCrowds(zoomedOutFocus, true);
+ok(zoomedOutCrowd.every(s => Array.isArray(s._crowdSlotPos)),
+  '줌아웃에서 화면상 가까운 새 교전은 같은 혼잡 그룹');
+for (const s of zoomedOutCrowd) s.state = 'idle';
+spreadBattleCrowds(new Map(), true);
+
+crowdScale = crowdBaseScale * Math.pow(2, 17 - 15);
+const zoomedInCrowd = [0, 0.0005, 0.001].map(d => crowdUnit([127 + d, 37.5]));
+const zoomedInFocus = new Map(zoomedInCrowd.map((s, i) =>
+  [s, { foe: zoomedInCrowd[(i + 1) % zoomedInCrowd.length] }]));
+spreadBattleCrowds(zoomedInFocus, true);
+ok(zoomedInCrowd.every(s => !s._crowdSlotPos),
+  '줌인에서 화면상 먼 새 교전은 고정 투영이 가까워도 합치지 않음');
+for (const s of zoomedInCrowd) s.state = 'idle';
+spreadBattleCrowds(new Map(), true);
+
+// getZoom 없는 테스트·간이 지도에서도 z15를 기본으로 유한한 슬롯을 만든다.
+crowdScale = crowdBaseScale;
+G.setMap({ ...crowdMap, getZoom: undefined });
+const noZoomCrowd = [0, 0.00005, 0.0001].map(d => crowdUnit([127 + d, 37.5]));
+const noZoomFocus = new Map(noZoomCrowd.map((s, i) =>
+  [s, { foe: noZoomCrowd[(i + 1) % noZoomCrowd.length] }]));
+spreadBattleCrowds(noZoomFocus, true);
+ok(noZoomCrowd.every(s => Array.isArray(s._crowdSlotPos) && s._crowdSlotPos.every(Number.isFinite)),
+  'getZoom 없는 지도는 z15 환산으로 유한한 슬롯 생성');
+for (const s of noZoomCrowd) s.state = 'idle';
+spreadBattleCrowds(new Map(), true);
+G.setMap(crowdMap);
+TUNE.CROWD_SPREAD_MAX = 2; // 기본값 복원 — 이후 검사는 출고 상태로 돈다
 
 // 전선 급행 좌표는 가까운 대량 교전을 합치고, 멀리 흩어진 전투도 상한 이상 쌓지 않는다.
 G.setGameTime(10); G.setFrontlines([]);

@@ -204,9 +204,13 @@ function pairedBattleFoes(source = battles) {
   }
   // 2차: 수적 우세로 남은 부대는 가장 가까운 기존 교전 상대를 지원한다.
   // 지난 틱과 같은 상대의 간선이 남아 있으면 짝 셔플을 막기 위해 그쪽을 먼저 잇는다.
+  /* 2026-08-14: 단 **자기 사거리에 닿을 때만** 옛 상대를 유지한다.
+   * 무조건 유지하면 옛 상대가 자기 짝을 따라 멀어졌을 때 지원 부대가 혼전을 뚫고
+   * 영영 쫓아다닌다 — 타격은 짝에게만 허용되므로(duel 게이트) 그동안 한 대도 못 때린다.
+   * 닿지 않으면 아래 3차(가까운 순)로 떨어져 손닿는 상대로 갈아탄다. */
   for (const e of edges) {
-    if (!focus.has(e.a) && e.a._focusFoe === e.b) assign(e.a, e.b, e);
-    if (!focus.has(e.b) && e.b._focusFoe === e.a) assign(e.b, e.a, e);
+    if (!focus.has(e.a) && e.a._focusFoe === e.b && canReach(e.a, e.b)) assign(e.a, e.b, e);
+    if (!focus.has(e.b) && e.b._focusFoe === e.a && canReach(e.b, e.a)) assign(e.b, e.a, e);
   }
   for (const e of edges) {
     if (!focus.has(e.a)) assign(e.a, e.b, e);
@@ -345,8 +349,7 @@ function setCrowdOffset(s, x, y) {
     shadowEl.style.setProperty('--crowd-y', `${sy}px`);
   }
 }
-/* 현재 줌과 무관한 z15 투영으로 그룹을 가른다. 현재 화면 투영을 쓰면 줌아웃 중 시작된
- * 서로 먼 전투까지 한 그룹으로 합쳐진다(2026-08-13 줌 독립 그룹 판정). */
+/* 슬롯 중심과 지리 저장은 현재 줌과 무관한 z15 투영에서 계산한다. */
 function crowdGroupPoint(pos) {
   const lng = Number(pos[0]);
   const lat = Math.max(-85.05112878, Math.min(85.05112878, Number(pos[1])));
@@ -394,9 +397,11 @@ function assignCrowdSlot(s, center, laneX, laneY) {
   enableCrowdEase(s);
   const clampX = Math.max(1, Number(typeof TUNE === 'object' ? (TUNE.CROWD_CLAMP_X_PX ?? 180) : 180));
   const clampY = Math.max(1, Number(typeof TUNE === 'object' ? (TUNE.CROWD_CLAMP_Y_PX ?? 260) : 260));
+  const zoom = typeof map.getZoom === 'function' ? Number(map.getZoom()) : CROWD_GROUP_ZOOM;
+  const k = Math.pow(2, CROWD_GROUP_ZOOM - (Number.isFinite(zoom) ? zoom : CROWD_GROUP_ZOOM));
   const slotPoint = {
-    x: center.x + Math.max(-clampX, Math.min(clampX, laneX)),
-    y: center.y + Math.max(-clampY, Math.min(clampY, laneY)),
+    x: center.x + Math.max(-clampX, Math.min(clampX, laneX)) * k,
+    y: center.y + Math.max(-clampY, Math.min(clampY, laneY)) * k,
   };
   s._crowdSlotPos = crowdGroupLngLat(slotPoint);
   s._crowdSlotAnchor = s.pos.slice();
@@ -427,7 +432,7 @@ function spreadBattleCrowds(focus, force = false) {
   const root = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
   const join = (i, j) => { i = root(i); j = root(j); if (i !== j) parent[j] = i; };
   for (let i = 0; i < units.length; i++) for (let j = i + 1; j < units.length; j++) {
-    const a = groupPoint.get(units[i]), b = groupPoint.get(units[j]);
+    const a = point.get(units[i]), b = point.get(units[j]);
     if (Math.hypot(a.x - b.x, a.y - b.y) < CROWD_JOIN_PX) join(i, j);
   }
   const groups = new Map();
@@ -435,8 +440,17 @@ function spreadBattleCrowds(focus, force = false) {
     const r = root(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(units[i]);
   }
   const nextShown = new Set();
+  /* 2026-08-14: 대규모 덩어리는 분산하지 않는다.
+   * 이 슬롯 체계는 "3명 이상이 76px 안"의 소규모 뭉침(2026-08-12)을 읽히게 하는 장치다.
+   * 공성은 30부대가 사슬 병합으로 한 그룹이 되어 2열 격자가 화면 ±230px 로 퍼진다 —
+   * 그림이 실제 전투 위치에서 그만큼 떨어져 "여기저기 흩어져 서 있는데 어디선가 맞는"
+   * 화면이 된다. 상한을 넘는 그룹은 슬롯을 걷어 실제 위치로 되돌린다(300ms 전이) —
+   * 짝 단위 접근 이동이 자리를 잡아 주므로 실제 위치가 곧 읽히는 전선이다. */
+  const spreadMax = Math.max(2, Number(typeof TUNE === 'object' ? (TUNE.CROWD_SPREAD_MAX ?? 12) : 12));
+  const oversize = new Set();
   for (const group of groups.values()) {
     if (group.length < 3) continue;
+    if (group.length > spreadMax) { for (const s of group) oversize.add(s); continue; }
     const inside = new Set(group), used = new Set(), items = [];
     for (const s of group) {
       if (used.has(s)) continue;
@@ -476,7 +490,8 @@ function spreadBattleCrowds(focus, force = false) {
   }
   for (const s of crowdShown) if (!nextShown.has(s)) {
     // 3명 경계가 잠깐 깨져도 전투 중이면 슬롯을 유지한다. 실제 교전 종료 때만 원위치한다.
-    if (s.state === 'battle' && focus.has(s)) nextShown.add(s);
+    // 단 상한 초과 그룹에 속한 부대는 유지하지 않고 걷는다 — 반쯤만 분산된 화면 방지.
+    if (!oversize.has(s) && s.state === 'battle' && focus.has(s)) nextShown.add(s);
     else clearCrowdSlot(s);
   }
   crowdShown = nextShown;
@@ -509,8 +524,6 @@ function tickBattles(gdt) {
   for (const b of battles.slice()) {
     // 한쪽이라도 전투 상태가 아니면 유령 전투 → 정리 (영구 멈춤 방지)
     if (b.a.state !== 'battle' || b.b.state !== 'battle') { removeBattle(b); continue; }
-    closeIn(b.a, b.b, gdt); // 사거리 밖인 쪽이 걸어 들어간다 — 닿는 쪽은 첫 줄에서 바로 나간다
-    closeIn(b.b, b.a, gdt);
     b.timer += gdt;
     if (b.timer >= DUEL_INTERVAL) {
       b.timer = 0;
@@ -518,6 +531,16 @@ function tickBattles(gdt) {
     }
   }
   const faceFoes = pairedBattleFoes();
+  /* 2026-08-14: 접근 이동은 **짝(focus) 하나만** 따라 걷는다.
+   * 전에는 걸린 전투마다 closeIn(b.a,b.b)를 불러, 다중 교전 부대가 한 틱에 여러 방향으로
+   * 걸음을 겹쳐 밟았다 — 이동량 상한이 교전 수×기본속도가 되고 방향은 지그재그가 된다.
+   * 그런데 타격은 짝에게만 허용되므로(duel·추가타의 focus 게이트) 짝 아닌 상대를 향한
+   * 걸음은 전부 "때리지도 못할 곳으로의 배회"였다. 공성(부대당 3~5교전)에서
+   * 부대가 전투는 안 하고 이리저리 몰려다니던 원인. 사거리 밖인 쪽이 걸어 들어가고
+   * 닿는 쪽은 closeIn 첫 줄에서 바로 나간다 — 그 계약은 그대로다. */
+  for (const [s, hit] of faceFoes) {
+    if (s.state === 'battle' && hit.foe.state === 'battle') closeIn(s, hit.foe, gdt);
+  }
   syncPlayerTargetIndicator(faceFoes);
   syncBattleFocusVisuals(faceFoes);
   spreadBattleCrowds(faceFoes);

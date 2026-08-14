@@ -160,11 +160,12 @@ assert(tutorialSource.includes('s.startRetreat = function () { tutorialStartUnit
 assert(!tutorialSource.includes('tutorialOpponent'));
 assert(tutorialSource.includes('tutorialSiegeSector'));
 assert(tutorialSource.includes('startBattle(allyHero, enemyHero);'));
-assert(tutorialSource.includes('function tutorialMoveActor(actor, dest, meters, keepFacing = false)'));
+assert(tutorialSource.includes('function tutorialMoveActor(actor, dest, meters, keepFacing = false, showWalk = true)'));
 assert(tutorialSource.includes('if (!keepFacing) applyMarchFlip(actor, screenXOf(actor.pos) - screenXOf(prev));'));
 assert(tutorialSource.includes('function tutorialPressStep(s, foe, maxStep)'));
 assert(tutorialSource.includes('Math.min(s.engageRange, foe.engageRange) * 0.82'));
-assert(tutorialSource.includes('tutorialMoveActor(s, tutorialState.target, safeStep, true)'));
+// 2026-08-14: 전선 압축(걷기 속도 8%)은 걷기 사이클을 켜지 않는다 — 제자리 문워크(발 부들부들) 방지
+assert(tutorialSource.includes('tutorialMoveActor(s, tutorialState.target, safeStep, true, false)'));
 assert(tutorialSource.includes('guOwner[tutorialState.targetName] = tutorialState.kingdom;'));
 assert(squadSource.includes('Math.floor(Math.random() * 3) * 5'));
 assert(styleSource.includes('brightness(var(--unit-tone, 1))'));
@@ -208,7 +209,17 @@ assert(squadSource.includes('if (this.combatMotionTimer) return false;'));
 assert(combatSource.includes('function pairedBattleFoes(source = battles)'));
 // 2026-08-14: 지난 틱 짝이 살아 있으면 거리 순위보다 먼저 이어 짝 셔플을 막는다.
 assert(combatSource.includes('if (e.a._focusFoe === e.b && e.b._focusFoe === e.a) { assign(e.a, e.b, e); assign(e.b, e.a, e); }'));
-assert(combatSource.includes('if (!focus.has(e.a) && e.a._focusFoe === e.b) assign(e.a, e.b, e);'));
+// 2026-08-14: 지원 짝 유지는 자기 사거리에 닿을 때만 — 무조건 유지하면 멀어진 옛 상대를
+// 혼전을 뚫고 영영 쫓아다니며 한 대도 못 때린다(타격은 focus 게이트).
+assert(combatSource.includes('if (!focus.has(e.a) && e.a._focusFoe === e.b && canReach(e.a, e.b)) assign(e.a, e.b, e);'));
+// 2026-08-14: 접근 이동은 짝 하나만 따른다 — 전투마다 closeIn 하면 다중 교전 부대가
+// 여러 방향 걸음을 겹쳐 밟아 배회한다(짝 아닌 상대는 어차피 타격 불가).
+assert(combatSource.includes('closeIn(s, hit.foe, gdt);'));
+assert(!combatSource.includes('closeIn(b.a, b.b, gdt);'));
+// 2026-08-14: 상한 초과 덩어리(공성)는 분산하지 않는다 — 격자가 화면 ±230px 로 퍼져
+// 그림이 실제 전투 위치에서 떨어진다. 상한은 TUNE.CROWD_SPREAD_MAX.
+assert(combatSource.includes('TUNE.CROWD_SPREAD_MAX ?? 12'));
+assert(combatSource.includes('if (group.length > spreadMax) { for (const s of group) oversize.add(s); continue; }'));
 assert(!combatSource.includes('battle-marker'));
 assert(!combatSource.includes('battle-inner'));
 assert(!combatSource.includes('battle.marker'));
@@ -283,7 +294,7 @@ assert(combatSource.includes('const groupPoint = new Map(units.map(s => [s, crow
 assert.strictEqual((appSource.match(/refreshBattleCrowdOffsets\(\)/g) || []).length, 1);
 assert(appSource.includes("map.on('move', () => {"));
 assert(loopSource.includes("tickTutorial(gdt, dt);\n    // tickBattles 뒤에 튜토리얼 전선 압축이 좌표를 다시 움직이므로 같은 틱에 슬롯 투영을 재동기화한다.\n    if (typeof refreshBattleCrowdOffsets === 'function') refreshBattleCrowdOffsets();"));
-assert(combatSource.includes("if (s.state === 'battle' && focus.has(s)) nextShown.add(s)"));
+assert(combatSource.includes("if (!oversize.has(s) && s.state === 'battle' && focus.has(s)) nextShown.add(s)"));
 assert(squadSource.includes('get attackTotal()'));
 assert(utilSource.includes('async function fetchRoute(from, to)'));
 assert(utilSource.includes('async function fetchRouteRaw(from, to)'));
@@ -406,18 +417,18 @@ assert(!indexSource.includes('data-s="20"'));
 assert(!styleSource.includes('#map.skill-impact'));
 assert(indexSource.includes('style.css?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260814-crowdgeo1'));
+assert(indexSource.includes('tune_defaults.js?v=20260814-siege2'));
 assert(indexSource.includes('js/data.js?v=20260814-g2-drop1'));
 assert(indexSource.includes('js/loop.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/util.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260814-crowdgeo1'));
-assert(indexSource.includes('js/combat.js?v=20260814-crowdgeo1'));
+assert(indexSource.includes('js/combat.js?v=20260814-siege1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/mob.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/hud.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/tutorial.js?v=20260814-crowdgeo1'));
+assert(indexSource.includes('js/tutorial.js?v=20260814-siege2'));
 assert(indexSource.includes('js/audio.js?v=20260814-g5-hitfx1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260814-g5-hitfx1'));
 assert(indexSource.includes('js/raid.js?v=20260814-crowdgeo1'));
@@ -427,7 +438,7 @@ assert(indexSource.includes('js/npcs.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/save.js?v=20260812-troops2'));
 assert(indexSource.includes('js/app.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('data-tab="unit">인벤토리</button>'));
-assert(indexSource.includes('js/combat.js?v=20260814-crowdgeo1'));
+assert(indexSource.includes('js/combat.js?v=20260814-siege1'));
 assert(styleSource.includes('max-height: min(620px, calc(100vh - 390px))'));
 assert(!styleSource.includes('.frontline-ring'));
 assert(!combatSource.includes("el.className = 'frontline-ring'"));

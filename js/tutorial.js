@@ -369,14 +369,17 @@ function tutorialNoteAction(action, detail) { tutorialAdvanceGuide(action, detai
 /* keepFacing: 교전 중 전선 압축(tutorialPressBattles)처럼 '이동은 하되 몸은 계속 상대를
  * 보는' 이동. 여기서 flip 을 덮으면 loop.js 가 먼저 돌린 faceCurrentBattleFoes(상대 방향)를
  * 매 틱 이동 방향으로 도로 덮어써 — 양 진영 전원이 성 쪽 한 방향만 보게 된다(2026-08-12 실측). */
-function tutorialMoveActor(actor, dest, meters, keepFacing = false) {
+/* showWalk=false: 전선 압축처럼 걷기 속도의 8%로 스미는 이동은 걷기 사이클을 켜지 않는다.
+ * 몸은 거의 제자리인데 다리만 전속 걷기로 파닥이는 "제자리 문워크"(발 부들부들)가 되기 때문.
+ * 교전 중 몸통 연출(타격·대기)은 전투 계통이 갖고, 여기는 좌표만 민다(2026-08-14 실측 수정). */
+function tutorialMoveActor(actor, dest, meters, keepFacing = false, showWalk = true) {
   const d = haversine(actor.pos, dest);
-  if (d < 1) { actor.el.classList.remove('walking'); return true; }
+  if (d < 1) { if (showWalk) actor.el.classList.remove('walking'); return true; }
   const prev = actor.pos.slice();
   actor.pos = offsetPoint(actor.pos, Math.min(d, meters), bearingBetween(actor.pos, dest));
   actor.marker.setLngLat(actor.pos);
   if (actor.shadowMarker) actor.shadowMarker.setLngLat(actor.pos);
-  actor.el.classList.add('walking');
+  if (showWalk) actor.el.classList.add('walking');
   if (!keepFacing) applyMarchFlip(actor, screenXOf(actor.pos) - screenXOf(prev));
   return d <= meters;
 }
@@ -428,7 +431,8 @@ function tutorialPressBattles(gdt) {
       if (s === player || !s.tutorialUnit || s.state !== 'battle') continue;
       const foe = s === b.a ? b.b : b.a;
       const safeStep = tutorialPressStep(s, foe, step);
-      if (safeStep > 0) tutorialMoveActor(s, tutorialState.target, safeStep, true); // 싸우면서 밀리되 상대를 통과하지 않는다
+      // 싸우면서 밀리되 상대를 통과하지 않고, 걷기 사이클도 켜지 않는다(showWalk=false — 발 부들부들 방지)
+      if (safeStep > 0) tutorialMoveActor(s, tutorialState.target, safeStep, true, false);
     }
   }
 }
