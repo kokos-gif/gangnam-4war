@@ -294,9 +294,8 @@ function sageMove(s, np) {
   const prev = s.pos.slice();
   s.pos = np;
   s.el.classList.add('walking');
-  const dxs = screenXOf(s.pos) - screenXOf(prev);   // 진행 방향 반전 — 수비대·영웅과 같은 규칙
-  if (dxs < -0.02) s.el.classList.add('flip');
-  else if (dxs > 0.02) s.el.classList.remove('flip');
+  // 2026-08-14: 투영 노이즈를 버리고 수비대·영웅과 같은 방향 잠금을 쓴다.
+  applyMarchFlip(s, screenXOf(s.pos) - screenXOf(prev));
   s.marker.setLngLat(s.pos);
 }
 

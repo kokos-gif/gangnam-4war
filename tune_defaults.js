@@ -36,7 +36,11 @@ const TUNE_DEFAULTS = {
   BATTLE_PAIR_RING_SIZE_PX: 58, BATTLE_PAIR_HUE_BASE: 8, BATTLE_PAIR_HUE_STEP: 67,
   BATTLE_IDLE_BRIGHTNESS: 0.62, BATTLE_IDLE_SATURATION: 0.4,
   FACE_FLIP_DEADZONE_PX: 8,
+  FACE_FLIP_HOLD_MS: 350,
+  FACE_FLIP_CONFIRM_MS: 250,
+  FACE_FLIP_MOVE_PX: 0.6,
   CROWD_EASE_MS: 300,
+  CROWD_CLAMP_X_PX: 180, CROWD_CLAMP_Y_PX: 260,
   // 전직·기병
   ELITE_MUL: 1.25, MOUNT_ATK_BONUS: 0.3, MOUNT_SPEED_MUL: 5 / 3,
   // 무기 8등급 (검·활·창 셋트) — 공격 배수
@@ -324,6 +328,7 @@ const TUNE_DEFAULTS = {
   MOB_LAIR_HP: 60,          // 목책 체력 — 공격해 부술 수 있다
   MOB_LAIR_CASTLE_GAP: 450, // 모든 성(동 거점)에서 이 거리 이상 떨어진 곳에만 소굴 생성(m)
   MOB_MIN_GAP: 150,         // 몹끼리 최소 간격(m) — 뭉치지 않게
+  MOB_FIXED_SPAWN_RETRY_MS: 1000, // 자리 탐색 실패 뒤 재시도 간격(실시간 ms) — 배속과 무관한 성능 보호
   MOB_DESPAWN: 2000,        // 이 거리보다 멀어지면 사라지고 근처에 새로 생성(m)
   MOB_WANDER: 120,          // 제자리 배회 반경(m)
   /* 배회 목적지에 닿은 뒤 쉬는 시간(게임초) — 2026-08-08 신설(사용자 지시).
@@ -430,7 +435,12 @@ const TUNE_GROUPS = [
     ['BATTLE_IDLE_BRIGHTNESS', '비교전 병사 밝기', '0~1 — 전투가 있을 때 플레이어 외 비교전 병사'],
     ['BATTLE_IDLE_SATURATION', '비교전 병사 채도', '0~1 — 투명도는 바꾸지 않는다'],
     ['FACE_FLIP_DEADZONE_PX', '교전 방향 유지 구간', 'px — 상대와 화면 X 차이가 이 값보다 작으면 현재 방향 유지'],
+    ['FACE_FLIP_HOLD_MS', '교전 방향 재반전 잠금', '실시간 ms — 한 번 뒤집으면 이 시간 동안 다시 못 뒤집는다(팔랑거림 차단)'],
+    ['FACE_FLIP_CONFIRM_MS', '교전 방향 확인 지연', '실시간 ms — 반대 방향이 이 시간 동안 끊기지 않고 유지돼야만 뒤집는다'],
+    ['FACE_FLIP_MOVE_PX', '행군 반전 최소 이동', 'px/틱 — 이동 반전은 좌우 이동량이 이보다 커야만 판단(세로 행군 노이즈 무시)'],
     ['CROWD_EASE_MS', '혼전 슬롯 이동 완화', '실시간 ms — 슬롯 편입·해제 때만 내부 캐릭터와 지면 원반을 부드럽게 이동'],
+    ['CROWD_CLAMP_X_PX', '혼전 슬롯 가로 한계', '고정 z15 px — 슬롯 배정 시 중심에서 허용할 최대 간격'],
+    ['CROWD_CLAMP_Y_PX', '혼전 슬롯 세로 한계', '고정 z15 px — 30부대 8행을 서로 다른 좌표로 유지'],
     ['GANG_FALLOFF', '협공 2번째 피해', '0.8 = 두 번째 공격 피해 ×0.8'],
     ['GANG_FALLOFF_THIRD', '협공 3번째+ 피해', '0.5 = 세 번째 이후 공격 피해 ×0.5'],
     ['HUNT_RANGE', '적 추격 거리', 'm'],
@@ -815,6 +825,7 @@ const TUNE_GROUPS = [
     ['MOB_SPAWN_MIN', '생성 최소 반경', 'm'],
     ['MOB_SPAWN_MAX', '생성 최대 반경', 'm'],
     ['MOB_MIN_GAP', '몹끼리 최소 간격', 'm — 뭉침 방지'],
+    ['MOB_FIXED_SPAWN_RETRY_MS', '고정 정원 재시도', '실시간 ms — 빈자리 탐색 실패 시 CPU 재시도 간격'],
     ['MOB_DESPAWN', '소멸 거리', 'm — 멀어지면 근처에 재배치'],
     ['MOB_WANDER', '배회 반경', 'm'],
     ['MOB_PAUSE', '배회 후 멈춤', '게임초 — 클수록 가만히 서 있다'],

@@ -84,15 +84,20 @@ function continuousRaidLaunch() {
   const maxActive = Math.max(0, Math.min(1,
     Math.floor(continuousRaidTune('CONTINUOUS_RAID_MAX_ACTIVE', 1))));
   if (!maxActive || continuousRaidState.phase === 'active' || continuousRaidBlocked()) return false;
+  const minimum = Math.max(1, Math.floor(
+    continuousRaidTune('CONTINUOUS_RAID_GROUP_MIN', 3)));
   const wanted = continuousRaidGroupSize();
-  const pack = mobs.filter(continuousRaidCandidate)
+  const candidates = mobs.filter(continuousRaidCandidate)
     .sort((a, b) => haversine(player.pos, a.pos) - haversine(player.pos, b.pos))
     .slice(0, wanted);
-  if (!pack.length) {
-    continuousRaidState.phase = 'idle';
-    continuousRaidState.lastCombatAt = gameTime;
+  if (candidates.length < minimum) {
+    // 경고 상태를 유지한 채 후보를 다시 모은다. 최소 규모보다 작은 습격은 출발시키지 않는다.
+    continuousRaidState.phase = 'warning';
+    continuousRaidState.launchAt = gameTime
+      + Math.max(0, continuousRaidTune('CONTINUOUS_RAID_WARNING_SEC', 4));
     return false;
   }
+  const pack = candidates;
   const id = ++continuousRaidState.serial;
   continuousRaidState.phase = 'active';
   continuousRaidState.members = new Set(pack);

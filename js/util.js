@@ -100,12 +100,12 @@ function log(msg, cls = 't-info') {
 }
 
 function fireArrow(from, to, sourceSquad = null, targetSquad = null) { // 궁병 화살 투사체 (화면 좌표 기반 fx)
-  const fromMap = map.project(from), toMap = map.project(to);
-  // 혼전에서 캐릭터만 옆으로 벌어졌다면 화살도 그 화면상 활과 상대에게 이어져야 한다.
-  const p1 = { x: fromMap.x + (sourceSquad && sourceSquad._crowdX || 0),
-    y: fromMap.y + (sourceSquad && sourceSquad._crowdY || 0) };
-  const p2 = { x: toMap.x + (targetSquad && targetSquad._crowdX || 0),
-    y: toMap.y + (targetSquad && targetSquad._crowdY || 0) };
+  // 혼전 슬롯은 지도 좌표이므로 화살도 같은 표시 좌표를 투영해야 회전·줌에서 어긋나지 않는다.
+  const sourcePos = sourceSquad && typeof squadVisualGeo === 'function'
+    ? squadVisualGeo(sourceSquad) : from;
+  const targetPos = targetSquad && typeof squadVisualGeo === 'function'
+    ? squadVisualGeo(targetSquad) : to;
+  const p1 = map.project(sourcePos), p2 = map.project(targetPos);
   const d = document.createElement('div');
   d.className = 'arrow-fx';
   const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;

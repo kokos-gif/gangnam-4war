@@ -21,7 +21,35 @@ const G = loadGameJoined(LAIR_FILES, `({
   },
   lairFarFromCastle, mobInFight, banditFightActive, killMobByHero, heroMobThreat, heroHuntMob,
   guAt, nearHanRiver, haversine, mobPointInWater, requestNpcNarration, tickNpcNarration, destroyMobLair, tickMobLairs,
-  continuousRaidCandidate, continuousRaidGroupSize,
+  continuousRaidCandidate, continuousRaidGroupSize, fixedMobSpawnReady,
+  fixedSpawnRetryProbe: () => {
+    mobFixedSpawnRetryAt = Object.create(null);
+    noteFixedMobSpawnResult('frog', null, 100);
+    const retryAt = 100 + TUNE.MOB_FIXED_SPAWN_RETRY_MS;
+    const waiting = !fixedMobSpawnReady('frog', retryAt - 1);
+    const ready = fixedMobSpawnReady('frog', retryAt);
+    noteFixedMobSpawnResult('frog', { key: 'frog' }, retryAt);
+    return { waiting, ready, cleared: fixedMobSpawnReady('frog', 0) };
+  },
+  underfilledRaidProbe: () => {
+    const start = DONG_CENTER['대치동'].slice();
+    player = { pos: start.slice(), state: 'idle', type: 'inf', gold: 0 };
+    playerKingdom = 'jin';
+    const make = (key, meters) => ({
+      key, type: MOB_TYPES[key], kind: 'beast', boss: false, dead: false, aggro: false,
+      pos: offsetPoint(start, meters, 0), home: offsetPoint(start, meters, 0), target: null,
+    });
+    mobs = [make('rat', 250), make('bee', 600)];
+    gameTime = 200;
+    resetContinuousRaid(0);
+    continuousRaidState.phase = 'warning';
+    continuousRaidState.launchAt = gameTime;
+    const launched = continuousRaidLaunch();
+    const result = { launched, phase: continuousRaidState.phase,
+      count: continuousRaidState.members.size, retryAt: continuousRaidState.launchAt, now: gameTime };
+    resetContinuousRaid(gameTime);
+    return result;
+  },
   raidProbe: () => {
     const start = DONG_CENTER['대치동'].slice();
     const oldRandom = Math.random;
@@ -206,6 +234,9 @@ for (const name of ['반포동', '대치동', '잠실동']) {
 const passive = G.passiveProbe();
 ok(passive.calmBeforeHit && passive.provokedAfterHit,
   '링1 몹이 첫 피격 전 선공하거나 첫 피격 뒤에도 반격 상태가 되지 않는다');
+const fixedRetry = G.fixedSpawnRetryProbe();
+ok(fixedRetry.waiting && fixedRetry.ready && fixedRetry.cleared,
+  '고정 정원 몹의 자리 탐색 실패가 매 틱 재시도되거나 성공 뒤 백오프가 남는다');
 ok(G.continuousRaidGroupSize(() => 0) === G.TUNE.CONTINUOUS_RAID_GROUP_MIN
     && G.continuousRaidGroupSize(() => 0.999999) === G.TUNE.CONTINUOUS_RAID_GROUP_MAX,
   '연속 습격 무리 크기의 TUNE 최소·최대 경계가 틀렸다');
@@ -217,6 +248,10 @@ const raid = G.raidProbe();
 ok(raid.warned && raid.launched, '90게임초 방치 경고 뒤 링1·2 습격 무리가 출발하지 않았다');
 ok(raid.cooldown && raid.cooldownUntil === raid.now + G.TUNE.CONTINUOUS_RAID_COOLDOWN_SEC,
   '연속 습격 전원 격퇴 뒤 단일 쿨다운으로 들어가지 않는다');
+const underfilledRaid = G.underfilledRaidProbe();
+ok(!underfilledRaid.launched && underfilledRaid.phase === 'warning' && underfilledRaid.count === 0
+    && underfilledRaid.retryAt === underfilledRaid.now + G.TUNE.CONTINUOUS_RAID_WARNING_SEC,
+  '최소 규모보다 적은 연속 습격이 출발하거나 경고 상태에서 재모집하지 않는다');
 ok(G.mobLairLife(() => 0) === G.TUNE.MOB_LAIR_LIFE_MIN, '소굴 최소 수명 경계가 틀렸다');
 ok(G.mobLairLife(() => 1) === G.TUNE.MOB_LAIR_LIFE_MAX, '소굴 최대 수명 경계가 틀렸다');
 const life = G.lifecycleProbe();

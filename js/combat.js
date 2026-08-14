@@ -186,13 +186,28 @@ function nearestBattleFoes(source = battles) {
 }
 function pairedBattleFoes(source = battles) {
   const focus = new Map(), edges = battleEdges(source);
-  const assign = (s, foe, e) => focus.set(s, { foe, d: e.d, battle: e.battle });
+  const assign = (s, foe, e) => { focus.set(s, { foe, d: e.d, battle: e.battle }); s._focusFoe = foe; };
+  /* 2026-08-14: 지난 틱의 짝이 아직 살아 있는 간선이면 거리 순위와
+   * 무관하게 그대로 잇는다. 혼전에서는 closeIn 이동으로 거리 순위가 매 틱 뒤집혀,
+   * 가까운 순 재매칭만으로는 짝이 계속 셔플된다. 짝 셔플이 좌우 반전 반복(팔랑임)·
+   * 접근 방향 왕복·혼전 슬롯 재배정(순간이동)의 공통 뿌리다 — 하류(반전 게이트·슬롯)만
+   * 고정해서는 안 잡혔다. 짝은 전투가 끝나야(사망·도주·해제) 풀린다 — 그때는 간선
+   * 자체가 사라져 아래 재매칭이 새 짝을 뽑는다. */
+  for (const e of edges) {
+    if (focus.has(e.a) || focus.has(e.b)) continue;
+    if (e.a._focusFoe === e.b && e.b._focusFoe === e.a) { assign(e.a, e.b, e); assign(e.b, e.a, e); }
+  }
   // 1차: 양쪽 모두 비어 있는 가장 가까운 간선부터 상호 짝을 만든다.
   for (const e of edges) {
     if (focus.has(e.a) || focus.has(e.b)) continue;
     assign(e.a, e.b, e); assign(e.b, e.a, e);
   }
   // 2차: 수적 우세로 남은 부대는 가장 가까운 기존 교전 상대를 지원한다.
+  // 지난 틱과 같은 상대의 간선이 남아 있으면 짝 셔플을 막기 위해 그쪽을 먼저 잇는다.
+  for (const e of edges) {
+    if (!focus.has(e.a) && e.a._focusFoe === e.b) assign(e.a, e.b, e);
+    if (!focus.has(e.b) && e.b._focusFoe === e.a) assign(e.b, e.a, e);
+  }
   for (const e of edges) {
     if (!focus.has(e.a)) assign(e.a, e.b, e);
     if (!focus.has(e.b)) assign(e.b, e.a, e);
@@ -245,12 +260,39 @@ function syncBattleFocusVisuals(focus = pairedBattleFoes()) {
     }
   }
 }
-function squadScreenX(s) { return screenXOf(s.pos) + (s._crowdX || 0); }
+function squadScreenX(s) { return screenXOf(squadVisualGeo(s)); }
 function squadFacesLeft(s, foe) {
   const dx = squadScreenX(foe) - squadScreenX(s);
   const deadzone = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.FACE_FLIP_DEADZONE_PX ?? 8) : 8));
-  if (Math.abs(dx) < deadzone) return s.el.classList.contains('flip');
-  return dx < 0;
+  const cur = s.el.classList.contains('flip');
+  if (Math.abs(dx) < deadzone) { s._faceWant = null; return cur; }
+  const want = dx < 0;
+  if (want === cur) { s._faceWant = null; return cur; }
+  /* 반대 방향이 확인 시간 내내 유지될 때만 뒤집는다. 데드존을 간헐적으로 넘는 투영
+   * 노이즈는 확인 시간을 채우지 못하고, 실제로 상대가 반대편으로 넘어가면 한 번만 바뀐다. */
+  const now = performance.now();
+  const confirm = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.FACE_FLIP_CONFIRM_MS ?? 250) : 250));
+  if (s._faceWant !== want) { s._faceWant = want; s._faceWantAt = now; return cur; }
+  if (now - s._faceWantAt < confirm) return cur;
+  const hold = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.FACE_FLIP_HOLD_MS ?? 350) : 350));
+  if (s._flipLockAt && now - s._flipLockAt < hold) return cur;
+  s._flipLockAt = now;
+  s._faceWant = null;
+  return want;
+}
+/* 행군·순찰 방향은 모두 이 함수로 결정한다. 작은 투영 노이즈를 버리고 전투 방향과
+ * 같은 부대별 잠금을 공유해야 이동과 교전이 서로 방향을 되뒤집지 않는다. */
+function applyMarchFlip(s, dxs) {
+  if (!s || !s.el || !Number.isFinite(dxs)) return;
+  const th = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.FACE_FLIP_MOVE_PX ?? 0.6) : 0.6));
+  if (Math.abs(dxs) <= th) return;                 // 세로 행군의 좌우 노이즈 — 방향 판단 근거가 아니다
+  const want = dxs < 0;
+  if (want === s.el.classList.contains('flip')) return;
+  const hold = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.FACE_FLIP_HOLD_MS ?? 350) : 350));
+  const now = performance.now();
+  if (s._flipLockAt && now - s._flipLockAt < hold) return;
+  s._flipLockAt = now;
+  s.el.classList.toggle('flip', want);
 }
 
 const CROWD_JOIN_PX = 76, CROWD_GROUP_ZOOM = 15;
@@ -275,19 +317,32 @@ function enableCrowdEase(s) {
     s._crowdEaseTimer = null;
   }, ms + 50);
 }
+function crowdShadowOffset(x, y, bearing = null, pitch = null) {
+  const b = bearing != null && Number.isFinite(Number(bearing)) ? Number(bearing)
+    : (map && typeof map.getBearing === 'function' ? map.getBearing() : 0);
+  const p = pitch != null && Number.isFinite(Number(pitch)) ? Number(pitch)
+    : (map && typeof map.getPitch === 'function' ? map.getPitch() : 0);
+  const angle = -b * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
+  const pitchScale = Math.max(0.1, Math.cos(p * Math.PI / 180));
+  const flatY = y / pitchScale;
+  return { x: cos * x + sin * flatY, y: -sin * x + cos * flatY };
+}
 function setCrowdOffset(s, x, y) {
   if (!s || !s.el) return;
-  x = Math.round(Math.max(-112, Math.min(112, x)) * 10) / 10;
-  y = Math.round(Math.max(-82, Math.min(82, y)) * 10) / 10;
-  if (Math.abs((s._crowdX || 0) - x) < 0.2 && Math.abs((s._crowdY || 0) - y) < 0.2) return;
-  s._crowdX = x; s._crowdY = y;
+  x = Math.round(x * 10) / 10;
+  y = Math.round(y * 10) / 10;
   s.el.style.setProperty('--crowd-x', `${x}px`);
   s.el.style.setProperty('--crowd-y', `${y}px`);
   s.el.dataset.depthOffsetY = String(y);
   const shadowEl = s.shadowMarker && s.shadowMarker.getElement ? s.shadowMarker.getElement() : null;
   if (shadowEl) {
-    shadowEl.style.setProperty('--crowd-x', `${x}px`);
-    shadowEl.style.setProperty('--crowd-y', `${y}px`);
+    /* 병사는 viewport 정렬, 지면 원반은 map 정렬이라 같은 픽셀 델타를 그대로 넣으면
+     * 회전·기울기 때 발과 그림자가 갈라진다. 지도 변환의 역행렬로 원반의 로컬 델타를 만든다. */
+    const shadow = crowdShadowOffset(x, y);
+    const sx = Math.round(shadow.x * 10) / 10, sy = Math.round(shadow.y * 10) / 10;
+    // 카메라 bearing/pitch가 바뀌면 같은 화면 델타도 원반의 로컬 델타가 달라진다.
+    shadowEl.style.setProperty('--crowd-x', `${sx}px`);
+    shadowEl.style.setProperty('--crowd-y', `${sy}px`);
   }
 }
 /* 현재 줌과 무관한 z15 투영으로 그룹을 가른다. 현재 화면 투영을 쓰면 줌아웃 중 시작된
@@ -302,25 +357,48 @@ function crowdGroupPoint(pos) {
     y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * worldSize,
   };
 }
+function crowdGroupLngLat(point) {
+  const worldSize = 512 * Math.pow(2, CROWD_GROUP_ZOOM);
+  const lng = Number(point.x) / worldSize * 360 - 180;
+  const mercatorY = Math.PI - 2 * Math.PI * Number(point.y) / worldSize;
+  const lat = Math.atan(Math.sinh(mercatorY)) * 180 / Math.PI;
+  return [lng, lat];
+}
+function crowdSlotVisualPos(s) {
+  if (!s || !Array.isArray(s._crowdSlotPos)) return s && s.pos;
+  if (!Array.isArray(s._crowdSlotAnchor) || !Array.isArray(s.pos)) return s._crowdSlotPos;
+  const moved = haversine(s._crowdSlotAnchor, s.pos);
+  if (!(moved > 0.01)) return s._crowdSlotPos;
+  return offsetPoint(s._crowdSlotPos, moved, bearingBetween(s._crowdSlotAnchor, s.pos));
+}
+function squadVisualGeo(s) {
+  return s && Array.isArray(s._crowdSlotPos) ? crowdSlotVisualPos(s) : s.pos;
+}
 function refreshCrowdSlotOffset(s) {
-  if (!s || !s._crowdSlotPos) return;
+  if (!s || !Array.isArray(s._crowdSlotPos)) return;
+  const visualPos = crowdSlotVisualPos(s);
+  /* 표시 위치는 매 틱 실제 이동량을 따라간다. 40m 재앵커는 같은 지리 위치를 새 기준으로
+   * 접어 넣는 값 정리일 뿐이라, 그 프레임에 캐릭터가 튀거나 전이 게이트가 켜지지 않는다. */
   if (s._crowdSlotAnchor && haversine(s._crowdSlotAnchor, s.pos) >= 40) {
-    const moved = haversine(s._crowdSlotAnchor, s.pos);
-    const direction = bearingBetween(s._crowdSlotAnchor, s.pos);
-    s._crowdSlotPos = offsetPoint(s._crowdSlotPos, moved, direction);
+    s._crowdSlotPos = visualPos.slice();
     s._crowdSlotAnchor = s.pos.slice();
   }
-  const slot = map.project(s._crowdSlotPos);
+  const shown = map.project(visualPos);
   const actual = map.project(s.pos);
-  setCrowdOffset(s, slot.x - actual.x, slot.y - actual.y);
+  setCrowdOffset(s, shown.x - actual.x, shown.y - actual.y);
 }
 function refreshBattleCrowdOffsets() {
   for (const s of crowdShown) refreshCrowdSlotOffset(s);
 }
-function assignCrowdSlot(s, x, y) {
+function assignCrowdSlot(s, center, laneX, laneY) {
   enableCrowdEase(s);
-  const slot = map.unproject([x, y]);
-  s._crowdSlotPos = [slot.lng, slot.lat];
+  const clampX = Math.max(1, Number(typeof TUNE === 'object' ? (TUNE.CROWD_CLAMP_X_PX ?? 180) : 180));
+  const clampY = Math.max(1, Number(typeof TUNE === 'object' ? (TUNE.CROWD_CLAMP_Y_PX ?? 260) : 260));
+  const slotPoint = {
+    x: center.x + Math.max(-clampX, Math.min(clampX, laneX)),
+    y: center.y + Math.max(-clampY, Math.min(clampY, laneY)),
+  };
+  s._crowdSlotPos = crowdGroupLngLat(slotPoint);
   s._crowdSlotAnchor = s.pos.slice();
   refreshCrowdSlotOffset(s);
 }
@@ -335,7 +413,12 @@ function clearCrowdSlot(s) {
  * 캐릭터·이름표·게이지·지면 그림자를 화면 슬롯으로 분산한다(2026-08-12 사용자 지시). */
 function spreadBattleCrowds(focus, force = false) {
   const now = performance.now();
-  if (!force && now - lastCrowdAt < 120) return;
+  if (!force && now - lastCrowdAt < 120) {
+    // 그룹 배정은 120ms로 제한하되, 움직이는 마커와 고정 슬롯의 화면 차이는 매 전투 틱 맞춘다.
+    // 둘을 함께 제한하면 실제 마커가 먼저 움직인 뒤 내부 그림이 뒤늦게 따라가 순간이동해 보인다.
+    refreshBattleCrowdOffsets();
+    return;
+  }
   lastCrowdAt = now;
   const units = [...focus.keys()].filter(s => s && s.el && s.state === 'battle');
   const point = new Map(units.map(s => [s, map.project(s.pos)]));
@@ -368,7 +451,9 @@ function spreadBattleCrowds(focus, force = false) {
       const xp = x.includes(player) ? -1 : 0, yp = y.includes(player) ? -1 : 0;
       return xp - yp || Math.min(...x.map(s => s._crowdOrder)) - Math.min(...y.map(s => s._crowdOrder));
     });
-    const center = group.reduce((p, s) => ({ x: p.x + point.get(s).x, y: p.y + point.get(s).y }), { x: 0, y: 0 });
+    const center = group.reduce((p, s) => ({
+      x: p.x + groupPoint.get(s).x, y: p.y + groupPoint.get(s).y,
+    }), { x: 0, y: 0 });
     center.x /= group.length; center.y /= group.length;
     const cols = items.length >= 3 ? 2 : 1, rows = Math.ceil(items.length / cols);
     for (let k = 0; k < items.length; k++) {
@@ -379,13 +464,12 @@ function spreadBattleCrowds(focus, force = false) {
       const laneY = (row - (rows - 1) / 2) * CROWD_LANE_Y;
       const item = items[k].slice().sort((a, b) => point.get(a).x - point.get(b).x || a._crowdOrder - b._crowdOrder);
       for (let n = 0; n < item.length; n++) {
-        const s = item[n], p = point.get(s);
+        const s = item[n];
         const pairX = item.length === 2 ? (n ? CROWD_PAIR_GAP / 2 : -CROWD_PAIR_GAP / 2) : 0;
-        /* 2026-08-12 떨림 실측: 전투 짝·연결 그룹은 이동 중 계속 바뀌므로 120ms마다
-         * 슬롯을 재계산하면 같은 부대가 한 프레임에 60~147px씩 왕복했다.
-         * 한 번 받은 슬롯의 지리 좌표는 전투가 끝날 때까지 고정하고, 화면 델타만 갱신한다. */
+        /* 전투 짝·연결 그룹은 이동 중 바뀔 수 있으므로, 한 번 받은 슬롯은 교전이 끝날
+         * 때까지 유지한다. 카메라 픽셀이 아니라 고정 투영에서 얻은 지리 좌표를 저장한다. */
         if (!crowdShown.has(s))
-          assignCrowdSlot(s, center.x + laneX + pairX, center.y + laneY);
+          assignCrowdSlot(s, center, laneX + pairX, laneY);
         nextShown.add(s);
       }
     }

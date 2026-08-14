@@ -564,9 +564,9 @@ class Squad {
       this.marker.setLngLat(this.pos);
       this.shadowMarker.setLngLat(this.pos);
       // 진행 방향에 따라 좌우 반전 (화면 x 기준 — 지도 회전 시에도 보이는 대로 맞음)
+      // 2026-08-14: ±0.02px 직접 토글 대신 노이즈 문턱과 방향 잠금을 쓴다.
       const dxs = screenXOf(this.pos) - screenXOf(prev);
-      if (dxs < -0.02) this.el.classList.add('flip');
-      else if (dxs > 0.02) this.el.classList.remove('flip');
+      applyMarchFlip(this, dxs);
       if (this.progress >= this.path.total) {
         const wasRetreat = this.state === 'retreat';
         this.stop();

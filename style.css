@@ -33,7 +33,7 @@ button, input, select, textarea { font-family: inherit; }
 }
 /* 캐릭터 걷기 상하 흔들림 폭(px) — PNG 3병종 공통. 아트가 아니라 여기서 조절한다 (0 = 흔들림 없음) */
 :root {
-  --char-bob: 0;
+  --char-bob: 0px;
   --char-bob-walk: .8s; /* 2026-08-12: 빠른 프레임 교체와 상하 흔들림 주기를 분리 */
   /* ── 표시 배율 (아트 재수출 없이 크기만 조절) ──────────────────────────
    * 크롭 좌표(background-size/position)는 발끝을 맞춘 실측 보정값이라 건드리지 않는다.
@@ -1287,8 +1287,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * 멀쩡한 것이 게임에선 멈춰 있거나 그 반대가 된다(실측: 여기가 빠져 훈련장만 정지했다). */
 .unit.walking .char-png.c-sage       { animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-bob-walk, .8s) ease-in-out infinite; }
 .unit.flip.walking .char-png.c-sage  { animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-bob-walk, .8s) ease-in-out infinite; }
-@keyframes pngBob   { 0% { transform: translateY(0); }             50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); } }
-@keyframes pngBobFlip { 0% { transform: scaleX(-1) translateY(0); }  50% { transform: scaleX(-1) translateY(calc(-1 * var(--char-bob, 2px))); } }
+@keyframes pngBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); }
+}
+@keyframes pngBobFlip {
+  0%, 100% { transform: scaleX(-1) translateY(0); }
+  50% { transform: scaleX(-1) translateY(calc(-1 * var(--char-bob, 2px))); }
+}
 /* 궁병 걷기 = 8프레임 시트. 보병(pngWalkInf)과 같은 산수 — 칸 수만 --sheet-frame 에 곱한다 */
 @keyframes pngWalkArc {
   from { background-position-x: 0; }

@@ -377,7 +377,7 @@ function tutorialMoveActor(actor, dest, meters, keepFacing = false) {
   actor.marker.setLngLat(actor.pos);
   if (actor.shadowMarker) actor.shadowMarker.setLngLat(actor.pos);
   actor.el.classList.add('walking');
-  if (!keepFacing) actor.el.classList.toggle('flip', facesLeft(prev, actor.pos));
+  if (!keepFacing) applyMarchFlip(actor, screenXOf(actor.pos) - screenXOf(prev));
   return d <= meters;
 }
 function tutorialNearest(unit, list) {

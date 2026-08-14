@@ -29,10 +29,12 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * expr 안은 게임과 **같은 렉시컬 스코프**라, 최상위 let(battles)도 여기서 바꿀 수 있다.
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
-  TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
+  TUNE, TYPES, haversine, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
   nearestBattleFoes, pairedBattleFoes, squadFacesLeft, faceCurrentBattleFoes, spreadBattleCrowds,
-  refreshBattleCrowdOffsets, crowdGroupPoint, addFrontline, frontlineRushOn, Squad,
-  crowdLaneX: CROWD_LANE_X,
+  refreshBattleCrowdOffsets, crowdGroupPoint, crowdGroupLngLat, crowdSlotVisualPos,
+  squadVisualGeo, crowdShadowOffset, setCrowdOffset,
+  addFrontline, frontlineRushOn, Squad,
+  crowdLaneX: CROWD_LANE_X, crowdPairGap: CROWD_PAIR_GAP,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   meritText, addWarMerit,
   killStreakStage, killStreakRewardProfile, killStreakGoldAmount, killStreakDropRate,
@@ -252,14 +254,28 @@ retainedFlip = true; hysteresisFoe.pos[0] = 105;
 ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === true, '데드존 안에서 왼쪽 방향 유지');
 hysteresisFoe.pos[0] = 91;
 ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === true, '데드존 밖 왼쪽 상대를 보도록 갱신');
+// 반대 방향은 확인 지연(FACE_FLIP_CONFIRM_MS)을 끊기지 않고 채워야 뒤집힌다.
+// 라이브 계측(공성 30부대): 접근 이동의 dx 가 120ms 슬롯 톱니로 데드존을 계속 다시 넘어
+// 시간 잠금 한도(350ms)마다 꼬박꼬박 뒤집혔다 — 잠금은 빈도를 줄일 뿐 반복을 못 끊는다.
 hysteresisFoe.pos[0] = 109;
-ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === false, '데드존 밖 오른쪽 상대를 보도록 갱신');
+ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === true, '반대 방향 첫 관측은 아직 안 뒤집는다(확인 지연)');
+hysteresisUnit._faceWantAt = -1e9;             // 유지 시간을 채운 것으로 본다
+hysteresisUnit._flipLockAt = null;
+ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === false, '유지 시간을 채우면 오른쪽 상대를 보도록 갱신');
+// 톱니처럼 오가는 방향은 원할 때마다 유지 시간이 리셋돼 영영 안 뒤집힌다(팔랑거림 0회의 근거)
+retainedFlip = false; hysteresisUnit._faceWant = null;
+hysteresisFoe.pos[0] = 91;
+ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === false, '왼쪽 첫 관측 — 아직 유지');
+hysteresisFoe.pos[0] = 109;
+ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === false, '도로 오른쪽 — 원함 리셋');
+ok(hysteresisUnit._faceWant === null, '같은 방향으로 돌아오면 확인 타이머가 리셋된다');
 
-// 전투 혼잡 슬롯은 지리 좌표로 한 번만 배정하고 줌 때 화면 델타만 다시 투영한다.
+// 전투 혼잡 슬롯은 카메라 픽셀이 아니라 고정 투영에서 얻은 지리 좌표로 저장한다.
 const crowdEl = () => {
   const classes = new Set();
+  const values = {};
   return {
-    style: { setProperty() {} }, dataset: {}, classes,
+    style: { values, setProperty(k, v) { values[k] = v; } }, dataset: {}, classes,
     classList: {
       add: c => classes.add(c), remove: c => classes.delete(c),
       contains: c => classes.has(c), toggle: (c, on) => on ? classes.add(c) : classes.delete(c),
@@ -272,12 +288,22 @@ const crowdUnit = pos => {
     shadowMarker: { getElement: () => shadowEl } };
 };
 let crowdScale = 100000;
+let crowdBearing = 0;
 const crowdMap = {
+  getZoom() { return 15 + Math.log2(crowdScale / 100000); },
+  getBearing() { return crowdBearing; },
+  getPitch() { return 45; },
   project(pos) {
-    return { x: (pos[0] - 127) * crowdScale + 500, y: (37.5 - pos[1]) * crowdScale + 400 };
+    const dx = (pos[0] - 127) * crowdScale;
+    const dy = (37.5 - pos[1]) * crowdScale;
+    const a = crowdBearing * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    return { x: 500 + cos * dx + sin * dy, y: 400 - sin * dx + cos * dy };
   },
   unproject(point) {
-    return { lng: (point[0] - 500) / crowdScale + 127, lat: 37.5 - (point[1] - 400) / crowdScale };
+    const sx = point[0] - 500, sy = point[1] - 400;
+    const a = crowdBearing * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    const dx = cos * sx - sin * sy, dy = sin * sx + cos * sy;
+    return { lng: dx / crowdScale + 127, lat: 37.5 - dy / crowdScale };
   },
 };
 G.setMap(crowdMap);
@@ -287,40 +313,105 @@ const crowdC = crowdUnit([127.00005, 37.50005]);
 const crowdFocus = new Map([
   [crowdA, { foe: crowdB }], [crowdB, { foe: crowdA }], [crowdC, { foe: crowdA }],
 ]);
+const roundTripGeo = [127.0123, 37.5432];
+const roundTrip = G.crowdGroupLngLat(crowdGroupPoint(roundTripGeo));
+near(roundTrip[0], roundTripGeo[0], '고정 투영 슬롯 경도 왕복', 1e-9);
+near(roundTrip[1], roundTripGeo[1], '고정 투영 슬롯 위도 왕복', 1e-9);
+const shadowScreen = { x: 40, y: -30 };
+const shadowLocal = G.crowdShadowOffset(shadowScreen.x, shadowScreen.y, -10, 45);
+const shadowAngle = 10 * Math.PI / 180, shadowPitch = Math.cos(45 * Math.PI / 180);
+near(Math.cos(shadowAngle) * shadowLocal.x - Math.sin(shadowAngle) * shadowLocal.y,
+  shadowScreen.x, '지도 회전 뒤 지면 그림자 X가 병사 발과 일치', 0.001);
+near(shadowPitch * (Math.sin(shadowAngle) * shadowLocal.x + Math.cos(shadowAngle) * shadowLocal.y),
+  shadowScreen.y, '지도 기울기 뒤 지면 그림자 Y가 병사 발과 일치', 0.001);
+const shadowRefreshUnit = crowdUnit([127, 37.5]);
+G.setCrowdOffset(shadowRefreshUnit, shadowScreen.x, shadowScreen.y);
+const shadowBeforeBearing = shadowRefreshUnit.shadowEl.style.values['--crowd-x'];
+crowdBearing = 45;
+G.setCrowdOffset(shadowRefreshUnit, shadowScreen.x, shadowScreen.y);
+ok(shadowRefreshUnit.shadowEl.style.values['--crowd-x'] !== shadowBeforeBearing,
+  '병사 델타가 같아도 카메라 회전 시 지면 그림자 역변환 갱신');
+crowdBearing = 0;
 spreadBattleCrowds(crowdFocus, true);
-ok([crowdA, crowdB, crowdC].every(s => Array.isArray(s._crowdSlotPos)),
-  '3명 이상 교전은 화면 슬롯을 지리 좌표로 저장');
+const crowdCanonicalPoint = s => crowdGroupPoint(s._crowdSlotPos);
+const renderedCrowdPoint = s => {
+  const p = crowdMap.project(s.pos);
+  return {
+    x: p.x + parseFloat(s.el.style.values['--crowd-x'] || 0),
+    y: p.y + parseFloat(s.el.style.values['--crowd-y'] || 0),
+  };
+};
+ok([crowdA, crowdB, crowdC].every(s => Array.isArray(s._crowdSlotPos)
+    && !('_crowdX' in s) && !('_crowdY' in s)
+    && !('_crowdSlotCenter' in s) && !('_crowdSlotLane' in s)),
+  '3명 이상 교전은 픽셀·카메라 상태 없이 지리 슬롯만 저장');
 near(TUNE.CROWD_EASE_MS, 300, '혼전 슬롯 전이 기본값');
 ok([crowdA, crowdB, crowdC].every(s => s.el.classList.contains('crowd-ease')
     && s.shadowEl.classList.contains('crowd-ease')),
   '슬롯 배정 순간에만 캐릭터·지면 마커 루트에 전이 게이트 적용');
 const firstCrowdEaseTimer = crowdA._crowdEaseTimer;
-const pairSlotCenterX = (crowdMap.project(crowdA._crowdSlotPos).x + crowdMap.project(crowdB._crowdSlotPos).x) / 2;
-near(Math.abs(crowdMap.project(crowdC._crowdSlotPos).x - pairSlotCenterX), G.crowdLaneX / 2,
+const pairSlotCenterX = (crowdCanonicalPoint(crowdA).x + crowdCanonicalPoint(crowdB).x) / 2;
+near(Math.abs(crowdCanonicalPoint(crowdC).x - pairSlotCenterX), G.crowdLaneX / 2,
   '인접한 혼전 슬롯 행은 X를 반 칸 엇갈림', 0.01);
+near(Math.abs(crowdCanonicalPoint(crowdA).x - crowdCanonicalPoint(crowdB).x), G.crowdPairGap,
+  '짝 슬롯 간격은 고정 투영에서 설정값과 일치', 0.01);
 const originalSlots = [crowdA, crowdB, crowdC].map(s => s._crowdSlotPos.slice());
-const originalOffsets = [crowdA, crowdB, crowdC].map(s => [s._crowdX, s._crowdY]);
+const originalOffsets = [crowdA, crowdB, crowdC].map(s => [
+  s.el.style.values['--crowd-x'], s.el.style.values['--crowd-y'],
+]);
 crowdScale = 160000;
-refreshBattleCrowdOffsets();
+// 그룹 재계산은 120ms 제한에 걸려도 기존 슬롯의 카메라 투영은 즉시 따라가야 한다.
+spreadBattleCrowds(crowdFocus);
 ok(crowdA._crowdEaseTimer === firstCrowdEaseTimer,
   '줌 보정은 혼전 슬롯 전이 타이머를 다시 켜지 않음');
 ok([crowdA, crowdB, crowdC].every((s, i) =>
-  s._crowdSlotPos[0] === originalSlots[i][0] && s._crowdSlotPos[1] === originalSlots[i][1]),
-  '줌 갱신은 슬롯 배정을 바꾸지 않는다');
+  s._crowdSlotPos[0] === originalSlots[i][0]
+  && s._crowdSlotPos[1] === originalSlots[i][1]),
+  '줌 갱신은 지리 슬롯 배정을 바꾸지 않는다');
 ok([crowdA, crowdB, crowdC].some((s, i) =>
-  Math.abs(s._crowdX - originalOffsets[i][0]) > 0.2 || Math.abs(s._crowdY - originalOffsets[i][1]) > 0.2),
+  s.el.style.values['--crowd-x'] !== originalOffsets[i][0]
+  || s.el.style.values['--crowd-y'] !== originalOffsets[i][1]),
   '줌 갱신은 고정 슬롯과 현재 위치의 화면 델타를 다시 계산');
 for (const s of [crowdA, crowdB, crowdC]) {
-  const slot = crowdMap.project(s._crowdSlotPos), actual = crowdMap.project(s.pos);
-  const expectedX = Math.round(Math.max(-112, Math.min(112, slot.x - actual.x)) * 10) / 10;
-  const expectedY = Math.round(Math.max(-82, Math.min(82, slot.y - actual.y)) * 10) / 10;
-  near(s._crowdX, expectedX, '줌 뒤 crowd-x 재투영·클램프', 0.11);
-  near(s._crowdY, expectedY, '줌 뒤 crowd-y 재투영·클램프', 0.11);
+  const expected = crowdMap.project(G.squadVisualGeo(s));
+  near(renderedCrowdPoint(s).x, expected.x, '줌 뒤 지리 슬롯 X 재투영', 0.11);
+  near(renderedCrowdPoint(s).y, expected.y, '줌 뒤 지리 슬롯 Y 재투영', 0.11);
 }
+const pairBeforeRotate = {
+  x: renderedCrowdPoint(crowdA).x - renderedCrowdPoint(crowdB).x,
+  y: renderedCrowdPoint(crowdA).y - renderedCrowdPoint(crowdB).y,
+};
+crowdBearing = 90;
+refreshBattleCrowdOffsets();
+const pairAfterRotate = {
+  x: renderedCrowdPoint(crowdA).x - renderedCrowdPoint(crowdB).x,
+  y: renderedCrowdPoint(crowdA).y - renderedCrowdPoint(crowdB).y,
+};
+near(Math.hypot(pairAfterRotate.x, pairAfterRotate.y), Math.hypot(pairBeforeRotate.x, pairBeforeRotate.y),
+  '카메라 회전 뒤에도 혼전 슬롯 간격 유지', 0.2);
+near(pairAfterRotate.x, pairBeforeRotate.y, '카메라 회전 시 슬롯 X축도 지면과 함께 회전', 0.2);
+near(pairAfterRotate.y, -pairBeforeRotate.x, '카메라 회전 시 슬롯 Y축도 지면과 함께 회전', 0.2);
+crowdBearing = 0;
+refreshBattleCrowdOffsets();
 crowdA.pos = [127.00002, 37.5];
+const slotBeforeWalk = crowdA._crowdSlotPos.slice();
+const visualBeforeWalk = G.squadVisualGeo(crowdA).slice();
+refreshBattleCrowdOffsets();
+ok(crowdA._crowdSlotPos[0] === slotBeforeWalk[0]
+    && crowdA._crowdSlotPos[1] === slotBeforeWalk[1]
+    && G.haversine(slotBeforeWalk, visualBeforeWalk) > 1,
+  '40m 미만 이동은 슬롯 기준을 바꾸지 않지만 표시 좌표에는 연속 반영');
 spreadBattleCrowds(crowdFocus, true);
-ok(crowdA._crowdSlotPos[0] === originalSlots[0][0] && crowdA._crowdSlotPos[1] === originalSlots[0][1],
-  '120ms 전투 갱신에서도 기존 슬롯 지리 좌표를 유지');
+ok(crowdA._crowdSlotPos[0] === originalSlots[0][0]
+  && crowdA._crowdSlotPos[1] === originalSlots[0][1],
+  '120ms 전투 갱신에서도 기존 슬롯 배정을 유지');
+const beforeReanchorEaseTimer = crowdA._crowdEaseTimer;
+crowdA.pos = [127.0005, 37.5];
+const visualBeforeReanchor = G.squadVisualGeo(crowdA).slice();
+refreshBattleCrowdOffsets();
+ok(crowdA._crowdEaseTimer === beforeReanchorEaseTimer
+    && G.haversine(visualBeforeReanchor, G.squadVisualGeo(crowdA)) < 0.01,
+  '40m 재앵커는 전이 재시작이나 표시 좌표 점프 없이 기준만 접어 넣음');
 
 // 현재 화면에서는 한 점처럼 보이는 줌아웃이어도 실제로 먼 전투는 합치지 않는다.
 for (const s of [crowdA, crowdB, crowdC]) s.state = 'idle';

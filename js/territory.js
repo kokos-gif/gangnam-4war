@@ -893,9 +893,9 @@ function tickPatrol(gdt) {
       e.pos = offsetPoint(e.pos, step, brg);
       e.el.classList.add('walking');
       // 진행 방향 좌우 반전 — 화면 x 기준 (지도 회전에도 보이는 대로 맞음)
+      // 2026-08-14: 세로 순찰의 투영 노이즈가 20Hz 반전을 만들지 않게 공용 판정을 쓴다.
       const dxs = screenXOf(e.pos) - screenXOf(prev);
-      if (dxs < -0.02) e.el.classList.add('flip');
-      else if (dxs > 0.02) e.el.classList.remove('flip');
+      applyMarchFlip(e, dxs);
     }
     e.marker.setLngLat(e.pos);
     e.shadowMarker.setLngLat(e.pos);
@@ -999,9 +999,8 @@ function buildHeroRoute(k) {
 }
 
 function heroFace(h, prev) { // 진행 방향 좌우 반전 — 화면 x 기준(수비대 순찰과 같은 규칙)
-  const dxs = screenXOf(h.pos) - screenXOf(prev);
-  if (dxs < -0.02) h.el.classList.add('flip');
-  else if (dxs > 0.02) h.el.classList.remove('flip');
+  // 2026-08-14: 장군도 노이즈 문턱과 공용 방향 잠금을 쓴다.
+  applyMarchFlip(h, screenXOf(h.pos) - screenXOf(prev));
 }
 function heroMoveTo(h, to, step) { // 직선 한 걸음. 도착했으면 true
   const d = haversine(h.pos, to);

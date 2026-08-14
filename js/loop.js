@@ -40,6 +40,8 @@ function tick() {
   tickFrontlines();
   if (tutorial) {
     tickTutorial(gdt, dt);
+    // tickBattles 뒤에 튜토리얼 전선 압축이 좌표를 다시 움직이므로 같은 틱에 슬롯 투영을 재동기화한다.
+    if (typeof refreshBattleCrowdOffsets === 'function') refreshBattleCrowdOffsets();
     tickTimedItems();
     tickHealOver(gdt);
     tickMp(gdt);

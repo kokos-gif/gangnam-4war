@@ -59,6 +59,17 @@ let mobTarget = null;     // 지금 교전(추격) 중인 몹 — 클릭으로 �
 let mobChaseCd = 0;       // 추격 목적지 갱신 쿨다운(실시간 초)
 let mobChaseTries = 0;    // 목적지 갱신 횟수 — 계속 놓치면 추격 포기
 let mobSpawnOrigin = null;// 본게임에서 고른 시작 동 — 신규 사냥 링은 이동하는 플레이어를 따라가지 않는다
+let mobFixedSpawnRetryAt = Object.create(null); // 고정 정원 종의 실패 재시도 시각(실시간 ms)
+
+function fixedMobSpawnReady(key, now = performance.now()) {
+  return now >= (mobFixedSpawnRetryAt[key] || 0);
+}
+function noteFixedMobSpawnResult(key, spawned, now = performance.now()) {
+  if (spawned) delete mobFixedSpawnRetryAt[key];
+  else mobFixedSpawnRetryAt[key] = now
+    + Math.max(50, mobTune('MOB_FIXED_SPAWN_RETRY_MS', 1000));
+  return spawned;
+}
 
 function mobInFight(mob) {
   return !!(mob && !mob.dead && (mob.aggro || mobTarget === mob));
@@ -406,6 +417,7 @@ function huntMob(mob) {
 }
 function clearMobs() {
   mobs.slice().forEach(removeMob); mobs = []; mobRespawn = []; mobTarget = null;
+  mobFixedSpawnRetryAt = Object.create(null);
   mobSpawnOrigin = player && Array.isArray(player.pos) ? player.pos.slice() : null;
   if (typeof resetMobLairs === 'function') resetMobLairs();
 }
@@ -472,7 +484,10 @@ function tickMobs(gdt, dt) {
   for (const r of mobRespawn.slice()) {
     if (gameTime >= r.at) {
       if (r.kind === 'bandit' && banditFightActive()) continue;
-      mobRespawn = mobRespawn.filter(x => x !== r); spawnMob(r.kind, r.key || null);
+      if (r.key && !fixedMobSpawnReady(r.key)) continue;
+      const spawned = spawnMob(r.kind, r.key || null);
+      if (r.key) noteFixedMobSpawnResult(r.key, spawned);
+      if (spawned || !r.key) mobRespawn = mobRespawn.filter(x => x !== r);
     }
   }
   // 신규 사냥 링 종은 기존 야수 정원과 섞지 않고 표의 종별 TUNE 정원을 유지한다.
@@ -481,7 +496,9 @@ function tickMobs(gdt, dt) {
     const target = Math.max(0, Math.floor(mobStat(t, t.kind, 'count', 0)));
     const alive = mobs.filter(m => m.key === key).length;
     const pending = mobRespawn.filter(r => r.key === key).length;
-    if (alive + pending < target) spawnMob(t.kind, key);
+    if (alive + pending < target && fixedMobSpawnReady(key)) {
+      noteFixedMobSpawnResult(key, spawnMob(t.kind, key));
+    }
   }
   // 종류별 정원 유지 (멀어져 사라진 만큼 즉시 보충)
   // spawnPct가 있는 종류(좀도둑)는 보충 시도마다 확률 판정 → 아주 드물게만 등장한다
