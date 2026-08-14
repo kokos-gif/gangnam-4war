@@ -139,7 +139,7 @@ async function initMap() {
     document.documentElement.style.setProperty('--bsv', bsv.toFixed(3));
     document.body.classList.toggle('far-zoom', z < 12); // 시야가 넓으면 이름표/게이지 숨김
     // 강남 전용 전투 슬롯은 지리 좌표로 고정하고 줌 때 화면 델타만 다시 투영한다.
-    // combat.js 공유 계약상 부모판에 함수가 없어도 동작하도록 가드한다(2026-08-13 FUN-5).
+    // combat.js 공유 계약상 부모판에 함수가 없어도 동작하도록 가드한다(2026-08-13 줌 슬롯 보정).
     if (typeof refreshBattleCrowdOffsets === 'function') refreshBattleCrowdOffsets();
   }
   map.on('zoom', updateUnitScale);

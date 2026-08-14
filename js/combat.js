@@ -224,7 +224,7 @@ function setCrowdOffset(s, x, y) {
   }
 }
 /* 현재 줌과 무관한 z15 투영으로 그룹을 가른다. 현재 화면 투영을 쓰면 줌아웃 중 시작된
- * 서로 먼 전투까지 한 그룹으로 합쳐진다(2026-08-13 FUN-5). */
+ * 서로 먼 전투까지 한 그룹으로 합쳐진다(2026-08-13 줌 독립 그룹 판정). */
 function crowdGroupPoint(pos) {
   const lng = Number(pos[0]);
   const lat = Math.max(-85.05112878, Math.min(85.05112878, Number(pos[1])));

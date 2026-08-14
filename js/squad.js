@@ -68,7 +68,7 @@ function resetCombatFeedbackState() {
 function allowCombatFloat() {
   const now = performance.now();
   if (now - combatFloatWindowAt >= 1000) { combatFloatWindowAt = now; combatFloatCount = 0; }
-  const limit = Math.max(0, Math.floor((typeof TUNE === 'object' && TUNE.HIT_FLOAT_LIMIT_PER_SEC) ?? 4));
+  const limit = Math.max(0, Math.floor(typeof TUNE === 'object' ? (TUNE.HIT_FLOAT_LIMIT_PER_SEC ?? 4) : 4));
   if (combatFloatCount >= limit) return false;
   combatFloatCount++;
   return true;
@@ -429,11 +429,11 @@ class Squad {
   playHitReaction(attacker = null) {
     const w = this.el && this.el.querySelector('.hit-react');
     if (!w) return;
-    const px = Math.max(0, Number((typeof TUNE === 'object' && TUNE.HIT_KNOCKBACK_PX) ?? 3));
+    const px = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.HIT_KNOCKBACK_PX ?? 3) : 3));
     let direction = this.el.classList.contains('flip') ? 1 : -1;
     if (attacker && attacker.pos) direction = screenXOf(this.pos) >= screenXOf(attacker.pos) ? 1 : -1;
     w.style.setProperty('--hit-x', `${direction * px}px`);
-    w.style.setProperty('--hit-ms', `${Math.max(0, Number((typeof TUNE === 'object' && TUNE.HIT_FLASH_MS) ?? 80))}ms`);
+    w.style.setProperty('--hit-ms', `${Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.HIT_FLASH_MS ?? 80) : 80))}ms`);
     w.classList.remove('hit');
     void w.offsetWidth;
     w.classList.add('hit');
@@ -441,7 +441,7 @@ class Squad {
     this.hitReactionTimer = setTimeout(() => {
       if (w) w.classList.remove('hit');
       this.hitReactionTimer = null;
-    }, Math.max(0, Number((typeof TUNE === 'object' && TUNE.HIT_FLASH_MS) ?? 80)));
+    }, Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.HIT_FLASH_MS ?? 80) : 80)));
   }
   renderGauge() {
     const pct = Math.max(0, this.troops / this.maxTroops * 100);
