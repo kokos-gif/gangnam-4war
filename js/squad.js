@@ -73,6 +73,19 @@ function allowCombatFloat() {
   combatFloatCount++;
   return true;
 }
+function routeEntersHanRiver(coords) {
+  if (typeof pointInHanRiver !== 'function' || !Array.isArray(coords)) return false;
+  const sampleM = Math.max(1, Number(typeof TUNE === 'object' ? (TUNE.ROUTE_HAN_SAMPLE_M ?? 20) : 20));
+  for (let i = 1; i < coords.length; i++) {
+    const from = coords[i - 1], to = coords[i];
+    const steps = Math.max(1, Math.ceil(haversine(from, to) / sampleM));
+    for (let n = 0; n <= steps; n++) {
+      const t = n / steps;
+      if (pointInHanRiver([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t])) return true;
+    }
+  }
+  return false;
+}
 
 class Squad {
   constructor(faction, type, pos, name, troops, kingdom) {
@@ -492,24 +505,43 @@ class Squad {
       if (!quiet) log(`👁 적 부대 [${this.name}] 병종 확인: ${TYPES[this.type].name}!`, 't-battle');
     }
   }
-  /* 이동 명령 — 목적지까지 직선 행군한다(2026-08-13 사용자 결정: 도로 라우팅 폐지).
-   * 강남판은 clampMoveBeforeHan()이 있을 때 한강 본류 진입 직전에만 멈춘다.
-   * 공유 부모판에는 그 함수가 없으므로 원래 목적지를 그대로 쓰는 호환 가드를 둔다. */
+  /* 이동 명령 — 직선으로 즉시 출발하고 도로 경로가 오면 걸어온 뒤쪽부터 갈아탄다.
+   * 라우팅 실패·폭주·한강 횡단 경로는 처음 출발한 clamp 직선을 그대로 유지한다. */
   async moveTo(dest, speedMul = 1) {
     /* ⚠ 'battle' 이 여기 없으면 **도망이 조용히 실패한다**(2026-08-08). 교전 중 이동은
      *   combat.js 의 commandMove 가 fleeFromBattle 로 전투를 먼저 끊고 부르지만,
      *   그 사이 한 프레임이라도 battle 로 남아 있으면 이 검사에 걸려 아무 일도 안 일어난다.
      *   ⚠ 'dead' · 'ferry' 는 여전히 막힌다 — 죽은 부대와 승선 중인 배는 걸어다니면 안 된다. */
     if (!['idle', 'moving', 'retreat', 'battle'].includes(this.state)) return;
+    const routeFrom = this.pos.slice();
     const target = typeof clampMoveBeforeHan === 'function'
-      ? clampMoveBeforeHan(this.pos, dest)
+      ? clampMoveBeforeHan(routeFrom, dest)
       : dest.slice();
-    this.path = buildPath([this.pos.slice(), target]);
+    const seq = this.moveSeq = (this.moveSeq || 0) + 1;
+    this.path = buildPath([routeFrom, target.slice()]);
     this.progress = 0;
     this.speedMul = speedMul;
     this.state = this.state === 'retreat' ? 'retreat' : 'moving';
     this.el.classList.add('walking');
-    if (this.faction === 'player') drawPlayerRoute([this.pos.slice(), target]);
+    if (this.faction === 'player') drawPlayerRoute([routeFrom, target.slice()]);
+
+    if (typeof fetchRoute !== 'function') return target;
+    const route = await fetchRoute(routeFrom, target);
+    // 대기 중 새 명령·전투·승선·사망으로 상황이 바뀌면 늦게 온 경로를 버린다.
+    if (seq !== this.moveSeq || !['moving', 'retreat'].includes(this.state)) return target;
+    // 다리로 건너는 도로도 금지한다. 한강 횡단은 기존 나룻배 상태만 담당한다.
+    if (routeEntersHanRiver(route.coords)) return target;
+    const walked = this.progress || 0;
+    const rest = [];
+    let acc = 0;
+    for (let i = 1; i < route.coords.length; i++) {
+      acc += haversine(route.coords[i - 1], route.coords[i]);
+      if (acc > walked) rest.push(route.coords[i].slice());
+    }
+    const coords = [this.pos.slice(), ...(rest.length ? rest : [target.slice()])];
+    this.path = buildPath(coords);
+    this.progress = 0;
+    if (this.faction === 'player') drawPlayerRoute(coords);
     return target;
   }
   stop() {

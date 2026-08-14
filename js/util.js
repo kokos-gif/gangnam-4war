@@ -217,6 +217,80 @@ async function geocodeDong(q) {
   return null;
 }
 
+/* ==================== 도로 라우팅 (OSRM) ==================== */
+let routeInflight = 0;
+let routeWaiting = 0;
+const ROUTE_MAX_INFLIGHT = 4;
+const ROUTE_MAX_WAITING = 24;
+const ROUTE_CACHE_MAX = 500;
+const routeCache = new Map();
+
+function routeCacheKey(from, to) {
+  const keyPoint = p => `${Number(p[0]).toFixed(4)},${Number(p[1]).toFixed(4)}`;
+  return `${keyPoint(from)}>${keyPoint(to)}`;
+}
+function routeFallback(from, to) {
+  const dest = typeof clampMoveBeforeHan === 'function'
+    ? clampMoveBeforeHan(from, to)
+    : to.slice();
+  return { coords: [from.slice(), dest.slice()], distance: haversine(from, dest) };
+}
+function cloneRoute(route) {
+  return { coords: route.coords.map(p => p.slice()), distance: route.distance };
+}
+function rememberRoute(key, route) {
+  if (routeCache.has(key)) routeCache.delete(key);
+  while (routeCache.size >= ROUTE_CACHE_MAX) routeCache.delete(routeCache.keys().next().value);
+  routeCache.set(key, cloneRoute(route));
+}
+
+async function fetchRoute(from, to) {
+  const key = routeCacheKey(from, to);
+  if (routeCache.has(key)) {
+    const cached = routeCache.get(key);
+    routeCache.delete(key);
+    routeCache.set(key, cached);
+    return cloneRoute(cached);
+  }
+  /* 2026-08-14: 대기 중인 호출을 세야 공개 서버 폭주 시 직선 폴백이 실제로 작동한다.
+   * inflight는 상한 4를 넘지 않으므로 그 값으로 폭주를 판정하면 분기가 영원히 죽는다. */
+  if (routeWaiting >= ROUTE_MAX_WAITING) {
+    const fallback = routeFallback(from, to);
+    rememberRoute(key, fallback);
+    return cloneRoute(fallback);
+  }
+  routeWaiting++;
+  try {
+    while (routeInflight >= ROUTE_MAX_INFLIGHT) await new Promise(r => setTimeout(r, 120));
+  } finally {
+    routeWaiting--;
+  }
+  routeInflight++;
+  try {
+    const route = await fetchRouteRaw(from, to);
+    rememberRoute(key, route);
+    return cloneRoute(route);
+  } finally {
+    routeInflight--;
+  }
+}
+async function fetchRouteRaw(from, to) {
+  const urls = [
+    `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${from[0]},${from[1]};${to[0]},${to[1]}?overview=full&geometries=geojson`,
+    `https://router.project-osrm.org/route/v1/driving/${from[0]},${from[1]};${to[0]},${to[1]}?overview=full&geometries=geojson`,
+  ];
+  for (const url of urls) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      const json = await response.json();
+      if (json.routes && json.routes.length) {
+        return { coords: json.routes[0].geometry.coordinates, distance: json.routes[0].distance };
+      }
+    } catch (_) { /* 다음 서버 또는 직선 폴백 */ }
+  }
+  return routeFallback(from, to);
+}
+
 function buildPath(coords) { // 누적거리 계산
   const cum = [0];
   for (let i = 1; i < coords.length; i++) cum.push(cum[i - 1] + haversine(coords[i - 1], coords[i]));

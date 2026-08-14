@@ -94,7 +94,7 @@ const server = http.createServer((req, res) => {
         //   new WebSocket('wss://공격자') 로 데이터를 실어 내보내는 길이 CSP 를 그대로 통과했다.
         //   그러면 바로 위 주석("XSS 가 뚫려도 외부 유출을 2차 저지")이 거짓이 된다.
         //   채팅은 자기 호스트뿐이므로 'self' 로 충분하다(ws/wss 도 'self' 에 포함된다).
-        "connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org",
+        "connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://router.project-osrm.org",
         "worker-src blob:", // maplibre 웹워커
         "base-uri 'self'",
         "frame-ancestors 'self'", // 외부 사이트 iframe 삽입(클릭재킹) 차단

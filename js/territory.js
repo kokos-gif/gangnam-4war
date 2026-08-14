@@ -608,8 +608,8 @@ function segmentRingEntryT(from, to, ring) {
   }
   return first;
 }
-/* 도로 라우팅 폐지 뒤의 유일한 지형 장벽. 한강 본류만 막고 탄천·호수·지천은
- * 직선 이동을 허용한다. 시작점이 수면 안이면 스폰 오류를 가두지 않고 뭍으로 빠져나가게 둔다. */
+/* 도로 경로를 확보하기 전과 라우팅 실패 때 쓰는 직선 폴백의 지형 장벽.
+ * 한강 본류만 막고 탄천·호수·지천은 허용한다. 시작점이 수면 안이면 뭍으로 빠져나가게 둔다. */
 function clampMoveBeforeHan(from, requested) {
   const dest = requested.slice();
   if (!HAN_WATER_RINGS.length || pointInHanRiver(from)) return dest;

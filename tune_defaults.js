@@ -189,6 +189,7 @@ const TUNE_DEFAULTS = {
   FRONTLINE_LINGER: 90,   // 최근 전투 위치를 급행 판정에 유지하는 시간(게임초, 화면 표식 없음)
   // 이동수단
   FERRY_SPEED_MUL: 2, FERRY_DWELL: 20, CARAVAN_SPEED_MUL: 0.5, // 나룻배 4→2 (2026-08-08 사용자 지시). FERRY_DWELL = 실시간 초(배속 무관)
+  ROUTE_HAN_SAMPLE_M: 20, // 도로 경로가 한강 본류에 들어가는지 검사하는 표본 간격
   // 적 배회 부대
   ROAM_ENEMY_TROOPS: 100,
   // 지방성/병영 보상 (신규)
@@ -580,6 +581,7 @@ const TUNE_GROUPS = [
     ['FERRY_SPEED_MUL', '나룻배 속도 배수', '×'],
     ['FERRY_DWELL', '나루터 정차', '실시간 초 — 배속과 무관'],
     ['CARAVAN_SPEED_MUL', '상단 이동 배수', '×(0.5=절반)'],
+    ['ROUTE_HAN_SAMPLE_M', '한강 경로 검사 간격', 'm — 도로가 한강 본류에 들어가면 clamp 직선으로 유지'],
   ]},
   { cat: 'move', title: '🐫 떠돌이 상단', items: [
     ['CARAVAN_WAIT_RANGE', '상단 정차 요청 거리', 'm — 이 안에서 불러야 기다림'],

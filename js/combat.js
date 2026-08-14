@@ -825,7 +825,7 @@ async function commandMove(dest, flagIcon = '🚩') { // flagIcon: 목적지 깃
   const toFront = frontlineRushOn(dest);
   setFrontBadge(toFront);
   const mounted = player.mounted;
-  log(toFront ? `🔥 전선으로 급행! 이동속도 ×${mounted ? 5 : 3}` : (mounted ? '🐎 기병 기동 — 목적지를 향해 질주' : '🧭 목적지를 향해 직선 행군합니다'), toFront ? 't-battle' : 't-info');
+  log(toFront ? `🔥 전선으로 급행! 이동속도 ×${mounted ? 5 : 3}` : (mounted ? '🐎 기병 기동 — 목적지를 향해 질주' : '🧭 목적지를 향해 행군합니다'), toFront ? 't-battle' : 't-info');
   const reached = await player.moveTo(dest, player.moveMul);
   if (reached && haversine(reached, dest) > 1) {
     log('🌊 한강은 걸어서 건널 수 없습니다 — 나룻배를 이용하세요', 't-info');
