@@ -236,10 +236,14 @@ class Squad {
    *   여기는 곱하기만 한다. 학당의 tacticsBonus 와 같은 방식이고 같은 이유다: 공유 파일이
    *   새 TUNE 키를 읽기 시작하면 그 키가 없는 부모판이 undefined 곱셈으로 조용히 NaN 이 된다. */
   get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1) * this.itemMul(this.moveBonus) * this.potionMul('move'); }
-  /* 이동속도(인삼) — 행군 도중 먹어도 즉시 반영되게 tick에서 매번 곱한다.
-   * 배속(×1/×10 버튼)과 다른 축: 배속은 세상 전체가 빨라지고, 이쪽은 내 행군만 빨라진다.
-   * ⚠ 2026-08-06 개편으로 이 축의 주인이 홍삼 → 인삼으로 바뀌었다. */
-  get moveBoost() { return this.faction === 'player' && ginsengUntil > Date.now() ? TUNE.GINSENG_MOVE_MUL : 1; }
+  /* 주인공 기본 이동과 인삼 — 행군 도중 복용·만료돼도 tick에서 즉시 바뀐다.
+   * 인삼 ×3은 기본 ×1.5 위에 곱하지 않고 대체한다. NPC 부대는 두 배수 모두 받지 않는다. */
+  get moveBoost() {
+    if (this.faction !== 'player') return 1;
+    if (ginsengUntil > Date.now())
+      return typeof TUNE === 'object' ? (TUNE.GINSENG_MOVE_MUL ?? 3) : 3;
+    return typeof TUNE === 'object' ? (TUNE.PLAYER_BASE_MOVE_MUL ?? 1.5) : 1.5;
+  }
   /* 병참 병기수선이 주는 이동속도 — 영구형에서는 이 트랙 자체가 이속을 담당하고,
    * 지속·범위형에서는 Lv.3 을 찍었을 때만 덤(DEPOT_SPD_TOP)이 붙는다.
    * ⚠ 모드가 바뀌면 이 트랙이 올리는 대상이 바뀐다 — 안 그러면 지속형이 아닐 때 60냥이 헛된다. */
@@ -476,8 +480,19 @@ class Squad {
     if (this.type !== 'inf' && this.type !== 'spear') {
       this.playCombatMotion('strike', targetPos, 380, targetSquad); return false;
     }
-    this.playCombatMotion('skill1', targetPos, 580, targetSquad);
+    this.playCombatMotion('skill1', targetPos, this.skill1MotionMs(), targetSquad);
     return true;
+  }
+  /* 스킬1 모션 클래스가 붙어 있는 시간(ms) — style.css 의 --char-sk1 **하나만** 따라간다.
+   * 숫자를 여기 박으면 훈련장에서 속도를 바꿨을 때 그림만 빨라지고 클래스는 옛 길이로 남아,
+   * 재생이 끝난 뒤 걷기 그림으로 돌아갔다가 클래스가 늦게 떨어진다(그 사이가 눈에 띈다).
+   * +30ms 는 원래 있던 여유다(.55s ↔ 580ms). 부모판에는 이 변수가 없으므로(스킬 CSS 미이전)
+   * 그때는 폴백 .55s 를 쓴다 — 이 파일은 양판 공유라 부모에서도 그대로 돌아야 한다. */
+  skill1MotionMs() {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--char-sk1').trim();
+    const n = parseFloat(raw);
+    const ms = isFinite(n) && n > 0 ? (raw.endsWith('ms') ? n : n * 1000) : 550;
+    return ms + 30;
   }
   playCombatMotion(kind, targetPos, duration, targetSquad = null) {
     const w = this.el.querySelector('.char-wrap');
@@ -505,8 +520,8 @@ class Squad {
       if (!quiet) log(`👁 적 부대 [${this.name}] 병종 확인: ${TYPES[this.type].name}!`, 't-battle');
     }
   }
-  /* 이동 명령 — 직선으로 즉시 출발하고 도로 경로가 오면 걸어온 뒤쪽부터 갈아탄다.
-   * 라우팅 실패·폭주·한강 횡단 경로는 처음 출발한 clamp 직선을 그대로 유지한다. */
+  /* 이동 명령 — 내부 이동은 즉시 시작하되, 임시 직선 경로선은 화면에 그리지 않는다.
+   * 진짜 도로 경로가 왔을 때만 한 번 표시하며 실패·한강 횡단이면 내부 직선 폴백을 유지한다. */
   async moveTo(dest, speedMul = 1) {
     /* ⚠ 'battle' 이 여기 없으면 **도망이 조용히 실패한다**(2026-08-08). 교전 중 이동은
      *   combat.js 의 commandMove 가 fleeFromBattle 로 전투를 먼저 끊고 부르지만,
@@ -523,14 +538,17 @@ class Squad {
     this.speedMul = speedMul;
     this.state = this.state === 'retreat' ? 'retreat' : 'moving';
     this.el.classList.add('walking');
-    if (this.faction === 'player') drawPlayerRoute([routeFrom, target.slice()]);
+    // 이전 명령의 도로선만 즉시 지운다. 목적지 깃발과 실제 행군은 이미 시작됐으므로
+    // 외부 응답 전 잠깐 보이던 직선 → 도로선 2단계 탐색 연출이 사라진다.
+    if (this.faction === 'player') drawPlayerRoute(null);
 
     if (typeof fetchRoute !== 'function') return target;
     const route = await fetchRoute(routeFrom, target);
     // 대기 중 새 명령·전투·승선·사망으로 상황이 바뀌면 늦게 온 경로를 버린다.
     if (seq !== this.moveSeq || !['moving', 'retreat'].includes(this.state)) return target;
-    // 다리로 건너는 도로도 금지한다. 한강 횡단은 기존 나룻배 상태만 담당한다.
-    if (routeEntersHanRiver(route.coords)) return target;
+    // 폴백 직선은 뒤늦게 경로선으로 표시하지 않는다. 다리로 건너는 도로도 금지하고
+    // 한강 횡단은 기존 나룻배 상태만 담당한다.
+    if (route.fallback || routeEntersHanRiver(route.coords)) return target;
     const walked = this.progress || 0;
     const rest = [];
     let acc = 0;
@@ -554,7 +572,7 @@ class Squad {
     if (this.state === 'dead') return;
     if (this.path && (this.state === 'moving' || this.state === 'retreat')) {
       const prev = this.pos.slice();
-      // 인삼은 이동속도가 아니라 게임 배속(timescale)을 올린다 → gdt에 이미 반영돼 별도 배수 없음
+      // 주인공 기본 이동·인삼은 moveBoost에서 매 틱 선택한다 — 복용·만료 중에도 경로를 다시 찍을 필요가 없다.
       // ⚠ 병종 이동속도는 **여기**서 곱한다. moveMul 에 넣으면 이동명령 인자로만 들어가는데
       //   적 AI 는 전부 moveTo(목적지, 1) 로 불러서 적 궁병만 안 빨라진다(실측).
       this.progress += BASE_SPEED * gdt * this.speedMul * this.moveBoost
@@ -839,10 +857,14 @@ class Squad {
     this.state = 'dead';
     this.el.style.transition = 'opacity 1.2s';
     this.el.style.opacity = '0';
+    if (this.faction === 'player') {
+      log(`💨 [${this.name}] ${reason} — 가까운 성에서 재정비합니다`, 't-battle');
+      gameOver('부대가 퇴각했습니다', '병력이 30% 이하로 떨어져 전장에서 이탈했습니다.');
+      return;
+    }
     setTimeout(() => { this.marker.remove(); this.shadowMarker.remove(); }, 1300);
     log(`💨 [${this.name}] ${reason} — 부대 소멸`, 't-battle');
-    if (this.faction === 'player') gameOver('부대가 퇴각했습니다', '병력이 30% 이하로 떨어져 도망쳤습니다.');
-    else onEnemyGone(this, { defeated: false, playerJoined: false });
+    onEnemyGone(this, { defeated: false, playerJoined: false });
   }
   die() {
     const playerJoined = typeof playerJoinedEnemyBattle === 'function' && playerJoinedEnemyBattle(this);
@@ -850,9 +872,12 @@ class Squad {
     this.state = 'dead';
     this.el.style.transition = 'opacity 1s';
     this.el.style.opacity = '0';
-    setTimeout(() => { this.marker.remove(); this.shadowMarker.remove(); }, 1100);
     log(`☠ [${this.name}] 전멸!`, 't-battle');
-    if (this.faction === 'player') gameOver('부대 전멸...', '모든 병사를 잃었습니다.');
-    else onEnemyGone(this, { defeated: true, playerJoined });
+    if (this.faction === 'player') {
+      gameOver('부대가 전멸했습니다', '남은 병력이 없어 전장에서 이탈했습니다.');
+      return;
+    }
+    setTimeout(() => { this.marker.remove(); this.shadowMarker.remove(); }, 1100);
+    onEnemyGone(this, { defeated: true, playerJoined });
   }
 }

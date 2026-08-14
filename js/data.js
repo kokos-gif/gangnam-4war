@@ -896,16 +896,30 @@ const MOB_TYPES = {
   wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'wolf', vars: [''], atk: [''], boss: [], bossAtk: [] } },
-  // 시작 사냥 링 4종 — 시트가 생기기 전까지 icon 이모지로 표시한다. 수치는 G-8 측정에서 확정.
+  // 시작 사냥 링 5종 — 시트가 생기기 전까지 icon 이모지로 표시한다. 수치는 G-8 측정에서 확정.
   rat:      { name: '쥐',     icon: '🐀', kind: 'beast', hp: 'MOB_RAT_HP',  gold: 'MOB_RAT_GOLD',
               count: 'MOB_RAT_COUNT', spawnRing: 1, passive: true, itemTier: 1,
-              itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null },
+              itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null,
+            // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
+            // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
+            sheet: { fam: 'rat', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   frog:     { name: '개구리', icon: '🐸', kind: 'beast', hp: 'MOB_FROG_HP', gold: 'MOB_FROG_GOLD',
               count: 'MOB_FROG_COUNT', spawnRing: 1, shoreOnly: true, passive: true, itemTier: 1,
-              itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null },
+              itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null,
+            // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
+            // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
+            sheet: { fam: 'frog', vars: [''], atk: [''], boss: [], bossAtk: [] } },
+  snake:    { name: '뱀',     icon: '🐍', kind: 'beast', hp: 'MOB_SNAKE_HP', gold: 'MOB_SNAKE_GOLD',
+              count: 'MOB_SNAKE_COUNT', spawnRing: 1, passive: true, itemTier: 1,
+              itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null,
+            // 개구리와 같은 초반 사냥 몹이지만 물가 전용은 아니다. 수치는 G-8 측정에서 확정.
+            sheet: { fam: 'snake', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   bee:      { name: '벌',     icon: '🐝', kind: 'beast', hp: 'MOB_BEE_HP',  gold: 'MOB_BEE_GOLD',
               count: 'MOB_BEE_COUNT', spawnRing: 2, speedMul: 'MOB_BEE_SPEED_MUL', itemTier: 2,
-              noBoss: true, png: null },
+              noBoss: true, png: null,
+            // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
+            // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
+            sheet: { fam: 'bee', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   boar:     { name: '멧돼지', icon: '🐗', kind: 'beast', hp: 'MOB_BOAR_HP', gold: 'MOB_BOAR_GOLD',
               dmg: 'MOB_BOAR_DMG', count: 'MOB_BOAR_COUNT', spawnRing: 2, itemTier: 2,
               noBoss: true, png: null },

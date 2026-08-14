@@ -30,6 +30,7 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
   TUNE, TYPES, haversine, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
+  battleStartTimer,
   nearestBattleFoes, pairedBattleFoes, squadFacesLeft, faceCurrentBattleFoes, spreadBattleCrowds,
   refreshBattleCrowdOffsets, crowdGroupPoint, crowdGroupLngLat, crowdSlotVisualPos,
   squadVisualGeo, crowdShadowOffset, setCrowdOffset,
@@ -77,10 +78,12 @@ const G = loadGameJoined(COMBAT_FILES, `({
   setGameTime: (v) => { gameTime = v; },
   setMap: (v) => { map = v; },
   setFireArrow: (v) => { fireArrow = v; },
+  setGinsengUntil: (v) => { ginsengUntil = v; },
   setPotionOn: (v) => { POTION_ON = v; },
 })`);
 
 const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
+  battleStartTimer,
   nearestBattleFoes, pairedBattleFoes, squadFacesLeft, faceCurrentBattleFoes, spreadBattleCrowds,
   refreshBattleCrowdOffsets, crowdGroupPoint, addFrontline, frontlineRushOn,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
@@ -105,6 +108,22 @@ ok(playerSkill1Allowed({ type: 'inf' }), '보병은 스킬1 사용 가능');
 ok(playerSkill1Allowed({ type: 'spear' }), '창병은 스킬1 사용 가능');
 ok(!playerSkill1Allowed({ type: 'arc' }), '궁병은 스킬1 사용 불가');
 near(TUNE.MP_REGEN, 1, '공력은 게임초당 1 회복');
+
+const moveBoost = Object.getOwnPropertyDescriptor(Squad.prototype, 'moveBoost').get;
+G.setGinsengUntil(0);
+near(moveBoost.call({ faction: 'player' }), TUNE.PLAYER_BASE_MOVE_MUL,
+  '주인공은 인삼 없이 기본 이동 1.5배');
+near(moveBoost.call({ faction: 'enemy' }), 1, 'NPC 부대는 주인공 기본 이동 배수를 받지 않는다');
+G.setGinsengUntil(Date.now() + 60000);
+near(moveBoost.call({ faction: 'player' }), TUNE.GINSENG_MOVE_MUL,
+  '인삼 중에는 기본 배수와 곱하지 않고 최종 3배');
+G.setGinsengUntil(0);
+
+// 동시에 열린 교전도 첫 타격 위상이 갈리되, 분포 중심은 기존 첫 타격 시각을 보존한다.
+const startPhases = Array.from({ length: 32 }, () => battleStartTimer());
+ok(startPhases.every(v => v >= -TUNE.DUEL_INTERVAL / 2 && v < TUNE.DUEL_INTERVAL / 2),
+  '교전 시작 위상은 한 결투 주기 안에 있다');
+ok(new Set(startPhases).size > 1, '동시에 열린 교전의 시작 위상이 서로 다르다');
 
 // 다중 교전이 같은 공격 모션을 재호출해 궁병 화살과 방향을 복제하지 않는다.
 let strikeMotions = 0, strikeArrows = 0;

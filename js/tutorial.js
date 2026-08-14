@@ -16,6 +16,8 @@ const TUTORIAL_REWARD_KEY = 'tutorialReward_v1';
 const TUTORIAL_MAX_SEC = 120;
 const TUTORIAL_FORCE_RETREAT_SEC = 100;
 const TUTORIAL_HERO_TROOPS = 150;
+const TUTORIAL_HERO_DUEL_SOUTH_M = 35;
+const TUTORIAL_HERO_DUEL_HALF_GAP_M = 42;
 const TUTORIAL_GUIDE_SEC = 10;
 const TUTORIAL_QUICK_KEYS = ['ginseng', 'jerky', 'herbal_medicine', 'herbal_decoction', 'premium_herbal_pill'];
 const TUTORIAL_TYPE_CAT = { inf: 'sword', arc: 'bow', spear: 'spear' };
@@ -258,7 +260,11 @@ function tutorialPopulateBattle(options) {
     unit.sageDef = 1.08;
     allied.push(unit);
   }
-  const allyHero = tutorialCreateUnit(options.kingdom, 'hero', tutorialSiegePos(target, homeBearing, 250, -9),
+  // 2026-08-14: 확대된 성의 북서쪽에 결투 중점이 잡히면 성 스프라이트가 영웅 둘을 덮는다.
+  // 성 남쪽 전면에 중점을 두고 좌우로 세워, 자연 깊이 정렬에서도 영웅이 성보다 앞에 보이게 한다.
+  const heroDuelCenter = offsetPoint(target, TUTORIAL_HERO_DUEL_SOUTH_M, 180);
+  const allyHero = tutorialCreateUnit(options.kingdom, 'hero',
+    offsetPoint(heroDuelCenter, TUTORIAL_HERO_DUEL_HALF_GAP_M, 270),
     HERO_NAME[options.kingdom], TUTORIAL_HERO_TROOPS, true);
   allyHero.tutorialSector = 0;
   allyHero.sageAtk = 1.08;
@@ -271,7 +277,8 @@ function tutorialPopulateBattle(options) {
     unit.tutorialSector = tutorialSiegeSector(TUTORIAL_DEFEND_ARC[i]);
     foes.push(unit);
   }
-  const enemyHero = tutorialCreateUnit(cfg.enemy, 'hero', tutorialSiegePos(target, homeBearing, 62, 176),
+  const enemyHero = tutorialCreateUnit(cfg.enemy, 'hero',
+    offsetPoint(heroDuelCenter, TUTORIAL_HERO_DUEL_HALF_GAP_M, 90),
     HERO_NAME[cfg.enemy], TUTORIAL_HERO_TROOPS, true);
   enemyHero.tutorialSector = 0;
   foes.push(enemyHero);

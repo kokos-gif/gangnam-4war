@@ -99,8 +99,12 @@ function startLoop() {
 
 /* ==================== 시작/종료 ==================== */
 let gameEpoch = 0; // 재시작 세대 — 이전 게임이 예약한 setTimeout 스폰 무효화용
+let pendingRevival = null; // 퇴각·전멸 뒤에도 현재 판을 보존한 채 같은 부대를 되살린다
 async function startGame(addrName, pos, keepStats, join, options = null) {
   gameEpoch++;
+  pendingRevival = null;
+  const gameoverOverlay = document.getElementById('gameover-overlay');
+  if (gameoverOverlay) gameoverOverlay.classList.add('hidden');
   const tutorial = !!(options && options.tutorial);
   // 툴이 등록한 물약을 소모품 표에 합류시킨다(한 번이면 된다 — 이미 있으면 건너뛴다)
   if (typeof registerPotions === 'function') registerPotions();
@@ -284,11 +288,89 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
   if (!running) { running = true; lastTs = null; startLoop(); }
 }
 
+function nearestRevivalCastle(from) {
+  const origin = Array.isArray(from) ? from : (player && player.pos);
+  const friendly = Object.entries(GU_OFFICE)
+    .filter(([gu]) => gu !== '용산구' && guFaction(gu) === playerKingdom)
+    .map(([gu, pos]) => ({
+      gu, pos: pos.slice(), distance: origin ? haversine(origin, pos) : Infinity,
+    }))
+    .sort((a, b) => a.distance - b.distance);
+  if (friendly.length) return friendly[0];
+
+  // 전 영토를 잃은 예외에도 이어서 할 수 있어야 한다. 이때만 원래 수도를 재기 거점으로 쓴다.
+  const capital = KINGDOMS[playerKingdom] && KINGDOMS[playerKingdom].capital;
+  const fallback = capital && (CAPITAL_POS[capital] || GU_OFFICE[capital]);
+  return fallback ? { gu: capital, pos: fallback.slice(), distance: origin ? haversine(origin, fallback) : 0 } : null;
+}
+
 function gameOver(title, desc) {
   running = false;
+  const squad = player;
+  const epoch = gameEpoch;
+  const castle = nearestRevivalCastle(squad && squad.pos);
+  const request = pendingRevival = { squad, castle, epoch };
   setTimeout(() => {
+    if (pendingRevival !== request) return;
     document.getElementById('gameover-title').textContent = title;
-    document.getElementById('gameover-desc').textContent = desc;
+    document.getElementById('gameover-desc').textContent = castle
+      ? `${desc} ${guShort(castle.gu)}성에서 부대를 재정비할 수 있습니다.`
+      : desc;
     document.getElementById('gameover-overlay').classList.remove('hidden');
   }, 1500);
+}
+
+function revivePlayer() {
+  const pending = pendingRevival;
+  if (!pending || pending.epoch !== gameEpoch || pending.squad !== player || !pending.castle) return false;
+  pendingRevival = null;
+  const castle = pending.castle;
+  const lostGold = Math.max(0, Number(player.gold) || 0);
+
+  endBattlesOf(player);
+  player.moveSeq = (player.moveSeq || 0) + 1; // 퇴각 중 늦게 돌아온 도로 응답도 무효화
+  player.path = null;
+  player.progress = 0;
+  player.speedMul = 1;
+  player.state = 'idle';
+  player.attackTarget = null;
+  player.retreatGrace = (typeof TUNE === 'object' && TUNE.FLEE_GRACE) || 3;
+  player.pos = castle.pos.slice();
+  player.guName = castle.gu;
+  player.gold = 0;
+  player.injured = 0;
+  player.permaLost = 0;
+  player.healTimer = 0;
+  player.recalcMax();
+  player.troops = player.maxTroops;
+
+  if (player.combatMotionTimer) clearTimeout(player.combatMotionTimer);
+  if (player.hitReactionTimer) clearTimeout(player.hitReactionTimer);
+  player.combatMotionTimer = null;
+  player.hitReactionTimer = null;
+  player.el.style.removeProperty('transition');
+  player.el.style.removeProperty('opacity');
+  player.el.classList.remove('retreating', 'walking', 'hit-stop');
+  const charWrap = player.el.querySelector('.char-wrap');
+  if (charWrap) charWrap.classList.remove('strike', 'skill1');
+  const hitReact = player.el.querySelector('.hit-react');
+  if (hitReact) hitReact.classList.remove('hit');
+  player.marker.setLngLat(player.pos);
+  player.shadowMarker.setLngLat(player.pos);
+  player.renderGauge();
+
+  if (destMarker) { destMarker.remove(); destMarker = null; }
+  drawPlayerRoute(null);
+  clearTargetRing();
+  setFrontBadge(false);
+  document.getElementById('gameover-overlay').classList.add('hidden');
+  if (map && typeof map.jumpTo === 'function') map.jumpTo({ center: player.pos });
+  updateHUD();
+  updatePromoteBtn();
+  log(`🏯 ${guShort(castle.gu)}성에서 부활했습니다 — 보유 금 ${lostGold}냥을 잃었습니다.`, 't-info');
+
+  running = true;
+  lastTs = null;
+  if (!loopTimer) startLoop();
+  return true;
 }

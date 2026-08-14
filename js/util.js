@@ -72,8 +72,8 @@ function sortMarkerDepth(force = false) {
   depthBuf.sort((a, b) => a.y - b.y); // 화면 위(먼 것)부터
   for (let i = 0; i < n; i++) {
     const el = depthBuf[i].el;
-    // 혼전 분산으로 화면 y가 달라진 만큼 앞뒤 순서도 맞춘다. 플레이어는 혼전 최상단을 보장한다.
-    const z = i + 1 + (el.classList.contains('p-player') ? n + 100 : 0);
+    // 혼전 분산으로 화면 y가 달라진 만큼 앞뒤 순서도 맞춘다. 플레이어도 같은 깊이 규칙을 따른다.
+    const z = i + 1;
     if (markerDepthZ.get(el) === z) continue;
     markerDepthZ.set(el, z);
     el.style.zIndex = z;

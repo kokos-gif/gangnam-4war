@@ -12,6 +12,7 @@ function count(xs, pred) { return xs.filter(pred).length; }
 
 const G = loadGameJoined(LAIR_FILES, `({
   TUNE, DONG_CENTER, MOB_TYPES, GU_OFFICE, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife,
+  mobIconHTML,
   bossItemTierFromRoll, normalMobItemDropRate, normalMobItemTier,
   dropRateAtStreak: (mob, count) => {
     killStreakState.count = count;
@@ -95,10 +96,11 @@ const G = loadGameJoined(LAIR_FILES, `({
     try {
       const rat = spawnOne('rat');
       const frog = spawnOne('frog');
+      const snake = spawnOne('snake');
       const bee = spawnOne('bee');
       const boar = spawnOne('boar');
       const generic = spawnOne(null);
-      return { start, rat, frog, bee, boar, generic,
+      return { start, rat, frog, snake, bee, boar, generic,
         frogNearWater: !!frog && nearHanRiver(frog.pos),
         frogInWater: !!frog && mobPointInWater(frog.pos) };
     } finally {
@@ -116,15 +118,15 @@ const G = loadGameJoined(LAIR_FILES, `({
       };
       map = { project: () => ({ x: 0, y: 0 }) };
       clearMobs();
-      const rat = spawnMob('beast', 'rat');
-      player.pos = rat.pos.slice();
-      rat.el.querySelector = () => ({ firstElementChild: { style: {} } });
-      mobTarget = rat;
-      const before = rat.hp;
+      const snake = spawnMob('beast', 'snake');
+      player.pos = snake.pos.slice();
+      snake.el.querySelector = () => ({ firstElementChild: { style: {} } });
+      mobTarget = snake;
+      const before = snake.hp;
       tickMobFight(TUNE.MOB_DUEL_INTERVAL * 0.4, 0);
-      const calmBeforeHit = !rat.aggro && rat.hp === before;
+      const calmBeforeHit = !snake.aggro && snake.hp === before;
       tickMobFight(TUNE.MOB_DUEL_INTERVAL * 0.7, 0);
-      return { calmBeforeHit, provokedAfterHit: rat.aggro && rat.hp < before };
+      return { calmBeforeHit, provokedAfterHit: snake.aggro && snake.hp < before };
     } finally {
       Math.random = oldRandom;
     }
@@ -209,26 +211,39 @@ for (let seed = 1; seed <= 24; seed++) {
 }
 ok(G.TUNE.MOB_BEAST_COUNT === 12 && G.TUNE.MOB_BANDIT_COUNT === 5,
   '몹 정원이 기존 13마리에서 약 30% 증가한 17마리가 아니다');
-const ringTypes = ['rat', 'frog', 'bee', 'boar'];
+ok(G.TUNE.MOB_PAUSE === 12.5,
+  '몹 배회 휴식이 기존 25게임초의 절반이 아니어서 재출발 빈도가 2배가 아니다');
+const ringTypes = ['rat', 'frog', 'snake', 'bee', 'boar'];
 ok(ringTypes.every(key => G.MOB_TYPES[key] && G.MOB_TYPES[key].kind === 'beast'),
-  '신규 4종이 MOB_TYPES의 beast 표로 등록되지 않았다');
-ok(ringTypes.every(key => !G.MOB_TYPES[key].sheet), '시트가 없는 신규 몹이 이모지 폴백 계약을 벗어났다');
+  '신규 5종이 MOB_TYPES의 beast 표로 등록되지 않았다');
+for (const key of ['rat', 'frog', 'snake', 'bee']) {
+  const html = G.mobIconHTML(G.MOB_TYPES[key], false);
+  ok(html.includes(`img/sheet/mob/${key}/${key}_walking_sheet_A.png`)
+      && html.includes(`img/sheet/mob/${key}/${key}_atk_sheet_A.png`),
+    `${key} 걷기·공격 시트가 런타임 URL에 배선되지 않았다`);
+}
+ok(!G.MOB_TYPES.boar.sheet, '시트가 아직 없는 멧돼지가 존재하지 않는 파일을 가리킨다');
 for (const name of ['반포동', '대치동', '잠실동']) {
   const ring = G.ringProbe(name);
-  ok(ring.rat && ring.frog && ring.bee && ring.boar, `${name} 시작점에서 신규 몹 4종을 배치하지 못했다`);
+  ok(ring.rat && ring.frog && ring.snake && ring.bee && ring.boar,
+    `${name} 시작점에서 신규 몹 5종을 배치하지 못했다`);
   ok(ring.generic && !ringTypes.includes(ring.generic.key),
     `${name} 기존 야수 정원에 신규 링 몹이 섞였다`);
   const ratD = ring.rat ? G.haversine(ring.start, ring.rat.pos) : Infinity;
+  const snakeD = ring.snake ? G.haversine(ring.start, ring.snake.pos) : Infinity;
   const beeD = ring.bee ? G.haversine(ring.start, ring.bee.pos) : Infinity;
   const boarD = ring.boar ? G.haversine(ring.start, ring.boar.pos) : Infinity;
   ok(ratD >= G.TUNE.MOB_SPAWN_MIN && ratD <= G.TUNE.MOB_HUNT_RING1_RADIUS,
     `${name} 쥐가 링1을 벗어났다: ${ratD.toFixed(1)}m`);
+  ok(snakeD >= G.TUNE.MOB_SPAWN_MIN && snakeD <= G.TUNE.MOB_HUNT_RING1_RADIUS,
+    `${name} 뱀이 링1을 벗어났다: ${snakeD.toFixed(1)}m`);
   ok(beeD >= G.TUNE.MOB_HUNT_RING1_RADIUS && beeD <= G.TUNE.MOB_HUNT_RING2_RADIUS,
     `${name} 벌이 링2를 벗어났다: ${beeD.toFixed(1)}m`);
   ok(boarD >= G.TUNE.MOB_HUNT_RING1_RADIUS && boarD <= G.TUNE.MOB_HUNT_RING2_RADIUS,
     `${name} 멧돼지가 링2를 벗어났다: ${boarD.toFixed(1)}m`);
   ok(ring.frogNearWater && !ring.frogInWater, `${name} 개구리가 물가 육지에 배치되지 않았다`);
-  ok(ring.rat && !ring.rat.aggro && ring.frog && !ring.frog.aggro,
+  ok(ring.rat && !ring.rat.aggro && ring.frog && !ring.frog.aggro
+      && ring.snake && !ring.snake.aggro,
     `${name} 링1 몹이 생성 직후 선공 상태다`);
 }
 const passive = G.passiveProbe();
@@ -241,6 +256,7 @@ ok(G.continuousRaidGroupSize(() => 0) === G.TUNE.CONTINUOUS_RAID_GROUP_MIN
     && G.continuousRaidGroupSize(() => 0.999999) === G.TUNE.CONTINUOUS_RAID_GROUP_MAX,
   '연속 습격 무리 크기의 TUNE 최소·최대 경계가 틀렸다');
 ok(G.continuousRaidCandidate({ type: G.MOB_TYPES.rat, dead: false, boss: false, aggro: false })
+    && G.continuousRaidCandidate({ type: G.MOB_TYPES.snake, dead: false, boss: false, aggro: false })
     && G.continuousRaidCandidate({ type: G.MOB_TYPES.bee, dead: false, boss: false, aggro: false })
     && !G.continuousRaidCandidate({ type: G.MOB_TYPES.wolf, dead: false, boss: false, aggro: false }),
   '연속 습격 후보가 링1·2 밖의 기존 몹까지 포함한다');
@@ -276,14 +292,16 @@ ok(G.TUNE.BOSS_ITEM_T4_RATE === 0.005, '우두머리 4티어 확률이 0.5%가 �
 const huntMob = key => ({ type: G.MOB_TYPES[key], kind: G.MOB_TYPES[key].kind, lairId: null });
 ok(G.normalMobItemDropRate(huntMob('rat')) === G.TUNE.MOB_RING1_ITEM_DROP
     && G.normalMobItemDropRate(huntMob('frog')) === G.TUNE.MOB_RING1_ITEM_DROP
+    && G.normalMobItemDropRate(huntMob('snake')) === G.TUNE.MOB_RING1_ITEM_DROP
     && G.TUNE.MOB_RING1_ITEM_DROP > G.TUNE.MOB_ITEM_DROP,
-  '쥐·개구리 T1 드롭률이 기존 야외몹보다 높지 않다');
+  '쥐·개구리·뱀 T1 드롭률이 기존 야외몹보다 높지 않다');
 ok(G.dropRateAtStreak(huntMob('rat'), G.TUNE.KILL_STREAK_STEP_3)
     === Math.min(1, G.TUNE.MOB_RING1_ITEM_DROP * (1 + G.TUNE.KILL_STREAK_DROP_BONUS_3)),
   '링 1 몹 드롭률에 연속 상한가 3단계 보너스가 연결되지 않았다');
 ok(G.normalMobItemTier(huntMob('rat'), 0.999) === 1
-    && G.normalMobItemTier(huntMob('frog'), 0) === 1,
-  '쥐·개구리 드롭 티어가 T1로 고정되지 않았다');
+    && G.normalMobItemTier(huntMob('frog'), 0) === 1
+    && G.normalMobItemTier(huntMob('snake'), 0.5) === 1,
+  '쥐·개구리·뱀 드롭 티어가 T1로 고정되지 않았다');
 ok(G.normalMobItemTier(huntMob('bee'), 0.999) === 2
     && G.normalMobItemTier(huntMob('boar'), 0) === 2,
   '벌·멧돼지 드롭 티어가 T2로 고정되지 않았다');

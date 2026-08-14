@@ -6,7 +6,7 @@
  * =================================================================== */
 const TUNE_DEFAULTS = {
   // 전투
-  BASE_SPEED: 1000 / 60, ENGAGE_RANGE: 30, ARCHER_RANGE: 90,
+  BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 1.5, ENGAGE_RANGE: 30, ARCHER_RANGE: 90,
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500,
   AI_REACT_AFTER_BATTLE: 0.5, // 전투가 끝난 적이 다시 판단하기까지(초) — 이 값만 짧다. 전체 AI 쿨다운을 줄이면 경로 서버가 폭주한다
   // 협공 피해 — 첫 교전 ×1, 두 번째 ×0.8, 세 번째 이후 ×0.5.
@@ -15,13 +15,13 @@ const TUNE_DEFAULTS = {
   GANG_FALLOFF_THIRD: 0.5,
   HIT_FLASH_MS: 80, HIT_KNOCKBACK_PX: 3, HIT_FLOAT_LIMIT_PER_SEC: 4,
   /* 타격 피드백 4등급 — 임시값, G-8 측정에서 확정. */
-  HIT_FX_STOP_1_MS: 30, HIT_FX_STOP_2_MS: 50, HIT_FX_STOP_3_MS: 80, HIT_FX_STOP_4_MS: 130,
-  HIT_FX_SHAKE_1_PX: 0.5, HIT_FX_SHAKE_2_PX: 1.5, HIT_FX_SHAKE_3_PX: 4, HIT_FX_SHAKE_4_PX: 9,
-  HIT_FX_FLASH_1_ALPHA: 0.02, HIT_FX_FLASH_2_ALPHA: 0.06, HIT_FX_FLASH_3_ALPHA: 0.16, HIT_FX_FLASH_4_ALPHA: 0.38,
-  HIT_FX_DAMAGE_1_SCALE: 0.8, HIT_FX_DAMAGE_2_SCALE: 1, HIT_FX_DAMAGE_3_SCALE: 1.35, HIT_FX_DAMAGE_4_SCALE: 1.8,
+  HIT_FX_STOP_1_MS: 40, HIT_FX_STOP_2_MS: 65, HIT_FX_STOP_3_MS: 100, HIT_FX_STOP_4_MS: 160,
+  HIT_FX_SHAKE_1_PX: 0.8, HIT_FX_SHAKE_2_PX: 2.2, HIT_FX_SHAKE_3_PX: 5.5, HIT_FX_SHAKE_4_PX: 11,
+  HIT_FX_FLASH_1_ALPHA: 0.035, HIT_FX_FLASH_2_ALPHA: 0.09, HIT_FX_FLASH_3_ALPHA: 0.22, HIT_FX_FLASH_4_ALPHA: 0.46,
+  HIT_FX_DAMAGE_1_SCALE: 0.9, HIT_FX_DAMAGE_2_SCALE: 1.15, HIT_FX_DAMAGE_3_SCALE: 1.55, HIT_FX_DAMAGE_4_SCALE: 2,
   HIT_FX_SHAKE_DECAY_PX_PER_SEC: 20, HIT_FX_FLASH_DECAY_PER_SEC: 2,
   SFX_MAX_PER_SEC: 6,
-  SFX_HIT_VOLUME: 0.16, SFX_HIT_FREQ: 110, SFX_HIT_MS: 55,
+  SFX_HIT_VOLUME: 0.2, SFX_HIT_FREQ: 110, SFX_HIT_MS: 65,
   SFX_COIN_VOLUME: 0.18, SFX_COIN_FREQ: 880, SFX_COIN_MS: 140,
   SFX_CAPTURE_VOLUME: 0.22, SFX_CAPTURE_FREQ: 392, SFX_CAPTURE_MS: 480,
   /* 연속 상한가 — 아래 수치는 모두 임시값이며 G-8 측정에서 확정. */
@@ -123,7 +123,7 @@ const TUNE_DEFAULTS = {
   QUICK_SLOTS: 10,          // 상시 띠 빠른칸 수 — 5칸씩 2줄. 바꾸면 CSS 열 수(--q-cols)도 같이 볼 것
   BAG_SLOTS: 16,            // 인벤토리 칸 — 무기·장착품·소모품까지 **다 합쳐** 이 안에서 센다
   MOB_ITEM_DROP: 0.05,      // 일반 몹 처치당 드롭 확률
-  MOB_RING1_ITEM_DROP: 0.12, // 쥐·개구리 T1 드롭률 — 임시값, G-8 측정에서 확정
+  MOB_RING1_ITEM_DROP: 0.12, // 쥐·개구리·뱀 T1 드롭률 — 임시값, G-8 측정에서 확정
   MOB_ITEM_T2_SHARE: 0.2,   // 그 드롭 중 2티어 몫(나머지는 1티어) → 전체로 2티어 1% · 1티어 4%
   BOSS_ITEM_T3_RATE: 0.03, BOSS_ITEM_T4_RATE: 0.005, // 우두머리 확정 드롭: 나머지 2티어 · 3티어 3% · 4티어 0.5%
   ITEM_SELL_T1: 2, ITEM_SELL_T2: 3, ITEM_SELL_T3: 10,  // 매입가(냥) — 4티어 이상은 값이 없어 안 산다
@@ -291,6 +291,9 @@ const TUNE_DEFAULTS = {
   MOB_FROG_COUNT: 4,         // 시작점 물가 개구리 정원
   MOB_FROG_HP: 10,           // 개구리 체력
   MOB_FROG_GOLD: 2,          // 개구리 드롭 금
+  MOB_SNAKE_COUNT: 4,        // 시작점 근거리 뱀 정원
+  MOB_SNAKE_HP: 10,          // 뱀 체력
+  MOB_SNAKE_GOLD: 2,         // 뱀 드롭 금
   MOB_BEE_COUNT: 3,          // 시작점 중거리 벌 정원
   MOB_BEE_HP: 8,             // 벌 체력
   MOB_BEE_GOLD: 2,           // 벌 드롭 금
@@ -341,7 +344,7 @@ const TUNE_DEFAULTS = {
    * 예전엔 쉬는 자리가 아예 없어 몹이 **쉼 없이** 걸었다(수비대 순찰과 같은 증상).
    * 실제 멈춤은 이 값의 0.5~1.5배 난수. ⚠ mob.js 는 `TUNE.MOB_PAUSE || 0` 으로 읽는다 —
    *   이 키가 없는 부모판에서는 0 이 되어 옛 동작 그대로 돈다(undefined 곱셈 방지). */
-  MOB_PAUSE: 25,
+  MOB_PAUSE: 12.5,          // 재출발 빈도 2배(기존 25의 절반) — 임시값, G-8 측정에서 확정
   MOB_SPEED_MUL: 0.22,      // 배회 이동 속도(기준 속도 대비) — 느긋하게
   MOB_RESPAWN: 90,          // 처치 후 재등장까지(게임초)
   MOB_HUNT_RADIUS: 60,      // 교전 개시 거리(m) — 이 안에 들면 서로 공방 시작
@@ -470,6 +473,7 @@ const TUNE_GROUPS = [
     // 이 판의 admin.html 은 네 번째 칸을 무시하고 숫자칸(0/1)으로 그린다 — 둘 다 동작한다.
     ['INVINCIBLE', '무적모드 (테스트)', '내 부대가 병력을 잃지 않음 — 새로고침 후 적용', 'bool'],
     ['BASE_SPEED', '기준 이동속도', 'm/s(내부값, 1분=1km≈16.67)'],
+    ['PLAYER_BASE_MOVE_MUL', '주인공 기본 이동 배수', '× — 임시 테스트, 인삼 중에는 인삼 배수로 대체 · G-8 측정에서 확정'],
     ['FLEE_GRACE', '도망 유예', '게임초 — 이탈 직후 재교전 차단(0이면 도망 불가)'],
   ]},
   { cat: 'combat', title: '💥 타격 피드백 4등급', note: '임시값 — G-8 측정에서 확정. 1 일반 · 2 치명타 · 3 격파 · 4 우두머리/장군/성문 격파.', items: [
@@ -735,7 +739,7 @@ const TUNE_GROUPS = [
     ['BAG_SLOTS', '인벤토리 칸', '칸 — 무기·장착품·소모품을 다 합쳐 센다'],
     ['QUICK_SLOTS', '빠른칸 수', '칸 — 상시 띠 단축 슬롯'],
     ['MOB_ITEM_DROP', '몹 아이템 드롭률', '0.05 = 처치 20번에 한 번'],
-    ['MOB_RING1_ITEM_DROP', '링1 T1 드롭률', '쥐·개구리 전용 — 임시값, G-8 측정에서 확정'],
+    ['MOB_RING1_ITEM_DROP', '링1 T1 드롭률', '쥐·개구리·뱀 전용 — 임시값, G-8 측정에서 확정'],
     ['MOB_ITEM_T2_SHARE', '드롭 중 2티어 몫', '0.2 = 다섯 번에 한 번은 2티어(나머지 1티어)'],
     ['BOSS_ITEM_T3_RATE', '우두머리 3티어 확률', '0.03 = 3% — 우두머리는 나머지 확률로 2티어'],
     ['BOSS_ITEM_T4_RATE', '우두머리 4티어 확률', '0.005 = 0.5%'],
@@ -760,7 +764,7 @@ const TUNE_GROUPS = [
    * ⚠ 여우·곰·표범의 체력·드롭은 data.js의 MOB_TYPES에 리터럴로 박혀 있어 여기 없다.
    *   개체별 편차를 표 한 줄로 두려는 설계(mobStat 참조) — 조절하려면 data.js를 고친다. */
   { cat: 'mob', title: '🧭 몹 · 시작 사냥 링', note: '임시값 — G-8 측정에서 확정. 링은 본게임에서 고른 시작 동을 중심으로 고정되고, 개구리만 반경 대신 물가를 따른다.', items: [
-    ['MOB_HUNT_RING1_RADIUS', '링1 바깥 반경', 'm — 쥐·개구리 근거리(개구리는 물가 우선)'],
+    ['MOB_HUNT_RING1_RADIUS', '링1 바깥 반경', 'm — 쥐·개구리·뱀 근거리(개구리는 물가 우선)'],
     ['MOB_HUNT_RING2_RADIUS', '링2 바깥 반경', 'm — 벌·멧돼지 중거리'],
     ['MOB_HUNT_RING3_RADIUS', '링3 바깥 반경', 'm — 기존 소굴·수비대 구간, 신규 스폰 없음'],
     ['MOB_FROG_SHORE_GAP', '개구리 물가 간격', 'm — 수면 폴리곤 경계에서 육지 쪽 거리'],
@@ -770,6 +774,9 @@ const TUNE_GROUPS = [
     ['MOB_FROG_COUNT', '개구리 수', '마리 — 물가 비선공'],
     ['MOB_FROG_HP', '개구리 체력', '병사 명분'],
     ['MOB_FROG_GOLD', '개구리 드롭 금', '냥'],
+    ['MOB_SNAKE_COUNT', '뱀 수', '마리 — 링1 비선공'],
+    ['MOB_SNAKE_HP', '뱀 체력', '병사 명분'],
+    ['MOB_SNAKE_GOLD', '뱀 드롭 금', '냥'],
     ['MOB_BEE_COUNT', '벌 수', '마리 — 링2'],
     ['MOB_BEE_HP', '벌 체력', '병사 명분'],
     ['MOB_BEE_GOLD', '벌 드롭 금', '냥'],
@@ -835,7 +842,7 @@ const TUNE_GROUPS = [
     ['MOB_FIXED_SPAWN_RETRY_MS', '고정 정원 재시도', '실시간 ms — 빈자리 탐색 실패 시 CPU 재시도 간격'],
     ['MOB_DESPAWN', '소멸 거리', 'm — 멀어지면 근처에 재배치'],
     ['MOB_WANDER', '배회 반경', 'm'],
-    ['MOB_PAUSE', '배회 후 멈춤', '게임초 — 클수록 가만히 서 있다'],
+    ['MOB_PAUSE', '배회 후 멈춤', '게임초 — 12.5는 기존 25 대비 재출발 빈도 2배 · G-8 측정에서 확정'],
     ['MOB_SPEED_MUL', '배회 속도', '×(기준 속도 대비)'],
     ['MOB_RESPAWN', '재등장', '게임초'],
     ['MOB_HUNT_RADIUS', '교전 개시 거리', 'm — 궁병은 2배 리치'],

@@ -1,8 +1,8 @@
-'use strict';
+﻿'use strict';
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { loadGameJoined, ITEM_FILES, LAIR_FILES } = require('./_load');
+const { loadGameJoined, ITEM_FILES, LAIR_FILES, TERRITORY_FILES } = require('./_load');
 
 const tutorialSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'tutorial.js'), 'utf8');
 const indexSource = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -38,6 +38,19 @@ assert(!indexSource.includes('id="tutorial-nation-step"'));
 assert(indexSource.includes('실제 소속은 훈련 뒤 고를 국가로 결정됩니다.'));
 assert(!indexSource.includes('id="addr-input"'));
 assert.strictEqual((indexSource.match(/class="main-kingdom-btn"/g) || []).length, 4);
+assert(indexSource.includes('id="revive-btn"'));
+assert(indexSource.includes('부활하면 보유 금을 모두 잃습니다.'));
+assert(!indexSource.includes('id="restart-btn"'));
+assert(appSource.includes("document.getElementById('revive-btn').addEventListener('click', () => revivePlayer())"));
+assert(!appSource.includes('location.reload()'));
+assert(!appSource.includes('autoResume'));
+assert(loopSource.includes('function nearestRevivalCastle(from)'));
+assert(loopSource.includes('function revivePlayer()'));
+assert(loopSource.includes("guFaction(gu) === playerKingdom"));
+assert(loopSource.includes('player.gold = 0'));
+assert(loopSource.includes('player.troops = player.maxTroops'));
+assert(loopSource.includes("player.state = 'idle'"));
+assert(loopSource.includes('running = true'));
 
 const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
   config: tutorialBattleConfig(TUTORIAL_KINGDOM),
@@ -56,6 +69,44 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
     minor: TUNE.GARRISON_TROOPS_MINOR, roam: TUNE.ROAM_ENEMY_TROOPS, mainHero: TUNE.HERO_TROOPS },
   balance: { melee: TUNE.ENGAGE_RANGE, archer: TUNE.ARCHER_RANGE, critChance: TUNE.CRIT_CHANCE, critMul: TUNE.CRIT_MUL }
 })`);
+
+const reviveG = loadGameJoined(TERRITORY_FILES.concat(['js/hud.js', 'js/loop.js']), `({
+  probe: () => {
+    let jumped = null;
+    map = { getSource: () => null, jumpTo: ({ center }) => { jumped = center.slice(); } };
+    playerKingdom = 'shu';
+    const castle = nearestRevivalCastle(GU_OFFICE['압구정동']);
+    const sameSquad = player = new Squad('player', 'inf', GU_OFFICE['압구정동'], '검사 부대', 100);
+    player.setKingdom(playerKingdom);
+    player.gold = 137;
+    player.troops = 30;
+    player.injured = 56;
+    player.permaLost = 14;
+    player.state = 'dead';
+    loopTimer = -1; // 실제 판은 gameOver 중에도 기존 setInterval이 살아 있다
+    pendingRevival = { squad: player, castle, epoch: gameEpoch };
+    updateHUD = () => {};
+    updatePromoteBtn = () => {};
+    log = () => {};
+    const revived = revivePlayer();
+    return {
+      revived, sameObject: player === sameSquad, friendly: guFaction(castle.gu) === playerKingdom,
+      gold: player.gold, troops: player.troops, maxTroops: player.maxTroops,
+      injured: player.injured, permaLost: player.permaLost, state: player.state,
+      pos: player.pos.slice(), castlePos: castle.pos.slice(), jumped, running,
+    };
+  },
+})`);
+const revived = reviveG.probe();
+assert(revived.revived && revived.sameObject && revived.friendly);
+assert.strictEqual(revived.gold, 0);
+assert.strictEqual(revived.troops, revived.maxTroops);
+assert.strictEqual(revived.injured, 0);
+assert.strictEqual(revived.permaLost, 0);
+assert.strictEqual(revived.state, 'idle');
+assert.deepStrictEqual(Array.from(revived.pos), Array.from(revived.castlePos));
+assert.deepStrictEqual(Array.from(revived.jumped), Array.from(revived.castlePos));
+assert.strictEqual(revived.running, true);
 
 const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
   probe: () => {
@@ -177,7 +228,10 @@ assert(styleSource.includes('width: var(--arc-atk-frame, var(--sheet-frame));'))
 assert(styleSource.includes('width: var(--spr-atk-frame, var(--sheet-frame));'));
 assert(styleSource.includes('calc((var(--sheet-frame) + 1.1px - var(--arc-atk-frame, var(--sheet-frame))) / 2)'));
 assert(styleSource.includes('calc((var(--sheet-frame) + 1.1px - var(--spr-atk-frame, var(--sheet-frame))) / 2)'));
-assert(styleSource.includes('.unit.p-player { z-index: 70; --hero-k: 1.1; }'));
+assert(styleSource.includes('.unit.p-player { --hero-k: 1.1; }'));
+assert(!styleSource.includes('.unit.p-player { z-index: 70;'));
+assert(utilSource.includes('const z = i + 1;'));
+assert(!utilSource.includes("el.classList.contains('p-player') ? n + 100"));
 assert(styleSource.includes('.unit.hero-unit { --hero-k: 1.536; }'));
 assert(styleSource.includes('.unit.p-enemy:not(.hero-unit) .name-tag { display: none; }'));
 assert(styleSource.includes('.far-zoom .unit.p-player .name-tag { display: block; }'));
@@ -199,7 +253,8 @@ assert(styleSource.includes('.char-wrap.skill1 .char-png.c-inf'));
 assert(styleSource.includes('.char-wrap.skill1 .char-png.c-spear'));
 assert(styleSource.includes('@keyframes sheetSkill1Inf'));
 assert(styleSource.includes('@keyframes sheetSkill1Spear'));
-assert(squadSource.includes("this.playCombatMotion('skill1', targetPos, 580, targetSquad)"));
+assert(squadSource.includes("this.playCombatMotion('skill1', targetPos, this.skill1MotionMs(), targetSquad)"));
+assert(squadSource.includes("getPropertyValue('--char-sk1')"));
 assert(!squadSource.includes('skill1HitCount'));
 assert(indexSource.includes('id="skill1-btn"'));
 assert(combatSource.includes('function usePlayerSkill1()'));
@@ -304,7 +359,9 @@ assert(utilSource.includes("typeof clampMoveBeforeHan === 'function'"));
 assert(utilSource.includes("typeof squadVisualGeo === 'function'"));
 assert(squadSource.includes('const seq = this.moveSeq = (this.moveSeq || 0) + 1'));
 assert(squadSource.includes("if (typeof fetchRoute !== 'function') return target"));
-assert(squadSource.includes('if (routeEntersHanRiver(route.coords)) return target'));
+assert(squadSource.includes("if (this.faction === 'player') drawPlayerRoute(null)"));
+assert(squadSource.includes('if (route.fallback || routeEntersHanRiver(route.coords)) return target'));
+assert(!squadSource.includes('drawPlayerRoute([routeFrom, target.slice()])'));
 assert(squadSource.includes('if (acc > walked) rest.push(route.coords[i].slice())'));
 assert(squadSource.includes('return target'));
 assert(squadSource.includes("this.el.querySelector('.hit-react')"));
@@ -318,6 +375,10 @@ assert(tutorialSource.includes("typeof resetGameAudioTransient === 'function'"))
 assert(tutorialSource.includes("typeof resetKillStreak === 'function'"));
 assert(tutorialSource.includes("typeof resetContinuousRaid === 'function'"));
 assert(tutorialSource.includes("typeof resetHitFx === 'function'"));
+assert(tutorialSource.includes('const TUTORIAL_HERO_DUEL_SOUTH_M = 35;'));
+assert(tutorialSource.includes('const heroDuelCenter = offsetPoint(target, TUTORIAL_HERO_DUEL_SOUTH_M, 180);'));
+assert(tutorialSource.includes('offsetPoint(heroDuelCenter, TUTORIAL_HERO_DUEL_HALF_GAP_M, 270)'));
+assert(tutorialSource.includes('offsetPoint(heroDuelCenter, TUTORIAL_HERO_DUEL_HALF_GAP_M, 90)'));
 assert(loopSource.includes("typeof resetKillStreak === 'function'"));
 assert(loopSource.includes("typeof tickContinuousRaid === 'function'"));
 assert(loopSource.includes("typeof resetContinuousRaid === 'function'"));
@@ -415,20 +476,22 @@ assert(!combatSource.includes('(toFront ? 3 : 1) * player.moveMul'));
 assert(indexSource.includes('class="mini-btn speed-btn" data-s="10">×10</button>'));
 assert(!indexSource.includes('data-s="20"'));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260814-crowdgeo1'));
+assert(indexSource.includes('style.css?v=20260814-revivehit1'));
+assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
+assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260814-siege2'));
-assert(indexSource.includes('js/data.js?v=20260814-g2-drop1'));
-assert(indexSource.includes('js/loop.js?v=20260814-crowdgeo1'));
-assert(indexSource.includes('js/util.js?v=20260814-crowdgeo1'));
+assert(indexSource.includes('tune_defaults.js?v=20260814-revivehit1'));
+assert(indexSource.includes('js/data.js?v=20260814-snake1'));
+assert(indexSource.includes('js/loop.js?v=20260814-revivehit1'));
+assert(indexSource.includes('js/util.js?v=20260814-depthrestore1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/squad.js?v=20260814-crowdgeo1'));
-assert(indexSource.includes('js/combat.js?v=20260814-siege1'));
+assert(indexSource.includes('js/squad.js?v=20260814-revivehit1'));
+assert(indexSource.includes('js/combat.js?v=20260814-attackphase1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/mob.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/hud.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/tutorial.js?v=20260814-siege2'));
+assert(indexSource.includes('js/tutorial.js?v=20260814-heroduel3'));
 assert(indexSource.includes('js/audio.js?v=20260814-g5-hitfx1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260814-g5-hitfx1'));
 assert(indexSource.includes('js/raid.js?v=20260814-crowdgeo1'));
@@ -436,9 +499,13 @@ assert(indexSource.includes('js/quests.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/sites.js?v=20260814-g6-quests1'));
 assert(indexSource.includes('js/npcs.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/save.js?v=20260812-troops2'));
-assert(indexSource.includes('js/app.js?v=20260814-crowdgeo1'));
+assert(indexSource.includes('js/app.js?v=20260814-revivehit1'));
+assert(appSource.includes('Math.min(2.56, B0 * Math.pow(2, z - Z0))'));
+assert(appSource.includes("setProperty('--castle-bs', castleBs.toFixed(3))"));
+assert(styleSource.includes('scale(var(--castle-bs, var(--bs, 1)))'));
+assert(styleSource.includes('scale(calc(var(--castle-bs, var(--bs, 1)) * .7))'));
 assert(indexSource.includes('data-tab="unit">인벤토리</button>'));
-assert(indexSource.includes('js/combat.js?v=20260814-siege1'));
+assert(indexSource.includes('js/combat.js?v=20260814-attackphase1'));
 assert(styleSource.includes('max-height: min(620px, calc(100vh - 390px))'));
 assert(!styleSource.includes('.frontline-ring'));
 assert(!combatSource.includes("el.className = 'frontline-ring'"));

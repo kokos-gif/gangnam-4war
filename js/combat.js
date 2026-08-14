@@ -77,6 +77,11 @@ function tryStartBattles() {
   }
 }
 let lastAiWarLog = 0; // AI전 로그 스로틀 — 전선이 커지면 교전 개시가 분당 수십 건이라 전부 찍으면 도배
+/* 2026-08-14: 같은 스캔·공성 배치에서 열린 교전이 timer 0으로 한 박자에 공격하던 것을 흩는다.
+ * 게임초 위상을 0 중심으로 배분해 첫 공격의 평균 대기시간과 이후 공격 주기는 그대로 둔다. */
+function battleStartTimer() {
+  return (Math.random() - 0.5) * DUEL_INTERVAL;
+}
 function startBattle(a, b) {
   if (!a || !b || a === b || pairInBattle(a, b)) return null;
   const aHadBattle = inAnyBattle(a), bHadBattle = inAnyBattle(b);
@@ -86,7 +91,7 @@ function startBattle(a, b) {
   a.lastFoe = b; b.lastFoe = a; // 처치 귀속 — AI가 잡은 부대에 플레이어 승수를 주지 않기 위함
   const pvp = a.faction === 'player' || b.faction === 'player';
   const mid = [(a.pos[0] + b.pos[0]) / 2, (a.pos[1] + b.pos[1]) / 2];
-  const battle = { a, b, timer: 0 };
+  const battle = { a, b, timer: battleStartTimer() };
   battles.push(battle);
   // 전투 등록 순간부터 서로 바라본다. 다음 틱의 방향 교정 전에 선제 타격이 나오면
   // 이전 이동 방향으로 한 번 공격해 전원이 한쪽만 보는 것처럼 보인다(2026-08-12 실측).

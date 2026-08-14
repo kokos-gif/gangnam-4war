@@ -120,7 +120,7 @@ async function initMap() {
      *   숫자만 보면 안 보이고, 눈에는 "줌아웃하니 커진다"로 보인다 — 사용자가 지적한 그 현상이다.
      *   지수 0.95 는 그 증가를 레벨당 +3.5% 로 눌러 사실상 고정폭으로 만든다.
      * 실측(성 스프라이트가 덮는 폭): z15 569→502m · z14 700→520m · z12.9(시작) 880→731m.
-     * ⚠ Z0와 1.8배 이전 곡선은 그대로다 — 사용자가 적정하다고 고른 z15.3 부근은 바뀌지 않고,
+     * ⚠ 다른 건물용 --bs의 Z0와 1.8배 이전 곡선은 그대로다 — 사용자가 적정하다고 고른 z15.3 부근은 바뀌지 않고,
      *   이번 수정은 예전 상한에 닿은 뒤의 고배율 구간만 이어 준다. Z0를 옮기면 적정 기준점까지
      *   바뀐다는 뜻이므로 화면을 다시 받아 보기 전에는 옮기지 말 것. */
     const B0 = Math.pow(2, (Z0 - 15) * 0.35);          // Z0 지점의 --bs (=1.075) — 이음매를 맞추는 상수
@@ -129,6 +129,12 @@ async function initMap() {
     const bs = z >= Z0
       ? Math.min(3.2, zoomInBs <= 1.8 ? zoomInBs : 1.8 * Math.sqrt(zoomInBs / 1.8))
       : Math.max(0.30, B0 * Math.pow(2, (z - Z0) * 0.95));
+    /* 2026-08-14: 성은 줌인 때 지도와 같은 2^Δz 비율로 커져 지리상 폭을 유지한다.
+     * 고배율 상한은 2.56배(약 538px) — 이전 3.2배 화면 크기의 80%다.
+     * 다른 건물은 기존의 완만한 --bs 곡선을 그대로 쓴다. */
+    const castleBs = z >= Z0
+      ? Math.min(2.56, B0 * Math.pow(2, z - Z0))
+      : bs;
     // 지방성·지방군영 전용 스케일 --bsv: 줌인은 --bs와 동일, 줌아웃은 더 가파르게 축소(하한도 낮춤)
     // → 경기·인천 33개 도시×2건물이 전국 줌아웃에서 화면을 덜 채우게 (서울 성보다 작은 격)
     const bsv = z >= 15
@@ -137,6 +143,7 @@ async function initMap() {
     document.documentElement.style.setProperty('--us', us.toFixed(3));
     document.documentElement.style.setProperty('--bs', bs.toFixed(3));
     document.documentElement.style.setProperty('--bsv', bsv.toFixed(3));
+    document.documentElement.style.setProperty('--castle-bs', castleBs.toFixed(3));
     document.body.classList.toggle('far-zoom', z < 12); // 시야가 넓으면 이름표/게이지 숨김
   }
   map.on('zoom', updateUnitScale);
@@ -289,24 +296,8 @@ function initUI() {
     map.easeTo({ pitch: map.getPitch() > 5 ? 0 : 55, duration: 700 });
   });
 
-  // 재시작: 이전 주둔지에서 자동 재출정 (동 이름 다시 입력 불필요)
-  document.getElementById('restart-btn').addEventListener('click', () => {
-    try { localStorage.setItem('autoResume', '1'); } catch (e) {}
-    location.reload();
-  });
-
-  // 이전 선택 복원: 재시작 플래그가 있을 때만 즉시 출정한다.
-  try {
-    const savedRaw = localStorage.getItem('lastAddr');
-    if (savedRaw) {
-      const g = JSON.parse(savedRaw);
-      if (localStorage.getItem('autoResume') === '1') {
-        localStorage.removeItem('autoResume');
-        const j = classifyJoin(g);
-        if (j !== 'need-aux') startGame(g.name, g.pos, false, j);
-      }
-    }
-  } catch (e) { /* 저장 데이터 손상 시 무시 */ }
+  // 퇴각·전멸 뒤에도 현재 판을 유지한다. 새로고침은 영토·몹·아이템 진행을 전부 잃게 한다.
+  document.getElementById('revive-btn').addEventListener('click', () => revivePlayer());
 
   /* ===================== 싱글게임 저장/불러오기 (강남 전용) =====================
    * 캐릭터(병종·계급·병력)·골드·아이템(무기/갑옷/유니크/소모품)·전과를
