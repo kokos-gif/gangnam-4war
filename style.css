@@ -1543,13 +1543,27 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .unit.enemy-unit.ally-unit:hover { cursor: default; }
 .unit.enemy-unit.ally-unit:hover .unit-inner::before { content: none; }
 .unit.enemy-unit.ally-unit:hover .char { filter: drop-shadow(0 0 6px rgba(80,160,255,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
-.target-ring { width: 52px; height: 52px; } /* 루트는 무변형 — 회전은 내부(헌법 1조) */
-.target-ring .ring-inner {
-  width: 100%; height: 100%; border-radius: 50%;
-  border: 3px dashed rgba(255, 60, 40, .95);
-  animation: targetSpin 2.5s linear infinite;
+/* 2026-08-14: 공격 대상 표식은 유닛 내부에 둬 혼전 슬롯 이동과 같이 움직인다. */
+.unit.player-target .unit-inner::after {
+  content: ''; position: absolute; left: 50%; bottom: 0;
+  width: var(--target-ring-size, 68px); height: var(--target-ring-size, 68px);
+  margin-bottom: calc(var(--target-ring-size, 68px) * -.08);
+  border: 3px dashed rgba(255, 50, 35, .96); border-radius: 50%;
+  box-shadow: 0 0 8px rgba(255, 45, 30, .72), inset 0 0 8px rgba(255, 60, 35, .25);
+  pointer-events: none; z-index: -1;
+  animation: targetLockPulse var(--target-ring-pulse, 900ms) ease-in-out infinite;
 }
-@keyframes targetSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.unit.player-target .gauge {
+  display: block; width: calc(52px * var(--target-hp-scale, 1.35));
+  height: calc(8px * var(--target-hp-scale, 1.35));
+  border-color: #ffb09f; box-shadow: 0 0 7px rgba(255, 55, 35, .9);
+}
+.far-zoom .unit.player-target .gauge,
+.far-zoom .unit.player-target .troops-label { display: block; }
+@keyframes targetLockPulse {
+  0%, 100% { transform: translateX(-50%) scale(.92); opacity: .72; }
+  50% { transform: translateX(-50%) scale(1.06); opacity: 1; }
+}
 
 /* ===== 부대 정보 — 통합 패널 [부대] 탭 안 (舊 우클릭 팝업) ===== */
 #info-body { color: var(--panel-ink); font-size: var(--fs-sm); }

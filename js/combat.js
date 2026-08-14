@@ -160,6 +160,7 @@ function removeBattle(b) {
   for (const s of [b.a, b.b]) {
     if (s.state === 'battle' && !inAnyBattle(s)) { s.state = 'idle'; s.el.classList.remove('walking'); }
   }
+  syncPlayerTargetIndicator();
 }
 /* 각자 가장 가까운 적을 따로 고르면 A→B, B→C가 되어 바로 붙은 A·B가 같은 방향을 본다.
  * 먼저 가까운 전투부터 **서로 짝을 확정**하고, 홀로 남은 협공자만 가까운 짝에 붙인다.
@@ -364,6 +365,7 @@ function tickBattles(gdt) {
     }
   }
   const faceFoes = pairedBattleFoes();
+  syncPlayerTargetIndicator(faceFoes);
   spreadBattleCrowds(faceFoes);
   faceCurrentBattleFoes(faceFoes);
   // 준비된 battle끼리 다시 짝을 뽑으면 타이머가 어긋날 때 주 상대가 매 타격마다 바뀐다.
@@ -616,16 +618,41 @@ function setFrontBadge(on) {
 }
 
 /* ==================== 공격 타겟팅 (호버 + 좌클릭) ==================== */
-let targetRingMarker = null;
+let markedPlayerTarget = null;
 function setTargetRing(enemy) {
+  if (!enemy || !enemy.el) { clearTargetRing(); return; }
+  if (markedPlayerTarget === enemy) return;
   clearTargetRing();
-  const el = document.createElement('div');
-  el.className = 'target-ring';
-  el.innerHTML = '<div class="ring-inner"></div>'; // 회전 애니메이션은 내부에만 (헌법 1조)
-  targetRingMarker = new maplibregl.Marker({ element: el }).setLngLat(enemy.pos).addTo(map);
+  markedPlayerTarget = enemy;
+  const ringSize = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.TARGET_RING_SIZE_PX ?? 68) : 68));
+  const pulseMs = Math.max(1, Number(typeof TUNE === 'object' ? (TUNE.TARGET_RING_PULSE_MS ?? 900) : 900));
+  const hpScale = Math.max(1, Number(typeof TUNE === 'object' ? (TUNE.TARGET_HP_SCALE ?? 1.35) : 1.35));
+  enemy.el.style.setProperty('--target-ring-size', `${ringSize}px`);
+  enemy.el.style.setProperty('--target-ring-pulse', `${pulseMs}ms`);
+  enemy.el.style.setProperty('--target-hp-scale', String(hpScale));
+  enemy.el.classList.add('player-target');
 }
 function clearTargetRing() {
-  if (targetRingMarker) { targetRingMarker.remove(); targetRingMarker = null; }
+  if (!markedPlayerTarget) return;
+  const el = markedPlayerTarget.el;
+  if (el) {
+    el.classList.remove('player-target');
+    el.style.removeProperty('--target-ring-size');
+    el.style.removeProperty('--target-ring-pulse');
+    el.style.removeProperty('--target-hp-scale');
+  }
+  markedPlayerTarget = null;
+}
+function syncPlayerTargetIndicator(focus = null) {
+  let target = null;
+  if (player && player.state === 'battle') {
+    const hit = (focus || pairedBattleFoes()).get(player);
+    if (hit && hit.foe && hit.foe.state !== 'dead') target = hit.foe;
+  } else if (player && player.attackTarget && player.attackTarget.state !== 'dead') {
+    target = player.attackTarget;
+  }
+  if (target) setTargetRing(target);
+  else clearTargetRing();
 }
 async function commandAttack(enemy) {
   if (!player || enemy.state === 'dead') return;
@@ -662,17 +689,13 @@ async function commandAttack(enemy) {
   }
 }
 function tickTargeting(dt) { // 타겟이 움직이면 주기적으로 재추적
-  if (!player || !player.attackTarget) return;
+  if (!player || !player.attackTarget) { syncPlayerTargetIndicator(); return; }
   const t = player.attackTarget;
-  if (t.state === 'dead' || player.state === 'battle' || player.state === 'dead') {
-    player.attackTarget = null; clearTargetRing(); return;
+  if (t.state === 'dead' || player.state === 'dead') {
+    player.attackTarget = null; syncPlayerTargetIndicator(); return;
   }
-  if (targetRingMarker) {
-    targetRingMarker.setLngLat(t.pos);
-    // 타겟이 화면 밖이면 링 숨김 — 모서리에서 빙빙 도는 것처럼 보이는 혼동 방지
-    const px = map.project(t.pos);
-    const off = px.x < -40 || px.y < -40 || px.x > innerWidth + 40 || px.y > innerHeight + 40;
-    targetRingMarker.getElement().style.visibility = off ? 'hidden' : 'visible';
+  if (player.state === 'battle') {
+    player.attackTarget = null; syncPlayerTargetIndicator(); return;
   }
   player.retargetCd = (player.retargetCd || 0) - dt;
   if (player.retargetCd <= 0 && player.state === 'moving' && player.path) {

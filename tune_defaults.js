@@ -19,6 +19,7 @@ const TUNE_DEFAULTS = {
   SFX_HIT_VOLUME: 0.16, SFX_HIT_FREQ: 110, SFX_HIT_MS: 55,
   SFX_COIN_VOLUME: 0.18, SFX_COIN_FREQ: 880, SFX_COIN_MS: 140,
   SFX_CAPTURE_VOLUME: 0.22, SFX_CAPTURE_FREQ: 392, SFX_CAPTURE_MS: 480,
+  TARGET_RING_SIZE_PX: 68, TARGET_RING_PULSE_MS: 900, TARGET_HP_SCALE: 1.35,
   // 전직·기병
   ELITE_MUL: 1.25, MOUNT_ATK_BONUS: 0.3, MOUNT_SPEED_MUL: 5 / 3,
   // 무기 8등급 (검·활·창 셋트) — 공격 배수
@@ -361,6 +362,9 @@ const TUNE_GROUPS = [
     ['HIT_KNOCKBACK_PX', '피격 넉백', 'px — 맞은 반대 방향으로 내부 캐릭터만 밀리는 거리'],
     ['HIT_FLOAT_LIMIT_PER_SEC', '피해 숫자 상한', '개/실시간 초 — 플레이어 교전 전체 합계'],
     ['HIT_STOP_MS', '타격 멈춤', '실시간 ms — 플레이어 교전의 두 캐릭터 애니메이션만 일시정지'],
+    ['TARGET_RING_SIZE_PX', '공격 대상 링 크기', 'px — 플레이어가 공격 중인 대상의 내부 표식'],
+    ['TARGET_RING_PULSE_MS', '공격 대상 링 맥동', '실시간 ms — 작을수록 빠름'],
+    ['TARGET_HP_SCALE', '공격 대상 체력바 배율', '× — 지정 대상 하나만 확대'],
     ['GANG_FALLOFF', '협공 2번째 피해', '0.8 = 두 번째 공격 피해 ×0.8'],
     ['GANG_FALLOFF_THIRD', '협공 3번째+ 피해', '0.5 = 세 번째 이후 공격 피해 ×0.5'],
     ['HUNT_RANGE', '적 추격 거리', 'm'],
