@@ -34,6 +34,29 @@ const G = loadGameJoined(COMBAT_FILES, `({
   refreshBattleCrowdOffsets, crowdGroupPoint, addFrontline, frontlineRushOn, Squad,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   meritText, addWarMerit,
+  killStreakStage, killStreakRewardProfile, killStreakGoldAmount, killStreakDropRate,
+  bestKillStreak, playerCreditedEnemyDefeat,
+  streakProbe: () => {
+    resetKillStreak(); gameTime = 100;
+    const rows = [];
+    for (let n = 1; n <= 8; n++) {
+      recordPlayerKill(null);
+      if ([2, 3, 5, 8].includes(n)) rows.push({ n, ...killStreakRewardProfile() });
+    }
+    const beforeExpiry = { count: killStreakState.count, best: bestKillStreak(), remain: killStreakRemaining(119.5) };
+    const expired = { count: expireKillStreak(120), best: bestKillStreak() };
+    resetKillStreak();
+    return { rows, beforeExpiry, expired, resetBest: bestKillStreak() };
+  },
+  defeatCreditProbe: () => {
+    const oldPlayer = player, me = { id: 'me' }, ally = { id: 'ally' };
+    player = me;
+    const direct = playerCreditedEnemyDefeat({ lastFoe: me }, false);
+    const joined = playerCreditedEnemyDefeat({ lastFoe: ally }, true);
+    const aiOnly = playerCreditedEnemyDefeat({ lastFoe: ally }, false);
+    player = oldPlayer;
+    return { direct, joined, aiOnly };
+  },
   getWins: () => wins, setWins: (v) => { wins = v; },
   setBattles: (v) => { battles = v; },
   getFrontlines: () => frontlines,
@@ -510,6 +533,24 @@ near(G.getWins(), 10, '소굴 몹 40명은 전과 10이어야 한다');
 ok(G.meritText(G.getWins()) === '10', '정수 전과에는 불필요한 소수점을 표시하지 않는다');
 G.addWarMerit(1);
 near(G.getWins(), 11, '적 부대 전과 1을 소굴 몹 전과와 합산한다');
+
+/* =================================================================
+ * 9. 연속 상한가 — 도로 이동 창·보상·공동 교전 귀속
+ * ================================================================= */
+const streak = G.streakProbe();
+ok(streak.rows.map(x => x.stage).join(',') === '0,1,2,3', '2/3/5/8처치의 연쇄 단계가 0/1/2/3이 아니다');
+ok(streak.rows.every((x, i, a) => i === 0 || (x.goldBonus > a[i - 1].goldBonus && x.dropBonus > a[i - 1].dropBonus)),
+  '연쇄 단계가 올라가도 금·드롭률 보너스가 함께 커지지 않는다');
+near(G.killStreakGoldAmount(10, G.TUNE.KILL_STREAK_STEP_3), 15, '3단계 금 보상이 임시 TUNE 배율을 따른다');
+near(G.killStreakDropRate(.1, G.TUNE.KILL_STREAK_STEP_3), .2, '3단계 드롭률이 임시 TUNE 배율을 따른다');
+ok(streak.beforeExpiry.count === 8 && streak.beforeExpiry.best === 8 && Math.abs(streak.beforeExpiry.remain - .5) < 1e-9,
+  '20게임초 안에서 연쇄·최고 기록·남은 시간을 유지하지 못한다');
+ok(streak.expired.count === 0 && streak.expired.best === 8,
+  '연쇄 시간이 끝났을 때 현재 연쇄만 0이 되고 세션 최고 기록은 남아야 한다');
+ok(streak.resetBest === 0, '새 세션·튜토리얼 종료 초기화에서 최고 연쇄가 남았다');
+const credit = G.defeatCreditProbe();
+ok(credit.direct && credit.joined && !credit.aiOnly,
+  '플레이어 직접 처치·플레이어 참여 교전·AI 단독 처치 귀속을 구분하지 못한다');
 
 /* =================================================================
  * 결과

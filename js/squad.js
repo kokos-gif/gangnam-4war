@@ -839,9 +839,10 @@ class Squad {
     setTimeout(() => { this.marker.remove(); this.shadowMarker.remove(); }, 1300);
     log(`💨 [${this.name}] ${reason} — 부대 소멸`, 't-battle');
     if (this.faction === 'player') gameOver('부대가 퇴각했습니다', '병력이 30% 이하로 떨어져 도망쳤습니다.');
-    else onEnemyGone(this);
+    else onEnemyGone(this, { defeated: false, playerJoined: false });
   }
   die() {
+    const playerJoined = typeof playerJoinedEnemyBattle === 'function' && playerJoinedEnemyBattle(this);
     endBattlesOf(this);
     this.state = 'dead';
     this.el.style.transition = 'opacity 1s';
@@ -849,6 +850,6 @@ class Squad {
     setTimeout(() => { this.marker.remove(); this.shadowMarker.remove(); }, 1100);
     log(`☠ [${this.name}] 전멸!`, 't-battle');
     if (this.faction === 'player') gameOver('부대 전멸...', '모든 병사를 잃었습니다.');
-    else onEnemyGone(this);
+    else onEnemyGone(this, { defeated: true, playerJoined });
   }
 }

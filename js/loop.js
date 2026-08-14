@@ -143,6 +143,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     bag = {};                          // 가방도 비운다 — 새 판에 옛 전리품이 남아 있으면 안 된다
     HEAL_OVER = { until: 0, rate: 0, carry: 0 };
     playerMp = TUNE.MP_START; // 공력은 새 게임에만 초기화 — 주소 변경은 그대로 이어진다
+    if (typeof resetKillStreak === 'function') resetKillStreak();
   }
   const startTroops = RANKS[0].troops; // 정규대 100명으로 시작
   // ⚠ .npc 갈래(영웅)는 플레이어가 될 수 없다 — 거르지 않으면 대장군으로 시작하는 판이 나온다

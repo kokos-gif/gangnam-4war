@@ -587,13 +587,26 @@ function updatePromoteBtn() {
     btn.classList.add('hidden');
   }
 }
-function onEnemyGone(e) {
+function playerJoinedEnemyBattle(e) {
+  return !!(player && e && battles.some(b => (b.a === player && b.b === e) || (b.b === player && b.a === e)));
+}
+function playerCreditedEnemyDefeat(e, playerJoined = false) {
+  return !!(player && e && (playerJoined || !e.lastFoe || e.lastFoe === player));
+}
+function onEnemyGone(e, outcome = null) {
+  const defeated = !!(outcome && outcome.defeated);
+  const playerJoined = !!(outcome && outcome.playerJoined);
+  const playerCredit = defeated && playerCreditedEnemyDefeat(e, playerJoined);
   // 성 수비군 격파 = 성 함락 — 일반 처치 카운트/증원 대신 함락 보상 + 재공격 쿨다운
   if (e.cityDefender) {
     const city = e.cityDefender;
     delete cityDefenders[city];
     cityAttackCd[city] = Date.now() + TUNE.CITY_ATTACK_CD_HOURS * 3600 * 1000;
-    const loot = player ? addGold(Math.round(TUNE.VILLAGE_GOLD * 5)) : 0;
+    if (playerCredit && typeof recordPlayerKill === 'function') recordPlayerKill(e.pos);
+    const baseLoot = Math.round(TUNE.VILLAGE_GOLD * 5);
+    const rewardLoot = playerCredit && typeof killStreakGoldAmount === 'function'
+      ? killStreakGoldAmount(baseLoot) : baseLoot;
+    const loot = player ? addGold(rewardLoot) : 0;
     if (player) updateHUD();
     floatText(player ? player.pos : e.pos, `🏆 ${city} 함락! +${loot}냥`, true);
     log(`🏆 ${city} 함락! 수비군 전멸 — +${loot}냥 · ${TUNE.CITY_ATTACK_CD_HOURS}시간 재공격 불가`, 't-win');
@@ -606,7 +619,7 @@ function onEnemyGone(e) {
   }
   // 처치 귀속 — AI가 잡은 부대(lastFoe가 플레이어가 아님)는 플레이어 승수·격파 로그를 타지 않는다.
   // lastFoe가 없으면(콘솔 e.die() 등) 종전대로 플레이어 전과로 간주한다.
-  if (e.lastFoe && e.lastFoe !== player) {
+  if (e.lastFoe && e.lastFoe !== player && !playerJoined) {
     const kk = e.lastFoe.kingdom && KINGDOMS[e.lastFoe.kingdom];
     if (kk) log(`💀 [${e.name}] ${kk.label.split(' ')[0]}군에게 전멸`, 't-info');
     // 전사 보충 — 진영 야전 상한(AI_FIELD_CAP) 내에서만. 전쟁이 계속되도 부대가 증발하지 않는다.
@@ -622,6 +635,7 @@ function onEnemyGone(e) {
     }
     return;
   }
+  if (playerCredit && typeof recordPlayerKill === 'function') recordPlayerKill(e.pos);
   addWarMerit(1);
   log(`🎉 적 부대 [${e.name}] 격파! (전과 +1 · 누적 ${meritText()})`, 't-win');
   floatText(player ? player.pos : e.pos, '승리!', true);

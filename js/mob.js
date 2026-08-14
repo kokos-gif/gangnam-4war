@@ -283,7 +283,10 @@ function damageMob(mob, n, crit = false) {
 /* 처치 — 드롭 지급 + 재등장 예약 */
 function killMob(mob) {
   const K = MOB_KIND[mob.kind];
-  const gold = addGold(mobDrop(mob, 'gold'));
+  if (typeof recordPlayerKill === 'function') recordPlayerKill(mob.pos);
+  const baseGold = mobDrop(mob, 'gold');
+  const rewardGold = typeof killStreakGoldAmount === 'function' ? killStreakGoldAmount(baseGold) : baseGold;
+  const gold = addGold(rewardGold);
   // 인삼 드롭 — 2026-08-06 개편으로 홍삼 계통(여우·곰·표범)도 인삼을 문다
   const before = player.ginseng || 0;
   player.ginseng = Math.min(TUNE.GINSENG_MAX, before + mobDrop(mob, 'ginseng'));
@@ -321,8 +324,9 @@ function bossItemTierFromRoll(roll = Math.random()) {
 }
 function normalMobItemDropRate(mob) {
   const normal = mobTune('MOB_ITEM_DROP', 0);
-  if (mob.lairId) return mobTune('MOB_LAIR_ITEM_DROP', normal);
-  return Math.max(0, Math.min(1, mobStat(mob.type, mob.kind, 'itemDrop', normal)));
+  const base = mob.lairId ? mobTune('MOB_LAIR_ITEM_DROP', normal)
+    : Math.max(0, Math.min(1, mobStat(mob.type, mob.kind, 'itemDrop', normal)));
+  return typeof killStreakDropRate === 'function' ? killStreakDropRate(base) : base;
 }
 function normalMobItemTier(mob, roll = Math.random()) {
   const fixed = mob && mob.type ? Number(mob.type.itemTier) : 0;

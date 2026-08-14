@@ -109,6 +109,11 @@ function playGameSound(kind) {
     [1, 1.25, 1.5].forEach((ratio, i) => {
       synthTone(freq * ratio, now + duration * i * 0.18, duration * 0.7, volume / 2, 'triangle');
     });
+  } else if (kind === 'streak') {
+    const volume = Math.max(0, Number(audioTune('SFX_STREAK_VOLUME', 0.2)));
+    const freq = Math.max(1, Number(audioTune('SFX_STREAK_FREQ', 520)));
+    const duration = Math.max(0, Number(audioTune('SFX_STREAK_MS', 260))) / 1000;
+    synthTone(freq, now, duration, volume, 'sawtooth');
   } else {
     return false;
   }

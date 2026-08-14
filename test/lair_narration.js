@@ -13,6 +13,12 @@ function count(xs, pred) { return xs.filter(pred).length; }
 const G = loadGameJoined(LAIR_FILES, `({
   TUNE, DONG_CENTER, MOB_TYPES, GU_OFFICE, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife,
   bossItemTierFromRoll, normalMobItemDropRate, normalMobItemTier,
+  dropRateAtStreak: (mob, count) => {
+    killStreakState.count = count;
+    const rate = normalMobItemDropRate(mob);
+    clearKillStreakCurrent();
+    return rate;
+  },
   lairFarFromCastle, mobInFight, banditFightActive, killMobByHero, heroMobThreat, heroHuntMob,
   guAt, nearHanRiver, haversine, mobPointInWater, requestNpcNarration, tickNpcNarration, destroyMobLair, tickMobLairs,
   ringProbe: name => {
@@ -193,6 +199,9 @@ ok(G.normalMobItemDropRate(huntMob('rat')) === G.TUNE.MOB_RING1_ITEM_DROP
     && G.normalMobItemDropRate(huntMob('frog')) === G.TUNE.MOB_RING1_ITEM_DROP
     && G.TUNE.MOB_RING1_ITEM_DROP > G.TUNE.MOB_ITEM_DROP,
   '쥐·개구리 T1 드롭률이 기존 야외몹보다 높지 않다');
+ok(G.dropRateAtStreak(huntMob('rat'), G.TUNE.KILL_STREAK_STEP_3)
+    === Math.min(1, G.TUNE.MOB_RING1_ITEM_DROP * (1 + G.TUNE.KILL_STREAK_DROP_BONUS_3)),
+  '링 1 몹 드롭률에 연속 상한가 3단계 보너스가 연결되지 않았다');
 ok(G.normalMobItemTier(huntMob('rat'), 0.999) === 1
     && G.normalMobItemTier(huntMob('frog'), 0) === 1,
   '쥐·개구리 드롭 티어가 T1로 고정되지 않았다');

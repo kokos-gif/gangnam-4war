@@ -26,6 +26,7 @@ function updateTonicBtn() {
 }
 function updateHUD() {
   if (!player) return;
+  if (typeof updateKillStreakHUD === 'function') updateKillStreakHUD();
   const pct = Math.max(0, player.troops / player.maxTroops * 100);
   document.getElementById('hud-gauge-fill').style.width = pct + '%';
   // 공력(파란 바) — 보병·창병 스킬1이 최대치의 10%를 소모한다.
