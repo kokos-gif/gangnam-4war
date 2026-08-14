@@ -36,6 +36,16 @@ const G = loadGameJoined(COMBAT_FILES, `({
   meritText, addWarMerit,
   killStreakStage, killStreakRewardProfile, killStreakGoldAmount, killStreakDropRate,
   bestKillStreak, playerCreditedEnemyDefeat,
+  hitFxProfile, hitFxGradeForSquad, hitFxGradeForMob, hitFxDamageScale,
+  hitFxPeakProbe: () => {
+    hitFxState.shakePx = 0; hitFxState.flashAlpha = 0;
+    triggerHitFx(HIT_FX_GRADE.MAJOR);
+    const major = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha };
+    triggerHitFx(HIT_FX_GRADE.NORMAL);
+    const afterNormal = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha };
+    resetHitFx();
+    return { major, afterNormal };
+  },
   streakProbe: () => {
     resetKillStreak(); gameTime = 100;
     const rows = [];
@@ -551,6 +561,37 @@ ok(streak.resetBest === 0, '새 세션·튜토리얼 종료 초기화에서 최�
 const credit = G.defeatCreditProbe();
 ok(credit.direct && credit.joined && !credit.aiOnly,
   '플레이어 직접 처치·플레이어 참여 교전·AI 단독 처치 귀속을 구분하지 못한다');
+
+/* =================================================================
+ * 10. 타격 피드백 — 4등급·4축 단조성·강한 효과 우선
+ * ================================================================= */
+const fxProfiles = [1, 2, 3, 4].map(G.hitFxProfile);
+for (let i = 1; i < fxProfiles.length; i++) {
+  const before = fxProfiles[i - 1], after = fxProfiles[i];
+  ok(after.stopMs > before.stopMs && after.shakePx > before.shakePx
+      && after.flashAlpha > before.flashAlpha && after.damageScale > before.damageScale,
+    `타격 ${i}→${i + 1}등급에서 네 축이 함께 커지지 않는다`);
+}
+const me = { faction: 'player' };
+ok(G.hitFxGradeForSquad(me, { faction: 'enemy', troops: 10 }, 1, false) === 1,
+  '플레이어 일반 타격이 1등급이 아니다');
+ok(G.hitFxGradeForSquad(me, { faction: 'enemy', troops: 10 }, 1, true) === 2,
+  '플레이어 치명타가 2등급이 아니다');
+ok(G.hitFxGradeForSquad(me, { faction: 'enemy', troops: 10, retreatThreshold: 3 }, 7, false) === 3,
+  '적 부대 격파가 3등급이 아니다');
+ok(G.hitFxGradeForSquad(me, { faction: 'enemy', troops: 10, retreatThreshold: 3, hero: true }, 7, false) === 4
+    && G.hitFxGradeForSquad(me,
+      { faction: 'enemy', troops: 10, retreatThreshold: 3, cityDefender: '시험성' }, 7, false) === 4,
+  '적 장군 격파·성문 파괴가 4등급이 아니다');
+ok(G.hitFxGradeForMob({ hp: 10, dead: false }, 1, true) === 2
+    && G.hitFxGradeForMob({ hp: 1, dead: false }, 1, false) === 3
+    && G.hitFxGradeForMob({ hp: 1, dead: false, boss: true }, 1, false) === 4,
+  '몹 치명타·격파·우두머리 격파 등급이 2·3·4 계단을 따르지 않는다');
+ok([1, 2, 3, 4].every(g => G.hitFxDamageScale(g) === fxProfiles[g - 1].damageScale),
+  '피해 숫자 크기가 등급표의 네 번째 축을 따르지 않는다');
+const fxPeak = G.hitFxPeakProbe();
+ok(fxPeak.afterNormal.shake === fxPeak.major.shake && fxPeak.afterNormal.flash === fxPeak.major.flash,
+  '진행 중인 강한 흔들림·섬광이 약한 신규 타격으로 줄었다');
 
 /* =================================================================
  * 결과

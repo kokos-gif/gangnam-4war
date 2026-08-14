@@ -585,6 +585,7 @@ function tutorialResetRuntimeState() {
   HEAL_OVER = { until: 0, rate: 0, carry: 0 };
   if (typeof resetKillStreak === 'function') resetKillStreak();
   if (typeof resetContinuousRaid === 'function') resetContinuousRaid();
+  if (typeof resetHitFx === 'function') resetHitFx();
   if (typeof resetCombatFeedbackState === 'function') resetCombatFeedbackState();
   if (typeof resetGameAudioTransient === 'function') resetGameAudioTransient();
 }

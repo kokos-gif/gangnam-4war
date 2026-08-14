@@ -30,7 +30,8 @@ const ROOT = path.join(__dirname, '..');
 function browserStubs() {
   const noop = () => {};
   const el = () => ({
-    style: {}, classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
+    style: { setProperty: noop, removeProperty: noop },
+    classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
     appendChild: noop, remove: noop, addEventListener: noop,
     querySelector: () => el(), querySelectorAll: () => [],
     textContent: '', innerHTML: '', dataset: {},
@@ -90,7 +91,7 @@ function loadGameJoined(files, expr) {
  *   사람은 읽지 말아야 할 파일이지만 기계는 읽어야 한다(0.1초). */
 const COMBAT_FILES = [
   'tune_defaults.js', 'gangnam_dong.js',
-  'js/data.js', 'js/util.js', 'js/streak.js', 'js/squad.js', 'js/combat.js',
+  'js/data.js', 'js/util.js', 'js/hit_fx.js', 'js/streak.js', 'js/squad.js', 'js/combat.js',
 ];
 /* 영토·영웅 검사용 — 위에 territory.js 가 더 붙는다(loop.js 는 안 붙인다: tick 이 돌기 시작한다).
  * ⚠ water.js 는 territory.js **앞**이어야 한다 — nearHanRiver 가 로드 시점에 WATER_POLYS 로
@@ -103,7 +104,7 @@ const LAIR_FILES = TERRITORY_FILES.concat(['js/sites_lairs.js', 'js/npcs.js', 'j
  * 뒤에 두면 표가 빈 채로 굳어 "아이템이 하나도 없다"가 조용히 참이 된다. */
 const ITEM_FILES = [
   'tune_defaults.js', 'gangnam_dong.js', 'item_defs.js',
-  'js/data.js', 'js/util.js', 'js/streak.js', 'js/squad.js', 'js/combat.js',
+  'js/data.js', 'js/util.js', 'js/hit_fx.js', 'js/streak.js', 'js/squad.js', 'js/combat.js',
 ];
 
 module.exports = { loadGameJoined, browserStubs, COMBAT_FILES, TERRITORY_FILES, LAIR_FILES, ITEM_FILES, ROOT };

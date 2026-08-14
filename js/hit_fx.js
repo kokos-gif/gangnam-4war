@@ -1,0 +1,120 @@
+/* ===================================================================
+ * 강남 4국 대장전 — hit_fx.js : 플레이어 관련 타격 피드백 4등급
+ *
+ * 히트스톱·지도 흔들림·전면 섬광·피해 숫자 크기를 한 등급표에서 함께 올린다.
+ * 흔들림과 섬광은 하나의 rAF만 쓰고, 현재 세기와 새 세기 중 큰 값만 채택한다.
+ * =================================================================== */
+'use strict';
+
+const HIT_FX_GRADE = Object.freeze({ NONE: 0, NORMAL: 1, CRITICAL: 2, DEFEAT: 3, MAJOR: 4 });
+const hitFxState = { shakePx: 0, flashAlpha: 0, raf: 0, lastTs: 0 };
+
+function hitFxTune(key, dflt) {
+  const raw = typeof TUNE === 'object' ? (TUNE[key] ?? dflt) : dflt;
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : dflt;
+}
+function hitFxProfile(grade) {
+  const g = Math.max(1, Math.min(4, Math.floor(Number(grade) || 1)));
+  const fallbacks = [
+    null,
+    { stopMs: 30, shakePx: 0.5, flashAlpha: 0.02, damageScale: 0.8 },
+    { stopMs: 50, shakePx: 1.5, flashAlpha: 0.06, damageScale: 1 },
+    { stopMs: 80, shakePx: 4, flashAlpha: 0.16, damageScale: 1.35 },
+    { stopMs: 130, shakePx: 9, flashAlpha: 0.38, damageScale: 1.8 },
+  ];
+  const d = fallbacks[g];
+  return {
+    grade: g,
+    stopMs: Math.max(0, hitFxTune(`HIT_FX_STOP_${g}_MS`, d.stopMs)),
+    shakePx: Math.max(0, hitFxTune(`HIT_FX_SHAKE_${g}_PX`, d.shakePx)),
+    flashAlpha: Math.max(0, Math.min(1, hitFxTune(`HIT_FX_FLASH_${g}_ALPHA`, d.flashAlpha))),
+    damageScale: Math.max(0, hitFxTune(`HIT_FX_DAMAGE_${g}_SCALE`, d.damageScale)),
+  };
+}
+function hitFxPlayerRelated(attacker, defender) {
+  return !!((attacker && attacker.faction === 'player') || (defender && defender.faction === 'player'));
+}
+function hitFxGradeForSquad(attacker, defender, damage, crit = false) {
+  if (!hitFxPlayerRelated(attacker, defender)) return HIT_FX_GRADE.NONE;
+  const remaining = defender ? defender.troops - damage : Infinity;
+  // 이 게임의 부대 격파는 0명이 아니라 30% 퇴각선에서 확정된다. 튜토리얼 보호 부대처럼
+  // 자동 퇴각을 막은 갈래만 0명을 실제 격파선으로 쓴다.
+  const retreatLine = defender && !defender.tutorialNoAutoRetreat
+    ? Math.max(0, Number(defender.retreatThreshold) || 0) : 0;
+  const enemyDefeat = !!(attacker && attacker.faction === 'player' && defender
+    && defender.faction !== 'player' && remaining <= retreatLine);
+  if (enemyDefeat && (defender.hero || defender.cityDefender)) return HIT_FX_GRADE.MAJOR;
+  if (enemyDefeat) return HIT_FX_GRADE.DEFEAT;
+  return crit ? HIT_FX_GRADE.CRITICAL : HIT_FX_GRADE.NORMAL;
+}
+function hitFxGradeForMob(mob, damage, crit = false) {
+  if (!mob || mob.dead) return HIT_FX_GRADE.NONE;
+  const defeated = mob.hp - damage <= 0;
+  if (defeated && mob.boss) return HIT_FX_GRADE.MAJOR;
+  if (defeated) return HIT_FX_GRADE.DEFEAT;
+  return crit ? HIT_FX_GRADE.CRITICAL : HIT_FX_GRADE.NORMAL;
+}
+function hitFxDamageScale(grade) {
+  return grade > 0 ? hitFxProfile(grade).damageScale : 1;
+}
+function hitFxFrame(ts) {
+  hitFxState.raf = 0;
+  const elapsed = hitFxState.lastTs ? Math.max(0, (ts - hitFxState.lastTs) / 1000) : 0;
+  hitFxState.lastTs = ts;
+  const active = hitFxState.shakePx > 0 || hitFxState.flashAlpha > 0;
+
+  const battlefield = document.getElementById('map');
+  if (battlefield) {
+    const a = hitFxState.shakePx;
+    if (a > 0) {
+      const x = (Math.random() * 2 - 1) * a;
+      const y = (Math.random() * 2 - 1) * a;
+      battlefield.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
+    } else battlefield.style.removeProperty('transform');
+  }
+  const flash = document.getElementById('hit-fx-flash');
+  if (flash) flash.style.opacity = String(hitFxState.flashAlpha);
+
+  hitFxState.shakePx = Math.max(0, hitFxState.shakePx
+    - hitFxTune('HIT_FX_SHAKE_DECAY_PX_PER_SEC', 20) * elapsed);
+  hitFxState.flashAlpha = Math.max(0, hitFxState.flashAlpha
+    - hitFxTune('HIT_FX_FLASH_DECAY_PER_SEC', 2) * elapsed);
+  // 피크가 아주 작아도 최소 한 프레임은 그린 뒤, 다음 프레임에서 0으로 정리한다.
+  if (active) {
+    hitFxState.raf = requestAnimationFrame(hitFxFrame);
+  } else {
+    hitFxState.lastTs = 0;
+    if (flash) flash.style.opacity = '0';
+  }
+}
+function triggerHitFx(grade) {
+  if (!(grade > 0)) return false;
+  const fx = hitFxProfile(grade);
+  // 중첩 합산 금지: 진행 중인 값과 새 값 중 더 큰 쪽만 남긴다.
+  hitFxState.shakePx = Math.max(hitFxState.shakePx, fx.shakePx);
+  hitFxState.flashAlpha = Math.max(hitFxState.flashAlpha, fx.flashAlpha);
+  if (!hitFxState.raf) {
+    hitFxState.lastTs = performance.now();
+    hitFxState.raf = requestAnimationFrame(hitFxFrame);
+  }
+  return true;
+}
+function playPlayerHitFeedback(attacker, defender, grade = HIT_FX_GRADE.NORMAL) {
+  if (!(grade > 0) || !hitFxPlayerRelated(attacker, defender)) return false;
+  if (typeof playGameSound === 'function') playGameSound('hit');
+  const fx = hitFxProfile(grade);
+  if (typeof pauseSquadSprite === 'function') {
+    pauseSquadSprite(attacker, fx.stopMs);
+    pauseSquadSprite(defender, fx.stopMs);
+  }
+  triggerHitFx(grade);
+  return true;
+}
+function resetHitFx() {
+  if (hitFxState.raf) cancelAnimationFrame(hitFxState.raf);
+  hitFxState.shakePx = 0; hitFxState.flashAlpha = 0; hitFxState.raf = 0; hitFxState.lastTs = 0;
+  const battlefield = document.getElementById('map');
+  if (battlefield) battlefield.style.removeProperty('transform');
+  const flash = document.getElementById('hit-fx-flash');
+  if (flash) flash.style.opacity = '0';
+}

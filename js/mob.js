@@ -268,10 +268,15 @@ function mobStrikeFx(mob) {
   setTimeout(() => mob.el && mob.el.classList.remove('striking'), 320);
 }
 function damageMob(mob, n, crit = false) {
+  const hitGrade = typeof hitFxGradeForMob === 'function' ? hitFxGradeForMob(mob, n, crit) : 1;
   mob.hp -= n;
+  if (typeof playPlayerHitFeedback === 'function') playPlayerHitFeedback(player, mob, hitGrade);
   // 치명타여도 **새 글자를 하나 더 만들지 않는다** — 원래 뜨던 숫자의 모양만 바꾼다
   // (20배속에서 타격마다 DOM 이 늘면 화면이 멈춘다. 무적 표시로 실측했다.)
-  floatText(mob.pos, crit ? `💥 -${n}` : `-${n}`, false, true);
+  const scale = typeof hitFxDamageScale === 'function' ? hitFxDamageScale(hitGrade) : 1;
+  if (typeof allowCombatFloat !== 'function' || allowCombatFloat()) {
+    floatText(mob.pos, crit ? `💥 -${n}` : `-${n}`, false, true, scale);
+  }
   renderMobHp(mob);
   if (mob.hp > 0) return false;
   if (mob.isLair && typeof destroyMobLair === 'function') {

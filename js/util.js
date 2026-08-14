@@ -151,7 +151,7 @@ function addTip(el, textFn, movePos) {
   el.addEventListener('mouseleave', () => { if (mapTip) mapTip.style.display = 'none'; });
 }
 
-function floatText(pos, text, good = false, combat = false) {
+function floatText(pos, text, good = false, combat = false, scale = 1) {
   const px = map.project(pos);
   const d = document.createElement('div');
   d.className = 'float-text' + (good ? ' good' : '') + (combat ? ' combat' : '');
@@ -159,6 +159,7 @@ function floatText(pos, text, good = false, combat = false) {
   // 전투 숫자는 발 좌표가 아니라 캐릭터 머리 위에서 시작한다.
   d.style.top = (px.y - (combat ? 120 : 50)) + 'px';
   d.textContent = text;
+  if (combat) d.style.setProperty('--hit-float-scale', String(Math.max(0, Number(scale) || 1)));
   document.getElementById('fx-layer').appendChild(d);
   setTimeout(() => d.remove(), combat ? 1200 : 1000);
 }

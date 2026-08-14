@@ -146,6 +146,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     playerMp = TUNE.MP_START; // 공력은 새 게임에만 초기화 — 주소 변경은 그대로 이어진다
     if (typeof resetKillStreak === 'function') resetKillStreak();
     if (typeof resetContinuousRaid === 'function') resetContinuousRaid();
+    if (typeof resetHitFx === 'function') resetHitFx();
   }
   const startTroops = RANKS[0].troops; // 정규대 100명으로 시작
   // ⚠ .npc 갈래(영웅)는 플레이어가 될 수 없다 — 거르지 않으면 대장군으로 시작하는 판이 나온다

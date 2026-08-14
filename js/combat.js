@@ -529,14 +529,6 @@ function playerSkill1Battle() {
   candidates.sort((x, y) => haversine(player.pos, x.foe.pos) - haversine(player.pos, y.foe.pos));
   return candidates[0] || null;
 }
-function triggerSkillImpact() {
-  const battlefield = document.getElementById('map');
-  if (!battlefield) return;
-  battlefield.classList.remove('skill-impact');
-  void battlefield.offsetWidth;
-  battlefield.classList.add('skill-impact');
-  setTimeout(() => battlefield.classList.remove('skill-impact'), 240);
-}
 /* 스킬1 — 보병·창병 즉시 타격. 공력 10%를 먼저 확인하되 유효 대상이 없으면 차감하지 않는다. */
 function usePlayerSkill1() {
   if (!playerSkill1Allowed()) { log('스킬 1은 보병과 창병만 사용할 수 있습니다', 't-info'); return false; }
@@ -552,7 +544,6 @@ function usePlayerSkill1() {
   const dealt = gangDmg(c.dmg, hit.foe, hit.battle);
   hit.foe.loseTroop(dealt, c.crit, player,
     Math.round(player.attackTotal * (TUNE.SKILL1_DMG_MUL ?? 2)));
-  triggerSkillImpact();
   log(`⚔️ 스킬 1 발동! 공력 -${cost} · 공격력 ×${TUNE.SKILL1_DMG_MUL ?? 2}`, 't-battle');
   updateHUD();
   return true;

@@ -124,18 +124,13 @@ function pauseSquadSprite(squad, durationMs) {
   if (!squad || !squad.el) return;
   squad.el.classList.add('hit-stop');
   if (squad.hitStopTimer) clearTimeout(squad.hitStopTimer);
+  const now = performance.now();
+  squad.hitStopUntil = Math.max(squad.hitStopUntil || 0, now + durationMs);
   squad.hitStopTimer = setTimeout(() => {
     if (squad.el) squad.el.classList.remove('hit-stop');
     squad.hitStopTimer = null;
-  }, durationMs);
-}
-
-function playPlayerHitFeedback(attacker, defender) {
-  if ((!attacker || attacker.faction !== 'player') && (!defender || defender.faction !== 'player')) return;
-  playGameSound('hit');
-  const duration = Math.max(0, Number(audioTune('HIT_STOP_MS', 30)));
-  pauseSquadSprite(attacker, duration);
-  pauseSquadSprite(defender, duration);
+    squad.hitStopUntil = 0;
+  }, Math.max(0, squad.hitStopUntil - now));
 }
 
 function resetGameAudioTransient() {
@@ -146,6 +141,7 @@ function resetGameAudioTransient() {
   for (const squad of squads) {
     if (squad.hitStopTimer) clearTimeout(squad.hitStopTimer);
     squad.hitStopTimer = null;
+    squad.hitStopUntil = 0;
     if (squad.el) squad.el.classList.remove('hit-stop');
   }
 }
