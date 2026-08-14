@@ -574,6 +574,7 @@ class Squad {
      *   무적 표시가 20배속에서 화면을 멈추게 했던 것과 같은 계열의 사고를 피한다. */
     if (Math.random() < this.dodgeChance) { floatText(this.pos, '회피', false, true); return; }
     this.playHitReaction(attacker);
+    if (typeof playPlayerHitFeedback === 'function') playPlayerHitFeedback(attacker, this);
     this.troops -= n;
     // 피해의 20%는 영구 손실, 80%는 부상병 (부상병은 시간/구청 회복 가능)
     if (this.faction === 'player') {

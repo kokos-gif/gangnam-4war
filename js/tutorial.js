@@ -584,6 +584,7 @@ function tutorialResetRuntimeState() {
   ginsengUntil = 0; jerkyUntil = 0; POTION_ON = {}; potionBag = {}; bag = {};
   HEAL_OVER = { until: 0, rate: 0, carry: 0 };
   if (typeof resetCombatFeedbackState === 'function') resetCombatFeedbackState();
+  if (typeof resetGameAudioTransient === 'function') resetGameAudioTransient();
 }
 function tutorialLeaveForMain() {
   if (tutorialModeActive() && !tutorialSessionGet(TUTORIAL_DONE_KEY)) tutorialMarkDone(tutorialState.type);

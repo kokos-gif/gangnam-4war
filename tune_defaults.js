@@ -14,6 +14,11 @@ const TUNE_DEFAULTS = {
   GANG_FALLOFF: 0.8,
   GANG_FALLOFF_THIRD: 0.5,
   HIT_FLASH_MS: 80, HIT_KNOCKBACK_PX: 3, HIT_FLOAT_LIMIT_PER_SEC: 4,
+  HIT_STOP_MS: 30,
+  SFX_MAX_PER_SEC: 6,
+  SFX_HIT_VOLUME: 0.16, SFX_HIT_FREQ: 110, SFX_HIT_MS: 55,
+  SFX_COIN_VOLUME: 0.18, SFX_COIN_FREQ: 880, SFX_COIN_MS: 140,
+  SFX_CAPTURE_VOLUME: 0.22, SFX_CAPTURE_FREQ: 392, SFX_CAPTURE_MS: 480,
   // 전직·기병
   ELITE_MUL: 1.25, MOUNT_ATK_BONUS: 0.3, MOUNT_SPEED_MUL: 5 / 3,
   // 무기 8등급 (검·활·창 셋트) — 공격 배수
@@ -355,6 +360,7 @@ const TUNE_GROUPS = [
     ['HIT_FLASH_MS', '피격 흰 플래시', '실시간 ms — 맞은 순간 내부 캐릭터가 밝아지는 시간'],
     ['HIT_KNOCKBACK_PX', '피격 넉백', 'px — 맞은 반대 방향으로 내부 캐릭터만 밀리는 거리'],
     ['HIT_FLOAT_LIMIT_PER_SEC', '피해 숫자 상한', '개/실시간 초 — 플레이어 교전 전체 합계'],
+    ['HIT_STOP_MS', '타격 멈춤', '실시간 ms — 플레이어 교전의 두 캐릭터 애니메이션만 일시정지'],
     ['GANG_FALLOFF', '협공 2번째 피해', '0.8 = 두 번째 공격 피해 ×0.8'],
     ['GANG_FALLOFF_THIRD', '협공 3번째+ 피해', '0.5 = 세 번째 이후 공격 피해 ×0.5'],
     ['HUNT_RANGE', '적 추격 거리', 'm'],
@@ -378,6 +384,18 @@ const TUNE_GROUPS = [
     ['INVINCIBLE', '무적모드 (테스트)', '내 부대가 병력을 잃지 않음 — 새로고침 후 적용', 'bool'],
     ['BASE_SPEED', '기준 이동속도', 'm/s(내부값, 1분=1km≈16.67)'],
     ['FLEE_GRACE', '도망 유예', '게임초 — 이탈 직후 재교전 차단(0이면 도망 불가)'],
+  ]},
+  { cat: 'combat', title: '🔊 효과음', items: [
+    ['SFX_MAX_PER_SEC', '효과음 초당 상한', '종류별 개/실시간 초 — 대규모 전투 연속음을 제한'],
+    ['SFX_HIT_VOLUME', '타격음 크기', '0~1'],
+    ['SFX_HIT_FREQ', '타격음 기준음', 'Hz'],
+    ['SFX_HIT_MS', '타격음 길이', '실시간 ms'],
+    ['SFX_COIN_VOLUME', '동전음 크기', '0~1'],
+    ['SFX_COIN_FREQ', '동전음 기준음', 'Hz'],
+    ['SFX_COIN_MS', '동전음 길이', '실시간 ms'],
+    ['SFX_CAPTURE_VOLUME', '점령음 크기', '0~1'],
+    ['SFX_CAPTURE_FREQ', '점령음 기준음', 'Hz'],
+    ['SFX_CAPTURE_MS', '점령음 길이', '실시간 ms'],
   ]},
   { cat: 'combat', title: '🔵 공력 (스킬 자원)', items: [
     ['MP_MAX', '공력 최대치', '스킬을 쓰는 데 드는 자원 — 보병 스킬1은 최대치의 10% 소모'],

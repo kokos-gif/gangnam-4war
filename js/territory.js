@@ -535,6 +535,7 @@ function captureGu(name, k) {
     log(`🚩 ${kn}군이 ${name}를 점령! (${pn} → ${kn})`, 't-siege');
   }
   floatText(GU_OFFICE[name], name + ' 점령!', k === playerKingdom);
+  if (typeof playGameSound === 'function') playGameSound('capture');
 }
 
 /* ==================== 랜덤 아이템 ==================== */
@@ -692,6 +693,7 @@ function pickupItem(it) {
   floatText(it.pos, `${t.icon} ${t.name}!`, true);
   if (it.type === 'coin') {
     const got = addGold(COIN_GOLD);
+    if (typeof playGameSound === 'function') playGameSound('coin');
     log(`🪙 동전 획득! +${got}냥 (총 ${player.gold}냥)`, 't-win');
   } else if (it.type === 'med') {
     /* 봇짐 = 의약품: 활동 병력 상한 안에서 부상병 충원 + 공/방 +MED_BONUS.
