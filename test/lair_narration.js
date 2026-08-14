@@ -11,9 +11,56 @@ function ok(cond, msg) { if (cond) pass++; else fails.push(msg); }
 function count(xs, pred) { return xs.filter(pred).length; }
 
 const G = loadGameJoined(LAIR_FILES, `({
-  TUNE, GU_OFFICE, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife, bossItemTierFromRoll,
+  TUNE, DONG_CENTER, MOB_TYPES, GU_OFFICE, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife, bossItemTierFromRoll,
   lairFarFromCastle, mobInFight, banditFightActive, killMobByHero, heroMobThreat, heroHuntMob,
-  guAt, nearHanRiver, requestNpcNarration, tickNpcNarration, destroyMobLair, tickMobLairs,
+  guAt, nearHanRiver, haversine, mobPointInWater, requestNpcNarration, tickNpcNarration, destroyMobLair, tickMobLairs,
+  ringProbe: name => {
+    const start = DONG_CENTER[name].slice();
+    const oldRandom = Math.random;
+    Math.random = () => 0.5;
+    const spawnOne = key => {
+      player = { pos: start.slice(), state: 'idle', type: 'inf' };
+      clearMobs();
+      const mob = spawnMob('beast', key);
+      return mob && { key: mob.key, pos: mob.pos.slice(), aggro: mob.aggro };
+    };
+    try {
+      const rat = spawnOne('rat');
+      const frog = spawnOne('frog');
+      const bee = spawnOne('bee');
+      const boar = spawnOne('boar');
+      const generic = spawnOne(null);
+      return { start, rat, frog, bee, boar, generic,
+        frogNearWater: !!frog && nearHanRiver(frog.pos),
+        frogInWater: !!frog && mobPointInWater(frog.pos) };
+    } finally {
+      Math.random = oldRandom;
+    }
+  },
+  passiveProbe: () => {
+    const start = DONG_CENTER['대치동'].slice();
+    const oldRandom = Math.random;
+    Math.random = () => 0.5;
+    try {
+      player = {
+        pos: start.slice(), state: 'idle', type: 'inf', atkSpeedMul: 1, atkMul: 1, defMul: 1,
+        critRoll: n => ({ crit: false, dmg: n }), strike() {}, stop() {}, loseTroop() {},
+      };
+      map = { project: () => ({ x: 0, y: 0 }) };
+      clearMobs();
+      const rat = spawnMob('beast', 'rat');
+      player.pos = rat.pos.slice();
+      rat.el.querySelector = () => ({ firstElementChild: { style: {} } });
+      mobTarget = rat;
+      const before = rat.hp;
+      tickMobFight(TUNE.MOB_DUEL_INTERVAL * 0.4, 0);
+      const calmBeforeHit = !rat.aggro && rat.hp === before;
+      tickMobFight(TUNE.MOB_DUEL_INTERVAL * 0.7, 0);
+      return { calmBeforeHit, provokedAfterHit: rat.aggro && rat.hp < before };
+    } finally {
+      Math.random = oldRandom;
+    }
+  },
   lifecycleProbe: () => {
     initMobLairs();
     const lair = MOB_LAIRS[0], before = lair.pos.slice();
@@ -94,6 +141,31 @@ for (let seed = 1; seed <= 24; seed++) {
 }
 ok(G.TUNE.MOB_BEAST_COUNT === 12 && G.TUNE.MOB_BANDIT_COUNT === 5,
   '몹 정원이 기존 13마리에서 약 30% 증가한 17마리가 아니다');
+const ringTypes = ['rat', 'frog', 'bee', 'boar'];
+ok(ringTypes.every(key => G.MOB_TYPES[key] && G.MOB_TYPES[key].kind === 'beast'),
+  '신규 4종이 MOB_TYPES의 beast 표로 등록되지 않았다');
+ok(ringTypes.every(key => !G.MOB_TYPES[key].sheet), '시트가 없는 신규 몹이 이모지 폴백 계약을 벗어났다');
+for (const name of ['반포동', '대치동', '잠실동']) {
+  const ring = G.ringProbe(name);
+  ok(ring.rat && ring.frog && ring.bee && ring.boar, `${name} 시작점에서 신규 몹 4종을 배치하지 못했다`);
+  ok(ring.generic && !ringTypes.includes(ring.generic.key),
+    `${name} 기존 야수 정원에 신규 링 몹이 섞였다`);
+  const ratD = ring.rat ? G.haversine(ring.start, ring.rat.pos) : Infinity;
+  const beeD = ring.bee ? G.haversine(ring.start, ring.bee.pos) : Infinity;
+  const boarD = ring.boar ? G.haversine(ring.start, ring.boar.pos) : Infinity;
+  ok(ratD >= G.TUNE.MOB_SPAWN_MIN && ratD <= G.TUNE.MOB_HUNT_RING1_RADIUS,
+    `${name} 쥐가 링1을 벗어났다: ${ratD.toFixed(1)}m`);
+  ok(beeD >= G.TUNE.MOB_HUNT_RING1_RADIUS && beeD <= G.TUNE.MOB_HUNT_RING2_RADIUS,
+    `${name} 벌이 링2를 벗어났다: ${beeD.toFixed(1)}m`);
+  ok(boarD >= G.TUNE.MOB_HUNT_RING1_RADIUS && boarD <= G.TUNE.MOB_HUNT_RING2_RADIUS,
+    `${name} 멧돼지가 링2를 벗어났다: ${boarD.toFixed(1)}m`);
+  ok(ring.frogNearWater && !ring.frogInWater, `${name} 개구리가 물가 육지에 배치되지 않았다`);
+  ok(ring.rat && !ring.rat.aggro && ring.frog && !ring.frog.aggro,
+    `${name} 링1 몹이 생성 직후 선공 상태다`);
+}
+const passive = G.passiveProbe();
+ok(passive.calmBeforeHit && passive.provokedAfterHit,
+  '링1 몹이 첫 피격 전 선공하거나 첫 피격 뒤에도 반격 상태가 되지 않는다');
 ok(G.mobLairLife(() => 0) === G.TUNE.MOB_LAIR_LIFE_MIN, '소굴 최소 수명 경계가 틀렸다');
 ok(G.mobLairLife(() => 1) === G.TUNE.MOB_LAIR_LIFE_MAX, '소굴 최대 수명 경계가 틀렸다');
 const life = G.lifecycleProbe();
@@ -140,9 +212,9 @@ ok(html.includes('id="enemy-entry-warning"') && html.includes('적진에 들어�
     && territory.includes('updateEnemyEntryWarning()'),
   '적 영토 진입 경고창 또는 영토 전환 연결이 없다');
 
-console.log(`\n유랑 소굴·우두머리 드롭·근접 대화 — 검사 ${pass + fails.length}건`);
+console.log(`\n사냥 링·유랑 소굴·우두머리 드롭·근접 대화 — 검사 ${pass + fails.length}건`);
 if (fails.length) {
   console.error(fails.map(x => `  ✖ ${x}`).join('\n'));
   process.exit(1);
 }
-console.log('🎉 통과 — 소굴 균등·공격/수명 · 3/4티어 확률 경계 · 나레이션 연결 정상\n');
+console.log('🎉 통과 — 시작점 링·물가·비선공 · 소굴 균등/수명 · 3/4티어 확률 · 나레이션 정상\n');

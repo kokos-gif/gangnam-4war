@@ -43,6 +43,11 @@ function mobStat(type, kind, field, dflt) {
 }
 /* 종류 안에서 개체를 뽑을 때의 상대 출현빈도 (기본 1 — 0.5면 절반, 0.25면 1/4로 나온다) */
 function mobWeight(t) { return t.weight === undefined ? 1 : t.weight; }
+function mobTune(key, dflt) {
+  const raw = typeof TUNE === 'object' ? (TUNE[key] ?? dflt) : dflt;
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : dflt;
+}
+function mobHasOwnCount(t) { return !!(t && t.count !== undefined); }
 /* 몹 공격력·방어력 전역 배수 — 개체 표(MOB_TYPES)를 건드리지 않고 한 번에 조절하는 단일 출처.
  * 몹에겐 방어 배수가 따로 없다(체력이 곧 맷집) → '방어력' = 체력에 곱한다.
  * ⚠ 반드시 이 두 함수를 거칠 것. mobStat을 직접 부르면 배수가 빠져 툴팁이 거짓말을 한다. */
@@ -53,6 +58,7 @@ let mobRespawn = [];      // 처치 후 재등장 예정 시각(gameTime) 목록
 let mobTarget = null;     // 지금 교전(추격) 중인 몹 — 클릭으로 지정
 let mobChaseCd = 0;       // 추격 목적지 갱신 쿨다운(실시간 초)
 let mobChaseTries = 0;    // 목적지 갱신 횟수 — 계속 놓치면 추격 포기
+let mobSpawnOrigin = null;// 본게임에서 고른 시작 동 — 신규 사냥 링은 이동하는 플레이어를 따라가지 않는다
 
 function mobInFight(mob) {
   return !!(mob && !mob.dead && (mob.aggro || mobTarget === mob));
@@ -104,9 +110,51 @@ function mobIconHTML(t, boss) {
 function mobEngageRange() {
   return TUNE.MOB_HUNT_RADIUS * (player && player.type === 'arc' ? 2 : 1);
 }
-function spawnMob(kind) {
+function mobSpawnRange(t) {
+  if (!t || !t.spawnRing) return [TUNE.MOB_SPAWN_MIN, TUNE.MOB_SPAWN_MAX];
+  const r1 = Math.max(0, mobTune('MOB_HUNT_RING1_RADIUS', 450));
+  const r2 = Math.max(r1, mobTune('MOB_HUNT_RING2_RADIUS', 1100));
+  const r3 = Math.max(r2, mobTune('MOB_HUNT_RING3_RADIUS', 1800));
+  if (t.spawnRing === 1) return [Math.min(TUNE.MOB_SPAWN_MIN, r1), r1];
+  if (t.spawnRing === 2) return [r1, r2];
+  return [r2, r3];
+}
+function mobPointInWater(pos) {
+  if (typeof WATER_RINGS === 'undefined' || typeof pointInRing !== 'function') return false;
+  return WATER_RINGS.some(w => pos[0] >= w.x0 && pos[0] <= w.x1
+    && pos[1] >= w.y0 && pos[1] <= w.y1 && pointInRing(pos, w.r));
+}
+/* 개구리는 시작 링 반경을 무시하고 가장 가까운 수면 경계의 육지 쪽에 선다.
+ * 수면 표는 자동 생성물이라 손대지 않고, 각 선분의 양쪽 법선 후보 중 물이 아닌 쪽을 고른다. */
+function mobShoreSpawnPoint(origin) {
+  if (typeof WATER_RINGS === 'undefined' || !WATER_RINGS.length) return null;
+  const gap = Math.max(1, mobTune('MOB_FROG_SHORE_GAP', 15));
+  const originDong = typeof guAt === 'function' ? guAt(origin) : null;
+  const candidates = [];
+  for (const w of WATER_RINGS) {
+    for (let i = 0, j = w.r.length - 1; i < w.r.length; j = i++) {
+      const a = w.r[j], b = w.r[i];
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const along = bearingBetween(a, b);
+      for (const side of [-90, 90]) {
+        const p = offsetPoint(mid, gap, along + side);
+        if (mobPointInWater(p)) continue;
+        if (originDong && typeof guAt === 'function' && !guAt(p)) continue;
+        candidates.push({ p, d: haversine(origin, p) });
+      }
+    }
+  }
+  candidates.sort((a, b) => a.d - b.d);
+  for (const c of candidates) {
+    if (mobs.some(m => haversine(m.pos, c.p) < TUNE.MOB_MIN_GAP)) continue;
+    return c.p;
+  }
+  return null;
+}
+function spawnMob(kind, forcedKey = null) {
   if (!player || player.state === 'dead') return null;
-  const pool = Object.entries(MOB_TYPES).filter(([, t]) => t.kind === kind);
+  const pool = Object.entries(MOB_TYPES).filter(([key, t]) => t.kind === kind
+    && (forcedKey ? key === forcedKey : !mobHasOwnCount(t)));
   if (!pool.length) return null;
   // 가중 추첨 — weight가 낮은 개체(곰·표범 등)는 그만큼 드물게 뽑힌다
   let roll = Math.random() * pool.reduce((s, e) => s + mobWeight(e[1]), 0);
@@ -123,32 +171,38 @@ function spawnMob(kind) {
     pos = (Array.isArray(customSpawn) ? customSpawn : customSpawn.pos).slice();
     lairId = Array.isArray(customSpawn) ? null : (customSpawn.lairId || null);
   } else {
-    // 플레이어 주변 링에 배치 — 서울(또는 지원군 지역) 땅 위, 강물 제외.
-    // zone이 지정된 개체(예: 동맹성 주변에만 사는 표범)는 그 구역 안에서만 자리를 잡는다.
-    // 구역을 못 찾으면 이번 보충은 건너뛴다 — 다음 틱에 다른 개체가 뽑힐 기회가 된다.
-    // ⚠ 각도를 완전 랜덤으로 뽑으면 한쪽에 뭉치고 반대편이 통째로 빈다(실제 관측된 문제).
-    //   주변을 8섹터로 나눠 '지금 가장 비어 있는 섹터'부터 시도한다 → 사방에 고르게 깔린다.
-    const SECT = 8, mine = Array(SECT).fill(0);
-    for (const m of mobs) {
-      const d = haversine(player.pos, m.pos);
-      if (d > TUNE.MOB_SPAWN_MAX * 1.5) continue; // 멀리 떨어진 개체는 분포 계산에서 제외
-      mine[Math.floor(((bearingBetween(player.pos, m.pos) % 360) + 360) % 360 / (360 / SECT)) % SECT]++;
-    }
-    const order = Array.from({ length: SECT }, (_, i) => i)
-      .sort((a, b) => (mine[a] - mine[b]) || (Math.random() - 0.5)); // 동수면 무작위 — 매번 같은 자리 방지
-    for (const s of order) {
-      for (let i = 0; i < 8 && !pos; i++) {
-        const ang = s * (360 / SECT) + Math.random() * (360 / SECT);
-        const p = offsetPoint(player.pos, TUNE.MOB_SPAWN_MIN + Math.random() * (TUNE.MOB_SPAWN_MAX - TUNE.MOB_SPAWN_MIN), ang);
-        if (nearHanRiver(p)) continue;
-        // 판 밖(경계 밖)엔 두지 않는다. 단 플레이어 자신이 판 밖(지원군 지역)이면 이 검사를 건다
-        // — 그러면 그 지역에서 몹이 아예 안 나오기 때문이다.
-        if (!guAt(p) && guAt(player.pos)) continue;
-        if (mobs.some(m => haversine(m.pos, p) < TUNE.MOB_MIN_GAP)) continue; // 서로 뭉치지 않게
-        if (t.zone && typeof mobZoneOk === 'function' && !mobZoneOk(t.zone, p)) continue;
-        pos = p;
+    // 기존 몹은 플레이어 주변, 종별 정원이 있는 신규 몹은 본게임 시작점 주변에 고정 배치한다.
+    const center = mobHasOwnCount(t) && mobSpawnOrigin ? mobSpawnOrigin : player.pos;
+    if (t.shoreOnly) pos = mobShoreSpawnPoint(center);
+    // 개구리 외 몹은 해당 링의 육지에 배치한다.
+    if (!t.shoreOnly) {
+      const [spawnMin, spawnMax] = mobSpawnRange(t);
+      // zone이 지정된 개체(예: 동맹성 주변에만 사는 표범)는 그 구역 안에서만 자리를 잡는다.
+      // 구역을 못 찾으면 이번 보충은 건너뛴다 — 다음 틱에 다른 개체가 뽑힐 기회가 된다.
+      // ⚠ 각도를 완전 랜덤으로 뽑으면 한쪽에 뭉치고 반대편이 통째로 빈다(실제 관측된 문제).
+      //   주변을 8섹터로 나눠 '지금 가장 비어 있는 섹터'부터 시도한다 → 사방에 고르게 깔린다.
+      const SECT = 8, mine = Array(SECT).fill(0);
+      for (const m of mobs) {
+        const d = haversine(center, m.pos);
+        if (d > spawnMax * 1.5) continue; // 멀리 떨어진 개체는 분포 계산에서 제외
+        mine[Math.floor(((bearingBetween(center, m.pos) % 360) + 360) % 360 / (360 / SECT)) % SECT]++;
       }
-      if (pos) break;
+      const order = Array.from({ length: SECT }, (_, i) => i)
+        .sort((a, b) => (mine[a] - mine[b]) || (Math.random() - 0.5)); // 동수면 무작위 — 매번 같은 자리 방지
+      for (const s of order) {
+        for (let i = 0; i < 8 && !pos; i++) {
+          const ang = s * (360 / SECT) + Math.random() * (360 / SECT);
+          const p = offsetPoint(center, spawnMin + Math.random() * (spawnMax - spawnMin), ang);
+          if (nearHanRiver(p)) continue;
+          // 판 밖(경계 밖)엔 두지 않는다. 단 플레이어 자신이 판 밖(지원군 지역)이면 이 검사를 건다
+          // — 그러면 그 지역에서 몹이 아예 안 나오기 때문이다.
+          if (!guAt(p) && guAt(center)) continue;
+          if (mobs.some(m => haversine(m.pos, p) < TUNE.MOB_MIN_GAP)) continue; // 서로 뭉치지 않게
+          if (t.zone && typeof mobZoneOk === 'function' && !mobZoneOk(t.zone, p)) continue;
+          pos = p;
+        }
+        if (pos) break;
+      }
     }
   }
   if (!pos) return null;
@@ -178,6 +232,7 @@ function spawnMob(kind) {
     + (mobDrop(mob, 'ginseng') ? ` · 🌿인삼 ${mobDrop(mob, 'ginseng')}개` : '')
     + (mob.lairId ? `\n🏚️ 소굴 주변에서만 나타난다 · 처치 전과 +${meritText(TUNE.MOB_MERIT ?? 0.25)}` : '')
     + (t.zone === 'ally' ? `\n🏰 동맹성 주변에만 나타난다` : '')
+    + (t.passive ? `\n🛡 먼저 공격하지 않는다` : '')
     + (boss ? `\n👑 우두머리 — 체력 ×${TUNE.MOB_BOSS_HP_MUL} · 드롭 ×${TUNE.MOB_BOSS_DROP_MUL}` : ''));
   mobs.push(mob);
   return mob;
@@ -186,6 +241,11 @@ function spawnMob(kind) {
 function mobDrop(mob, what) {
   const base = mobStat(mob.type, mob.kind, what, 0);
   return Math.round(base * (mob.boss ? TUNE.MOB_BOSS_DROP_MUL : 1));
+}
+function mobRespawnTicket(mob, at) {
+  const ticket = { kind: mob.kind, at };
+  if (mobHasOwnCount(mob.type)) ticket.key = mob.key;
+  return ticket;
 }
 function removeMob(mob) {
   mob.dead = true;
@@ -234,7 +294,7 @@ function killMob(mob) {
   mobLootDrop(mob, !!K.flee);   // 확률·티어 판정은 안에서 (도망꾼 여부는 옛 판 호환용)
   if (typeof awardMobExperience === 'function') awardMobExperience(mob);
   removeMob(mob);
-  mobRespawn.push({ kind: mob.kind, at: gameTime + TUNE[K.respawn || 'MOB_RESPAWN'] });
+  mobRespawn.push(mobRespawnTicket(mob, gameTime + TUNE[K.respawn || 'MOB_RESPAWN']));
   renderInventory();
   updateHUD();
 }
@@ -246,7 +306,7 @@ function killMobByHero(mob) {
   const nearPlayer = player && haversine(player.pos, mob.pos) <= 700;
   if (nearPlayer) floatText(mob.pos, `${mob.type.icon} 장군 사냥`, true);
   removeMob(mob);
-  mobRespawn.push({ kind: mob.kind, at: gameTime + TUNE[K.respawn || 'MOB_RESPAWN'] });
+  mobRespawn.push(mobRespawnTicket(mob, gameTime + TUNE[K.respawn || 'MOB_RESPAWN']));
   return true;
 }
 /* 우두머리는 장비를 확정 지급하되, 기본 2티어·3티어 3%·4티어 0.5%다.
@@ -325,6 +385,7 @@ function huntMob(mob) {
 }
 function clearMobs() {
   mobs.slice().forEach(removeMob); mobs = []; mobRespawn = []; mobTarget = null;
+  mobSpawnOrigin = player && Array.isArray(player.pos) ? player.pos.slice() : null;
   if (typeof resetMobLairs === 'function') resetMobLairs();
 }
 
@@ -353,7 +414,9 @@ function tickMobFight(gdt, dt) {
     player.stop();
     if (destMarker) { destMarker.remove(); destMarker = null; }
   }
-  mob.aggro = true;
+  // 링1 비선공 몹은 클릭·접근만으로 선공하지 않고, 실제 첫 피해를 받은 뒤에만 반격한다.
+  const waitsForHit = !!(mob.type && mob.type.passive && !mob.aggro);
+  if (!waitsForHit) mob.aggro = true;
   /* 내 공격과 몹의 반격은 각자 타이머 — 이래야 '공격속도'(육포)가 내 쪽만 빨라지는
    * 진짜 버프가 된다. 한 타이머로 주고받으면 간격을 줄여도 몹도 같이 빨라져 의미가 없다.
    * (몹의 반격은 mobBite — 타겟 여부와 무관하게 aggro면 문다) */
@@ -363,7 +426,8 @@ function tickMobFight(gdt, dt) {
     player.strike(mob.pos); // 대상 쪽으로 몸을 돌리고 공격 모션 (궁병은 화살)
     const c = player.critRoll(Math.max(1, Math.round(TUNE.MOB_PLAYER_DMG * player.atkMul)));
     if (c.crit) log(`💥 치명타! [${mob.name}] 에게 피해 ${c.dmg}`, 't-battle');
-    damageMob(mob, c.dmg, c.crit);
+    const killed = damageMob(mob, c.dmg, c.crit);
+    if (waitsForHit && !killed) mob.aggro = true;
   }
 }
 /* 몹의 물기 — 화난(aggro) 몹은 내가 딴 데를 보고 있어도 사거리 안이면 문다.
@@ -387,15 +451,23 @@ function tickMobs(gdt, dt) {
   for (const r of mobRespawn.slice()) {
     if (gameTime >= r.at) {
       if (r.kind === 'bandit' && banditFightActive()) continue;
-      mobRespawn = mobRespawn.filter(x => x !== r); spawnMob(r.kind);
+      mobRespawn = mobRespawn.filter(x => x !== r); spawnMob(r.kind, r.key || null);
     }
+  }
+  // 신규 사냥 링 종은 기존 야수 정원과 섞지 않고 표의 종별 TUNE 정원을 유지한다.
+  for (const [key, t] of Object.entries(MOB_TYPES)) {
+    if (!mobHasOwnCount(t)) continue;
+    const target = Math.max(0, Math.floor(mobStat(t, t.kind, 'count', 0)));
+    const alive = mobs.filter(m => m.key === key).length;
+    const pending = mobRespawn.filter(r => r.key === key).length;
+    if (alive + pending < target) spawnMob(t.kind, key);
   }
   // 종류별 정원 유지 (멀어져 사라진 만큼 즉시 보충)
   // spawnPct가 있는 종류(좀도둑)는 보충 시도마다 확률 판정 → 아주 드물게만 등장한다
   for (const [kind, K] of Object.entries(MOB_KIND)) {
     if (kind === 'bandit' && banditFightActive()) continue;
-    const alive = mobs.filter(m => m.kind === kind).length;
-    const pending = mobRespawn.filter(r => r.kind === kind).length;
+    const alive = mobs.filter(m => m.kind === kind && !mobHasOwnCount(m.type)).length;
+    const pending = mobRespawn.filter(r => r.kind === kind && !r.key).length;
     if (alive + pending >= TUNE[K.count]) continue;
     if (K.spawnPct && Math.random() >= TUNE[K.spawnPct]) continue;
     spawnMob(kind);
@@ -409,7 +481,8 @@ function tickMobs(gdt, dt) {
   for (const mob of mobs.slice()) {
     const flees = !!MOB_KIND[mob.kind].flee;
     const toPlayer = haversine(player.pos, mob.pos);
-    if (toPlayer > TUNE.MOB_DESPAWN && !(mob.kind === 'bandit' && mobInFight(mob))) {
+    if (!mobHasOwnCount(mob.type) && toPlayer > TUNE.MOB_DESPAWN
+        && !(mob.kind === 'bandit' && mobInFight(mob))) {
       removeMob(mob); continue;
     } // 전투 중인 도적·탈주병은 거리 정리로 사라지지 않는다
     // 도주 성공 판정 — 정해진 시간을 버티면 보따리째 사라진다 (놓친 것)
@@ -428,7 +501,8 @@ function tickMobs(gdt, dt) {
       mob.aggro = false; mob.target = mob.home.slice();
       if (mobTarget === mob) mobTarget = null;
     }
-    let step = wanderStep;
+    const typeSpeed = Math.max(0, mobStat(mob.type, mob.kind, 'speedMul', 1));
+    let step = wanderStep * typeSpeed;
     if (mob.aggro && flees) {
       step = fleeStep;
       // 플레이어 반대 방향으로 계속 달아난다 (강물로는 들어가지 않게 각도를 틀어본다)
@@ -437,7 +511,7 @@ function tickMobs(gdt, dt) {
       for (let i = 0; nearHanRiver(t) && i < 8; i++) t = offsetPoint(mob.pos, 60, away + (i + 1) * 40);
       mob.target = t;
     } else if (mob.aggro) {
-      step = chaseStep;
+      step = chaseStep * typeSpeed;
       mob.target = player.pos.slice();  // 붙어서 물어뜯는다
     } else if (!mob.target || haversine(mob.pos, mob.target) < 6) {
       /* 도착 → 잠시 쉬었다 다음 목표. 예전엔 쉬는 자리가 없어 몹이 쉼 없이 걸었고,

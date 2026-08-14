@@ -886,7 +886,8 @@ let lastTs = null;
 
 /* ==================== 몹 서식표 (판별 데이터 — 엔진은 mob.js) ====================
  * 개체 값이 있으면 그것을, 없으면 MOB_KIND 종류 기본값(TUNE 키)을 쓴다 — mobStat() 참조.
- * weight = 종류 안 상대 출현빈도(기본 1). zone = 서식 구역 제한(mobZoneOk가 판정). */
+ * weight = 종류 안 상대 출현빈도(기본 1). zone = 서식 구역 제한(mobZoneOk가 판정).
+ * count = 종별 정원 TUNE 키. spawnRing = 시작점 기준 사냥 링. shoreOnly = 물가 전용. */
 /* ⚠ 들개·좀도둑은 **2026-08-08 사용자 지시로 뺐다**(우두머리 포함). 지운 것은 이 표의 두 줄뿐이고
  *   엔진(mob.js)·MOB_KIND·TUNE 노브는 그대로 둔다 — mob.js 는 0-diff 공유 파일이라
  *   거기서 좀도둑 경로를 들어내면 부모와 어긋나고, TUNE.MOB_THIEF_* 는 그 파일이 직접 읽어서
@@ -895,6 +896,15 @@ const MOB_TYPES = {
   wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'wolf', vars: [''], atk: [''], boss: [], bossAtk: [] } },
+  // 시작 사냥 링 4종 — 시트가 생기기 전까지 icon 이모지로 표시한다. 수치는 G-8 측정에서 확정.
+  rat:      { name: '쥐',     icon: '🐀', kind: 'beast', hp: 'MOB_RAT_HP',  gold: 'MOB_RAT_GOLD',
+              count: 'MOB_RAT_COUNT', spawnRing: 1, passive: true, noBoss: true, png: null },
+  frog:     { name: '개구리', icon: '🐸', kind: 'beast', hp: 'MOB_FROG_HP', gold: 'MOB_FROG_GOLD',
+              count: 'MOB_FROG_COUNT', spawnRing: 1, shoreOnly: true, passive: true, noBoss: true, png: null },
+  bee:      { name: '벌',     icon: '🐝', kind: 'beast', hp: 'MOB_BEE_HP',  gold: 'MOB_BEE_GOLD',
+              count: 'MOB_BEE_COUNT', spawnRing: 2, speedMul: 'MOB_BEE_SPEED_MUL', noBoss: true, png: null },
+  boar:     { name: '멧돼지', icon: '🐗', kind: 'beast', hp: 'MOB_BOAR_HP', gold: 'MOB_BOAR_GOLD',
+              dmg: 'MOB_BOAR_DMG', count: 'MOB_BOAR_COUNT', spawnRing: 2, noBoss: true, png: null },
   // 신규 야수 3종 — 인삼(🌿 이동속도)을 문다. 곰·표범은 드물고 아프다
   // ⚠ 2026-08-06 개편으로 홍삼이 인삼에 흡수돼 옛 redGinseng 수치가 ginseng 으로 옮겨왔다
   fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 1,
