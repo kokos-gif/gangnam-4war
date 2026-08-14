@@ -283,11 +283,11 @@
 <!-- 舊 game.js 분할 (원본 순서 그대로 — 로드 순서 변경 금지, 각 파일 배너 참조) -->
 <script src="item_defs.js"></script><!-- 🎁 장착 아이템 표 — 에셋 툴의 [게임에 넣기]가 적는다(tune_override 와 같은 방식). data.js 앞 -->
 <script src="js/data.js?v=20260814-snake1"></script>
-<script src="js/audio.js?v=20260814-g5-hitfx1"></script><!-- 첫 입력 뒤 WebAudio 합성음만 재생 — 외부 음원 없음 -->
-<script src="js/hit_fx.js?v=20260814-g5-hitfx1"></script>
+<script src="js/audio.js?v=20260815-fileaudio4"></script><!-- 첫 입력 뒤 전투 MP3를 지연 로드하고 실패 시 합성음으로 폴백 -->
+<script src="js/hit_fx.js?v=20260815-fileaudio2"></script>
 <script src="js/util.js?v=20260814-depthrestore1"></script>
 <script src="js/streak.js?v=20260814-g3-streak1"></script>
-<script src="js/squad.js?v=20260814-revivehit1"></script>
+<script src="js/squad.js?v=20260815-fileaudio2"></script>
 <script src="js/combat.js?v=20260814-attackphase1"></script>
 <script src="js/hud.js?v=20260814-g3-streak1"></script>
 <script src="js/loop.js?v=20260814-revivehit1"></script>
@@ -296,7 +296,7 @@
 <script src="js/power.js"></script><!-- ⚡ 전투력 — 강남 전용. hud 가 typeof 로 부른다(부모판엔 이 파일이 없다) -->
 <script src="js/fog.js"></script><!-- 🌫 전장의 안개 — 강남 전용·표시 전용. loop 가 typeof 로 부른다. territory(OWN_RINGS·inOwnArea) 뒤에 와야 한다 -->
 <script src="js/sites_lairs.js"></script><!-- 초반 사냥 소굴·소굴 몹 배치·전과 — territory 뒤, mob 앞 -->
-<script src="js/mob.js?v=20260814-crowdgeo1"></script>
+<script src="js/mob.js?v=20260815-fileaudio2"></script>
 <script src="js/raid.js?v=20260814-crowdgeo1"></script>
 <script src="js/quests.js?v=20260814-g6-quests1"></script>
 <script src="js/sites.js?v=20260814-g6-quests1"></script>

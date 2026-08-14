@@ -474,7 +474,7 @@ function mobBite(mob, gdt) {
   if (mob.hisTimer >= TUNE.MOB_DUEL_INTERVAL) {
     mob.hisTimer = 0;
     mobStrikeFx(mob);
-    player.loseTroop(Math.max(1, Math.round(raw / player.defMul)));
+    player.loseTroop(Math.max(1, Math.round(raw / player.defMul)), false, mob);
   }
 }
 

@@ -472,7 +472,10 @@ class Squad {
      * 덮어쓴다. 진행 중인 한 타격은 한 대상으로 끝까지 재생한다(2026-08-12 실측). */
     if (this.combatMotionTimer) return false;
     this.playCombatMotion('strike', targetPos, 380, targetSquad);
-    if (this.type === 'arc' && targetPos) fireArrow(this.pos, targetPos, this, targetSquad);
+    if (this.type === 'arc' && targetPos) {
+      if (typeof playCombatAttackSound === 'function') playCombatAttackSound(this, targetSquad, 'shot');
+      fireArrow(this.pos, targetPos, this, targetSquad);
+    }
     return true;
   }
   /* 보병·창병 스킬1의 시각 연결점. 피해·공력 판정은 combat.js 한 곳에서 처리한다. */

@@ -101,7 +101,8 @@ function triggerHitFx(grade) {
 }
 function playPlayerHitFeedback(attacker, defender, grade = HIT_FX_GRADE.NORMAL) {
   if (!(grade > 0) || !hitFxPlayerRelated(attacker, defender)) return false;
-  if (typeof playGameSound === 'function') playGameSound('hit');
+  if (typeof playCombatImpactSound === 'function') playCombatImpactSound(attacker, defender);
+  else if (typeof playGameSound === 'function') playGameSound('hit');
   const fx = hitFxProfile(grade);
   if (typeof pauseSquadSprite === 'function') {
     pauseSquadSprite(attacker, fx.stopMs);

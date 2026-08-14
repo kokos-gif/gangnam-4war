@@ -1,6 +1,6 @@
 /* ===================================================================
- * 강남 4국 대장전 — WebAudio 합성 효과음과 캐릭터 전용 히트스톱
- * 외부 음원 없이 첫 사용자 입력 뒤에만 AudioContext를 연다.
+ * 강남 4국 대장전 — WebAudio 파일/합성 효과음과 캐릭터 전용 히트스톱
+ * 첫 사용자 입력 뒤에만 AudioContext를 열고 전투 음원을 지연 로드한다.
  * =================================================================== */
 'use strict';
 
@@ -9,6 +9,44 @@ let gameAudioContext = null;
 let gameAudioMuted = false;
 let gameAudioUnlocking = false;
 const gameSoundWindows = new Map();
+const gameAudioBuffers = new Map();
+const gameAudioLoads = new Map();
+const gameAudioLastVariant = new Map();
+const gameAudioPendingKeys = new Set();
+const gameAudioHitTimers = new Set();
+let gameCombatAudioPreloadStarted = false;
+let gameAudioGeneration = 0;
+
+const GAME_AUDIO_FILES = Object.freeze({
+  heroMelee: [
+    'audio/sfx/hero_atk_1_dagger.mp3',
+    'audio/sfx/hero_atk_2_hack.mp3',
+    'audio/sfx/hero_atk_3_deep.mp3',
+    'audio/sfx/hero_atk_4_fast.mp3',
+  ],
+  bowShot: ['audio/sfx/bow_shot.mp3'],
+  bowHit: ['audio/sfx/bow_hit.mp3'],
+  troopMelee: [
+    'audio/sfx/troop_atk_1_sword.mp3',
+    'audio/sfx/troop_atk_2_light.mp3',
+    'audio/sfx/troop_atk_3_heavy.mp3',
+    'audio/sfx/troop_atk_4_scrape.mp3',
+  ],
+  bandit: ['audio/sfx/bandit_atk.mp3'],
+  deserter: ['audio/sfx/deserter_atk.mp3'],
+  beastBite: ['audio/sfx/beast_bite.mp3'],
+  bear: ['audio/sfx/beast_big_claw.mp3'],
+  boar: ['audio/sfx/boar_charge.mp3'],
+  bee: ['audio/sfx/bee_sting.mp3'],
+  siege: ['audio/sfx/siege_hit.mp3'],
+  crowdFar: ['audio/amb/crowd_bed_far.mp3'],
+  crowdNear: ['audio/amb/crowd_bed_near.mp3'],
+  crowdSurge: ['audio/amb/crowd_surge.mp3'],
+});
+const gameSiegeCrowd = {
+  active: false, key: null, generation: 0, surgePlayed: false,
+  sources: new Set(), scheduleTimers: new Set(), idleTimer: null,
+};
 
 try { gameAudioMuted = localStorage.getItem(GAME_AUDIO_MUTE_KEY) === '1'; } catch (_) { /* 저장 차단 환경 */ }
 
@@ -37,7 +75,7 @@ async function unlockGameAudioFromGesture() {
     if (!AudioCtor) { removeGameAudioUnlockListeners(); return; }
     if (!gameAudioContext) gameAudioContext = new AudioCtor();
     if (gameAudioContext.state === 'suspended') await gameAudioContext.resume();
-    if (gameAudioContext.state === 'running') removeGameAudioUnlockListeners();
+    if (gameAudioContext.state === 'running') { preloadCombatAudio(); removeGameAudioUnlockListeners(); }
   } catch (_) {
     // 브라우저가 아직 입력으로 인정하지 않으면 다음 입력에서 다시 시도한다.
   } finally {
@@ -47,6 +85,7 @@ async function unlockGameAudioFromGesture() {
 
 function setGameAudioMuted(muted) {
   gameAudioMuted = !!muted;
+  if (gameAudioMuted) stopSiegeCrowd();
   try { localStorage.setItem(GAME_AUDIO_MUTE_KEY, gameAudioMuted ? '1' : '0'); } catch (_) { /* 저장 차단 환경 */ }
   updateSoundToggle();
 }
@@ -72,6 +111,69 @@ function allowGameSound(kind) {
   return true;
 }
 
+function decodeGameAudioData(data) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const done = value => { if (!settled) { settled = true; resolve(value); } };
+    const fail = error => { if (!settled) { settled = true; reject(error); } };
+    try {
+      const pending = gameAudioContext.decodeAudioData(data, done, fail);
+      if (pending && typeof pending.then === 'function') pending.then(done, fail);
+    } catch (error) { fail(error); }
+  });
+}
+
+function loadGameAudioFile(path) {
+  if (gameAudioBuffers.has(path)) return Promise.resolve(gameAudioBuffers.get(path));
+  if (gameAudioLoads.has(path)) return gameAudioLoads.get(path);
+  if (!gameAudioContext || gameAudioContext.state !== 'running' || typeof fetch !== 'function') {
+    return Promise.resolve(null);
+  }
+  const loading = fetch(path)
+    .then(response => {
+      if (!response.ok) throw new Error(`audio ${response.status}`);
+      return response.arrayBuffer();
+    })
+    .then(decodeGameAudioData)
+    .then(buffer => { gameAudioBuffers.set(path, buffer); return buffer; })
+    .catch(() => { gameAudioBuffers.set(path, null); return null; })
+    .finally(() => gameAudioLoads.delete(path));
+  gameAudioLoads.set(path, loading);
+  return loading;
+}
+
+function preloadCombatAudio() {
+  if (gameCombatAudioPreloadStarted || !gameAudioContext || gameAudioContext.state !== 'running') return;
+  gameCombatAudioPreloadStarted = true;
+  const paths = [...new Set(Object.values(GAME_AUDIO_FILES).flat())];
+  Promise.all(paths.map(loadGameAudioFile)).catch(() => {});
+}
+
+function chooseGameAudioVariant(key) {
+  const all = GAME_AUDIO_FILES[key] || [];
+  const ready = all.filter(path => gameAudioBuffers.get(path));
+  if (!ready.length) return null;
+  const last = gameAudioLastVariant.get(key);
+  const choices = ready.length > 1 ? ready.filter(path => path !== last) : ready;
+  const picked = choices[Math.floor(Math.random() * choices.length)];
+  gameAudioLastVariant.set(key, picked);
+  return picked;
+}
+
+function playGameAudioBuffer(path, volume, playbackRate = 1, startAt = null) {
+  const buffer = path && gameAudioBuffers.get(path);
+  if (gameAudioMuted || !buffer || !gameAudioContext || gameAudioContext.state !== 'running') return false;
+  const source = gameAudioContext.createBufferSource();
+  const gain = gameAudioContext.createGain();
+  source.buffer = buffer;
+  source.playbackRate.value = Math.max(0.05, Number(playbackRate) || 1);
+  gain.gain.value = Math.max(0, Number(volume) || 0);
+  source.connect(gain);
+  gain.connect(gameAudioContext.destination);
+  source.start(startAt == null ? gameAudioContext.currentTime : startAt);
+  return true;
+}
+
 function synthTone(freq, startAt, durationSec, volume, type = 'sine') {
   if (!gameAudioContext || !(durationSec > 0) || !(freq > 0) || !(volume > 0)) return;
   const osc = gameAudioContext.createOscillator();
@@ -86,9 +188,7 @@ function synthTone(freq, startAt, durationSec, volume, type = 'sine') {
   osc.stop(startAt + durationSec);
 }
 
-function playGameSound(kind) {
-  if (gameAudioMuted || !gameAudioContext || gameAudioContext.state !== 'running') return false;
-  if (!allowGameSound(kind)) return false;
+function synthGameSound(kind) {
   const now = gameAudioContext.currentTime;
   if (kind === 'hit') {
     const volume = Math.max(0, Number(audioTune('SFX_HIT_VOLUME', 0.16)));
@@ -120,6 +220,191 @@ function playGameSound(kind) {
   return true;
 }
 
+function playGameSound(kind) {
+  if (gameAudioMuted || !gameAudioContext || gameAudioContext.state !== 'running') return false;
+  if (!allowGameSound(kind)) return false;
+  return synthGameSound(kind);
+}
+
+function combatAudioRelevant(attacker, defender) {
+  return !!((attacker && attacker.faction === 'player') || (defender && defender.faction === 'player'));
+}
+
+function combatAudioKey(attacker, defender, phase = 'impact') {
+  if (phase === 'shot') return attacker && attacker.type === 'arc' ? 'bowShot' : null;
+  if (defender && defender.cityDefender) return 'siege';
+  if (attacker && attacker.kind) {
+    if (attacker.key === 'deserter') return 'deserter';
+    if (attacker.key === 'bandit' || attacker.kind === 'bandit') return 'bandit';
+    if (attacker.key === 'bear') return 'bear';
+    if (attacker.key === 'boar') return 'boar';
+    if (attacker.key === 'bee') return 'bee';
+    return 'beastBite';
+  }
+  if (!attacker) return null;
+  if (attacker.type === 'arc') return 'bowHit';
+  return attacker.faction === 'player' ? 'heroMelee' : 'troopMelee';
+}
+
+function playCombatAudioKey(key, boss = false) {
+  if (gameAudioMuted || !gameAudioContext || gameAudioContext.state !== 'running') return false;
+  if (!allowGameSound('hit')) return false;
+  preloadCombatAudio();
+  const path = chooseGameAudioVariant(key);
+  const volume = Math.max(0, Number(audioTune('SFX_FILE_VOLUME', 0.55)));
+  const pitch = boss ? Math.max(0.05, Number(audioTune('SFX_BOSS_PITCH', 0.8))) : 1;
+  if (playGameAudioBuffer(path, volume, pitch)) return true;
+  const variants = GAME_AUDIO_FILES[key] || [];
+  if (!variants.length) return synthGameSound('hit');
+  if (gameAudioPendingKeys.has(key)) return true;
+  gameAudioPendingKeys.add(key);
+  const generation = gameAudioGeneration;
+  Promise.all(variants.map(loadGameAudioFile)).then(() => {
+    if (generation !== gameAudioGeneration || gameAudioMuted
+        || !gameAudioContext || gameAudioContext.state !== 'running') return;
+    const readyPath = chooseGameAudioVariant(key);
+    if (!playGameAudioBuffer(readyPath, volume, pitch)) synthGameSound('hit');
+  }).finally(() => gameAudioPendingKeys.delete(key));
+  return true;
+}
+
+function playCombatAttackSound(attacker, defender = null, phase = 'shot') {
+  if (!combatAudioRelevant(attacker, defender)) return false;
+  const key = combatAudioKey(attacker, defender, phase);
+  return key ? playCombatAudioKey(key, !!(attacker && attacker.boss)) : false;
+}
+
+function scheduleCombatAudioKey(key, boss, delayMs) {
+  if (gameAudioMuted || !gameAudioContext || gameAudioContext.state !== 'running') return false;
+  const timer = setTimeout(() => {
+    gameAudioHitTimers.delete(timer);
+    playCombatAudioKey(key, boss);
+  }, Math.max(0, Number(delayMs) || 0));
+  gameAudioHitTimers.add(timer);
+  return true;
+}
+
+function siegeCrowdNear(pos) {
+  if (!pos || typeof map === 'undefined' || !map || typeof map.project !== 'function') return false;
+  const p = map.project(pos);
+  const container = typeof map.getContainer === 'function' ? map.getContainer() : null;
+  if (!p || !container) return false;
+  const cx = (container.clientWidth || 0) / 2;
+  const cy = (container.clientHeight || 0) / 2;
+  const limit = Math.max(0, Number(audioTune('SFX_CROWD_NEAR_PX', 320)));
+  return Math.hypot(p.x - cx, p.y - cy) <= limit;
+}
+
+function clearSiegeCrowdSchedule() {
+  gameSiegeCrowd.generation++;
+  for (const timer of gameSiegeCrowd.scheduleTimers) clearTimeout(timer);
+  gameSiegeCrowd.scheduleTimers.clear();
+}
+
+function fadeOutSiegeCrowdSources() {
+  clearSiegeCrowdSchedule();
+  if (!gameAudioContext) { gameSiegeCrowd.sources.clear(); return; }
+  const now = gameAudioContext.currentTime;
+  const fade = Math.max(0.05, Number(audioTune('SFX_CROWD_CROSSFADE_SEC', 1)));
+  for (const node of gameSiegeCrowd.sources) {
+    try {
+      node.gain.gain.cancelScheduledValues(now);
+      node.gain.gain.setValueAtTime(Math.max(0.0001, node.gain.gain.value), now);
+      node.gain.gain.linearRampToValueAtTime(0.0001, now + fade);
+      node.source.stop(now + fade + 0.02);
+    } catch (_) { /* 이미 끝난 소스 */ }
+  }
+  gameSiegeCrowd.sources.clear();
+}
+
+function scheduleSiegeCrowdBed(key, generation, startAt = null) {
+  if (!gameSiegeCrowd.active || gameSiegeCrowd.key !== key || generation !== gameSiegeCrowd.generation) return;
+  const path = chooseGameAudioVariant(key);
+  const buffer = path && gameAudioBuffers.get(path);
+  if (!buffer || !gameAudioContext || gameAudioContext.state !== 'running') return;
+  const source = gameAudioContext.createBufferSource();
+  const gain = gameAudioContext.createGain();
+  const now = gameAudioContext.currentTime;
+  const at = Math.max(now + 0.01, startAt == null ? now + 0.01 : startAt);
+  const fade = Math.min(buffer.duration / 3,
+    Math.max(0.05, Number(audioTune('SFX_CROWD_CROSSFADE_SEC', 1))));
+  const volume = Math.max(0, Number(audioTune('SFX_CROWD_BED_VOLUME', 0.045)));
+  source.buffer = buffer;
+  source.connect(gain);
+  gain.connect(gameAudioContext.destination);
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.linearRampToValueAtTime(Math.max(0.0001, volume), at + fade);
+  gain.gain.setValueAtTime(Math.max(0.0001, volume), at + buffer.duration - fade);
+  gain.gain.linearRampToValueAtTime(0.0001, at + buffer.duration);
+  const node = { source, gain };
+  gameSiegeCrowd.sources.add(node);
+  source.onended = () => gameSiegeCrowd.sources.delete(node);
+  source.start(at);
+  source.stop(at + buffer.duration + 0.02);
+  const nextAt = at + buffer.duration - fade;
+  const timer = setTimeout(() => {
+    gameSiegeCrowd.scheduleTimers.delete(timer);
+    scheduleSiegeCrowdBed(key, generation, nextAt);
+  }, Math.max(0, (nextAt - gameAudioContext.currentTime) * 1000));
+  gameSiegeCrowd.scheduleTimers.add(timer);
+}
+
+function startSiegeCrowd(near) {
+  const key = near ? 'crowdNear' : 'crowdFar';
+  if (gameSiegeCrowd.active && gameSiegeCrowd.key === key) return;
+  fadeOutSiegeCrowdSources();
+  gameSiegeCrowd.active = true;
+  gameSiegeCrowd.key = key;
+  const generation = gameSiegeCrowd.generation;
+  const path = GAME_AUDIO_FILES[key][0];
+  loadGameAudioFile(path).then(buffer => {
+    if (buffer) scheduleSiegeCrowdBed(key, generation);
+  });
+}
+
+function stopSiegeCrowd() {
+  gameSiegeCrowd.active = false;
+  gameSiegeCrowd.key = null;
+  gameSiegeCrowd.surgePlayed = false;
+  if (gameSiegeCrowd.idleTimer) clearTimeout(gameSiegeCrowd.idleTimer);
+  gameSiegeCrowd.idleTimer = null;
+  fadeOutSiegeCrowdSources();
+}
+
+function touchSiegeCrowd(attacker, defender) {
+  if (gameAudioMuted || !gameAudioContext || gameAudioContext.state !== 'running') return;
+  const siegeUnit = (defender && defender.cityDefender) ? defender
+    : (attacker && attacker.cityDefender) ? attacker : null;
+  if (!siegeUnit) return;
+  preloadCombatAudio();
+  startSiegeCrowd(siegeCrowdNear(siegeUnit.pos));
+  if (!gameSiegeCrowd.surgePlayed) {
+    gameSiegeCrowd.surgePlayed = true;
+    if (allowGameSound('crowd-surge')) {
+      const volume = Math.max(0, Number(audioTune('SFX_CROWD_SURGE_VOLUME', 0.08)));
+      const path = GAME_AUDIO_FILES.crowdSurge[0];
+      loadGameAudioFile(path).then(buffer => {
+        if (!gameSiegeCrowd.active || gameAudioMuted) return;
+        if (!buffer || !playGameAudioBuffer(path, volume)) synthGameSound('capture');
+      });
+    }
+  }
+  if (gameSiegeCrowd.idleTimer) clearTimeout(gameSiegeCrowd.idleTimer);
+  const idleMs = Math.max(0, Number(audioTune('SFX_SIEGE_IDLE_STOP_MS', 3500)));
+  gameSiegeCrowd.idleTimer = setTimeout(stopSiegeCrowd, idleMs);
+}
+
+function playCombatImpactSound(attacker, defender) {
+  if (!combatAudioRelevant(attacker, defender)) return false;
+  const key = combatAudioKey(attacker, defender, 'impact');
+  const boss = !!(attacker && attacker.boss);
+  const played = key === 'bowHit'
+    ? scheduleCombatAudioKey(key, boss, audioTune('SFX_BOW_HIT_DELAY_MS', 320))
+    : key ? playCombatAudioKey(key, boss) : false;
+  touchSiegeCrowd(attacker, defender);
+  return played;
+}
+
 function pauseSquadSprite(squad, durationMs) {
   if (!squad || !squad.el) return;
   squad.el.classList.add('hit-stop');
@@ -134,7 +419,12 @@ function pauseSquadSprite(squad, durationMs) {
 }
 
 function resetGameAudioTransient() {
+  gameAudioGeneration++;
+  gameAudioPendingKeys.clear();
   gameSoundWindows.clear();
+  for (const timer of gameAudioHitTimers) clearTimeout(timer);
+  gameAudioHitTimers.clear();
+  stopSiegeCrowd();
   const squads = [];
   if (typeof player !== 'undefined' && player) squads.push(player);
   if (typeof enemies !== 'undefined' && Array.isArray(enemies)) squads.push(...enemies);
