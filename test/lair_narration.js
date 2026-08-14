@@ -21,6 +21,39 @@ const G = loadGameJoined(LAIR_FILES, `({
   },
   lairFarFromCastle, mobInFight, banditFightActive, killMobByHero, heroMobThreat, heroHuntMob,
   guAt, nearHanRiver, haversine, mobPointInWater, requestNpcNarration, tickNpcNarration, destroyMobLair, tickMobLairs,
+  continuousRaidCandidate, continuousRaidGroupSize,
+  raidProbe: () => {
+    const start = DONG_CENTER['대치동'].slice();
+    const oldRandom = Math.random;
+    Math.random = () => 0;
+    try {
+      player = { pos: start.slice(), state: 'idle', type: 'inf', gold: 0 };
+      playerKingdom = 'jin';
+      const make = (key, meters, bearing) => ({
+        key, type: MOB_TYPES[key], kind: 'beast', boss: false, dead: false, aggro: false,
+        pos: offsetPoint(start, meters, bearing), home: offsetPoint(start, meters, bearing), target: null,
+      });
+      mobs = [make('rat', 250, 0), make('frog', 300, 90), make('bee', 650, 180),
+        make('boar', 800, 270), { ...make('wolf', 500, 45), type: MOB_TYPES.wolf }];
+      gameTime = 100;
+      resetContinuousRaid(0);
+      tickContinuousRaid();
+      const warned = continuousRaidState.phase === 'warning'
+        && continuousRaidState.launchAt === gameTime + TUNE.CONTINUOUS_RAID_WARNING_SEC;
+      gameTime = continuousRaidState.launchAt;
+      tickContinuousRaid();
+      const members = Array.from(continuousRaidState.members);
+      const launched = continuousRaidState.phase === 'active'
+        && members.length === TUNE.CONTINUOUS_RAID_GROUP_MIN
+        && members.every(m => m.aggro && m.continuousRaidId && m.type.spawnRing <= 2);
+      for (const mob of members) continuousRaidMobDefeated(mob);
+      return { warned, launched, cooldown: continuousRaidState.phase === 'cooldown',
+        cooldownUntil: continuousRaidState.cooldownUntil, now: gameTime };
+    } finally {
+      Math.random = oldRandom;
+      resetContinuousRaid(gameTime);
+    }
+  },
   ringProbe: name => {
     const start = DONG_CENTER[name].slice();
     const oldRandom = Math.random;
@@ -173,6 +206,17 @@ for (const name of ['반포동', '대치동', '잠실동']) {
 const passive = G.passiveProbe();
 ok(passive.calmBeforeHit && passive.provokedAfterHit,
   '링1 몹이 첫 피격 전 선공하거나 첫 피격 뒤에도 반격 상태가 되지 않는다');
+ok(G.continuousRaidGroupSize(() => 0) === G.TUNE.CONTINUOUS_RAID_GROUP_MIN
+    && G.continuousRaidGroupSize(() => 0.999999) === G.TUNE.CONTINUOUS_RAID_GROUP_MAX,
+  '연속 습격 무리 크기의 TUNE 최소·최대 경계가 틀렸다');
+ok(G.continuousRaidCandidate({ type: G.MOB_TYPES.rat, dead: false, boss: false, aggro: false })
+    && G.continuousRaidCandidate({ type: G.MOB_TYPES.bee, dead: false, boss: false, aggro: false })
+    && !G.continuousRaidCandidate({ type: G.MOB_TYPES.wolf, dead: false, boss: false, aggro: false }),
+  '연속 습격 후보가 링1·2 밖의 기존 몹까지 포함한다');
+const raid = G.raidProbe();
+ok(raid.warned && raid.launched, '90게임초 방치 경고 뒤 링1·2 습격 무리가 출발하지 않았다');
+ok(raid.cooldown && raid.cooldownUntil === raid.now + G.TUNE.CONTINUOUS_RAID_COOLDOWN_SEC,
+  '연속 습격 전원 격퇴 뒤 단일 쿨다운으로 들어가지 않는다');
 ok(G.mobLairLife(() => 0) === G.TUNE.MOB_LAIR_LIFE_MIN, '소굴 최소 수명 경계가 틀렸다');
 ok(G.mobLairLife(() => 1) === G.TUNE.MOB_LAIR_LIFE_MAX, '소굴 최대 수명 경계가 틀렸다');
 const life = G.lifecycleProbe();

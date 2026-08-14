@@ -248,6 +248,7 @@ function mobRespawnTicket(mob, at) {
   return ticket;
 }
 function removeMob(mob) {
+  if (typeof continuousRaidMobRemoved === 'function') continuousRaidMobRemoved(mob);
   mob.dead = true;
   mob.marker.remove();
   mobs = mobs.filter(m => m !== mob);
@@ -283,6 +284,7 @@ function damageMob(mob, n, crit = false) {
 /* 처치 — 드롭 지급 + 재등장 예약 */
 function killMob(mob) {
   const K = MOB_KIND[mob.kind];
+  if (typeof noteContinuousRaidCombat === 'function') noteContinuousRaidCombat();
   if (typeof recordPlayerKill === 'function') recordPlayerKill(mob.pos);
   const baseGold = mobDrop(mob, 'gold');
   const rewardGold = typeof killStreakGoldAmount === 'function' ? killStreakGoldAmount(baseGold) : baseGold;
@@ -296,6 +298,7 @@ function killMob(mob) {
     + (gin ? ` · 🌿인삼 +${gin}개` : ''), 't-win');
   mobLootDrop(mob, !!K.flee);   // 확률·티어 판정은 안에서 (도망꾼 여부는 옛 판 호환용)
   if (typeof awardMobExperience === 'function') awardMobExperience(mob);
+  if (typeof continuousRaidMobDefeated === 'function') continuousRaidMobDefeated(mob);
   removeMob(mob);
   mobRespawn.push(mobRespawnTicket(mob, gameTime + TUNE[K.respawn || 'MOB_RESPAWN']));
   renderInventory();
@@ -508,7 +511,8 @@ function tickMobs(gdt, dt) {
       }
     }
     // 추격 이탈: 제자리에서 너무 멀어졌거나 상대가 사라지면 포기하고 귀환 (도망꾼은 해당 없음)
-    if (mob.aggro && !flees && (haversine(mob.home, mob.pos) > TUNE.MOB_LEASH || toPlayer > TUNE.MOB_LEASH)) {
+    if (mob.aggro && !mob.continuousRaidId && !flees
+        && (haversine(mob.home, mob.pos) > TUNE.MOB_LEASH || toPlayer > TUNE.MOB_LEASH)) {
       mob.aggro = false; mob.target = mob.home.slice();
       if (mobTarget === mob) mobTarget = null;
     }

@@ -58,6 +58,7 @@ function tick() {
   if (typeof tickSages === 'function') tickSages(gdt); // 도사 배회·축복·도망 (js/npcs.js — 없는 판은 no-op)
   if (typeof tickSites === 'function') tickSites(gdt, dt); // 상단·나룻배·지원·연구는 sites가 내부 순서를 책임진다
   tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
+  if (typeof tickContinuousRaid === 'function') tickContinuousRaid();
   tickTimedItems(); // 인삼(이동속도)·육포(공격속도) 만료 처리
   tickHealOver(gdt); // 순차회복(탕약류) — 전투 중에도 돈다(자연 회복과 달리)
   if (typeof tickFog === 'function') tickFog(dt); // 🌫 안개 — 표시 전용(js/fog.js). 실시간 dt 로 스로틀
@@ -144,6 +145,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     HEAL_OVER = { until: 0, rate: 0, carry: 0 };
     playerMp = TUNE.MP_START; // 공력은 새 게임에만 초기화 — 주소 변경은 그대로 이어진다
     if (typeof resetKillStreak === 'function') resetKillStreak();
+    if (typeof resetContinuousRaid === 'function') resetContinuousRaid();
   }
   const startTroops = RANKS[0].troops; // 정규대 100명으로 시작
   // ⚠ .npc 갈래(영웅)는 플레이어가 될 수 없다 — 거르지 않으면 대장군으로 시작하는 판이 나온다

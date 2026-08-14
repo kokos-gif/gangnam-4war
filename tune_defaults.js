@@ -282,6 +282,15 @@ const TUNE_DEFAULTS = {
   MOB_BOAR_HP: 45,           // 멧돼지 체력
   MOB_BOAR_GOLD: 5,          // 멧돼지 드롭 금
   MOB_BOAR_DMG: 3,           // 멧돼지 반격 피해
+  /* 연속 습격 수치는 모두 임시값이며 G-8 측정에서 확정. */
+  CONTINUOUS_RAID_IDLE_SEC: 90,
+  CONTINUOUS_RAID_WARNING_SEC: 4,
+  CONTINUOUS_RAID_GROUP_MIN: 3,
+  CONTINUOUS_RAID_GROUP_MAX: 5,
+  CONTINUOUS_RAID_COOLDOWN_SEC: 120,
+  CONTINUOUS_RAID_GOLD_BONUS: 18,
+  CONTINUOUS_RAID_MAX_ACTIVE: 1,
+  CONTINUOUS_RAID_RING_MAX: 2,
   MOB_BEAST_COUNT: 12,      // 유지할 야수 수 — 기존 9 대비 약 33% 증가
   MOB_BANDIT_COUNT: 5,      // 유지할 도적·탈주병 수 — 기존 4 대비 약 25%, 전체 몹은 약 31% 증가
   MOB_MERIT: 0.25,          // 소굴 몹 1명당 전과 — 적 부대는 1, 몹 40명은 전과 10
@@ -711,6 +720,16 @@ const TUNE_GROUPS = [
     ['MOB_BOAR_HP', '멧돼지 체력', '병사 명분'],
     ['MOB_BOAR_GOLD', '멧돼지 드롭 금', '냥'],
     ['MOB_BOAR_DMG', '멧돼지 반격 피해', '명/1타'],
+  ]},
+  { cat: 'mob', title: '📉 몹 · 연속 습격', note: '임시값 — G-8 측정에서 확정. 무전투 방치 경고 뒤 링1·2 몹이 한 무리만 몰려온다.', items: [
+    ['CONTINUOUS_RAID_IDLE_SEC', '무전투 경고 대기', '게임초'],
+    ['CONTINUOUS_RAID_WARNING_SEC', '경고 뒤 출발', '게임초'],
+    ['CONTINUOUS_RAID_GROUP_MIN', '습격 최소 규모', '마리'],
+    ['CONTINUOUS_RAID_GROUP_MAX', '습격 최대 규모', '마리'],
+    ['CONTINUOUS_RAID_COOLDOWN_SEC', '습격 재개 쿨다운', '게임초'],
+    ['CONTINUOUS_RAID_GOLD_BONUS', '전원 격퇴 보너스', '냥'],
+    ['CONTINUOUS_RAID_MAX_ACTIVE', '최대 동시 습격', '0=끔 · 1=한 무리'],
+    ['CONTINUOUS_RAID_RING_MAX', '습격 허용 바깥 링', '2=링1·2까지만'],
   ]},
   { cat: 'mob', title: '🐺 몹 · 동물 (기존 야수)', note: '⚠ 여우·곰·표범의 체력·드롭·출현빈도는 data.js의 MOB_TYPES에 직접 박혀 있어 여기서 조절되지 않는다(개체별 편차를 표 한 줄로 두려는 설계 — mobStat 참조). 신규 4종은 위 시작 사냥 링에서 별도 조절한다. 아래 값은 늑대와 기존 야수 공통 기본값이다. ⚠ 들개는 2026-08-08에 표에서 뺐다 — 아래 들개 체력은 지금 아무 데도 안 쓰인다(되살릴 때를 위해 남겨 둔 값).', items: [
     ['MOB_BEAST_COUNT', '기존 야수 수', '마리 — 늑대·여우·곰·표범'],
