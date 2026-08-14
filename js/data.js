@@ -898,13 +898,17 @@ const MOB_TYPES = {
             sheet: { fam: 'wolf', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   // 시작 사냥 링 4종 — 시트가 생기기 전까지 icon 이모지로 표시한다. 수치는 G-8 측정에서 확정.
   rat:      { name: '쥐',     icon: '🐀', kind: 'beast', hp: 'MOB_RAT_HP',  gold: 'MOB_RAT_GOLD',
-              count: 'MOB_RAT_COUNT', spawnRing: 1, passive: true, noBoss: true, png: null },
+              count: 'MOB_RAT_COUNT', spawnRing: 1, passive: true, itemTier: 1,
+              itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null },
   frog:     { name: '개구리', icon: '🐸', kind: 'beast', hp: 'MOB_FROG_HP', gold: 'MOB_FROG_GOLD',
-              count: 'MOB_FROG_COUNT', spawnRing: 1, shoreOnly: true, passive: true, noBoss: true, png: null },
+              count: 'MOB_FROG_COUNT', spawnRing: 1, shoreOnly: true, passive: true, itemTier: 1,
+              itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null },
   bee:      { name: '벌',     icon: '🐝', kind: 'beast', hp: 'MOB_BEE_HP',  gold: 'MOB_BEE_GOLD',
-              count: 'MOB_BEE_COUNT', spawnRing: 2, speedMul: 'MOB_BEE_SPEED_MUL', noBoss: true, png: null },
+              count: 'MOB_BEE_COUNT', spawnRing: 2, speedMul: 'MOB_BEE_SPEED_MUL', itemTier: 2,
+              noBoss: true, png: null },
   boar:     { name: '멧돼지', icon: '🐗', kind: 'beast', hp: 'MOB_BOAR_HP', gold: 'MOB_BOAR_GOLD',
-              dmg: 'MOB_BOAR_DMG', count: 'MOB_BOAR_COUNT', spawnRing: 2, noBoss: true, png: null },
+              dmg: 'MOB_BOAR_DMG', count: 'MOB_BOAR_COUNT', spawnRing: 2, itemTier: 2,
+              noBoss: true, png: null },
   // 신규 야수 3종 — 인삼(🌿 이동속도)을 문다. 곰·표범은 드물고 아프다
   // ⚠ 2026-08-06 개편으로 홍삼이 인삼에 흡수돼 옛 redGinseng 수치가 ginseng 으로 옮겨왔다
   fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 1,

@@ -11,7 +11,8 @@ function ok(cond, msg) { if (cond) pass++; else fails.push(msg); }
 function count(xs, pred) { return xs.filter(pred).length; }
 
 const G = loadGameJoined(LAIR_FILES, `({
-  TUNE, DONG_CENTER, MOB_TYPES, GU_OFFICE, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife, bossItemTierFromRoll,
+  TUNE, DONG_CENTER, MOB_TYPES, GU_OFFICE, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife,
+  bossItemTierFromRoll, normalMobItemDropRate, normalMobItemTier,
   lairFarFromCastle, mobInFight, banditFightActive, killMobByHero, heroMobThreat, heroHuntMob,
   guAt, nearHanRiver, haversine, mobPointInWater, requestNpcNarration, tickNpcNarration, destroyMobLair, tickMobLairs,
   ringProbe: name => {
@@ -187,6 +188,25 @@ ok(heroKill.fighting && heroKill.dead && heroKill.removed && heroKill.respawn ==
 
 ok(G.TUNE.BOSS_ITEM_T3_RATE === 0.03, '우두머리 3티어 확률이 3%가 아니다');
 ok(G.TUNE.BOSS_ITEM_T4_RATE === 0.005, '우두머리 4티어 확률이 0.5%가 아니다');
+const huntMob = key => ({ type: G.MOB_TYPES[key], kind: G.MOB_TYPES[key].kind, lairId: null });
+ok(G.normalMobItemDropRate(huntMob('rat')) === G.TUNE.MOB_RING1_ITEM_DROP
+    && G.normalMobItemDropRate(huntMob('frog')) === G.TUNE.MOB_RING1_ITEM_DROP
+    && G.TUNE.MOB_RING1_ITEM_DROP > G.TUNE.MOB_ITEM_DROP,
+  '쥐·개구리 T1 드롭률이 기존 야외몹보다 높지 않다');
+ok(G.normalMobItemTier(huntMob('rat'), 0.999) === 1
+    && G.normalMobItemTier(huntMob('frog'), 0) === 1,
+  '쥐·개구리 드롭 티어가 T1로 고정되지 않았다');
+ok(G.normalMobItemTier(huntMob('bee'), 0.999) === 2
+    && G.normalMobItemTier(huntMob('boar'), 0) === 2,
+  '벌·멧돼지 드롭 티어가 T2로 고정되지 않았다');
+const wolf = huntMob('wolf');
+ok(G.normalMobItemDropRate(wolf) === G.TUNE.MOB_ITEM_DROP
+    && G.normalMobItemTier(wolf, G.TUNE.MOB_ITEM_T2_SHARE - 1e-6) === 2
+    && G.normalMobItemTier(wolf, G.TUNE.MOB_ITEM_T2_SHARE) === 1,
+  '기존 야외몹 드롭률·T1/T2 표가 바뀌었다');
+ok(G.normalMobItemDropRate({ type: G.MOB_TYPES.bandit, kind: 'bandit', lairId: 'test' })
+    === G.TUNE.MOB_LAIR_ITEM_DROP,
+  '기존 소굴몹 드롭률이 바뀌었다');
 ok(G.bossItemTierFromRoll(0) === 4 && G.bossItemTierFromRoll(0.004999) === 4,
   '4티어 0.5% 구간 경계가 틀렸다');
 ok(G.bossItemTierFromRoll(0.005) === 3 && G.bossItemTierFromRoll(0.034999) === 3,
@@ -217,4 +237,4 @@ if (fails.length) {
   console.error(fails.map(x => `  ✖ ${x}`).join('\n'));
   process.exit(1);
 }
-console.log('🎉 통과 — 시작점 링·물가·비선공 · 소굴 균등/수명 · 3/4티어 확률 · 나레이션 정상\n');
+console.log('🎉 통과 — 시작점 링·물가·비선공 · 신규 T1/T2·기존 드롭표 · 소굴/나레이션 정상\n');

@@ -319,6 +319,16 @@ function bossItemTierFromRoll(roll = Math.random()) {
   if (roll < t4 + t3) return 3;
   return 2;
 }
+function normalMobItemDropRate(mob) {
+  const normal = mobTune('MOB_ITEM_DROP', 0);
+  if (mob.lairId) return mobTune('MOB_LAIR_ITEM_DROP', normal);
+  return Math.max(0, Math.min(1, mobStat(mob.type, mob.kind, 'itemDrop', normal)));
+}
+function normalMobItemTier(mob, roll = Math.random()) {
+  const fixed = mob && mob.type ? Number(mob.type.itemTier) : 0;
+  if (Number.isInteger(fixed) && fixed > 0) return fixed;
+  return roll < mobTune('MOB_ITEM_T2_SHARE', 0) ? 2 : 1;
+}
 /* [아이템 확장 지점] 좀도둑·우두머리 전리품 — UNIQUE_ITEMS에 등록만 하면 여기서 지급된다.
  * 군영 '소환창' 계통(tryUniqueDrop)과는 일부러 분리 — 서로의 기회를 잡아먹지 않게. */
 function mobLootDrop(mob, flees) {
@@ -346,11 +356,8 @@ function mobLootDrop(mob, flees) {
   if (mob.boss) {
     tier = bossItemTierFromRoll();
   } else {
-    const normalRate = typeof TUNE.MOB_ITEM_DROP === 'number' ? TUNE.MOB_ITEM_DROP : 0;
-    const dropRate = mob.lairId && typeof TUNE.MOB_LAIR_ITEM_DROP === 'number'
-      ? TUNE.MOB_LAIR_ITEM_DROP : normalRate;
-    if (Math.random() >= dropRate) return;
-    tier = Math.random() < (TUNE.MOB_ITEM_T2_SHARE || 0) ? 2 : 1;
+    if (Math.random() >= normalMobItemDropRate(mob)) return;
+    tier = normalMobItemTier(mob);
   }
   const pool = itemsOfTier(tier);
   if (!pool.length) return;                        // 그 티어에 도는 물건이 없으면 조용히 넘어간다
