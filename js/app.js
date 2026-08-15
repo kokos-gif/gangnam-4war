@@ -133,7 +133,7 @@ async function initMap() {
      * 고배율 상한은 2.56배(약 538px) — 이전 3.2배 화면 크기의 80%다.
      * 다른 건물은 기존의 완만한 --bs 곡선을 그대로 쓴다. */
     const castleBs = z >= Z0
-      ? Math.min(2.56, B0 * Math.pow(2, z - Z0))
+      ? Math.min(6.0, Math.sqrt(B0 * Math.pow(2, z - Z0) * Math.min(2.56, B0 * Math.pow(2, z - Z0))))
       : bs;
     // 지방성·지방군영 전용 스케일 --bsv: 줌인은 --bs와 동일, 줌아웃은 더 가파르게 축소(하한도 낮춤)
     // → 경기·인천 33개 도시×2건물이 전국 줌아웃에서 화면을 덜 채우게 (서울 성보다 작은 격)
