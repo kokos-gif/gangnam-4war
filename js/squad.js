@@ -73,6 +73,18 @@ function allowCombatFloat() {
   combatFloatCount++;
   return true;
 }
+// 2026-08-15: 사람·동물 타격 숫자를 공격력 기준으로 통일하고 ±10% 폭을 준다.
+function rollCombatShownDamage(attackPower, criticalMultiplier = 1, roll = Math.random) {
+  const base = Math.max(0, Number(attackPower) || 0);
+  const random01 = Math.min(1, Math.max(0, Number(roll()) || 0));
+  const critMul = Math.max(1, Number(criticalMultiplier) || 1);
+  return Math.max(0, Math.round(base * critMul * (0.9 + random01 * 0.2)));
+}
+function showCombatDamage(pos, attackPower, crit = false, criticalMultiplier = 1, scale = 1) {
+  const shown = rollCombatShownDamage(attackPower, crit ? criticalMultiplier : 1);
+  floatText(pos, `-${shown}`, false, true, scale, crit);
+  return shown;
+}
 function routeEntersHanRiver(coords) {
   if (typeof pointInHanRiver !== 'function' || !Array.isArray(coords)) return false;
   const sampleM = Math.max(1, Number(typeof TUNE === 'object' ? (TUNE.ROUTE_HAN_SAMPLE_M ?? 20) : 20));
@@ -642,11 +654,12 @@ class Squad {
      * AI끼리 전부 띄우면 대규모 전투에서 숫자가 화면을 덮는다. 표시값은 실제 사상자 n이 아니라
      * 공격자의 병력×atkMul인 공격력 총합이며, 실제 병력 차감 밸런스는 바꾸지 않는다. */
     if ((this.faction === 'player' || (attacker && attacker.faction === 'player')) && allowCombatFloat()) {
-      const shown = shownDamage == null
+      const attackPower = shownDamage == null
         ? (attacker && Number.isFinite(attacker.attackTotal) ? attacker.attackTotal : n)
         : shownDamage;
+      const criticalMultiplier = attacker && Number.isFinite(attacker.critMul) ? attacker.critMul : 1;
       const scale = typeof hitFxDamageScale === 'function' ? hitFxDamageScale(hitGrade) : 1;
-      floatText(this.pos, crit ? `💥 -${shown}` : `-${shown}`, false, true, scale);
+      showCombatDamage(this.pos, attackPower, crit, criticalMultiplier, scale);
     }
     if (this.troops <= 0) { this.die(); return; }
     if (this.troops <= this.retreatThreshold && this.state !== 'retreat' && !this.tutorialNoAutoRetreat) this.startRetreat();

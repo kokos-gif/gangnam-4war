@@ -35,6 +35,7 @@ const G = loadGameJoined(COMBAT_FILES, `({
   refreshBattleCrowdOffsets, crowdGroupPoint, crowdGroupLngLat, crowdSlotVisualPos,
   squadVisualGeo, crowdShadowOffset, setCrowdOffset,
   addFrontline, frontlineRushOn, Squad,
+  rollCombatShownDamage,
   crowdLaneX: CROWD_LANE_X, crowdPairGap: CROWD_PAIR_GAP,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
   meritText, addWarMerit,
@@ -87,10 +88,14 @@ const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, c
   nearestBattleFoes, pairedBattleFoes, squadFacesLeft, faceCurrentBattleFoes, spreadBattleCrowds,
   refreshBattleCrowdOffsets, crowdGroupPoint, addFrontline, frontlineRushOn,
   playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
-  Squad, setBattles, setFireArrow } = G;
+  Squad, rollCombatShownDamage, setBattles, setFireArrow } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
 near(Object.getOwnPropertyDescriptor(Squad.prototype, 'attackTotal').get.call({ troops: 90, atkMul: 1.22 }),
   110, '화면 공격력 총합은 병력 × atkMul');
+near(rollCombatShownDamage(100, 1, () => 0), 90, '화면 타격 하한은 공격력 -10%');
+near(rollCombatShownDamage(100, 1, () => 0.5), 100, '화면 타격 중앙값은 공격력과 같다');
+near(rollCombatShownDamage(100, 1, () => 1), 110, '화면 타격 상한은 공격력 +10%');
+near(rollCombatShownDamage(100, 2, () => 0.5), 200, '치명타 화면 숫자는 기존 치명타 배율을 반영한다');
 near(playerSkill1Cost(), TUNE.MP_MAX * TUNE.SKILL1_MP_COST, '스킬1 공력 소모는 TUNE 비율을 따른다');
 const skillTarget = { defMul: 1 };
 const skillT1 = { atkMul: TUNE.WEAPON_T1_ATK };

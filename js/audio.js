@@ -10,6 +10,7 @@ let gameAudioMuted = false;
 const gameSoundWindows = new Map();
 const gameAudioBuffers = new Map();
 const gameAudioLoads = new Map();
+const gameAudioWarnedPaths = new Set();
 const gameAudioLastVariant = new Map();
 const gameAudioPendingKeys = new Set();
 const gameAudioHitTimers = new Set();
@@ -168,7 +169,15 @@ function loadGameAudioFile(path) {
     })
     .then(decodeGameAudioData)
     .then(buffer => { gameAudioBuffers.set(path, buffer); return buffer; })
-    .catch(() => { gameAudioBuffers.set(path, null); return null; })
+    .catch(error => {
+      if (!gameAudioWarnedPaths.has(path)) {
+        gameAudioWarnedPaths.add(path);
+        console.warn(`오디오 파일 로드 실패: ${path}`, error);
+      }
+      if (path.startsWith('audio/bgm/')) gameAudioBuffers.delete(path);
+      else gameAudioBuffers.set(path, null);
+      return null;
+    })
     .finally(() => gameAudioLoads.delete(path));
   gameAudioLoads.set(path, loading);
   return loading;

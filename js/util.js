@@ -151,10 +151,11 @@ function addTip(el, textFn, movePos) {
   el.addEventListener('mouseleave', () => { if (mapTip) mapTip.style.display = 'none'; });
 }
 
-function floatText(pos, text, good = false, combat = false, scale = 1) {
+function floatText(pos, text, good = false, combat = false, scale = 1, critical = false) {
   const px = map.project(pos);
   const d = document.createElement('div');
-  d.className = 'float-text' + (good ? ' good' : '') + (combat ? ' combat' : '');
+  d.className = 'float-text' + (good ? ' good' : '') + (combat ? ' combat' : '')
+    + (combat && critical ? ' critical' : '');
   d.style.left = px.x + 'px';
   // 전투 숫자는 발 좌표가 아니라 캐릭터 머리 위에서 시작한다.
   d.style.top = (px.y - (combat ? 120 : 50)) + 'px';

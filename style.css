@@ -74,8 +74,12 @@ button, input, select, textarea { font-family: inherit; }
    * 속도를 맞추는 일이 반복될 값이고, 훈련장 [🎬 병사] 탭에서 슬라이더로 바로 돌려 볼 수 있다.
    * ⚠ 모션 클래스가 붙어 있는 시간(js/squad.js skill1MotionMs)도 이 값을 읽어 따라온다.
    *   한쪽만 고치면 그림은 끝났는데 클래스만 남아 **마지막 칸에서 걷기 그림으로 튄다**. */
-  --char-sk1: .28s;
-  /* 스킬 칸은 **좌우로 1.5배 넓다**(원본 510×270 · 기본 칸은 340×270) — 2026-08-14.
+  /* 2026-08-15: 4칸 → **6칸**(시전 4 + 이펙트 잔상 2)으로 늘리면서 .28s → .42s.
+   * 한 칸당 시간을 70ms 로 **그대로 두려고** 늘린 값이다(.28/4 = .42/6). 총시간만 보고
+   * .28s 을 유지하면 칸이 6개로 늘어난 만큼 한 칸이 47ms 로 짧아져 오히려 더 빨라진다 —
+   * '쓰고 잠시 멈춤' 을 노린 개편인데 정반대가 된다. 체감은 훈련장 슬라이더로 맞출 것. */
+  --char-sk1: .42s;
+  /* 스킬 칸은 **좌우로 2배 넓다**(원본 680×270 · 기본 칸은 340×270 · 6칸) — 2026-08-15.
    * 이펙트가 몸 밖으로 크게 뻗어 340 칸에서는 잘렸다(실측: 보병 sk1 원본의 내용이 시트
    * 오른쪽 끝에 정확히 닿아 있었다). 높이는 그대로라 **발끝 계약과 표시 크기는 안 바뀐다** —
    * 화면 배율을 정하는 것이 --sheet-h(높이)이기 때문이다. 캐릭터는 조금도 안 작아진다.
@@ -83,7 +87,7 @@ button, input, select, textarea { font-family: inherit; }
    *   한쪽만 넓히면 뒤집는 순간 캐릭터가 칸 안에서 옆으로 밀린다.
    * ⚠ 나라·병종별로 안 나눈다 — 스킬 시트는 전부 같은 규격이라 이 한 줄이면 되고,
    *   그래서 설치 배선(char_make_tool/pipeline/wire.py)은 손댈 필요가 없다. */
-  --sk1-frame: 135.15px;   /* 510 × 0.265 — 기본 칸 --sheet-frame(90.1px)의 1.5배 */
+  --sk1-frame: 180.2px;    /* 680 × 0.265 — 기본 칸 --sheet-frame(90.1px)의 2배 */
   /* ── 몹 외형 (훈련장 test.html 의 [👹 몹] 탭에서 맞춘다) ──────────────
    * 몹 표(MOB_TYPES)는 두 판이 같은 계약이므로 이 값들도 **양판 일괄**이다.
    * 이모지 몹과 시트 몹이 한 슬라이더로 같이 커지도록, 이모지 글자 크기도
@@ -1404,7 +1408,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * 여백이 양수일 뿐이다). 칸 폭이 바뀌었으므로 한 칸 넘기는 거리도 --sk1-frame 으로 센다 —
  * --sheet-frame 으로 세면 칸마다 조금씩 밀려 4칸째에 옆 칸이 반쯤 보인다. */
 @keyframes sheetSkill1Inf {
-  from { animation-timing-function: steps(4);
+  from { animation-timing-function: steps(6);
          background-image: var(--inf-sk1-sheet); background-size: auto var(--sheet-h);
          width: var(--sk1-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
@@ -1414,11 +1418,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
          width: var(--sk1-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
-         background-position-x: calc(var(--sk1-frame) * -4); }
+         background-position-x: calc(var(--sk1-frame) * -6); }
 }
-/* 창병 스킬1도 340×270 프레임 4칸으로 보병과 표시 규격이 같다. */
+/* 창병 스킬1도 보병과 표시 규격이 같다 — 칸 680×270 · **6칸**(시전 4 + 이펙트 잔상 2).
+ * ⚠ steps() 안에는 CSS 변수를 못 쓴다. 그래서 칸 수를 바꿀 때는 이 파일의 steps(6)과
+ *   아래 `* -6`, 그리고 char_make_tool/skills.json 의 frames 를 **셋 다** 고쳐야 한다. */
 @keyframes sheetSkill1Spear {
-  from { animation-timing-function: steps(4);
+  from { animation-timing-function: steps(6);
          background-image: var(--spr-sk1-sheet); background-size: auto var(--sheet-h);
          width: var(--sk1-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
@@ -1428,7 +1434,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
          width: var(--sk1-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
-         background-position-x: calc(var(--sk1-frame) * -4); }
+         background-position-x: calc(var(--sk1-frame) * -6); }
 }
 /* 궁병·창병 공격 4칸 시트 (2026-08-05) — 보병(sheetAtkInf)과 **같은 산수**다.
  * 예전엔 보병만 시트 재생 틀이 있었다. 그래서 궁병·창병 공격 시트를 채택해 게임에 넣어도
@@ -1764,6 +1770,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   -webkit-text-stroke: .7px rgba(25, 18, 12, .7);
   text-shadow: 0 2px 5px rgba(0,0,0,.85);
   animation-name: combatFloatUp; animation-duration: 1.15s;
+}
+.float-text.combat.critical::before {
+  content: 'CRITICAL'; position: absolute; left: 50%; bottom: calc(100% + 5px);
+  transform: translateX(-50%); font-size: 13px; line-height: 1; letter-spacing: .08em;
+  color: #ffd75e; -webkit-text-stroke: 0; text-shadow: 0 1px 3px rgba(0,0,0,.9);
 }
 @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-36px); opacity: 0; } }
 @keyframes combatFloatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-52px); opacity: 0; } }

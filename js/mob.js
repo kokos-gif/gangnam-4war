@@ -287,7 +287,13 @@ function damageMob(mob, n, crit = false) {
   // (20배속에서 타격마다 DOM 이 늘면 화면이 멈춘다. 무적 표시로 실측했다.)
   const scale = typeof hitFxDamageScale === 'function' ? hitFxDamageScale(hitGrade) : 1;
   if (typeof allowCombatFloat !== 'function' || allowCombatFloat()) {
-    floatText(mob.pos, crit ? `💥 -${n}` : `-${n}`, false, true, scale);
+    const attackPower = player && Number.isFinite(player.attackTotal) ? player.attackTotal : n;
+    const criticalMultiplier = player && Number.isFinite(player.critMul) ? player.critMul : 1;
+    if (typeof showCombatDamage === 'function') {
+      showCombatDamage(mob.pos, attackPower, crit, criticalMultiplier, scale);
+    } else {
+      floatText(mob.pos, `-${Math.round(attackPower)}`, false, true, scale, crit);
+    }
   }
   renderMobHp(mob);
   if (mob.hp > 0) return false;

@@ -477,7 +477,7 @@ function equipFromBag(id) {
 /* ── 즉시형 소모품 — 먹는 순간 한 번 일어나고 끝난다 (2026-08-08 신설) ──
  * 지속형(축을 잠깐 켜는 것)과 계통이 다르다. 넷 다 **사람 수**를 다루기 때문에 7축에 안 넣었다.
  *   healRate = 지속 동안 1초에 N명 · healInj = 즉시 N명(999 = 전부)
- *   revive   = 죽은 병력 N명 복구  · maxUp   = 병력 상한 +N% (영구 · 누적 상한 있음)
+ *   revive   = 병력 N명 보충  · maxUp   = 병력 상한 +N% (영구 · 누적 상한 있음)
  * ⚠ 전투 중에도 듣는다(2026-08-08 사용자 결정) — 부상병 자연 회복은 전투 중 멈추므로
  *   오히려 그때가 약이 필요한 순간이다. 자연 회복 규칙은 그대로 두고 약만 예외로 둔다.
  * ⚠ 순차회복의 지속은 **게임초**로 센다(부상 회복 자체가 게임초 계통이라). 지속형 물약이
@@ -504,7 +504,7 @@ function applyInstantPotion(c) {
     // 되살릴 자리 = 상한에서 살아있는 병력과 부상병을 뺀 만큼 (부상병은 이미 살아 있다)
     const room = Math.max(0, player.maxTroops - player.troops - Math.floor(player.injured));
     const n = Math.min(i.revive, room);
-    if (n >= 1) { player.troops += n; out.push(`사망자 ${n}명 복구`); }
+    if (n >= 1) { player.troops += n; out.push(`병력 ${n}명 보충`); }
   }
   if (i.maxUp) {
     const cap = TUNE.RECRUIT_MAX_STACK || 0;
@@ -581,7 +581,7 @@ function potionEffectText(c) {
     const i = c.inst, out = [];
     if (i.healRate) out.push(`부상병 1초에 ${i.healRate}명씩 복귀`);
     if (i.healInj) out.push(i.healInj >= 999 ? '부상병 전원 즉시 복귀' : `부상병 ${i.healInj}명 즉시 복귀`);
-    if (i.revive) out.push(`사망자 ${i.revive}명 복구`);
+    if (i.revive) out.push(`병력 ${i.revive}명 보충`);
     if (i.maxUp) out.push(`병력 상한 +${i.maxUp}% (영구)`);
     return out.join(' · ') || '효과 없음';
   }
