@@ -958,7 +958,7 @@ async function commandMove(dest, flagIcon = '🚩') { // flagIcon: 목적지 깃
   el.className = 'dest-flag';
   el.innerHTML = `<span class="flag-inner">${flagIcon}</span>`; // bob은 내부에만 (헌법 1조)
   destMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(dest).addTo(map);
-  // 인삼 효과 중 전선 부근으로 이동할 때만 급행. 실제 ×3은 moveBoost가 한 번만 적용한다.
+  // 인삼 효과 중 전선 부근으로 이동할 때만 급행. 실제 ×3.5는 moveBoost가 한 번만 적용한다.
   const toFront = frontlineRushOn(dest);
   setFrontBadge(toFront);
   const mounted = player.mounted;

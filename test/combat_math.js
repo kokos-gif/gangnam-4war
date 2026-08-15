@@ -112,11 +112,11 @@ near(TUNE.MP_REGEN, 1, '공력은 게임초당 1 회복');
 const moveBoost = Object.getOwnPropertyDescriptor(Squad.prototype, 'moveBoost').get;
 G.setGinsengUntil(0);
 near(moveBoost.call({ faction: 'player' }), TUNE.PLAYER_BASE_MOVE_MUL,
-  '주인공은 인삼 없이 기본 이동 1.5배');
+  '주인공은 인삼 없이 기본 이동 2.25배');
 near(moveBoost.call({ faction: 'enemy' }), 1, 'NPC 부대는 주인공 기본 이동 배수를 받지 않는다');
 G.setGinsengUntil(Date.now() + 60000);
 near(moveBoost.call({ faction: 'player' }), TUNE.GINSENG_MOVE_MUL,
-  '인삼 중에는 기본 배수와 곱하지 않고 최종 3배');
+  '인삼 중에는 기본 배수와 곱하지 않고 최종 3.5배');
 G.setGinsengUntil(0);
 
 // 동시에 열린 교전도 첫 타격 위상이 갈리되, 분포 중심은 기존 첫 타격 시각을 보존한다.
@@ -692,7 +692,7 @@ ok(critOf(99) <= TUNE.CRIT_CHANCE_MAX, `치명타 확률 상한 ${TUNE.CRIT_CHAN
  * ================================================================= */
 ok(typeof Squad.prototype.potionMul === 'function', 'potionMul 이 없다 — 물약 배수의 단일 창구');
 ok(typeof Squad.prototype.potionAdd === 'function', 'potionAdd 이 없다 — 물약 확률의 단일 창구');
-ok(TUNE.POTION_MUL_MAX >= 2, `POTION_MUL_MAX 가 ${TUNE.POTION_MUL_MAX} — 인삼(×3=+200%)을 이 표로 옮기면 잘린다`);
+ok(TUNE.POTION_MUL_MAX >= 2.5, `POTION_MUL_MAX 가 ${TUNE.POTION_MUL_MAX} — 인삼(×3.5=+250%)을 이 표로 옮기면 잘린다`);
 
 /* 가짜 부대 + 가짜 POTION_ON. 게임의 최상위 let 을 로더 안에서 바꿔 넣는다. */
 const setPotion = G.setPotionOn;

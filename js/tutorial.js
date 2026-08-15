@@ -310,7 +310,7 @@ function tutorialPopulateBattle(options) {
 
 const TUTORIAL_GUIDES = [
   { id: 'attack', title: '전투에 합류', text: '빨간 테두리의 적 부대를 눌러 아군 전투에 가세하세요.', enemy: true },
-  { id: 'ginseng', title: 'Q · 인삼', text: '인삼은 이동속도를 ×3으로 높입니다. 전선 급행과는 별개이며 지속시간은 최대 5분까지 누적됩니다.', quick: 0 },
+  { id: 'ginseng', title: 'Q · 인삼', text: '인삼은 이동속도를 ×3.5로 높입니다. 전선 급행과는 별개이며 지속시간은 최대 5분까지 누적됩니다.', quick: 0 },
   { id: 'jerky', title: 'W · 육포', text: '육포는 공격속도를 ×1.5로 높이며 지속시간이 누적됩니다.', quick: 1 },
   { id: 'heal', title: 'E · 한약첩', text: '부상병이 생기면 E나 빠른칸을 눌러 15명을 즉시 복귀시킬 수 있습니다.', quick: 2, needsInjury: true },
   { id: 'bag', title: '가방', text: '부대 탭을 열면 장비와 물약을 관리할 수 있습니다.', selector: '.ptab[data-tab="unit"]' },

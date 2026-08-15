@@ -7,7 +7,6 @@
 const GAME_AUDIO_MUTE_KEY = 'gangnamAudioMuted_v1';
 let gameAudioContext = null;
 let gameAudioMuted = false;
-let gameAudioUnlocking = false;
 const gameSoundWindows = new Map();
 const gameAudioBuffers = new Map();
 const gameAudioLoads = new Map();
@@ -16,6 +15,7 @@ const gameAudioPendingKeys = new Set();
 const gameAudioHitTimers = new Set();
 let gameCombatAudioPreloadStarted = false;
 let gameAudioGeneration = 0;
+let gameBgmHudObserver = null;
 
 const GAME_AUDIO_FILES = Object.freeze({
   heroMelee: [
@@ -43,6 +43,19 @@ const GAME_AUDIO_FILES = Object.freeze({
   crowdNear: ['audio/amb/crowd_bed_near.mp3'],
   crowdSurge: ['audio/amb/crowd_surge.mp3'],
 });
+const GAME_BGM_FILES = Object.freeze([
+  'audio/bgm/bgm_spring_calm.mp3',
+  'audio/bgm/bgm_autumn_march.mp3',
+  'audio/bgm/bgm_battle_march.mp3',
+  'audio/bgm/bgm_battle_clash.mp3',
+  'audio/bgm/bgm_rts_hybrid.mp3',
+  'audio/bgm/bgm_rts_west.mp3',
+]);
+const gameBgm = {
+  active: false, generation: 0, bag: [], lastPath: null,
+  currentNode: null, nextPath: null, sources: new Set(),
+  preloadTimer: null, transitionTimer: null,
+};
 const gameSiegeCrowd = {
   active: false, key: null, generation: 0, surgePlayed: false,
   sources: new Set(), scheduleTimers: new Set(), idleTimer: null,
@@ -62,30 +75,42 @@ function updateSoundToggle() {
   btn.setAttribute('aria-pressed', String(!gameAudioMuted));
 }
 
-function removeGameAudioUnlockListeners() {
-  window.removeEventListener('pointerdown', unlockGameAudioFromGesture, true);
-  window.removeEventListener('keydown', unlockGameAudioFromGesture, true);
+function finishGameAudioUnlock() {
+  if (!gameAudioContext || gameAudioContext.state !== 'running') return false;
+  preloadCombatAudio();
+  startGameBgmIfReady();
+  return true;
 }
 
-async function unlockGameAudioFromGesture() {
-  if (gameAudioUnlocking) return;
-  gameAudioUnlocking = true;
+function primeGameAudioContext() {
+  if (!gameAudioContext || gameAudioContext.state === 'closed') return;
   try {
-    const AudioCtor = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtor) { removeGameAudioUnlockListeners(); return; }
-    if (!gameAudioContext) gameAudioContext = new AudioCtor();
-    if (gameAudioContext.state === 'suspended') await gameAudioContext.resume();
-    if (gameAudioContext.state === 'running') { preloadCombatAudio(); removeGameAudioUnlockListeners(); }
-  } catch (_) {
-    // 브라우저가 아직 입력으로 인정하지 않으면 다음 입력에서 다시 시도한다.
-  } finally {
-    gameAudioUnlocking = false;
-  }
+    const source = gameAudioContext.createBufferSource();
+    source.buffer = gameAudioContext.createBuffer(1, 1, 22050);
+    source.connect(gameAudioContext.destination);
+    source.start(0);
+  } catch (_) { /* 다음 사용자 입력에서 다시 시도 */ }
+}
+
+function unlockGameAudioFromGesture() {
+  const AudioCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtor) return false;
+  try {
+    if (!gameAudioContext || gameAudioContext.state === 'closed') gameAudioContext = new AudioCtor();
+    if (finishGameAudioUnlock()) return true;
+    // 일부 브라우저는 click에서 resume 또는 source.start가 호출돼야 잠금이 확실히 풀린다.
+    // 첫 시도가 보류돼도 이후 입력이 다시 시도할 수 있게 Promise 잠금을 두지 않는다.
+    primeGameAudioContext();
+    const pending = gameAudioContext.resume();
+    if (pending && typeof pending.then === 'function') pending.then(finishGameAudioUnlock, () => {});
+    return finishGameAudioUnlock();
+  } catch (_) { return false; }
 }
 
 function setGameAudioMuted(muted) {
   gameAudioMuted = !!muted;
-  if (gameAudioMuted) stopSiegeCrowd();
+  if (gameAudioMuted) { stopSiegeCrowd(); stopGameBgm(false); }
+  else startGameBgmIfReady();
   try { localStorage.setItem(GAME_AUDIO_MUTE_KEY, gameAudioMuted ? '1' : '0'); } catch (_) { /* 저장 차단 환경 */ }
   updateSoundToggle();
 }
@@ -95,7 +120,14 @@ function initGameAudio() {
   const btn = document.getElementById('sound-toggle');
   if (btn) btn.addEventListener('click', () => setGameAudioMuted(!gameAudioMuted));
   window.addEventListener('pointerdown', unlockGameAudioFromGesture, true);
+  window.addEventListener('click', unlockGameAudioFromGesture, true);
+  window.addEventListener('touchend', unlockGameAudioFromGesture, true);
   window.addEventListener('keydown', unlockGameAudioFromGesture, true);
+  const hud = document.getElementById('hud');
+  if (hud && typeof MutationObserver === 'function') {
+    gameBgmHudObserver = new MutationObserver(startGameBgmIfReady);
+    gameBgmHudObserver.observe(hud, { attributes: true, attributeFilter: ['class'] });
+  }
 }
 
 function allowGameSound(kind) {
@@ -172,6 +204,134 @@ function playGameAudioBuffer(path, volume, playbackRate = 1, startAt = null) {
   gain.connect(gameAudioContext.destination);
   source.start(startAt == null ? gameAudioContext.currentTime : startAt);
   return true;
+}
+
+function refillGameBgmBag() {
+  const bag = GAME_BGM_FILES.slice();
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  if (bag.length > 1 && bag[0] === gameBgm.lastPath) [bag[0], bag[1]] = [bag[1], bag[0]];
+  gameBgm.bag = bag;
+}
+
+function takeGameBgmPath() {
+  if (!gameBgm.bag.length) refillGameBgmBag();
+  return gameBgm.bag.shift() || null;
+}
+
+function clearGameBgmTimers() {
+  if (gameBgm.preloadTimer) clearTimeout(gameBgm.preloadTimer);
+  if (gameBgm.transitionTimer) clearTimeout(gameBgm.transitionTimer);
+  gameBgm.preloadTimer = null;
+  gameBgm.transitionTimer = null;
+}
+
+function fadeOutGameBgmNode(node, durationSec) {
+  if (!node || !gameAudioContext) return;
+  const now = gameAudioContext.currentTime;
+  const duration = Math.max(0.01, Number(durationSec) || 0.01);
+  try {
+    node.gain.gain.cancelScheduledValues(now);
+    node.gain.gain.setValueAtTime(Math.max(0.0001, node.gain.gain.value), now);
+    node.gain.gain.linearRampToValueAtTime(0.0001, now + duration);
+    node.source.stop(now + duration + 0.02);
+  } catch (_) { /* 이미 끝난 소스 */ }
+}
+
+function scheduleNextGameBgm(buffer, generation) {
+  clearGameBgmTimers();
+  const duration = Math.max(0, Number(buffer.duration) || 0);
+  const preloadSec = Math.max(0, Number(audioTune('BGM_PRELOAD_SEC', 10)));
+  const crossfadeSec = Math.max(0.05, Number(audioTune('BGM_CROSSFADE_SEC', 2.5)));
+  gameBgm.preloadTimer = setTimeout(() => {
+    if (!gameBgm.active || generation !== gameBgm.generation) return;
+    gameBgm.nextPath = takeGameBgmPath();
+    if (gameBgm.nextPath) loadGameAudioFile(gameBgm.nextPath);
+  }, Math.max(0, duration - preloadSec) * 1000);
+  gameBgm.transitionTimer = setTimeout(() => {
+    if (!gameBgm.active || generation !== gameBgm.generation) return;
+    const nextPath = gameBgm.nextPath || takeGameBgmPath();
+    gameBgm.nextPath = null;
+    if (nextPath) loadAndPlayGameBgm(nextPath, generation, 0);
+  }, Math.max(0, duration - Math.min(duration / 2, crossfadeSec)) * 1000);
+}
+
+function playGameBgmBuffer(path, buffer, generation) {
+  if (!gameBgm.active || generation !== gameBgm.generation || gameAudioMuted
+      || !gameAudioContext || gameAudioContext.state !== 'running') return false;
+  const now = gameAudioContext.currentTime;
+  const crossfadeSec = Math.min(buffer.duration / 2,
+    Math.max(0.05, Number(audioTune('BGM_CROSSFADE_SEC', 2.5))));
+  const volume = Math.max(0, Number(audioTune('BGM_VOLUME', 0.18)));
+  const source = gameAudioContext.createBufferSource();
+  const gain = gameAudioContext.createGain();
+  const previous = gameBgm.currentNode;
+  source.buffer = buffer;
+  source.connect(gain);
+  gain.connect(gameAudioContext.destination);
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(Math.max(0.0001, volume), now + crossfadeSec);
+  const node = { source, gain, path };
+  gameBgm.sources.add(node);
+  gameBgm.currentNode = node;
+  gameBgm.lastPath = path;
+  source.onended = () => {
+    gameBgm.sources.delete(node);
+    if (gameBgm.currentNode === node) gameBgm.currentNode = null;
+  };
+  source.start(now);
+  if (previous && previous !== node) fadeOutGameBgmNode(previous, crossfadeSec);
+  scheduleNextGameBgm(buffer, generation);
+  return true;
+}
+
+function loadAndPlayGameBgm(path, generation, failedCount) {
+  return loadGameAudioFile(path).then(buffer => {
+    if (!gameBgm.active || generation !== gameBgm.generation || gameAudioMuted) return false;
+    if (buffer) return playGameBgmBuffer(path, buffer, generation);
+    if (failedCount + 1 >= GAME_BGM_FILES.length) { gameBgm.active = false; return false; }
+    const nextPath = takeGameBgmPath();
+    return nextPath ? loadAndPlayGameBgm(nextPath, generation, failedCount + 1) : false;
+  });
+}
+
+function startGameBgm() {
+  if (gameBgm.active || gameAudioMuted || !gameAudioContext
+      || gameAudioContext.state !== 'running') return false;
+  const path = takeGameBgmPath();
+  if (!path) return false;
+  gameBgm.active = true;
+  const generation = ++gameBgm.generation;
+  loadAndPlayGameBgm(path, generation, 0);
+  return true;
+}
+
+function startGameBgmIfReady() {
+  const hud = document.getElementById('hud');
+  if (!hud || hud.classList.contains('hidden')) return false;
+  return startGameBgm();
+}
+
+function stopGameBgm(clearOrder = false) {
+  gameBgm.active = false;
+  gameBgm.generation++;
+  clearGameBgmTimers();
+  gameBgm.nextPath = null;
+  for (const node of gameBgm.sources) {
+    try {
+      if (gameAudioContext) node.gain.gain.setValueAtTime(0.0001, gameAudioContext.currentTime);
+      node.source.stop();
+    } catch (_) { /* 이미 끝난 소스 */ }
+  }
+  gameBgm.sources.clear();
+  gameBgm.currentNode = null;
+  if (clearOrder) { gameBgm.bag = []; gameBgm.lastPath = null; }
+}
+
+function resetGameBgm() {
+  stopGameBgm(true);
 }
 
 function synthTone(freq, startAt, durationSec, volume, type = 'sine') {
@@ -425,6 +585,7 @@ function resetGameAudioTransient() {
   for (const timer of gameAudioHitTimers) clearTimeout(timer);
   gameAudioHitTimers.clear();
   stopSiegeCrowd();
+  resetGameBgm();
   const squads = [];
   if (typeof player !== 'undefined' && player) squads.push(player);
   if (typeof enemies !== 'undefined' && Array.isArray(enemies)) squads.push(...enemies);

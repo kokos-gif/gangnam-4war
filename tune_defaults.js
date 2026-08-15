@@ -6,7 +6,7 @@
  * =================================================================== */
 const TUNE_DEFAULTS = {
   // 전투
-  BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 1.5, ENGAGE_RANGE: 30, ARCHER_RANGE: 90,
+  BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 2.25, ENGAGE_RANGE: 30, ARCHER_RANGE: 90,
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500,
   AI_REACT_AFTER_BATTLE: 0.5, // 전투가 끝난 적이 다시 판단하기까지(초) — 이 값만 짧다. 전체 AI 쿨다운을 줄이면 경로 서버가 폭주한다
   // 협공 피해 — 첫 교전 ×1, 두 번째 ×0.8, 세 번째 이후 ×0.5.
@@ -30,6 +30,8 @@ const TUNE_DEFAULTS = {
   SFX_BOW_HIT_DELAY_MS: 320,
   SFX_CROWD_BED_VOLUME: 0.045, SFX_CROWD_SURGE_VOLUME: 0.08,
   SFX_CROWD_CROSSFADE_SEC: 1, SFX_CROWD_NEAR_PX: 320, SFX_SIEGE_IDLE_STOP_MS: 3500,
+  /* 배경음악 — 볼륨은 임시값이며 사용자가 귀로 확정. 시간은 실시간 초. */
+  BGM_VOLUME: 0.18, BGM_CROSSFADE_SEC: 2.5, BGM_PRELOAD_SEC: 10,
   /* 연속 상한가 — 아래 수치는 모두 임시값이며 G-8 측정에서 확정. */
   KILL_STREAK_WINDOW_SEC: 20,
   KILL_STREAK_STEP_1: 3, KILL_STREAK_STEP_2: 5, KILL_STREAK_STEP_3: 8,
@@ -237,7 +239,7 @@ const TUNE_DEFAULTS = {
    * ⚠ 옛 인삼의 '배속(timescale)' 효과는 폐지됐다. 배속은 이제 ×1/×10 버튼만이 바꾼다 —
    *   아이템이 세상 전체의 시간을 건드리면 다른 모든 지속시간이 같이 왜곡됐다.
    * 🫚 홍삼은 아이템 자체를 없앤 게 아니라 **비워 둔 것**이다(추후 다른 축으로 부활 예정). */
-  GINSENG_MOVE_MUL: 3,      // 인삼 복용 시 이동속도 배수 (2026-08-07: 2 → 3, 사용자 지시로 1.5배)
+  GINSENG_MOVE_MUL: 3.5,    // 인삼 복용 시 최종 이동속도 배수 (2026-08-15: 사용자 체감 조정)
   GINSENG_DURATION: 60,     // 인삼 1개당 지속(실시간 초)
   GINSENG_STACK_MAX: 5,     // 누적 최대 개수 → 최대 지속 = DURATION × STACK_MAX (60×5=5분)
   GINSENG_MAX: 30,          // 인삼 최대 보유 수
@@ -405,7 +407,7 @@ const TUNE_DEFAULTS = {
    *   아니라 전투 공식을 의심하게 된다. 아래쪽(-0.9)은 squad.js itemMul 이 고정으로 막는다. */
   ITEM_MUL_MAX: 1,
   /* 소모품(물약)이 배수 축에 줄 수 있는 최대. 장착보다 후한 이유: 잠깐 켜졌다 꺼지고,
-   * 인삼이 이미 ×3(=+200%)이라 장착 상한(+100%)에 걸리면 옮기는 순간 조용히 반토막 난다. */
+   * 인삼이 이미 ×3.5(=+250%)라 장착 상한(+100%)에 걸리면 옮기는 순간 조용히 크게 줄어든다. */
   POTION_MUL_MAX: 3,
 
   /* 전장의 안개 (2026-08-07 신설) — **표시 전용**이다. 게임 로직은 안개를 모른다(js/fog.js 주석) */
@@ -524,6 +526,11 @@ const TUNE_GROUPS = [
     ['SFX_STREAK_VOLUME', '연속 상한가 소리 크기', '0~1 · 임시값, G-8 측정에서 확정'],
     ['SFX_STREAK_FREQ', '연속 상한가 기준음', 'Hz · 임시값, G-8 측정에서 확정'],
     ['SFX_STREAK_MS', '연속 상한가 소리 길이', '실시간 ms · 임시값, G-8 측정에서 확정'],
+  ]},
+  { cat: 'combat', title: '🎵 배경음악', items: [
+    ['BGM_VOLUME', '배경음악 크기', '0~1 · 임시값, 사용자가 귀로 확정'],
+    ['BGM_CROSSFADE_SEC', '곡 전환 교차 시간', '실시간 초'],
+    ['BGM_PRELOAD_SEC', '다음 곡 선행 로드', '실시간 초 · 현재 곡 종료 전'],
   ]},
   { cat: 'combat', title: '📈 연속 상한가', note: '임시값 — G-8 측정에서 확정. 유지 시간은 도로를 걸어 다음 몹까지 가는 시간을 견디는 게임초다.', items: [
     ['KILL_STREAK_WINDOW_SEC', '연쇄 유지 시간', '게임초 — 다음 처치가 없으면 0으로 초기화'],

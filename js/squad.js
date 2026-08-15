@@ -203,7 +203,7 @@ class Squad {
    * (인삼·육포는 아직 옛 전역을 쓴다. 두 길은 서로 곱해지므로 같이 켜도 맞다.)
    * ⚠ 물약은 **플레이어의 것**이다 — 적·몹에는 안 걸린다.
    * ⚠ POTION_ON 은 판별 파일(data.js)에 산다. 없는 판(부모)에서도 돌게 typeof 로 본다.
-   * ⚠ 상한이 장착과 다른 이유: 인삼이 ×3(=+200%)이라 장착 상한(+100%)에 걸리면
+   * ⚠ 상한이 장착과 다른 이유: 인삼이 ×3.5(=+250%)라 장착 상한(+100%)에 걸리면
    *   옮기는 순간 조용히 반토막 난다. 잠깐 켜졌다 꺼지는 값이라 더 후해도 된다. */
   potionOn(axis) {
     if (this.faction !== 'player') return null;
@@ -237,12 +237,12 @@ class Squad {
    *   새 TUNE 키를 읽기 시작하면 그 키가 없는 부모판이 undefined 곱셈으로 조용히 NaN 이 된다. */
   get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1) * this.itemMul(this.moveBonus) * this.potionMul('move'); }
   /* 주인공 기본 이동과 인삼 — 행군 도중 복용·만료돼도 tick에서 즉시 바뀐다.
-   * 인삼 ×3은 기본 ×1.5 위에 곱하지 않고 대체한다. NPC 부대는 두 배수 모두 받지 않는다. */
+   * 인삼 ×3.5는 기본 ×2.25 위에 곱하지 않고 대체한다. NPC 부대는 두 배수 모두 받지 않는다. */
   get moveBoost() {
     if (this.faction !== 'player') return 1;
     if (ginsengUntil > Date.now())
-      return typeof TUNE === 'object' ? (TUNE.GINSENG_MOVE_MUL ?? 3) : 3;
-    return typeof TUNE === 'object' ? (TUNE.PLAYER_BASE_MOVE_MUL ?? 1.5) : 1.5;
+      return typeof TUNE === 'object' ? (TUNE.GINSENG_MOVE_MUL ?? 3.5) : 3.5;
+    return typeof TUNE === 'object' ? (TUNE.PLAYER_BASE_MOVE_MUL ?? 2.25) : 2.25;
   }
   /* 병참 병기수선이 주는 이동속도 — 영구형에서는 이 트랙 자체가 이속을 담당하고,
    * 지속·범위형에서는 Lv.3 을 찍었을 때만 덤(DEPOT_SPD_TOP)이 붙는다.

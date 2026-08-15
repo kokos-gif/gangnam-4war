@@ -559,7 +559,7 @@ function unequipToBag() {
  *   둘은 옛 길로 두고 새 물약만 이 길로 온다. squad.js 가 두 길을 곱해 준다.
  *   (옮길 때가 되면 여기 표에 두 줄 추가 + 옛 전역 삭제로 끝난다.)
  * ⚠ 수치 단위는 장착과 **완전히 같다**: 배수 축은 +%, 확률 축은 +%p.
- *   인삼(이동속도 ×3)을 이 표로 옮기면 move: 2.0(=+200%) 이 된다. */
+ *   인삼(이동속도 ×3.5)을 이 표로 옮기면 move: 2.5(=+250%)가 된다. */
 const POTION_DEFS = (typeof window !== 'undefined' && Array.isArray(window.POTION_DEFS))
   ? window.POTION_DEFS.filter(d => d && d.id) : [];
 const POTION_BY_ID = {};

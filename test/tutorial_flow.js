@@ -2,6 +2,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { loadGameJoined, ITEM_FILES, LAIR_FILES, TERRITORY_FILES } = require('./_load');
 
 const tutorialSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'tutorial.js'), 'utf8');
@@ -424,8 +425,10 @@ assert(squadSource.includes("typeof playPlayerHitFeedback === 'function'"));
 assert(audioSource.includes("const GAME_AUDIO_MUTE_KEY = 'gangnamAudioMuted_v1'"));
 assert(audioSource.includes("localStorage.setItem(GAME_AUDIO_MUTE_KEY"));
 assert(audioSource.includes("window.addEventListener('pointerdown', unlockGameAudioFromGesture, true)"));
+assert(audioSource.includes("window.addEventListener('click', unlockGameAudioFromGesture, true)"));
+assert(audioSource.includes("window.addEventListener('touchend', unlockGameAudioFromGesture, true)"));
 assert(audioSource.includes("window.addEventListener('keydown', unlockGameAudioFromGesture, true)"));
-assert(audioSource.includes('if (!gameAudioContext) gameAudioContext = new AudioCtor();'));
+assert(audioSource.includes("if (!gameAudioContext || gameAudioContext.state === 'closed') gameAudioContext = new AudioCtor();"));
 assert(audioSource.includes("audioTune('SFX_MAX_PER_SEC', 6)"));
 assert(hitFxSource.includes('function hitFxProfile(grade)'));
 assert(hitFxSource.includes('HIT_FX_SHAKE_DECAY_PX_PER_SEC'));
@@ -448,13 +451,14 @@ assert(styleSource.includes('.unit.battle-paired .battle-pair-ring'));
 assert(styleSource.includes('brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1))'));
 assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
-assert(indexSource.includes('js/audio.js?v=20260815-fileaudio4'));
+assert(indexSource.includes('js/audio.js?v=20260815-bgm2'));
 assert(indexSource.includes('js/hit_fx.js?v=20260815-fileaudio2'));
-assert(indexSource.includes('js/squad.js?v=20260815-fileaudio2'));
+assert(indexSource.includes('js/squad.js?v=20260815-playerfast2'));
 assert(indexSource.includes('js/mob.js?v=20260815-fileaudio2'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
-assert(audioSource.includes("if (gameAudioContext.state === 'running') { preloadCombatAudio(); removeGameAudioUnlockListeners(); }"));
+assert(audioSource.includes('primeGameAudioContext();'));
+assert(audioSource.includes('pending.then(finishGameAudioUnlock'));
 assert(audioSource.includes("ready.filter(path => path !== last)"));
 assert(audioSource.includes("audioTune('SFX_FILE_VOLUME', 0.55)"));
 assert(audioSource.includes('Promise.all(variants.map(loadGameAudioFile))'));
@@ -497,19 +501,19 @@ assert(indexSource.includes('style.css?v=20260814-revivehit1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260814-revivehit1'));
-assert(indexSource.includes('js/data.js?v=20260814-snake1'));
+assert(indexSource.includes('tune_defaults.js?v=20260815-playerfast2'));
+assert(indexSource.includes('js/data.js?v=20260815-playerfast2'));
 assert(indexSource.includes('js/loop.js?v=20260814-revivehit1'));
 assert(indexSource.includes('js/util.js?v=20260814-depthrestore1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/squad.js?v=20260815-fileaudio2'));
-assert(indexSource.includes('js/combat.js?v=20260814-attackphase1'));
+assert(indexSource.includes('js/squad.js?v=20260815-playerfast2'));
+assert(indexSource.includes('js/combat.js?v=20260815-playerfast2'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/mob.js?v=20260815-fileaudio2'));
 assert(indexSource.includes('js/hud.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/tutorial.js?v=20260814-heroduel3'));
-assert(indexSource.includes('js/audio.js?v=20260815-fileaudio4'));
+assert(indexSource.includes('js/tutorial.js?v=20260815-playerfast2'));
+assert(indexSource.includes('js/audio.js?v=20260815-bgm2'));
 assert(indexSource.includes('js/hit_fx.js?v=20260815-fileaudio2'));
 assert(indexSource.includes('js/raid.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/quests.js?v=20260814-g6-quests1'));
@@ -522,7 +526,7 @@ assert(appSource.includes("setProperty('--castle-bs', castleBs.toFixed(3))"));
 assert(styleSource.includes('scale(var(--castle-bs, var(--bs, 1)))'));
 assert(styleSource.includes('scale(calc(var(--castle-bs, var(--bs, 1)) * .7))'));
 assert(indexSource.includes('data-tab="unit">인벤토리</button>'));
-assert(indexSource.includes('js/combat.js?v=20260814-attackphase1'));
+assert(indexSource.includes('js/combat.js?v=20260815-playerfast2'));
 assert(styleSource.includes('max-height: min(620px, calc(100vh - 390px))'));
 assert(!styleSource.includes('.frontline-ring'));
 assert(!combatSource.includes("el.className = 'frontline-ring'"));
@@ -541,5 +545,34 @@ const iconIds = Array.from(iconSource.matchAll(/'([a-z]+)'/g), m => m[1])
 assert.strictEqual(iconIds.length, 36);
 assert.strictEqual(new Set(iconIds).size, 36);
 assert(styleSource.includes('.game-icon'));
+
+let audioResumeCalls = 0;
+let audioPrimeStarts = 0;
+class SuspendedAudioContextStub {
+  constructor() { this.state = 'suspended'; this.destination = {}; }
+  createBuffer() { return {}; }
+  createBufferSource() {
+    return { connect() {}, start() { audioPrimeStarts++; } };
+  }
+  resume() {
+    audioResumeCalls++;
+    if (audioResumeCalls > 1) this.state = 'running';
+    return audioResumeCalls === 1 ? new Promise(() => {}) : Promise.resolve();
+  }
+}
+const audioSandbox = {
+  window: { AudioContext: SuspendedAudioContextStub, addEventListener() {} },
+  document: { getElementById() { return null; } },
+  localStorage: { getItem() { return null; }, setItem() {} },
+  fetch() { return Promise.reject(new Error('not needed by unlock test')); },
+  performance: { now() { return 0; } },
+  setTimeout, clearTimeout, Promise, Map, Set, Math, Number,
+  TUNE: {},
+};
+vm.runInNewContext(`${audioSource}\nthis.__unlockAudio = unlockGameAudioFromGesture;`, audioSandbox);
+audioSandbox.__unlockAudio();
+audioSandbox.__unlockAudio();
+assert.strictEqual(audioResumeCalls, 2, 'a pending browser resume must not block the next click');
+assert(audioPrimeStarts >= 2, 'each suspended unlock attempt must start a silent source');
 
 console.log('tutorial_flow: core + 36 generated icon assertions passed');
