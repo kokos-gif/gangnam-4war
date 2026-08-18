@@ -19,10 +19,11 @@ function charSVG(type, faction, hidden, mounted) {
       <text x="22" y="31" text-anchor="middle" font-size="13" font-weight="900" fill="#ffd75e">?</text>
     </svg>`;
   }
-  // 보병·궁병·창병(기병 전직 전)·영웅은 PNG 스프라이트 사용 — 파일/프레임 전환은 CSS(.c-inf/.c-arc/.c-spear/.c-hero)가 처리
+  // 보병·궁병·창병·영웅은 PNG 스프라이트 사용 — 기병은 c-cav 로 걷기·공격 시트만 갈아낀다.
   // ⚠ 영웅 그림은 판별 데이터라 이 목록에만 이름이 있고, 실제 그림은 style.css 의 --hero-sheet 가 진영별로 고른다.
   //   영웅이 없는 판(부모 서울판)은 hero 타입 부대를 아예 안 만들므로 이 줄이 타지 않는다.
-  if (!mounted && ['inf', 'arc', 'spear', 'hero'].includes(type)) return `<div class="char-png c-${type}"></div>`;
+  if (['inf', 'arc', 'spear', 'hero'].includes(type))
+    return `<div class="char-png c-${type}${mounted && type !== 'hero' ? ' c-cav' : ''}"></div>`;
   const uid = faction + '-' + type;
   const defs = `<defs>
     <radialGradient id="sk-${uid}" cx="35%" cy="30%"><stop offset="0%" stop-color="#ffe9cf"/><stop offset="100%" stop-color="#f5c99a"/></radialGradient>
@@ -228,7 +229,7 @@ class Squad {
    * (인삼·육포는 아직 옛 전역을 쓴다. 두 길은 서로 곱해지므로 같이 켜도 맞다.)
    * ⚠ 물약은 **플레이어의 것**이다 — 적·몹에는 안 걸린다.
    * ⚠ POTION_ON 은 판별 파일(data.js)에 산다. 없는 판(부모)에서도 돌게 typeof 로 본다.
-   * ⚠ 상한이 장착과 다른 이유: 인삼이 ×3.5(=+250%)라 장착 상한(+100%)에 걸리면
+   * ⚠ 상한이 장착과 다른 이유: 인삼이 ×4.55(=+355%)라 장착 상한(+100%)에 걸리면
    *   옮기는 순간 조용히 반토막 난다. 잠깐 켜졌다 꺼지는 값이라 더 후해도 된다. */
   potionOn(axis) {
     if (this.faction !== 'player') return null;
@@ -263,12 +264,12 @@ class Squad {
    *   새 TUNE 키를 읽기 시작하면 그 키가 없는 부모판이 undefined 곱셈으로 조용히 NaN 이 된다. */
   get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1) * this.itemMul(this.moveBonus) * this.potionMul('move'); }
   /* 주인공 기본 이동과 인삼 — 행군 도중 복용·만료돼도 tick에서 즉시 바뀐다.
-   * 인삼 ×3.5는 기본 ×2.25 위에 곱하지 않고 대체한다. NPC 부대는 두 배수 모두 받지 않는다. */
+   * 인삼 ×4.55는 기본 ×2.925 위에 곱하지 않고 대체한다. NPC 부대는 두 배수 모두 받지 않는다. */
   get moveBoost() {
     if (this.faction !== 'player') return 1;
     if (ginsengUntil > Date.now())
-      return typeof TUNE === 'object' ? (TUNE.GINSENG_MOVE_MUL ?? 3.5) : 3.5;
-    return typeof TUNE === 'object' ? (TUNE.PLAYER_BASE_MOVE_MUL ?? 2.25) : 2.25;
+      return typeof TUNE === 'object' ? (TUNE.GINSENG_MOVE_MUL ?? 4.55) : 4.55;
+    return typeof TUNE === 'object' ? (TUNE.PLAYER_BASE_MOVE_MUL ?? 2.925) : 2.925;
   }
   get staminaMax() {
     const base = typeof TUNE === 'object' ? (TUNE.STAMINA_MAX_SEC ?? 3) : 3;
@@ -560,6 +561,12 @@ class Squad {
     this.playCombatMotion('skill1', targetPos, this.skill1MotionMs(), targetSquad);
     return true;
   }
+  /* 스킬2는 전용 8칸 시트를 쓴다. 피해 판정은 combat.js 한 곳에 둔다. */
+  skill2(targetPos, targetSquad = null) {
+    if (this.type !== 'inf' && this.type !== 'spear' && this.type !== 'arc') return false;
+    this.playCombatMotion('skill2', targetPos, this.skill2MotionMs(), targetSquad);
+    return true;
+  }
   /* 스킬1 모션 클래스가 붙어 있는 시간(ms) — style.css 의 --char-sk1 **하나만** 따라간다.
    * 숫자를 여기 박으면 훈련장에서 속도를 바꿨을 때 그림만 빨라지고 클래스는 옛 길이로 남아,
    * 재생이 끝난 뒤 걷기 그림으로 돌아갔다가 클래스가 늦게 떨어진다(그 사이가 눈에 띈다).
@@ -569,6 +576,12 @@ class Squad {
     const raw = getComputedStyle(document.documentElement).getPropertyValue('--char-sk1').trim();
     const n = parseFloat(raw);
     const ms = isFinite(n) && n > 0 ? (raw.endsWith('ms') ? n : n * 1000) : 550;
+    return ms + 30;
+  }
+  skill2MotionMs() {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue('--char-sk2').trim();
+    const n = parseFloat(raw);
+    const ms = isFinite(n) && n > 0 ? (raw.endsWith('ms') ? n : n * 1000) : 560;
     return ms + 30;
   }
   playCombatMotion(kind, targetPos, duration, targetSquad = null) {
@@ -581,7 +594,7 @@ class Squad {
         : facesLeft(this.pos, targetPos);
       this.el.classList.toggle('flip', left);
     }
-    w.classList.remove('strike', 'skill1');
+    w.classList.remove('strike', 'skill1', 'skill2');
     void w.offsetWidth; // 리플로우로 애니메이션 재시작
     w.classList.add(kind);
     if (this.combatMotionTimer) clearTimeout(this.combatMotionTimer);

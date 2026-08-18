@@ -194,11 +194,13 @@ ok(safeEnemyDest([127, 37.5], invasionDest).every((v, i) => v === invasionDest[i
 const moveBoost = Object.getOwnPropertyDescriptor(Squad.prototype, 'moveBoost').get;
 G.setGinsengUntil(0);
 near(moveBoost.call({ faction: 'player' }), TUNE.PLAYER_BASE_MOVE_MUL,
-  '주인공은 인삼 없이 기본 이동 2.25배');
+  '주인공은 인삼 없이 기본 이동 2.925배');
+near(TUNE.PLAYER_BASE_MOVE_MUL / 2.25, 1.3, '주인공 기본 이동이 종전보다 정확히 1.3배 빠르지 않다');
 near(moveBoost.call({ faction: 'enemy' }), 1, 'NPC 부대는 주인공 기본 이동 배수를 받지 않는다');
 G.setGinsengUntil(Date.now() + 60000);
 near(moveBoost.call({ faction: 'player' }), TUNE.GINSENG_MOVE_MUL,
-  '인삼 중에는 기본 배수와 곱하지 않고 최종 3.5배');
+  '인삼 중에는 기본 배수와 곱하지 않고 최종 4.55배');
+near(TUNE.GINSENG_MOVE_MUL / 3.5, 1.3, '인삼 이동이 종전보다 정확히 1.3배 빠르지 않다');
 G.setGinsengUntil(0);
 
 const staminaPlayer = Object.create(Squad.prototype);
@@ -800,7 +802,8 @@ ok(critOf(99) <= TUNE.CRIT_CHANCE_MAX, `치명타 확률 상한 ${TUNE.CRIT_CHAN
  * ================================================================= */
 ok(typeof Squad.prototype.potionMul === 'function', 'potionMul 이 없다 — 물약 배수의 단일 창구');
 ok(typeof Squad.prototype.potionAdd === 'function', 'potionAdd 이 없다 — 물약 확률의 단일 창구');
-ok(TUNE.POTION_MUL_MAX >= 2.5, `POTION_MUL_MAX 가 ${TUNE.POTION_MUL_MAX} — 인삼(×3.5=+250%)을 이 표로 옮기면 잘린다`);
+ok(TUNE.POTION_MUL_MAX < TUNE.GINSENG_MOVE_MUL - 1,
+  `인삼 ×${TUNE.GINSENG_MOVE_MUL}를 일반 물약 표로 옮겨도 상한에 안 걸린다 — 별도 경로 계약을 재검토할 것`);
 
 /* 가짜 부대 + 가짜 POTION_ON. 게임의 최상위 let 을 로더 안에서 바꿔 넣는다. */
 const setPotion = G.setPotionOn;

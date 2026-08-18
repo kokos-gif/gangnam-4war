@@ -12,7 +12,7 @@ function ok(cond, msg) { if (cond) pass++; else fails.push(msg); }
 function count(xs, pred) { return xs.filter(pred).length; }
 
 const G = loadGameJoined(LAIR_FILES, `({
-  TUNE, DONG_CENTER, MOB_TYPES, GU_OFFICE, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife,
+  TUNE, DONG_CENTER, MOB_TYPES, GU_OFFICE, MOB_PARK_HABITATS, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife,
   mobIconHTML,
   bossItemTierFromRoll, normalMobItemDropRate, normalMobItemTier,
   dropRateAtStreak: (mob, count) => {
@@ -22,8 +22,9 @@ const G = loadGameJoined(LAIR_FILES, `({
     return rate;
   },
   lairFarFromCastle, mobInFight, banditFightActive, killMobByHero, heroMobThreat, heroHuntMob,
-  guAt, nearHanRiver, haversine, mobPointInWater, requestNpcNarration, tickNpcNarration, destroyMobLair, tickMobLairs,
+  guAt, nearHanRiver, haversine, mobPointInWater, mobParkSpawnPoint, requestNpcNarration, tickNpcNarration, destroyMobLair, tickMobLairs,
   continuousRaidCandidate, continuousRaidGroupSize, fixedMobSpawnReady,
+  DOKKAEBI_RAID_KINGDOMS, dokkaebiRaidRoute, dokkaebiRaidState,
   fixedSpawnRetryProbe: () => {
     mobFixedSpawnRetryAt = Object.create(null);
     noteFixedMobSpawnResult('frog', null, 100);
@@ -84,6 +85,40 @@ const G = loadGameJoined(LAIR_FILES, `({
       resetContinuousRaid(gameTime);
     }
   },
+  dokkaebiPatrolProbe: () => {
+    const start = DONG_CENTER['대치동'].slice();
+    const oldRandom = Math.random;
+    Math.random = () => 0.25;
+    try {
+      player = { pos: start.slice(), state: 'idle', type: 'inf' };
+      playerKingdom = 'jin';
+      gameTime = 300;
+      // 앞선 습격 probe의 가짜 몹에는 Marker가 없다. 실제 생성 probe를 시작하기 전에 장부만 비운다.
+      mobs = []; mobRespawn = []; mobTarget = null;
+      resetDokkaebiRaidPatrol();
+      tickDokkaebiRaidPatrol();
+      const teams = Array.from(dokkaebiRaidState.teams.values());
+      const members = teams.flatMap(team => Array.from(team.members));
+      const routeCoversFour = teams.every(team => team.route.length === 4
+        && new Set(team.route).size === 4
+        && team.route.every(k => DOKKAEBI_RAID_KINGDOMS.includes(k)));
+      const composition = teams.every(team => {
+        const xs = Array.from(team.members);
+        return xs.length === 3
+          && xs.filter(m => m.boss && m.dokkaebiRaidRole === 'boss').length === 1
+          && xs.filter(m => !m.boss && m.dokkaebiRaidRole === 'escort').length === 2;
+      });
+      const grouped = members.length > 0 && dokkaebiRaidEngageTeam(members[0])
+        && Array.from(teams[0].members).every(m => m.aggro && m.target !== null);
+      return { teamCount: teams.length, memberCount: members.length, composition, routeCoversFour,
+        grouped, noGenericRespawn: members.every(m => m.noGenericRespawn),
+        bossStronger: members.filter(m => m.boss).every(b => members.filter(m => !m.boss)
+          .every(e => b.maxHp > e.maxHp)) };
+    } finally {
+      Math.random = oldRandom;
+      clearMobs();
+    }
+  },
   ringProbe: name => {
     const start = DONG_CENTER[name].slice();
     const oldRandom = Math.random;
@@ -107,6 +142,16 @@ const G = loadGameJoined(LAIR_FILES, `({
     } finally {
       Math.random = oldRandom;
     }
+  },
+  parkPopulationProbe: name => {
+    const start = DONG_CENTER[name].slice();
+    player = { pos: start.slice(), state: 'idle', type: 'inf' };
+    clearMobs();
+    for (let i = 0; i < TUNE.MOB_RAT_COUNT; i++) spawnMob('beast', 'rat');
+    for (let i = 0; i < TUNE.MOB_SNAKE_COUNT; i++) spawnMob('beast', 'snake');
+    const residents = mobs.filter(m => m.key === 'rat' || m.key === 'snake');
+    return residents.map(m => ({ key: m.key, pos: m.pos.slice(),
+      parkDistance: Math.min(...MOB_PARK_HABITATS.map(park => haversine(park.pos, m.pos))) }));
   },
   passiveProbe: () => {
     const start = DONG_CENTER['대치동'].slice();
@@ -224,20 +269,20 @@ for (const key of ['rat', 'frog', 'snake', 'bee']) {
     `${key} 걷기·공격 시트가 런타임 URL에 배선되지 않았다`);
 }
 ok(!G.MOB_TYPES.boar.sheet, '시트가 아직 없는 멧돼지가 존재하지 않는 파일을 가리킨다');
-for (const name of ['반포동', '대치동', '잠실동']) {
+for (const name of ['반포동', '압구정동', '대치동', '잠실동']) {
   const ring = G.ringProbe(name);
   ok(ring.rat && ring.frog && ring.snake && ring.bee && ring.boar,
     `${name} 시작점에서 신규 몹 5종을 배치하지 못했다`);
   ok(ring.generic && !ringTypes.includes(ring.generic.key),
     `${name} 기존 야수 정원에 신규 링 몹이 섞였다`);
-  const ratD = ring.rat ? G.haversine(ring.start, ring.rat.pos) : Infinity;
-  const snakeD = ring.snake ? G.haversine(ring.start, ring.snake.pos) : Infinity;
   const beeD = ring.bee ? G.haversine(ring.start, ring.bee.pos) : Infinity;
   const boarD = ring.boar ? G.haversine(ring.start, ring.boar.pos) : Infinity;
-  ok(ratD >= G.TUNE.MOB_SPAWN_MIN && ratD <= G.TUNE.MOB_HUNT_RING1_RADIUS,
-    `${name} 쥐가 링1을 벗어났다: ${ratD.toFixed(1)}m`);
-  ok(snakeD >= G.TUNE.MOB_SPAWN_MIN && snakeD <= G.TUNE.MOB_HUNT_RING1_RADIUS,
-    `${name} 뱀이 링1을 벗어났다: ${snakeD.toFixed(1)}m`);
+  const parkDistance = mob => mob
+    ? Math.min(...G.MOB_PARK_HABITATS.map(park => G.haversine(park.pos, mob.pos))) : Infinity;
+  ok(parkDistance(ring.rat) <= 52.1,
+    `${name} 쥐가 공원 서식지를 벗어났다: ${parkDistance(ring.rat).toFixed(1)}m`);
+  ok(parkDistance(ring.snake) <= 52.1,
+    `${name} 뱀이 공원 서식지를 벗어났다: ${parkDistance(ring.snake).toFixed(1)}m`);
   ok(beeD >= G.TUNE.MOB_HUNT_RING1_RADIUS && beeD <= G.TUNE.MOB_HUNT_RING2_RADIUS,
     `${name} 벌이 링2를 벗어났다: ${beeD.toFixed(1)}m`);
   ok(boarD >= G.TUNE.MOB_HUNT_RING1_RADIUS && boarD <= G.TUNE.MOB_HUNT_RING2_RADIUS,
@@ -246,10 +291,17 @@ for (const name of ['반포동', '대치동', '잠실동']) {
   ok(ring.rat && !ring.rat.aggro && ring.frog && !ring.frog.aggro
       && ring.snake && !ring.snake.aggro,
     `${name} 링1 몹이 생성 직후 선공 상태다`);
+  const parkResidents = G.parkPopulationProbe(name);
+  ok(parkResidents.length === G.TUNE.MOB_RAT_COUNT + G.TUNE.MOB_SNAKE_COUNT
+      && parkResidents.every(mob => mob.parkDistance <= 52.1),
+    `${name} 쥐·뱀 정원이 공원 안에 모두 배치되지 않았다 (${parkResidents.length}마리)`);
 }
 const passive = G.passiveProbe();
 ok(passive.calmBeforeHit && passive.provokedAfterHit,
   '링1 몹이 첫 피격 전 선공하거나 첫 피격 뒤에도 반격 상태가 되지 않는다');
+ok(G.MOB_TYPES.rat.habitat === 'park' && G.MOB_TYPES.rat.wander === 0
+    && G.MOB_TYPES.snake.habitat === 'park' && G.MOB_TYPES.snake.wander === 0,
+  '쥐·뱀이 공원 고정 서식 또는 주택가 배회 금지 상태가 아니다');
 const fixedRetry = G.fixedSpawnRetryProbe();
 ok(fixedRetry.waiting && fixedRetry.ready && fixedRetry.cleared,
   '고정 정원 몹의 자리 탐색 실패가 매 틱 재시도되거나 성공 뒤 백오프가 남는다');
@@ -269,6 +321,17 @@ const underfilledRaid = G.underfilledRaidProbe();
 ok(!underfilledRaid.launched && underfilledRaid.phase === 'warning' && underfilledRaid.count === 0
     && underfilledRaid.retryAt === underfilledRaid.now + G.TUNE.CONTINUOUS_RAID_WARNING_SEC,
   '최소 규모보다 적은 연속 습격이 출발하거나 경고 상태에서 재모집하지 않는다');
+ok(G.dokkaebiRaidRoute(() => 0).length === 4
+    && new Set(G.dokkaebiRaidRoute(() => 0)).size === 4,
+  '돈깨비 순회 순서가 4국을 한 번씩 포함하지 않는다');
+const dokkaebiPatrol = G.dokkaebiPatrolProbe();
+ok(dokkaebiPatrol.teamCount === 2 && dokkaebiPatrol.memberCount === 6
+    && dokkaebiPatrol.composition,
+  `돈깨비 순찰대가 왕1+수행2의 2팀이 아니다 (${dokkaebiPatrol.teamCount}팀/${dokkaebiPatrol.memberCount}명)`);
+ok(dokkaebiPatrol.routeCoversFour && dokkaebiPatrol.grouped,
+  '돈깨비 편대가 4국 순회 경로를 갖지 않거나 한 명 피격 시 함께 반격하지 않는다');
+ok(dokkaebiPatrol.noGenericRespawn && dokkaebiPatrol.bossStronger,
+  '돈깨비 편대가 낱개 리스폰으로 새거나 돈깨비왕 체력이 수행보다 강하지 않다');
 ok(G.mobLairLife(() => 0) === G.TUNE.MOB_LAIR_LIFE_MIN, '소굴 최소 수명 경계가 틀렸다');
 ok(G.mobLairLife(() => 1) === G.TUNE.MOB_LAIR_LIFE_MAX, '소굴 최대 수명 경계가 틀렸다');
 const life = G.lifecycleProbe();

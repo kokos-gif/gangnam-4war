@@ -1183,7 +1183,8 @@ function heroMobThreat(k, h) {
   const own = heroOwn(k);
   let best = null, bd = Math.min(TUNE.HERO_RESPOND_R, TUNE.HERO_MOB_HUNT_R || 900);
   for (const mob of mobs) {
-    if (!mob || mob.dead || mob.isLair || factionAt(mob.pos) !== k) continue;
+    // 돈깨비 순찰대는 플레이어용 레이드다. 대장군이 순회지마다 자동 처치하면 레이드가 사라진다.
+    if (!mob || mob.dead || mob.isLair || mob.dokkaebiRaidTeamId || factionAt(mob.pos) !== k) continue;
     const d = haversine(h.pos, mob.pos);
     if (d < bd && heroSegOK(h.pos, mob.pos, own)) { bd = d; best = mob; }
   }

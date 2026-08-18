@@ -513,7 +513,8 @@ function faceCurrentBattleFoes(focus = pairedBattleFoes()) {
     // 타격 모션 중에는 strike()가 정한 실제 공격 대상 방향을 보존한다.
     // 여기서 매 틱 가장 가까운 적 방향으로 덮으면 다중 교전 때 뒤돌아 공격해 보인다.
     const charWrap = s.el && s.el.querySelector('.char-wrap');
-    if (s.el && !(charWrap && (charWrap.classList.contains('strike') || charWrap.classList.contains('skill1')))) {
+    if (s.el && !(charWrap && (charWrap.classList.contains('strike')
+      || charWrap.classList.contains('skill1') || charWrap.classList.contains('skill2')))) {
       s.el.classList.toggle('flip', squadFacesLeft(s, hit.foe));
     }
   }
@@ -807,7 +808,7 @@ function usePlayerSkill2() {
   if (!spendMp(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
   player.skill2ReadyAt = gameTime + playerSkill2Cooldown();
   const primary = hits[0];
-  player.skill1(primary.foe.pos, primary.kind === 'squad' ? primary.foe : null);
+  player.skill2(primary.foe.pos, primary.kind === 'squad' ? primary.foe : null);
   const shownDamage = Math.round(player.attackTotal * (TUNE.SKILL2_DMG_MUL ?? 2.5));
   for (const hit of hits) {
     if (hit.kind === 'mob') {
@@ -1155,7 +1156,7 @@ async function commandMove(dest, flagIcon = '🚩') { // flagIcon: 목적지 깃
   el.className = 'dest-flag';
   el.innerHTML = `<span class="flag-inner">${flagIcon}</span>`; // bob은 내부에만 (헌법 1조)
   destMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(dest).addTo(map);
-  // 인삼 효과 중 전선 부근으로 이동할 때만 급행. 실제 ×3.5는 moveBoost가 한 번만 적용한다.
+  // 인삼 효과 중 전선 부근으로 이동할 때만 급행. 실제 ×4.55는 moveBoost가 한 번만 적용한다.
   const toFront = frontlineRushOn(dest);
   setFrontBadge(toFront);
   const mounted = player.mounted;

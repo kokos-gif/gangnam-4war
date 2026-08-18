@@ -74,8 +74,26 @@ function mobLairLife(rng = Math.random) {
   return lo + rng() * (hi - lo);
 }
 
+/* 2026-08-18 — 공원 중심에서만 쥐·뱀이 보충되도록 주택가 무작위 배치를 막는다. */
+function mobParkSpawnPoint() {
+  if (!Array.isArray(mobSpawnOrigin) || !Array.isArray(MOB_PARK_HABITATS)) return null;
+  const park = MOB_PARK_HABITATS.slice()
+    .sort((a, b) => haversine(mobSpawnOrigin, a.pos) - haversine(mobSpawnOrigin, b.pos))[0];
+  if (!park) return null;
+  const slots = [[0, 0], [28, 0], [28, 90], [28, 180], [28, 270],
+    [52, 36], [52, 108], [52, 180], [52, 252], [52, 324]];
+  for (const [radius, bearing] of slots) {
+    const pos = radius ? offsetPoint(park.pos, radius, bearing) : park.pos.slice();
+    if (typeof mobPointInWater === 'function' && mobPointInWater(pos)) continue;
+    if (mobs.some(m => !m.dead && haversine(m.pos, pos) < 12)) continue;
+    return { pos, park: park.name };
+  }
+  return null;
+}
+
 /* mob.js의 선택적 배치 훅. undefined=기존 플레이어 주변 생성, null=이번 보충 보류. */
-function mobSpawnPoint(key) {
+function mobSpawnPoint(key, type) {
+  if (type && type.habitat === 'park') return mobParkSpawnPoint();
   if (key !== 'bandit' && key !== 'deserter') return undefined;
   if (!player) return null;
   const spawnMin = TUNE.MOB_LAIR_SPAWN_MIN ?? 80;

@@ -105,10 +105,20 @@
     const c = map.getContainer();
     c.addEventListener('pointerdown', e => {
       if (!ready) return;
-      /* 2026-08-18 — 마커 자체 클릭은 공격이 아니다. click 전의 pointerdown 이 지도까지
-       * 버블되므로, 여기서 거르지 않으면 성 상점을 열면서 공격도 함께 나간다. */
-      if (e.target && e.target.closest && e.target.closest('.maplibregl-marker')) return;
-      if (e.button === 0) { attackHeld = true; aimAt(e); return; }
+      /* 2026-08-18 — 성·상점 등 기능 마커 클릭은 공격에서 빼되, 적과 몹 그림은 그대로
+       * 공격 입력으로 받는다. 전부 막으면 큰 여우·곰은 그림을 정확히 누를수록 공격이 안 된다. */
+      const marker = e.target && e.target.closest ? e.target.closest('.maplibregl-marker') : null;
+      const attackMarker = marker && (marker.classList.contains('mob-marker')
+        || marker.classList.contains('mob-lair-marker') || marker.classList.contains('enemy-unit'));
+      if (marker && !attackMarker) return;
+      if (e.button === 0) {
+        attackHeld = true; aimAt(e);
+        if (attackMarker) {
+          swing();
+          nextSwingAt = performance.now() + tune('WASD_ATK_CD', 0.45) * 1000;
+        }
+        return;
+      }
       orbit = { id: e.pointerId, x: e.clientX, y: e.clientY };
       try { c.setPointerCapture(e.pointerId); } catch (_) {}
     });

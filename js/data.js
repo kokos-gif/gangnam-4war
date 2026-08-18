@@ -297,6 +297,13 @@ const STABLE_POS = {
   shu: { pos: [127.0980, 37.5065],   name: '석촌호수공원', gu: '석촌동' },
   jin: { pos: [127.04636, 37.48946], name: '도곡근린공원', gu: '도곡동' },
 };
+/* 2026-08-18 — 쥐·뱀을 주택가 무작위 링에서 빼기 위한 실제 공원 중심 좌표. */
+const MOB_PARK_HABITATS = [
+  { kingdom: 'wei', name: '반포공원', pos: [126.9912307, 37.4985877] },
+  { kingdom: 'wu',  name: '도산공원', pos: [127.0353, 37.5241] },
+  { kingdom: 'shu', name: '아시아공원', pos: [127.0788121, 37.5102969] },
+  { kingdom: 'jin', name: '대치유수지체육공원', pos: [127.06821, 37.50318] },
+];
 
 const HEAL_INTERVAL = 10;   // 부상병 1명 회복 주기 (게임초)
 const PERMA_RATE = 0.2;     // 피해 중 영구 손실 비율 (나머지 80%는 부상병)
@@ -615,7 +622,7 @@ function stashIncompatibleWeaponForType(type = player && player.type) {
  *   둘은 옛 길로 두고 새 물약만 이 길로 온다. squad.js 가 두 길을 곱해 준다.
  *   (옮길 때가 되면 여기 표에 두 줄 추가 + 옛 전역 삭제로 끝난다.)
  * ⚠ 수치 단위는 장착과 **완전히 같다**: 배수 축은 +%, 확률 축은 +%p.
- *   인삼(이동속도 ×3.5)을 이 표로 옮기면 move: 2.5(=+250%)가 된다. */
+ *   인삼(이동속도 ×4.55)을 이 표로 옮기면 move: 3.55(=+355%)가 된다. */
 const POTION_DEFS = (typeof window !== 'undefined' && Array.isArray(window.POTION_DEFS))
   ? window.POTION_DEFS.filter(d => d && d.id) : [];
 const POTION_BY_ID = {};
@@ -952,9 +959,9 @@ const MOB_TYPES = {
   wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5, itemTier: 2,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'wolf', vars: [''], atk: [''], boss: [], bossAtk: [] } },
-  // 시작 사냥 링 5종 — 시트가 생기기 전까지 icon 이모지로 표시한다. 수치는 G-8 측정에서 확정.
+  // 초반 사냥 5종 — 쥐·뱀은 공원, 개구리는 물가, 벌·멧돼지는 시작 링. 수치는 G-8 측정에서 확정.
   rat:      { name: '쥐',     icon: '🐀', kind: 'beast', hp: 'MOB_RAT_HP',  gold: 'MOB_RAT_GOLD',
-              count: 'MOB_RAT_COUNT', spawnRing: 1, passive: true, itemTier: 1,
+              count: 'MOB_RAT_COUNT', spawnRing: 1, habitat: 'park', wander: 0, passive: true, itemTier: 1,
               itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
@@ -966,7 +973,7 @@ const MOB_TYPES = {
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
             sheet: { fam: 'frog', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   snake:    { name: '뱀',     icon: '🐍', kind: 'beast', hp: 'MOB_SNAKE_HP', gold: 'MOB_SNAKE_GOLD',
-              count: 'MOB_SNAKE_COUNT', spawnRing: 1, passive: true, itemTier: 1,
+              count: 'MOB_SNAKE_COUNT', spawnRing: 1, habitat: 'park', wander: 0, passive: true, itemTier: 1,
               itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null,
             // 개구리와 같은 초반 사냥 몹이지만 물가 전용은 아니다. 수치는 G-8 측정에서 확정.
             sheet: { fam: 'snake', vars: [''], atk: [''], boss: [], bossAtk: [] } },
@@ -1002,20 +1009,20 @@ const MOB_TYPES = {
    *   mobSpawnPoint) 도적 수치·정원을 함께 쓴다. 돈깨비를 거기 넣으면 도적 소굴에서
    *   도적 드롭을 물고 나온다 — 그림만 요괴인 채로. 그래서 kind 를 따로 냈다.
    * 체력은 TUNE.MOB_HP_DOKKAEBI(70 = 곰의 2배) — 밸런스 창에서 고친다.
-   * 우두머리 '돈깨비왕' 은 여기 따로 적지 않는다 —
-   * 우두머리 변종은 MOB_BOSS_HP_MUL 배가 자동으로 붙는다(mob.js:224).
+   * raid.js가 왕 1 + 좌우 수행 2를 한 편대로 만들고, 왕에는 MOB_BOSS_HP_MUL을 붙인다.
    * 그림은 에셋 툴이 sheet: 를 넣기 전까지 icon 이모지로 나온다. */
-  dokkaebi: { name: '돈깨비', boss: '돈깨비왕', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI', png: null, itemTier: 3 },
+  dokkaebi: { name: '돈깨비', boss: '돈깨비왕', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI', png: null, itemTier: 3,
+            // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
+            // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
+            sheet: { fam: 'dokkaebi', vars: ['big'], atk: ['big'], boss: ['big'], bossAtk: ['big'] } },
 };
 const MOB_KIND = {
   beast:  { gold: 'BEAST_GOLD',  ginseng: 'BEAST_GINSENG',  dmg: 'BEAST_DMG',  count: 'MOB_BEAST_COUNT' },
   bandit: { gold: 'BANDIT_GOLD', ginseng: 'BANDIT_GINSENG', dmg: 'BANDIT_DMG', count: 'MOB_BANDIT_COUNT' },
   thief:  { gold: 'THIEF_GOLD',  ginseng: 'THIEF_GINSENG',  dmg: 'THIEF_DMG',  count: 'MOB_THIEF_COUNT',
             spawnPct: 'MOB_THIEF_PCT', respawn: 'MOB_THIEF_RESPAWN', flee: true },
-  /* 몬스터(요괴) — 2026-08-18. 여기 한 줄이 곧 **새 개체군**이다: 유지 루프가 종류마다
-   * TUNE[count] 마리를 항상 채운다(mob.js:515). 그래서 정원은 2로 낮게 잡았다 —
-   * 강하고 드문 개체가 목표이지 야수(12)·도적(5)처럼 깔리는 몹이 아니다.
-   * 배치는 훅이 없으므로 야수와 같은 옛 링 방식이다(mobSpawnPoint 는 도적·탈주병만 잡는다). */
+  /* 몬스터(요괴) — 2026-08-18. count는 개체 수가 아니라 raid.js가 유지하는 순찰 편대 수다.
+   * 일반 몹 보충 루프에서는 제외해 왕 1 + 수행 2의 두 편대 밖에 낱개 몬스터가 더 생기지 않는다. */
   monster: { gold: 'MONSTER_GOLD', ginseng: 'MONSTER_GINSENG', dmg: 'MONSTER_DMG',
              count: 'MOB_MONSTER_COUNT' },
 };

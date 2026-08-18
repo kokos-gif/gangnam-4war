@@ -162,8 +162,9 @@ function mobShoreSpawnPoint(origin) {
   }
   return null;
 }
-function spawnMob(kind, forcedKey = null) {
+function spawnMob(kind, forcedKey = null, options = null) {
   if (!player || player.state === 'dead') return null;
+  const spawnOptions = options && typeof options === 'object' ? options : {};
   const pool = Object.entries(MOB_TYPES).filter(([key, t]) => t.kind === kind
     && (forcedKey ? key === forcedKey : !mobHasOwnCount(t)));
   if (!pool.length) return null;
@@ -175,9 +176,13 @@ function spawnMob(kind, forcedKey = null) {
   /* 판별 데이터가 선택적 배치 훅을 제공하면 그 자리를 우선한다.
    * 강남판의 도적·탈주병은 소굴에 고정되고, 훅이 없는 부모판·야수는 아래 옛 링 배치 그대로다.
    * undefined=옛 방식, null=이번 보충 보류, {pos,lairId}=고정 서식지. */
-  const customSpawn = typeof mobSpawnPoint === 'function' ? mobSpawnPoint(key, t) : undefined;
+  const forcedPos = Array.isArray(spawnOptions.pos) ? spawnOptions.pos.slice() : null;
+  const customSpawn = forcedPos ? undefined
+    : (typeof mobSpawnPoint === 'function' ? mobSpawnPoint(key, t) : undefined);
   let pos = null, lairId = null;
-  if (customSpawn !== undefined) {
+  if (forcedPos) {
+    pos = forcedPos;
+  } else if (customSpawn !== undefined) {
     if (!customSpawn) return null;
     pos = (Array.isArray(customSpawn) ? customSpawn : customSpawn.pos).slice();
     lairId = Array.isArray(customSpawn) ? null : (customSpawn.lairId || null);
@@ -219,7 +224,9 @@ function spawnMob(kind, forcedKey = null) {
   if (!pos) return null;
 
   // 우두머리 변종 — 같은 종류인데 체력 MOB_BOSS_HP_MUL배, 드롭 MOB_BOSS_DROP_MUL배
-  const boss = !t.noBoss && Math.random() < TUNE.MOB_BOSS_PCT;
+  const boss = typeof spawnOptions.boss === 'boolean'
+    ? (!t.noBoss && spawnOptions.boss)
+    : (!t.noBoss && Math.random() < TUNE.MOB_BOSS_PCT);
   const name = boss ? t.boss : t.name;
   const maxHp = Math.round(mobMaxHp(t, kind) * (boss ? TUNE.MOB_BOSS_HP_MUL : 1));
   const K = MOB_KIND[kind];
@@ -246,12 +253,14 @@ function mobDrop(mob, what) {
   return Math.round(base * (mob.boss ? TUNE.MOB_BOSS_DROP_MUL : 1));
 }
 function mobRespawnTicket(mob, at) {
+  if (mob && mob.noGenericRespawn) return null;
   const ticket = { kind: mob.kind, at };
   if (mobHasOwnCount(mob.type)) ticket.key = mob.key;
   return ticket;
 }
 function removeMob(mob) {
   if (typeof continuousRaidMobRemoved === 'function') continuousRaidMobRemoved(mob);
+  if (typeof dokkaebiRaidMobRemoved === 'function') dokkaebiRaidMobRemoved(mob);
   if (typeof questTourMobRemoved === 'function') questTourMobRemoved(mob);
   mob.dead = true;
   mob.marker.remove();
@@ -272,6 +281,9 @@ function mobStrikeFx(mob) {
   setTimeout(() => mob.el && mob.el.classList.remove('striking'), 320);
 }
 function damageMob(mob, n, crit = false, shownDamage = null) {
+  if (mob && mob.dokkaebiRaidTeamId && typeof dokkaebiRaidEngageTeam === 'function') {
+    dokkaebiRaidEngageTeam(mob);
+  }
   const hitGrade = typeof hitFxGradeForMob === 'function' ? hitFxGradeForMob(mob, n, crit) : 1;
   mob.hp -= n;
   if (typeof playPlayerHitFeedback === 'function') playPlayerHitFeedback(player, mob, hitGrade);
@@ -315,9 +327,11 @@ function killMob(mob) {
   mobLootDrop(mob, !!K.flee);   // 확률·티어 판정은 안에서 (도망꾼 여부는 옛 판 호환용)
   if (typeof awardMobExperience === 'function') awardMobExperience(mob);
   if (typeof continuousRaidMobDefeated === 'function') continuousRaidMobDefeated(mob);
+  if (typeof dokkaebiRaidMobDefeated === 'function') dokkaebiRaidMobDefeated(mob);
   if (typeof questTourMobDefeated === 'function') questTourMobDefeated(mob);
   removeMob(mob);
-  mobRespawn.push(mobRespawnTicket(mob, gameTime + TUNE[K.respawn || 'MOB_RESPAWN']));
+  const ticket = mobRespawnTicket(mob, gameTime + TUNE[K.respawn || 'MOB_RESPAWN']);
+  if (ticket) mobRespawn.push(ticket);
   renderInventory();
   updateHUD();
 }
@@ -328,8 +342,10 @@ function killMobByHero(mob) {
   const K = MOB_KIND[mob.kind];
   const nearPlayer = player && haversine(player.pos, mob.pos) <= 700;
   if (nearPlayer) floatText(mob.pos, `${mob.type.icon} 장군 사냥`, true);
+  if (typeof dokkaebiRaidMobDefeated === 'function') dokkaebiRaidMobDefeated(mob);
   removeMob(mob);
-  mobRespawn.push(mobRespawnTicket(mob, gameTime + TUNE[K.respawn || 'MOB_RESPAWN']));
+  const ticket = mobRespawnTicket(mob, gameTime + TUNE[K.respawn || 'MOB_RESPAWN']);
+  if (ticket) mobRespawn.push(ticket);
   return true;
 }
 /* 우두머리는 장비를 확정 지급한다. 옛 4티어 0.5% 굴림은 3단 체계의 상급 당첨선으로 쓴다.
@@ -431,6 +447,7 @@ function clearMobs() {
   mobs.slice().forEach(removeMob); mobs = []; mobRespawn = []; mobTarget = null;
   mobFixedSpawnRetryAt = Object.create(null);
   mobSpawnOrigin = player && Array.isArray(player.pos) ? player.pos.slice() : null;
+  if (typeof resetDokkaebiRaidPatrol === 'function') resetDokkaebiRaidPatrol();
   if (typeof resetMobLairs === 'function') resetMobLairs();
 }
 
@@ -526,6 +543,8 @@ function tickMobs(gdt, dt) {
   // spawnPct가 있는 종류(좀도둑)는 보충 시도마다 확률 판정 → 아주 드물게만 등장한다
   for (const [kind, K] of Object.entries(MOB_KIND)) {
     if (kind === 'bandit' && banditFightActive()) continue;
+    // 돈깨비는 raid.js가 왕 1 + 수행 2의 편대로 유지한다. 여기서 개별 보충하면 6명 밖에 더 생긴다.
+    if (kind === 'monster' && typeof tickDokkaebiRaidPatrol === 'function') continue;
     const alive = mobs.filter(m => m.kind === kind && !mobHasOwnCount(m.type)).length;
     const pending = mobRespawn.filter(r => r.kind === kind && !r.key).length;
     if (alive + pending >= TUNE[K.count]) continue;
@@ -541,7 +560,7 @@ function tickMobs(gdt, dt) {
   for (const mob of mobs.slice()) {
     const flees = !!MOB_KIND[mob.kind].flee;
     const toPlayer = haversine(player.pos, mob.pos);
-    if (!mobHasOwnCount(mob.type) && toPlayer > TUNE.MOB_DESPAWN
+    if (!mobHasOwnCount(mob.type) && !mob.dokkaebiRaidTeamId && toPlayer > TUNE.MOB_DESPAWN
         && !(mob.kind === 'bandit' && mobInFight(mob))) {
       removeMob(mob); continue;
     } // 전투 중인 도적·탈주병은 거리 정리로 사라지지 않는다
@@ -574,6 +593,10 @@ function tickMobs(gdt, dt) {
     } else if (mob.aggro) {
       step = chaseStep * typeSpeed;
       mob.target = player.pos.slice();  // 붙어서 물어뜯는다
+    } else if (mob.dokkaebiRaidTeamId && typeof dokkaebiRaidMemberTarget === 'function') {
+      mob.target = dokkaebiRaidMemberTarget(mob) || mob.home.slice();
+      step = BASE_SPEED * mobTune('DOKKAEBI_RAID_PATROL_SPEED_MUL', 0.35) * gdt;
+      mob.restWait = null;
     } else if (!mob.target || haversine(mob.pos, mob.target) < 6) {
       /* 도착 → 잠시 쉬었다 다음 목표. 예전엔 쉬는 자리가 없어 몹이 쉼 없이 걸었고,
        * 수십 마리가 동시에 움직여 지도가 부산스러웠다(2026-08-08 사용자 지시 · 수비대와 같은 처방).
@@ -587,7 +610,8 @@ function tickMobs(gdt, dt) {
         mob.restWait -= gdt;
         mob.target = mob.pos.slice();   // 제자리 — 아래 이동 계산은 목표가 null 이면 터진다
       } else {
-        mob.target = offsetPoint(mob.home, Math.random() * TUNE.MOB_WANDER, Math.random() * 360);
+        const wander = Math.max(0, mobStat(mob.type, mob.kind, 'wander', TUNE.MOB_WANDER));
+        mob.target = offsetPoint(mob.home, Math.random() * wander, Math.random() * 360);
         if (nearHanRiver(mob.target)) mob.target = mob.home.slice(); // 강물로 걸어들어가지 않게
         mob.restWait = null;            // 걷는 동안은 null — 다음 도착 때 다시 채운다
       }

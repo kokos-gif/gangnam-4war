@@ -6,6 +6,156 @@
  * =================================================================== */
 'use strict';
 
+/* 돈깨비 순찰대 — 왕 1명과 좌우 수행 2명이 한 편대이며, 두 편대가 4국을 한 번씩
+ * 모두 지난 뒤 순서를 다시 섞는다. 좌표·목표만 여기서 관리하고 공격·드롭은 mob.js를 쓴다. */
+const DOKKAEBI_RAID_KINGDOMS = Object.freeze(['wei', 'wu', 'shu', 'jin']);
+const dokkaebiRaidState = { serial: 0, teams: new Map() };
+
+function dokkaebiRaidTune(key, dflt) {
+  const raw = typeof TUNE === 'object' ? (TUNE[key] ?? dflt) : dflt;
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : dflt;
+}
+function dokkaebiRaidRoute(random = Math.random) {
+  const route = DOKKAEBI_RAID_KINGDOMS.slice();
+  for (let i = route.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.max(0, Math.min(0.999999, random())) * (i + 1));
+    [route[i], route[j]] = [route[j], route[i]];
+  }
+  return route;
+}
+function dokkaebiRaidAnchor(kingdom) {
+  const capital = typeof KINGDOMS === 'object' && KINGDOMS[kingdom]
+    ? KINGDOMS[kingdom].capital : null;
+  const center = capital && typeof DONG_CENTER === 'object' ? DONG_CENTER[capital] : null;
+  const office = capital && typeof CAPITAL_OFFICE === 'object' ? CAPITAL_OFFICE[capital] : null;
+  const pos = Array.isArray(center) ? center : office;
+  return Array.isArray(pos) ? pos.slice() : null;
+}
+function dokkaebiRaidFormationTarget(team, mob) {
+  if (!team || !mob || !team.route.length) return null;
+  const kingdom = team.route[team.routeIndex];
+  const waypoint = dokkaebiRaidAnchor(kingdom);
+  if (!waypoint || mob.dokkaebiRaidRole === 'boss') return waypoint;
+  const prevIndex = (team.routeIndex - 1 + team.route.length) % team.route.length;
+  const from = dokkaebiRaidAnchor(team.route[prevIndex]) || mob.pos;
+  const heading = bearingBetween(from, waypoint);
+  const gap = Math.max(4, dokkaebiRaidTune('DOKKAEBI_RAID_FORMATION_GAP_M', 24));
+  const rank = Math.max(1, Math.ceil(Math.abs(mob.dokkaebiRaidSide || 1) / 2));
+  const side = (mob.dokkaebiRaidSide || -1) < 0 ? -90 : 90;
+  return offsetPoint(waypoint, gap * rank, heading + side);
+}
+function dokkaebiRaidAdvanceRoute(team) {
+  if (!team || !team.members.size) return;
+  const alive = Array.from(team.members).filter(m => m && !m.dead);
+  if (!alive.length || alive.some(m => m.aggro)) return;
+  const arrival = Math.max(2, dokkaebiRaidTune('DOKKAEBI_RAID_ARRIVAL_M', 10));
+  if (!alive.every(m => {
+    const target = dokkaebiRaidFormationTarget(team, m);
+    return target && haversine(m.pos, target) <= arrival;
+  })) return;
+  if (!team.waitUntil) {
+    team.waitUntil = gameTime + Math.max(0, dokkaebiRaidTune('DOKKAEBI_RAID_PAUSE_SEC', 30));
+    return;
+  }
+  if (gameTime < team.waitUntil) return;
+  team.waitUntil = 0;
+  if (++team.routeIndex < team.route.length) return;
+  const last = team.route[team.route.length - 1];
+  team.route = dokkaebiRaidRoute();
+  if (team.route[0] === last && team.route.length > 1) {
+    [team.route[0], team.route[1]] = [team.route[1], team.route[0]];
+  }
+  team.routeIndex = 0;
+}
+function dokkaebiRaidMemberTarget(mob) {
+  const team = mob && dokkaebiRaidState.teams.get(mob.dokkaebiRaidTeamId);
+  if (!team) return null;
+  dokkaebiRaidAdvanceRoute(team);
+  return dokkaebiRaidFormationTarget(team, mob);
+}
+function dokkaebiRaidSpawnMembers(team) {
+  if (!team || !player || player.state === 'dead') return false;
+  team.route = dokkaebiRaidRoute();
+  team.routeIndex = 1;
+  team.waitUntil = 0;
+  const start = dokkaebiRaidAnchor(team.route[0]);
+  const next = dokkaebiRaidAnchor(team.route[1]);
+  if (!start || !next) return false;
+  const heading = bearingBetween(start, next);
+  const gap = Math.max(4, dokkaebiRaidTune('DOKKAEBI_RAID_FORMATION_GAP_M', 24));
+  const specs = [{ boss: true, role: 'boss', side: 0, pos: start }];
+  const escorts = Math.max(0, Math.floor(dokkaebiRaidTune('DOKKAEBI_RAID_ESCORTS', 2)));
+  for (let i = 0; i < escorts; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const rank = Math.floor(i / 2) + 1;
+    specs.push({ boss: false, role: 'escort', side: side * rank,
+      pos: offsetPoint(start, gap * rank, heading + side * 90) });
+  }
+  const spawned = [];
+  for (const spec of specs) {
+    const mob = spawnMob('monster', 'dokkaebi', { boss: spec.boss, pos: spec.pos });
+    if (!mob) continue;
+    mob.dokkaebiRaidTeamId = team.id;
+    mob.dokkaebiRaidRole = spec.role;
+    mob.dokkaebiRaidSide = spec.side;
+    mob.noGenericRespawn = true;
+    mob.target = next.slice();
+    mob.el.classList.add('dokkaebi-raid');
+    team.members.add(mob);
+    spawned.push(mob);
+  }
+  if (spawned.length === specs.length) return true;
+  for (const mob of spawned) removeMob(mob);
+  team.members.clear();
+  return false;
+}
+function dokkaebiRaidCreateTeam(slot) {
+  const team = { id: ++dokkaebiRaidState.serial, slot, members: new Set(), route: [],
+    routeIndex: 0, waitUntil: 0, respawnAt: 0 };
+  dokkaebiRaidState.teams.set(team.id, team);
+  if (!dokkaebiRaidSpawnMembers(team)) team.respawnAt = gameTime + 1;
+  return team;
+}
+function dokkaebiRaidEngageTeam(mob) {
+  const team = mob && dokkaebiRaidState.teams.get(mob.dokkaebiRaidTeamId);
+  if (!team || !player) return false;
+  for (const member of team.members) {
+    if (!member || member.dead) continue;
+    member.home = member.pos.slice();
+    member.aggro = true;
+    member.target = player.pos.slice();
+    member.restWait = null;
+  }
+  return true;
+}
+function dokkaebiRaidDetach(mob, defeated) {
+  const team = mob && dokkaebiRaidState.teams.get(mob.dokkaebiRaidTeamId);
+  if (!team || !team.members.delete(mob)) return false;
+  if (team.members.size) return true;
+  team.respawnAt = gameTime
+    + Math.max(1, dokkaebiRaidTune('DOKKAEBI_RAID_RESPAWN_SEC', 900));
+  if (defeated && typeof log === 'function') {
+    log('🏆 돈깨비 순찰대 격퇴! 잠시 뒤 다른 4국 순회로 돌아옵니다', 't-win');
+  }
+  return true;
+}
+function dokkaebiRaidMobDefeated(mob) { return dokkaebiRaidDetach(mob, true); }
+function dokkaebiRaidMobRemoved(mob) { return dokkaebiRaidDetach(mob, false); }
+function resetDokkaebiRaidPatrol() {
+  dokkaebiRaidState.serial = 0;
+  dokkaebiRaidState.teams.clear();
+}
+function tickDokkaebiRaidPatrol() {
+  if (!player || player.state === 'dead') return;
+  if (typeof tutorialModeActive === 'function' && tutorialModeActive()) return;
+  const wanted = Math.max(0, Math.floor(dokkaebiRaidTune('MOB_MONSTER_COUNT', 2)));
+  for (let slot = 0; slot < wanted; slot++) {
+    let team = Array.from(dokkaebiRaidState.teams.values()).find(t => t.slot === slot);
+    if (!team) team = dokkaebiRaidCreateTeam(slot);
+    else if (!team.members.size && gameTime >= team.respawnAt) dokkaebiRaidSpawnMembers(team);
+  }
+}
+
 const CONTINUOUS_RAID_SPEAKER = '포모장군';
 const CONTINUOUS_RAID_WARNING = '지금 안 치면 늦는다! 매수세가 몰려온다!';
 
@@ -141,6 +291,7 @@ function continuousRaidMobRemoved(mob) {
   return true;
 }
 function tickContinuousRaid() {
+  tickDokkaebiRaidPatrol();
   if (continuousRaidBlocked()) {
     if (continuousRaidState.phase === 'warning' || continuousRaidState.phase === 'active') {
       continuousRaidReleaseMembers();

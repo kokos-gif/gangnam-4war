@@ -58,6 +58,28 @@ function initChat() {
 /* ==================== 초기화 ==================== */
 const REMOTE_MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const LOCAL_MAP_STYLE = 'map-style.json';
+const PUBLIC_MAP_POI_CLASSES = [
+  'park', 'town_hall', 'library', 'post', 'police', 'fire_station', 'courthouse',
+  'community_centre', 'government', 'public_building', 'cemetery', 'stadium',
+  'bus', 'rail', 'railway', 'airport',
+];
+
+/* 2026-08-18 — 제출 화면에 주거지·아파트·상업 상호가 노출되지 않게 공공 라벨만 남긴다. */
+function applyPublicMapLabelsOnly() {
+  const style = map && map.getStyle ? map.getStyle() : null;
+  for (const layer of (style && style.layers) || []) {
+    if (layer.type !== 'symbol') continue;
+    const sourceLayer = layer['source-layer'];
+    if (sourceLayer === 'poi') {
+      const publicOnly = ['match', ['get', 'class'], PUBLIC_MAP_POI_CLASSES, true, false];
+      const current = map.getFilter(layer.id);
+      map.setFilter(layer.id, current ? ['all', current, publicOnly] : publicOnly);
+    } else if (sourceLayer === 'housenumber'
+        || (sourceLayer === 'place' && !/^label_(city|state|country)/.test(layer.id))) {
+      map.setLayoutProperty(layer.id, 'visibility', 'none');
+    }
+  }
+}
 
 async function chooseMapStyle() {
   try {
@@ -159,6 +181,7 @@ async function initMap() {
   });
   updateUnitScale();
   map.on('load', async () => {
+    applyPublicMapLabelsOnly();
     if (mapStyle.local) {
       const waterGeo = {
         type: 'FeatureCollection',

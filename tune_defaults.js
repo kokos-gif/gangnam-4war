@@ -6,7 +6,7 @@
  * =================================================================== */
 const TUNE_DEFAULTS = {
   // 전투
-  BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 2.25, ENGAGE_RANGE: 50, ARCHER_RANGE: 150,
+  BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 2.925, ENGAGE_RANGE: 50, ARCHER_RANGE: 150,
   /* ⌨ WASD 조작 — 임시값, 원판과 비교해 G-8 측정에서 확정. */
   WASD_SPRINT_MUL: 3, WASD_ATK_RANGE: 50, WASD_ATK_ARC: 240, WASD_ATK_CD: 0.45,
   /* 2026-08-18 — 0.45초 좌클릭은 원판 결투보다 3.4배 잦으므로 부대에만 피해 배수와
@@ -253,7 +253,7 @@ const TUNE_DEFAULTS = {
    * ⚠ 옛 인삼의 '배속(timescale)' 효과는 폐지됐다. 배속은 이제 ×1/×10 버튼만이 바꾼다 —
    *   아이템이 세상 전체의 시간을 건드리면 다른 모든 지속시간이 같이 왜곡됐다.
    * 🫚 홍삼은 아이템 자체를 없앤 게 아니라 **비워 둔 것**이다(추후 다른 축으로 부활 예정). */
-  GINSENG_MOVE_MUL: 3.5,    // 인삼 복용 시 최종 이동속도 배수 (2026-08-15: 사용자 체감 조정)
+  GINSENG_MOVE_MUL: 4.55,   // 2026-08-18: 기본·질주와 함께 종전 ×3.5에서 1.3배 상향
   GINSENG_DURATION: 60,     // 인삼 1개당 지속(실시간 초)
   GINSENG_STACK_MAX: 5,     // 누적 최대 개수 → 최대 지속 = DURATION × STACK_MAX (60×5=5분)
   GINSENG_MAX: 30,          // 인삼 최대 보유 수
@@ -317,13 +317,13 @@ const TUNE_DEFAULTS = {
   MOB_HUNT_RING2_RADIUS: 1100, // 시작점 중거리 링 바깥 반경(m)
   MOB_HUNT_RING3_RADIUS: 1800, // 시작점 원거리 링 바깥 반경(m) — 신규 스폰 없음
   MOB_FROG_SHORE_GAP: 15,    // 개구리와 수면 경계 사이 육지 여유(m)
-  MOB_RAT_COUNT: 6,          // 시작점 근거리 쥐 정원
+  MOB_RAT_COUNT: 1,          // 2026-08-18: 공원에 바글거리지 않게 한 마리만 유지
   MOB_RAT_HP: 6,             // 쥐 체력
   MOB_RAT_GOLD: 1,           // 쥐 드롭 금
   MOB_FROG_COUNT: 4,         // 시작점 물가 개구리 정원
   MOB_FROG_HP: 10,           // 개구리 체력
   MOB_FROG_GOLD: 2,          // 개구리 드롭 금
-  MOB_SNAKE_COUNT: 4,        // 시작점 근거리 뱀 정원
+  MOB_SNAKE_COUNT: 1,        // 2026-08-18: 공원에 바글거리지 않게 한 마리만 유지
   MOB_SNAKE_HP: 10,          // 뱀 체력
   MOB_SNAKE_GOLD: 2,         // 뱀 드롭 금
   MOB_BEE_COUNT: 3,          // 시작점 중거리 벌 정원
@@ -396,10 +396,14 @@ const TUNE_DEFAULTS = {
   BANDIT_DMG: 2,            // 도적 반격 1타 피해(병력)
   // 몬스터(요괴 — 돈깨비) 2026-08-18. 야수·도적과 **다른 갈래**라 값도 따로 둔다.
   MOB_HP_DOKKAEBI: 70,      // 돈깨비 체력 — 곰(35)의 2배
-  MOB_MONSTER_COUNT: 2,     // 유지할 몬스터 수 — 강하고 드문 개체(야수 12·도적 5와 비교)
+  MOB_MONSTER_COUNT: 2,     // 돈깨비 순찰 편대 수 — 편대마다 왕 1 + 수행 2
   MONSTER_GOLD: 8,          // 몬스터 드롭: 금(냥) — 도적(3)의 두 배 넘게
   MONSTER_GINSENG: 0,       // 몬스터 드롭: 인삼(개) — 요괴는 약초를 안 물고 다닌다
   MONSTER_DMG: 4,           // 몬스터 반격 1타 피해(병력) — 도적(2)의 2배
+  /* 돈깨비 편대 순찰 — 임시값, G-8 측정에서 확정. 체력·피해는 위 기존 돈깨비 값을 쓴다. */
+  DOKKAEBI_RAID_ESCORTS: 2, DOKKAEBI_RAID_PATROL_SPEED_MUL: 0.35,
+  DOKKAEBI_RAID_FORMATION_GAP_M: 24, DOKKAEBI_RAID_ARRIVAL_M: 10,
+  DOKKAEBI_RAID_PAUSE_SEC: 30, DOKKAEBI_RAID_RESPAWN_SEC: 900,
   MOB_LAIR_ITEM_DROP: 0.4,  // 소굴 일반몹 장비 드롭률 — 초반 성장 경로라 야외몹(10%)보다 높다
   // 우두머리 몹 — 같은 종류의 강화 변종 (우두머리 들개/늑대, 탈주병/도적 우두머리)
   MOB_BOSS_PCT: 0.22,       // 생성 시 우두머리로 나올 확률 (0.22 = 22%)
@@ -437,7 +441,7 @@ const TUNE_DEFAULTS = {
    *   아니라 전투 공식을 의심하게 된다. 아래쪽(-0.9)은 squad.js itemMul 이 고정으로 막는다. */
   ITEM_MUL_MAX: 1,
   /* 소모품(물약)이 배수 축에 줄 수 있는 최대. 장착보다 후한 이유: 잠깐 켜졌다 꺼지고,
-   * 인삼이 이미 ×3.5(=+250%)라 장착 상한(+100%)에 걸리면 옮기는 순간 조용히 크게 줄어든다. */
+   * 인삼이 이미 ×4.55(=+355%)라 장착 상한(+100%)에 걸리면 옮기는 순간 조용히 크게 줄어든다. */
   POTION_MUL_MAX: 3,
 
   /* 전장의 안개 (2026-08-07 신설) — **표시 전용**이다. 게임 로직은 안개를 모른다(js/fog.js 주석) */
@@ -858,13 +862,13 @@ const TUNE_GROUPS = [
     ['MOB_HUNT_RING2_RADIUS', '링2 바깥 반경', 'm — 벌·멧돼지 중거리'],
     ['MOB_HUNT_RING3_RADIUS', '링3 바깥 반경', 'm — 기존 소굴·수비대 구간, 신규 스폰 없음'],
     ['MOB_FROG_SHORE_GAP', '개구리 물가 간격', 'm — 수면 폴리곤 경계에서 육지 쪽 거리'],
-    ['MOB_RAT_COUNT', '쥐 수', '마리 — 링1 비선공'],
+    ['MOB_RAT_COUNT', '쥐 수', '마리 — 공원 고정·비선공'],
     ['MOB_RAT_HP', '쥐 체력', '병사 명분'],
     ['MOB_RAT_GOLD', '쥐 드롭 금', '냥'],
     ['MOB_FROG_COUNT', '개구리 수', '마리 — 물가 비선공'],
     ['MOB_FROG_HP', '개구리 체력', '병사 명분'],
     ['MOB_FROG_GOLD', '개구리 드롭 금', '냥'],
-    ['MOB_SNAKE_COUNT', '뱀 수', '마리 — 링1 비선공'],
+    ['MOB_SNAKE_COUNT', '뱀 수', '마리 — 공원 고정·비선공'],
     ['MOB_SNAKE_HP', '뱀 체력', '병사 명분'],
     ['MOB_SNAKE_GOLD', '뱀 드롭 금', '냥'],
     ['MOB_BEE_COUNT', '벌 수', '마리 — 링2'],
@@ -908,9 +912,15 @@ const TUNE_GROUPS = [
     ['BEAST_GINSENG', '야수 드롭 인삼', '개'],
     ['BEAST_DMG', '야수 반격 피해', '명/1타 (0=무손실)'],
   ]},
-  { cat: 'mob', title: '👺 몹 · 몬스터 (돈깨비)', note: '요괴 갈래 — 야수도 도적도 아니다. 정원 한 줄이 곧 새 개체군이라(mob.js 유지 루프) 수를 올리면 그만큼 항상 돌아다닌다. 우두머리 돈깨비왕은 여기 값에 체력 배수(MOB_BOSS_HP_MUL)가 자동으로 붙는다.', items: [
+  { cat: 'mob', title: '👺 레이드 · 돈깨비 순찰대', note: '왕 1명과 좌우 수행 2명이 한 편대다. 두 편대가 반포·압구정·잠실·대치를 무작위 순서로 모두 순회한다. 한 명을 치면 같은 편대 전원이 반격하며, 체력·피해는 아래 돈깨비 값과 몹 전역 배수를 함께 쓴다.', items: [
     ['MOB_HP_DOKKAEBI', '돈깨비 체력', '병사 명분 — 곰(35)의 2배'],
-    ['MOB_MONSTER_COUNT', '몬스터 수', '마리 — 돈깨비'],
+    ['MOB_MONSTER_COUNT', '순찰 편대 수', '팀 — 기본 2팀'],
+    ['DOKKAEBI_RAID_ESCORTS', '왕의 수행 수', '명/팀 — 기본 좌우 2명'],
+    ['DOKKAEBI_RAID_PATROL_SPEED_MUL', '순찰 이동 배수', '기준 이동속도 배수'],
+    ['DOKKAEBI_RAID_FORMATION_GAP_M', '왕-수행 간격', 'm'],
+    ['DOKKAEBI_RAID_ARRIVAL_M', '순회지 도착 판정', 'm'],
+    ['DOKKAEBI_RAID_PAUSE_SEC', '순회지 체류', '게임초'],
+    ['DOKKAEBI_RAID_RESPAWN_SEC', '전멸 뒤 재등장', '게임초'],
     ['MONSTER_GOLD', '몬스터 드롭 금', '냥'],
     ['MONSTER_GINSENG', '몬스터 드롭 인삼', '개'],
     ['MONSTER_DMG', '몬스터 반격 피해', '명/1타 (0=무손실)'],
