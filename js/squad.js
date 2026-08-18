@@ -675,7 +675,7 @@ class Squad {
       // 진행 방향에 따라 좌우 반전 (화면 x 기준 — 지도 회전 시에도 보이는 대로 맞음)
       // 2026-08-14: ±0.02px 직접 토글 대신 노이즈 문턱과 방향 잠금을 쓴다.
       const dxs = screenXOf(this.pos) - screenXOf(prev);
-      applyMarchFlip(this, dxs);
+      if (!this.combatMotionTimer) applyMarchFlip(this, dxs);
       if (this.progress >= this.path.total) {
         const wasRetreat = this.state === 'retreat';
         this.stop();
@@ -710,7 +710,7 @@ class Squad {
     this.marker.setLngLat(next);
     this.shadowMarker.setLngLat(next);
     if (this.faction === 'player' && typeof guAt === 'function') this.guName = guAt(next);
-    applyMarchFlip(this, screenXOf(next) - screenXOf(prev));
+    if (!this.combatMotionTimer) applyMarchFlip(this, screenXOf(next) - screenXOf(prev));
   }
   loseTroop(n = 1, crit = false, attacker = null, shownDamage = null) {
     /* 테스트용 무적 — 플레이어 부대만. 병력 감소·부상·후퇴·전멸을 통째로 건너뛴다.

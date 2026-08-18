@@ -112,22 +112,49 @@ function log(msg, cls = 't-info') {
   if (typeof IS_LOCAL_DEV !== 'undefined' && IS_LOCAL_DEV) console.debug(`[${cls}] ${msg}`);
 }
 
+/* 2026-08-18: 지도 좌표는 캐릭터의 발이다. 고정 -26px에서 화살을 시작하면 확대 배율과
+ * 캐릭터 크기에 따라 무릎에서 나가므로, 현재 화면에 그려진 스프라이트의 활·상체 높이를 쓴다. */
+function combatProjectileAnchor(pos, actor = null, source = false) {
+  const projected = map.project(pos);
+  const fallback = { x: projected.x, y: projected.y - (source ? 42 : 48) };
+  const layer = document.getElementById('fx-layer');
+  const sprite = actor && actor.el && actor.el.querySelector
+    ? actor.el.querySelector('.char-png, .mob-png, .mob-emoji, .char') : null;
+  if (!layer || !sprite || typeof sprite.getBoundingClientRect !== 'function') return fallback;
+  const layerRect = layer.getBoundingClientRect();
+  const rect = sprite.getBoundingClientRect();
+  if (!(rect.width > 0) || !(rect.height > 0)) return fallback;
+  const flipped = !!(actor.el.classList
+    && (actor.el.classList.contains('flip') || actor.el.classList.contains('face-left')));
+  const xRatio = source ? (flipped ? 0.4 : 0.6) : 0.5;
+  return {
+    x: rect.left - layerRect.left + rect.width * xRatio,
+    y: rect.top - layerRect.top + rect.height * (source ? 0.46 : 0.45) + (source ? 10 : 0),
+  };
+}
+
 function fireArrow(from, to, sourceSquad = null, targetSquad = null) { // 궁병 화살 투사체 (화면 좌표 기반 fx)
   // 혼전 슬롯은 지도 좌표이므로 화살도 같은 표시 좌표를 투영해야 회전·줌에서 어긋나지 않는다.
   const sourcePos = sourceSquad && typeof squadVisualGeo === 'function'
     ? squadVisualGeo(sourceSquad) : from;
   const targetPos = targetSquad && typeof squadVisualGeo === 'function'
     ? squadVisualGeo(targetSquad) : to;
-  const p1 = map.project(sourcePos), p2 = map.project(targetPos);
+  const p1 = combatProjectileAnchor(sourcePos, sourceSquad, true);
+  const p2 = combatProjectileAnchor(targetPos, targetSquad, false);
   const d = document.createElement('div');
   d.className = 'arrow-fx';
-  const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+  const dx = p2.x - p1.x, dy = p2.y - p1.y;
+  const distance = Math.hypot(dx, dy);
+  const travel = Math.max(0, distance - 25); // 몸통에 화살촉(20px 몸체+5px 촉)이 닿게 한다.
+  const tx = distance > 0 ? dx * travel / distance : 0;
+  const ty = distance > 0 ? dy * travel / distance : 0;
+  const ang = Math.atan2(dy, dx) * 180 / Math.PI;
   d.style.left = p1.x + 'px';
-  d.style.top = (p1.y - 26) + 'px'; // 활 높이에서 발사
+  d.style.top = p1.y + 'px';
   d.style.transform = `rotate(${ang}deg)`;
   document.getElementById('fx-layer').appendChild(d);
   requestAnimationFrame(() => {
-    d.style.transform = `translate(${p2.x - p1.x}px, ${p2.y - p1.y}px) rotate(${ang}deg)`;
+    d.style.transform = `translate(${tx}px, ${ty}px) rotate(${ang}deg)`;
   });
   setTimeout(() => d.remove(), 420);
 }
@@ -135,10 +162,15 @@ function fireArrow(from, to, sourceSquad = null, targetSquad = null) { // 궁병
 /* ---------- 거점 툴팁 (마우스 오버 설명) ---------- */
 let mapTip = null;
 let mapTipHideTimer = null;
+let mapTipOwner = null;
 function hideMapTip() {
   if (mapTipHideTimer) clearTimeout(mapTipHideTimer);
   mapTipHideTimer = null;
   if (mapTip) mapTip.style.display = 'none';
+  mapTipOwner = null;
+}
+function hideMapTipFor(el) {
+  if (mapTipOwner === el) hideMapTip();
 }
 function scheduleMapTipHide() {
   if (mapTipHideTimer) clearTimeout(mapTipHideTimer);
@@ -166,6 +198,7 @@ function addTip(el, textFn, movePos) {
       mapTip.id = 'map-tip';
       document.body.appendChild(mapTip);
     }
+    mapTipOwner = el;
     mapTip.textContent = typeof textFn === 'function' ? textFn() : textFn;
     mapTip.style.display = 'block';
   });
@@ -175,7 +208,7 @@ function addTip(el, textFn, movePos) {
     mapTip.style.left = x + 'px';
     mapTip.style.top = (e.clientY + 16) + 'px';
   });
-  el.addEventListener('mouseleave', hideMapTip);
+  el.addEventListener('mouseleave', () => hideMapTipFor(el));
 }
 
 function floatText(pos, text, good = false, combat = false, scale = 1, critical = false) {
@@ -190,6 +223,7 @@ function floatText(pos, text, good = false, combat = false, scale = 1, critical 
   if (combat) d.style.setProperty('--hit-float-scale', String(Math.max(0, Number(scale) || 1)));
   document.getElementById('fx-layer').appendChild(d);
   setTimeout(() => d.remove(), combat ? 1200 : 1000);
+  return d;
 }
 
 /* ==================== 지오코딩 ==================== */

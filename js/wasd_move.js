@@ -169,6 +169,65 @@
     if (wasdCompassEl) wasdCompassEl.style.transform = `rotate(${-cam.bearing}deg)`;
   }
 
+  /* ---------- 궁병 공격 범위 ----------
+   * 2026-08-18 — WASD 공격이 공통 50m만 써 궁병의 150m 사거리를 잃었다.
+   * 범위 표시는 화면 픽셀이 아니라 현재 위치에서 계산한 지리 좌표 원으로 유지한다. */
+  const ARCHER_RANGE_SOURCE = 'wasd-archer-range';
+  const ARCHER_RANGE_LAYER = 'wasd-archer-range-line';
+  let archerRangeSig = '';
+
+  function emptyArcherRangeData() {
+    return { type: 'FeatureCollection', features: [] };
+  }
+  function wasdAttackRange(sq = null) {
+    const unit = sq || (typeof player !== 'undefined' ? player : null);
+    const melee = Math.max(0, tune('WASD_ATK_RANGE', 50));
+    if (!unit || unit.type !== 'arc') return melee;
+    const unitRange = Number(unit.engageRange);
+    return Number.isFinite(unitRange) && unitRange > 0
+      ? unitRange : Math.max(0, tune('ARCHER_RANGE', 150));
+  }
+  function archerRangeData(sq) {
+    if (!sq || sq.type !== 'arc' || !Array.isArray(sq.pos)
+        || typeof offsetPoint !== 'function') return emptyArcherRangeData();
+    const range = wasdAttackRange(sq);
+    const coordinates = [];
+    for (let i = 0; i <= 72; i++) coordinates.push(offsetPoint(sq.pos, range, i * 5));
+    return { type: 'Feature', properties: { range },
+      geometry: { type: 'LineString', coordinates } };
+  }
+  function ensureArcherRangeSource() {
+    if (typeof map === 'undefined' || !map || typeof map.getSource !== 'function') return null;
+    let source = map.getSource(ARCHER_RANGE_SOURCE);
+    if (!source) {
+      if (typeof map.addSource !== 'function'
+          || (typeof map.isStyleLoaded === 'function' && !map.isStyleLoaded())) return null;
+      map.addSource(ARCHER_RANGE_SOURCE, { type: 'geojson', data: emptyArcherRangeData() });
+      source = map.getSource(ARCHER_RANGE_SOURCE);
+    }
+    if (typeof map.getLayer === 'function' && !map.getLayer(ARCHER_RANGE_LAYER)
+        && typeof map.addLayer === 'function') {
+      map.addLayer({
+        id: ARCHER_RANGE_LAYER, type: 'line', source: ARCHER_RANGE_SOURCE,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#ffe19a', 'line-width': 2,
+          'line-opacity': 0.48, 'line-dasharray': [0.6, 1.8] },
+      });
+    }
+    return source;
+  }
+  function updateArcherRangeGuide(show = true) {
+    const source = ensureArcherRangeSource();
+    if (!source || typeof source.setData !== 'function') return;
+    const unit = show && typeof player !== 'undefined' && player
+      && player.type === 'arc' && Array.isArray(player.pos) ? player : null;
+    const sig = unit
+      ? `${unit.pos[0].toFixed(6)},${unit.pos[1].toFixed(6)},${wasdAttackRange(unit)}` : 'off';
+    if (sig === archerRangeSig) return;
+    archerRangeSig = sig;
+    source.setData(unit ? archerRangeData(unit) : emptyArcherRangeData());
+  }
+
   /* ---------- 좌클릭 공격 ---------- */
   let attackHeld = false, nextSwingAt = 0, mouseScreen = null;
 
@@ -181,7 +240,7 @@
   function swingTargets(aimPos) {
     const out = [];
     const attackArc = tune('WASD_ATK_ARC', 240);
-    const attackRange = tune('WASD_ATK_RANGE', 50);
+    const attackRange = wasdAttackRange(player);
     const arc = attackArc / 2 * Math.PI / 180;
     const aim = (attackArc < 360 && aimPos)
       ? Math.atan2(aimPos[0] - player.pos[0], aimPos[1] - player.pos[1]) : null;
@@ -205,6 +264,7 @@
       for (const m of mobs) {
         if (!m || m.dead || m.isLair) continue;
         if (haversine(player.pos, m.pos) > attackRange || !inArc(m.pos)) continue;
+        if (typeof playerCanAttackMob === 'function' && !playerCanAttackMob(m, true)) continue;
         out.push({ kind: 'mob', foe: m, battle: null });
       }
     }
@@ -225,18 +285,26 @@
 
   function swing() {
     if (['dead', 'retreat', 'ferry'].includes(player.state)) return;
+    if (player.combatMotionTimer) return;
     const aimPos = aimPosNow();
     const hits = swingTargets(aimPos);
-    const at = hits.length ? hits[0].foe.pos : (aimPos || player.pos);
-    if (typeof player.playCombatMotion === 'function') {
+    const primary = hits[0] || null;
+    // 궁병은 유효 사거리 안의 대상이 있을 때만 활을 당긴다. 근접 병종의 빈 공간 휘두르기는 유지한다.
+    if (!primary && player.type === 'arc') return;
+    const at = primary ? primary.foe.pos : (aimPos || player.pos);
+    if (typeof player.strike === 'function') {
+      if (player.strike(at, primary ? primary.foe : null) === false) return;
+    } else if (typeof player.playCombatMotion === 'function') {
       player.playCombatMotion('strike', at, 380,
-        hits.length && hits[0].kind === 'squad' ? hits[0].foe : null);
+        primary ? primary.foe : null);
     }
-    if (!hits.length) return;
+    if (!primary) return;
 
     const shown = Math.round(player.attackTotal || 0);
     let squadHitIdx = 0;
-    for (const h of hits) {
+    // 한 발을 그리는 궁병 평타는 조준한 한 대상에게만 적중한다. 근접 휩쓸기는 기존대로 유지한다.
+    const damageHits = player.type === 'arc' ? [primary] : hits;
+    for (const h of damageHits) {
       if (h.kind === 'mob') {
         // 2026-08-18 — 잡몹을 쓸어 담는 속도에는 부대용 배수·감쇠를 걸지 않는다.
         if (h.foe.dead) continue;
@@ -293,6 +361,7 @@
 
     if (typeof player === 'undefined' || !player || !player.marker
         || player.state === 'dead' || !inGame()) {
+      updateArcherRangeGuide(false);
       if (typeof player !== 'undefined' && player) player.vel = null;
       ready = false; grabAt = 0; return;
     }
@@ -301,6 +370,7 @@
       if (ts < grabAt) return;
       ready = true; grabCamera();
     }
+    updateArcherRangeGuide(true);
 
     if (typeof gamePaused !== 'undefined' && gamePaused) {
       player.vel = null;

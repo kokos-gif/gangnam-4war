@@ -772,6 +772,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   width: 64px; height: 64px; background-position: center; background-size: contain; background-repeat: no-repeat;
   transform: scale(var(--bs, 1)); transform-origin: bottom center; filter: drop-shadow(0 3px 5px rgba(0,0,0,.5));
 }
+/* 서브 건물은 현재 지도 줌 배율을 보존하면서 그림만 150%로 표시한다.
+ * MapLibre가 위치를 잡는 마커 루트가 아니라 내부 스프라이트에만 적용한다. */
+.dep-sprite, .train-sprite, .clinic-sprite, .tr-sprite,
+.stable-sprite, .station-sprite, .market-sprite, .armory-sprite {
+  transform: scale(1.5) scale(var(--bs, 1));
+}
 .armory-wei { background-image: url('img/bld/ban/armory.png'); }
 .armory-shu { background-image: url('img/bld/jam/armory.png'); }
 .armory-wu  { background-image: url('img/bld/ap/armory.png'); }
@@ -1924,6 +1930,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   animation: floatUp 1s ease-out forwards; z-index: 510;
 }
 .float-text.good { color: #6ee66e; }
+.float-text.attack-lock-warning {
+  z-index: 920; padding: 7px 12px; border: 2px solid #ffd36b; border-radius: 9px;
+  color: #fff4cf; background: rgba(65, 20, 12, .96); font-size: 24px; line-height: 1;
+  -webkit-text-stroke: .4px rgba(45, 8, 4, .9);
+  text-shadow: 0 2px 5px rgba(0,0,0,.95), 0 0 7px rgba(255,84,45,.55);
+  box-shadow: 0 5px 18px rgba(0,0,0,.48);
+}
 .float-text.kill-streak-float {
   color: #ffd45c; font-size: 28px; letter-spacing: .02em;
   -webkit-text-stroke: .7px rgba(75, 41, 5, .8);

@@ -60,6 +60,38 @@ let mobChaseCd = 0;       // 추격 목적지 갱신 쿨다운(실시간 초)
 let mobChaseTries = 0;    // 목적지 갱신 횟수 — 계속 놓치면 추격 포기
 let mobSpawnOrigin = null;// 본게임에서 고른 시작 동 — 신규 사냥 링은 이동하는 플레이어를 따라가지 않는다
 let mobFixedSpawnRetryAt = Object.create(null); // 고정 정원 종의 실패 재시도 시각(실시간 ms)
+let dokkaebiAttackWarnAt = 0; // 실시간 ms — 누르고 있는 공격이 경고 로그를 도배하지 않게 한다
+
+function showDokkaebiAttackLock(mob) {
+  if (!mob || !Array.isArray(mob.pos) || typeof floatText !== 'function') return;
+  const notice = floatText(mob.pos, '🔒 만렙 전 공격 불가');
+  if (!notice) return;
+  notice.classList.add('attack-lock-warning');
+  const layer = document.getElementById('fx-layer');
+  const sprite = mob.el && mob.el.querySelector
+    ? mob.el.querySelector('.mob-png, .mob-emoji') : null;
+  if (!layer || !sprite || typeof sprite.getBoundingClientRect !== 'function') return;
+  const layerRect = layer.getBoundingClientRect();
+  const rect = sprite.getBoundingClientRect();
+  if (!(rect.width > 0) || !(rect.height > 0)) return;
+  notice.style.left = `${rect.left - layerRect.left + rect.width / 2}px`;
+  notice.style.top = `${rect.top - layerRect.top - 34}px`;
+}
+
+function playerAtMaxRank(sq = player) {
+  return !!(sq && typeof RANKS !== 'undefined' && RANKS.length
+    && sq.rankIdx >= RANKS.length - 1);
+}
+function playerCanAttackMob(mob, notify = false, sq = player) {
+  if (!mob || !mob.dokkaebiRaidTeamId || playerAtMaxRank(sq)) return true;
+  const now = performance.now();
+  if (notify && now >= dokkaebiAttackWarnAt) {
+    dokkaebiAttackWarnAt = now + 1200;
+    showDokkaebiAttackLock(mob);
+    log('👹 돈깨비 순찰대는 너무 강합니다 — 만렙이 되어야 공격할 수 있습니다', 't-info');
+  }
+  return false;
+}
 
 function fixedMobSpawnReady(key, now = performance.now()) {
   return now >= (mobFixedSpawnRetryAt[key] || 0);
@@ -263,6 +295,7 @@ function removeMob(mob) {
   if (typeof dokkaebiRaidMobRemoved === 'function') dokkaebiRaidMobRemoved(mob);
   if (typeof questTourMobRemoved === 'function') questTourMobRemoved(mob);
   mob.dead = true;
+  if (typeof hideMapTipFor === 'function') hideMapTipFor(mob.el);
   mob.marker.remove();
   mobs = mobs.filter(m => m !== mob);
   if (mobTarget === mob) mobTarget = null;
@@ -281,6 +314,7 @@ function mobStrikeFx(mob) {
   setTimeout(() => mob.el && mob.el.classList.remove('striking'), 320);
 }
 function damageMob(mob, n, crit = false, shownDamage = null) {
+  if (!playerCanAttackMob(mob, true)) return false;
   if (mob && mob.dokkaebiRaidTeamId && typeof dokkaebiRaidEngageTeam === 'function') {
     dokkaebiRaidEngageTeam(mob);
   }
@@ -420,6 +454,7 @@ function mobLootDrop(mob, flees) {
  * 부대 전투(battles)와는 별개 계통 — 몹은 Squad가 아니라 단일 개체다. */
 function huntMob(mob) {
   if (!player || ['dead', 'ferry', 'retreat'].includes(player.state)) return;
+  if (!playerCanAttackMob(mob, true)) return;
   /* ⌨ WASD 판에서는 몹 마커 클릭 자동추격을 쓰지 않는다 (2026-08-18 대개편).
    * 좌클릭이 공격이라, 때리려고 누른 클릭이 곧바로 진군 명령이 되어 조작을 잡아먹는다.
    * 소굴 목책도 예외 없이 좌클릭 공격 대상으로 처리한다(js/wasd_move.js). */
@@ -445,6 +480,7 @@ function huntMob(mob) {
 }
 function clearMobs() {
   mobs.slice().forEach(removeMob); mobs = []; mobRespawn = []; mobTarget = null;
+  dokkaebiAttackWarnAt = 0;
   mobFixedSpawnRetryAt = Object.create(null);
   mobSpawnOrigin = player && Array.isArray(player.pos) ? player.pos.slice() : null;
   if (typeof resetDokkaebiRaidPatrol === 'function') resetDokkaebiRaidPatrol();
@@ -457,6 +493,7 @@ function tickMobFight(gdt, dt) {
   if (!mobTarget) return;
   if (mobTarget.dead || ['dead', 'ferry', 'retreat', 'battle'].includes(player.state)) { mobTarget = null; return; }
   const mob = mobTarget;
+  if (!playerCanAttackMob(mob, true)) { mobTarget = null; return; }
   const d = haversine(player.pos, mob.pos);
   const leash = typeof playerTargetLeash === 'function' ? playerTargetLeash() : 300;
   if (d > leash) {
@@ -494,8 +531,8 @@ function tickMobFight(gdt, dt) {
    * (몹의 반격은 mobBite — 타겟 여부와 무관하게 aggro면 문다) */
   mob.myTimer += gdt * player.atkSpeedMul;
   if (mob.myTimer >= TUNE.MOB_DUEL_INTERVAL) {
+    if (player.strike(mob.pos, mob) === false) return;
     mob.myTimer = 0;
-    player.strike(mob.pos); // 대상 쪽으로 몸을 돌리고 공격 모션 (궁병은 화살)
     const c = player.critRoll(Math.max(1, Math.round(TUNE.MOB_PLAYER_DMG * player.atkMul)));
     if (c.crit) log(`💥 치명타! [${mob.name}] 에게 피해 ${c.dmg}`, 't-battle');
     const killed = damageMob(mob, c.dmg, c.crit);
