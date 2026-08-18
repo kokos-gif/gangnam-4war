@@ -982,12 +982,27 @@ const MOB_TYPES = {
   deserter: { name: '탈주병', boss: '탈주병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'deserter', vars: ['', 'sword'], atk: ['', 'sword'], boss: [], bossAtk: [] } },
+  /* 몬스터(요괴) 1종 — 2026-08-18 신설. 야수도 도적도 아닌 **셋째 갈래**다.
+   * ⚠ 도적(bandit)에 끼우지 않은 이유: 도적류는 사람이라 소굴에 고정 배치되고(sites_lairs.js
+   *   mobSpawnPoint) 도적 수치·정원을 함께 쓴다. 돈깨비를 거기 넣으면 도적 소굴에서
+   *   도적 드롭을 물고 나온다 — 그림만 요괴인 채로. 그래서 kind 를 따로 냈다.
+   * 체력은 TUNE.MOB_HP_DOKKAEBI(70 = 곰의 2배) — 밸런스 창에서 고친다.
+   * 우두머리 '돈깨비왕' 은 여기 따로 적지 않는다 —
+   * 우두머리 변종은 MOB_BOSS_HP_MUL 배가 자동으로 붙는다(mob.js:224).
+   * 그림은 에셋 툴이 sheet: 를 넣기 전까지 icon 이모지로 나온다. */
+  dokkaebi: { name: '돈깨비', boss: '돈깨비왕', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI', png: null, itemTier: 3 },
 };
 const MOB_KIND = {
   beast:  { gold: 'BEAST_GOLD',  ginseng: 'BEAST_GINSENG',  dmg: 'BEAST_DMG',  count: 'MOB_BEAST_COUNT' },
   bandit: { gold: 'BANDIT_GOLD', ginseng: 'BANDIT_GINSENG', dmg: 'BANDIT_DMG', count: 'MOB_BANDIT_COUNT' },
   thief:  { gold: 'THIEF_GOLD',  ginseng: 'THIEF_GINSENG',  dmg: 'THIEF_DMG',  count: 'MOB_THIEF_COUNT',
             spawnPct: 'MOB_THIEF_PCT', respawn: 'MOB_THIEF_RESPAWN', flee: true },
+  /* 몬스터(요괴) — 2026-08-18. 여기 한 줄이 곧 **새 개체군**이다: 유지 루프가 종류마다
+   * TUNE[count] 마리를 항상 채운다(mob.js:515). 그래서 정원은 2로 낮게 잡았다 —
+   * 강하고 드문 개체가 목표이지 야수(12)·도적(5)처럼 깔리는 몹이 아니다.
+   * 배치는 훅이 없으므로 야수와 같은 옛 링 방식이다(mobSpawnPoint 는 도적·탈주병만 잡는다). */
+  monster: { gold: 'MONSTER_GOLD', ginseng: 'MONSTER_GINSENG', dmg: 'MONSTER_DMG',
+             count: 'MOB_MONSTER_COUNT' },
 };
 /* 서식 구역 판정 — 'ally' = 동맹성 동 영토 안(강남판: 변방 강등 + 한강 북안 + 이수·흑석) */
 function mobZoneOk(zone, p) {
