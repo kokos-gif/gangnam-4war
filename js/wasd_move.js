@@ -105,6 +105,9 @@
     const c = map.getContainer();
     c.addEventListener('pointerdown', e => {
       if (!ready) return;
+      /* 2026-08-18 — 마커 자체 클릭은 공격이 아니다. click 전의 pointerdown 이 지도까지
+       * 버블되므로, 여기서 거르지 않으면 성 상점을 열면서 공격도 함께 나간다. */
+      if (e.target && e.target.closest && e.target.closest('.maplibregl-marker')) return;
       if (e.button === 0) { attackHeld = true; aimAt(e); return; }
       orbit = { id: e.pointerId, x: e.clientX, y: e.clientY };
       try { c.setPointerCapture(e.pointerId); } catch (_) {}
@@ -295,6 +298,8 @@
     if (typeof gamePaused !== 'undefined' && gamePaused) {
       player.vel = null;
       if (walking) { player.el.classList.remove('walking'); walking = false; }
+      // 2026-08-18 — 일시정지는 이동·공격만 멈추며, 멈춘 판을 둘러보는 카메라는 유지한다.
+      if (performance.now() >= holdUntil) applyCamera(dt);
       return;
     }
 
@@ -315,6 +320,11 @@
   addEventListener('load', () => {
     const help = document.getElementById('control-help');
     if (help) help.innerHTML = 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격 · 드래그 시야 회전 · 휠 줌<br>×10 배속은 테스트용';
+    /* 2026-08-18 — 스태미너 바는 WASD 판 전용이다. 원판에는 질주가 없으므로 숨겨 둔다.
+     * 부모판 공유 파일인 hud.js에는 wasdMode 분기를 넣지 않는다. */
+    const staminaFill = document.getElementById('hud-stamina-fill');
+    const staminaBar = staminaFill && staminaFill.closest ? staminaFill.closest('.bar.stamina') : null;
+    if (staminaBar) staminaBar.classList.remove('hidden');
     const wait = setInterval(() => {
       if (typeof map === 'undefined' || !map) return;
       clearInterval(wait);
