@@ -379,8 +379,12 @@ function itemStatText(stats) {
   }
   return out.join(' · ');
 }
-/** 아이템 그림 자리 — 툴이 png 를 적어 주지만, 없으면 이름 규칙으로 찾는다. */
-function itemPngPath(def) { return def && (def.png || `img/item/${def.id}.png`); }
+/** 아이템 그림 자리 — 툴이 png 를 적어 주지만, 없으면 이름 규칙으로 찾는다.
+ *  2026-08-18: img/item 이 90장 한 폴더라 **종류(cat) 폴더**로 갈랐다. 규칙도 같이 옮긴다. */
+function itemPngPath(def) {
+  if (!def) return def;
+  return def.png || (def.cat ? `img/item/${def.cat}/${def.id}.png` : `img/item/${def.id}.png`);
+}
 
 /* ═══════════ 아이템 배선 — 티어·병종·가방 (2026-08-08) ═══════════
  * 티어(1~6)와 종류(cat)는 **에셋 툴이 적어 보낸다**(item_defs.js). 게임은 읽기만 한다.
