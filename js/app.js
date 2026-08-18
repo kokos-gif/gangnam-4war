@@ -89,7 +89,11 @@ async function initMap() {
     bearing: -10,
     attributionControl: { compact: true },
   });
-  map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+  /* 참조를 들고 있는 이유: WASD 판에서 추적 카메라가 이 컨트롤을 우리 것으로 갈아 끼운다
+   * (js/wasd_move.js). 기본 컨트롤은 easeTo 라 추적 중에는 눌러도 듣지 않는다. */
+  const navControl = new maplibregl.NavigationControl({ visualizePitch: true });
+  map.addControl(navControl, 'top-right');
+  window.navControl = navControl;
   // 줌에 따라 마커 축소/확대
   function updateUnitScale() {
     const z = map.getZoom();
@@ -294,6 +298,13 @@ function initUI() {
   });
 
   document.getElementById('tilt-btn').addEventListener('click', () => {
+    /* ⌨ WASD 판은 추적 카메라가 pitch 를 들고 있다 — easeTo 는 다음 프레임 jumpTo 에
+     * 덮여 죽으므로 cam 값을 직접 바꾼다. (window.__wasd 는 wasd_move.js 의 디버그 훅) */
+    if (typeof wasdMode === 'function' && wasdMode() && window.__wasd) {
+      const c = window.__wasd.cam;
+      c.pitch = c.pitch > 5 ? 0 : Math.min(TUNE.WASD_PITCH_MAX ?? 60, 55);
+      return;
+    }
     map.easeTo({ pitch: map.getPitch() > 5 ? 0 : 55, duration: 700 });
   });
 

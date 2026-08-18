@@ -46,13 +46,46 @@
    * 중심·줌·방위·기울기를 한 번의 jumpTo 로 함께 넣어 카메라 주인을 하나로 둔다. */
   const cam = { bearing: 0, pitch: 0, zoom: 0, zoomTo: 0 };
   let orbit = null, holdUntil = 0, ready = false, grabAt = 0;
-  const FLY_WAIT_MS = 2200;
+  let wasdCompassEl = null, wasdNavControl = null;
 
   function inGame() {
     const hud = document.getElementById('hud');
     const start = document.getElementById('start-overlay');
     return !!hud && !hud.classList.contains('hidden')
       && (!start || start.classList.contains('hidden'));
+  }
+
+  /* 기본 NavigationControl 은 easeTo 라 추적 카메라(jumpTo)에 매 프레임 덮여 죽는다.
+   * 같은 자리에 같은 모양의 버튼을 우리 손으로 달고, cam 값을 직접 바꾸게 한다.
+   * ⚠ 안 하면 "보이는데 안 듣는 버튼" 이 되어 버그로 읽힌다. */
+  function swapNavControl() {
+    if (window.navControl && map.hasControl && map.hasControl(window.navControl)) {
+      map.removeControl(window.navControl);
+    }
+    if (wasdNavControl && map.hasControl && map.hasControl(wasdNavControl)) {
+      map.removeControl(wasdNavControl);
+    }
+    const box = document.createElement('div');
+    box.className = 'maplibregl-ctrl maplibregl-ctrl-group wasd-nav';
+    const btn = (label, title, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.title = title; b.setAttribute('aria-label', title);
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      box.appendChild(b);
+      return b;
+    };
+    btn('+', '확대', () => {
+      cam.zoomTo = Math.min(tune('WASD_ZOOM_MAX', 19), cam.zoomTo + 1);
+    });
+    btn('−', '축소', () => {
+      cam.zoomTo = Math.max(tune('WASD_ZOOM_MIN', 13), cam.zoomTo - 1);
+    });
+    const compass = btn('▲', '북쪽으로 정렬', () => { cam.bearing = 0; cam.pitch = 0; });
+    compass.classList.add('wasd-compass');
+    wasdNavControl = { onAdd: () => box, onRemove: () => box.remove() };
+    map.addControl(wasdNavControl, 'top-right');
+    wasdCompassEl = compass;
   }
 
   function grabCamera() {
@@ -62,6 +95,7 @@
     map.dragPan.disable(); map.dragRotate.disable(); map.scrollZoom.disable();
     map.doubleClickZoom.disable(); map.keyboard.disable(); map.touchZoomRotate.disable();
     if (map.touchPitch) map.touchPitch.disable();
+    swapNavControl();
   }
 
   function bindCamera() {
@@ -98,6 +132,10 @@
   }
 
   function applyCamera(dt) {
+    /* 🎬 진행 중인 연출(flyTo·easeTo)에는 양보한다. 게임이 카메라 연출을 쓰는 곳이
+     * 시작 flyTo 말고도 있다 — 튜토리얼 공성 이동의 카메라를 매 프레임 덮지 않는다.
+     * 우리 자신의 jumpTo 는 동기 완료라 다음 프레임에는 isMoving 이 false 다. */
+    if (typeof map.isMoving === 'function' && map.isMoving()) return;
     if (keys.has('KeyQ')) cam.bearing -= tune('WASD_ROT_DPS', 90) * dt;
     if (keys.has('KeyE')) cam.bearing += tune('WASD_ROT_DPS', 90) * dt;
     if (cam.bearing > 180) cam.bearing -= 360;
@@ -114,6 +152,7 @@
         && cam.zoom === map.getZoom() && cam.bearing === map.getBearing()
         && cam.pitch === map.getPitch()) return;
     map.jumpTo({ center: [lng, lat], zoom: cam.zoom, bearing: cam.bearing, pitch: cam.pitch });
+    if (wasdCompassEl) wasdCompassEl.style.transform = `rotate(${-cam.bearing}deg)`;
   }
 
   /* ---------- 좌클릭 공격 ---------- */
@@ -223,7 +262,7 @@
       ready = false; grabAt = 0; return;
     }
     if (!ready) {
-      if (!grabAt) { grabAt = ts + FLY_WAIT_MS; return; }
+      if (!grabAt) { grabAt = ts + tune('WASD_CAM_GRAB_DELAY_MS', 2200); return; }
       if (ts < grabAt) return;
       ready = true; grabCamera();
     }
