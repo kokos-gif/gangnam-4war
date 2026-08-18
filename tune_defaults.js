@@ -7,6 +7,10 @@
 const TUNE_DEFAULTS = {
   // 전투
   BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 1.5, ENGAGE_RANGE: 30, ARCHER_RANGE: 90,
+  /* ⌨ WASD 조작 — 임시값, 원판과 비교해 G-8 측정에서 확정. */
+  WASD_SPRINT_MUL: 3, WASD_ATK_RANGE: 45, WASD_ATK_ARC: 240, WASD_ATK_CD: 0.45,
+  WASD_CAM_K: 6, WASD_ROT_DPS: 90, WASD_ZOOM_MIN: 13, WASD_ZOOM_MAX: 19,
+  WASD_PITCH_MAX: 60, WASD_SPEED_MUL: 1,
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500,
   AI_REACT_AFTER_BATTLE: 0.5, // 전투가 끝난 적이 다시 판단하기까지(초) — 이 값만 짧다. 전체 AI 쿨다운을 줄이면 경로 서버가 폭주한다
   // 협공 피해 — 첫 교전 ×1, 두 번째 ×0.8, 세 번째 이후 ×0.5.
@@ -491,6 +495,18 @@ const TUNE_GROUPS = [
     ['BASE_SPEED', '기준 이동속도', 'm/s(내부값, 1분=1km≈16.67)'],
     ['PLAYER_BASE_MOVE_MUL', '주인공 기본 이동 배수', '× — 임시 테스트, 인삼 중에는 인삼 배수로 대체 · G-8 측정에서 확정'],
     ['FLEE_GRACE', '도망 유예', '게임초 — 이탈 직후 재교전 차단(0이면 도망 불가)'],
+  ]},
+  { cat: 'combat', title: '⌨ WASD 조작', note: '임시값 — 원판과 나란히 비교해 G-8 측정에서 확정.', items: [
+    ['WASD_SPRINT_MUL', 'Shift 질주 배수', '×'],
+    ['WASD_ATK_RANGE', '좌클릭 공격 거리', 'm'],
+    ['WASD_ATK_ARC', '좌클릭 공격 각도', '도 — 360이면 전방위'],
+    ['WASD_ATK_CD', '좌클릭 공격 간격', '실시간 초'],
+    ['WASD_CAM_K', '추적 카메라 감쇠', '클수록 주인공을 빠르게 따라감'],
+    ['WASD_ROT_DPS', 'Q·E 카메라 회전', '도/실시간 초'],
+    ['WASD_ZOOM_MIN', 'WASD 최소 줌', 'MapLibre 줌 단계'],
+    ['WASD_ZOOM_MAX', 'WASD 최대 줌', 'MapLibre 줌 단계'],
+    ['WASD_PITCH_MAX', 'WASD 최대 기울기', '도 — 지도 maxPitch 이하'],
+    ['WASD_SPEED_MUL', 'WASD 이동 배수', '× — 본편 이동속도 사슬 뒤에 적용'],
   ]},
   { cat: 'combat', title: '💥 타격 피드백 4등급', note: '임시값 — G-8 측정에서 확정. 1 일반 · 2 치명타 · 3 격파 · 4 우두머리/장군/성문 격파.', items: [
     ['HIT_FX_STOP_1_MS', '1단 히트스톱', '실시간 ms'],

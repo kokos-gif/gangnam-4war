@@ -110,7 +110,7 @@ class Squad {
     this.troops = troops;
     this.revealed = true; // 은폐 규칙 폐지(2026-07-30) — '?' 마커 전면 제거, 모든 부대 병종 공개 (사용자 결정·舊헌법 5조 개정)
     this.state = 'idle';             // idle | moving | battle | retreat | dead
-    this.path = null; this.progress = 0; this.speedMul = 1;
+    this.path = null; this.vel = null; this.progress = 0; this.speedMul = 1;
     this.duelCd = 0; this.aiCd = Math.random() * 4;
     this.skill1ReadyAt = 0;          // 전 병종 스킬1 재사용 가능 gameTime
     this.skill2ReadyAt = 0;          // 전 병종 스킬2 재사용 가능 gameTime
@@ -613,12 +613,31 @@ class Squad {
   }
   stop() {
     this.path = null;
+    this.vel = null;
     this.el.classList.remove('walking');
     if (this.state === 'moving') this.state = 'idle';
     if (this.faction === 'player') drawPlayerRoute(null);
   }
   tick(gdt) { // gdt: 게임시간 dt(초)
     if (this.state === 'dead') return;
+    if (this.vel && this.state !== 'retreat' && this.state !== 'ferry') {
+      const prev = this.pos.slice();
+      const mps = BASE_SPEED * this.moveBoost * typeMod(this.type).speed
+        * (1 + this.depotSpeedBonus) * (TUNE.WASD_SPEED_MUL ?? 1)
+        * (this.vel.sprint ? (TUNE.WASD_SPRINT_MUL ?? 3) : 1);
+      const dist = mps * gdt;
+      let next = [
+        prev[0] + this.vel.east * dist / mPerDegLng(prev[1]),
+        prev[1] + this.vel.north * dist / M_PER_DEG_LAT,
+      ];
+      if (typeof clampMoveBeforeHan === 'function') next = clampMoveBeforeHan(prev, next);
+      this.pos = next;
+      this.marker.setLngLat(next);
+      this.shadowMarker.setLngLat(next);
+      if (this.faction === 'player' && typeof guAt === 'function') this.guName = guAt(next);
+      applyMarchFlip(this, screenXOf(next) - screenXOf(prev));
+      return;
+    }
     if (this.path && (this.state === 'moving' || this.state === 'retreat')) {
       const prev = this.pos.slice();
       // 주인공 기본 이동·인삼은 moveBoost에서 매 틱 선택한다 — 복용·만료 중에도 경로를 다시 찍을 필요가 없다.

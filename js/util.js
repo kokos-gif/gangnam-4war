@@ -6,7 +6,17 @@
  * =================================================================== */
 'use strict';
 
+/* ⌨ 이 판이 WASD 판인가 (2026-08-18 대개편)
+ * 원판(길 따라가기)과 WASD 판을 나란히 띄워 비교하기 위한 스위치다.
+ * 게임 파일은 한 벌뿐이고, 동작이 갈려야 하는 곳은 전부 이 함수 하나를 본다.
+ * 켜는 법: index_v2.html 로 들어오거나, 주소에 ?wasd=1 을 붙인다. */
+function wasdMode() {
+  return /index_v2\.html$/i.test(location.pathname) || /[?&]wasd=1/.test(location.search);
+}
+
 /* ==================== 유틸 ==================== */
+const M_PER_DEG_LAT = 111320;
+function mPerDegLng(lat) { return M_PER_DEG_LAT * Math.cos(lat * Math.PI / 180); }
 function haversine(a, b) { // [lng,lat] 두 점 사이 거리(m)
   const R = 6371000, rad = Math.PI / 180;
   const dLat = (b[1] - a[1]) * rad, dLng = (b[0] - a[0]) * rad;

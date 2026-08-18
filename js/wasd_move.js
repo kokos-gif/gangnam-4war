@@ -1,0 +1,249 @@
+'use strict';
+/* ===================================================================
+ * ⌨ WASD 이동 + 추적 카메라 + 좌클릭 광역 공격 — WASD 비교판 전용
+ *
+ * C:\game\temp 의 검증용 프로토타입을 본게임 객체(player·map)에 연결한 파일이다.
+ * 위치 적분은 여기서 하지 않고 Squad.tick 이 본편 이동속도·한강 규칙과 함께 처리한다.
+ * =================================================================== */
+(function () {
+  if (typeof wasdMode !== 'function' || !wasdMode()) return;
+
+  function tune(key, fallback) {
+    return typeof TUNE === 'object' ? (TUNE[key] ?? fallback) : fallback;
+  }
+
+  /* ---------- 입력 ---------- */
+  const keys = new Set();
+  const CAP = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, KeyQ: 1, KeyE: 1,
+                ArrowUp: 1, ArrowLeft: 1, ArrowDown: 1, ArrowRight: 1 };
+  addEventListener('keydown', e => {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (CAP[e.code]) { keys.add(e.code); e.preventDefault(); }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.add('Shift');
+  });
+  addEventListener('keyup', e => {
+    keys.delete(e.code);
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.delete('Shift');
+  });
+  addEventListener('blur', () => { keys.clear(); attackHeld = false; });
+  addEventListener('pointerup', () => { attackHeld = false; });
+  addEventListener('pointercancel', () => { attackHeld = false; });
+
+  function inputVec() {
+    let x = 0, y = 0;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) x -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) x += 1;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) y -= 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) y += 1;
+    if (!x && !y) return null;
+    const len = Math.hypot(x, y);
+    return [x / len, y / len];
+  }
+
+  /* ---------- 카메라 ----------
+   * jumpTo 는 진행 중인 MapLibre 제스처를 중단한다. 추적 중에는 기본 조작을 끄고
+   * 중심·줌·방위·기울기를 한 번의 jumpTo 로 함께 넣어 카메라 주인을 하나로 둔다. */
+  const cam = { bearing: 0, pitch: 0, zoom: 0, zoomTo: 0 };
+  let orbit = null, holdUntil = 0, ready = false, grabAt = 0;
+  const FLY_WAIT_MS = 2200;
+
+  function inGame() {
+    const hud = document.getElementById('hud');
+    const start = document.getElementById('start-overlay');
+    return !!hud && !hud.classList.contains('hidden')
+      && (!start || start.classList.contains('hidden'));
+  }
+
+  function grabCamera() {
+    cam.bearing = map.getBearing();
+    cam.pitch = Math.min(tune('WASD_PITCH_MAX', 60), map.getPitch());
+    cam.zoom = cam.zoomTo = map.getZoom();
+    map.dragPan.disable(); map.dragRotate.disable(); map.scrollZoom.disable();
+    map.doubleClickZoom.disable(); map.keyboard.disable(); map.touchZoomRotate.disable();
+    if (map.touchPitch) map.touchPitch.disable();
+  }
+
+  function bindCamera() {
+    const c = map.getContainer();
+    c.addEventListener('pointerdown', e => {
+      if (!ready) return;
+      if (e.button === 0) { attackHeld = true; aimAt(e); return; }
+      orbit = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      try { c.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    c.addEventListener('pointermove', e => {
+      aimAt(e);
+      if (!orbit || e.pointerId !== orbit.id) return;
+      cam.bearing += (e.clientX - orbit.x) * 0.30;
+      cam.pitch = Math.max(0, Math.min(tune('WASD_PITCH_MAX', 60),
+        cam.pitch - (e.clientY - orbit.y) * 0.25));
+      orbit.x = e.clientX; orbit.y = e.clientY;
+    });
+    const end = e => {
+      if (e.button === 0) attackHeld = false;
+      if (!orbit || e.pointerId !== orbit.id) return;
+      try { c.releasePointerCapture(orbit.id); } catch (_) {}
+      orbit = null;
+      holdUntil = performance.now() + 120;
+    };
+    c.addEventListener('pointerup', end);
+    c.addEventListener('pointercancel', end);
+    c.addEventListener('wheel', e => {
+      if (!ready) return;
+      e.preventDefault();
+      cam.zoomTo = Math.max(tune('WASD_ZOOM_MIN', 13),
+        Math.min(tune('WASD_ZOOM_MAX', 19), cam.zoomTo - e.deltaY * 0.0025));
+    }, { passive: false });
+  }
+
+  function applyCamera(dt) {
+    if (keys.has('KeyQ')) cam.bearing -= tune('WASD_ROT_DPS', 90) * dt;
+    if (keys.has('KeyE')) cam.bearing += tune('WASD_ROT_DPS', 90) * dt;
+    if (cam.bearing > 180) cam.bearing -= 360;
+    else if (cam.bearing < -180) cam.bearing += 360;
+
+    const z = cam.zoom + (cam.zoomTo - cam.zoom) * (1 - Math.exp(-12 * dt));
+    cam.zoom = Math.abs(z - cam.zoomTo) < 0.0005 ? cam.zoomTo : z;
+
+    const cur = map.getCenter();
+    const a = 1 - Math.exp(-tune('WASD_CAM_K', 6) * dt);
+    const lng = cur.lng + (player.pos[0] - cur.lng) * a;
+    const lat = cur.lat + (player.pos[1] - cur.lat) * a;
+    if (Math.abs(lng - cur.lng) < 1e-9 && Math.abs(lat - cur.lat) < 1e-9
+        && cam.zoom === map.getZoom() && cam.bearing === map.getBearing()
+        && cam.pitch === map.getPitch()) return;
+    map.jumpTo({ center: [lng, lat], zoom: cam.zoom, bearing: cam.bearing, pitch: cam.pitch });
+  }
+
+  /* ---------- 좌클릭 공격 ---------- */
+  let attackHeld = false, nextSwingAt = 0, mouseScreen = null;
+
+  function aimAt(e) { mouseScreen = [e.clientX, e.clientY]; }
+  function aimPosNow() {
+    if (!mouseScreen) return null;
+    try { return map.unproject(mouseScreen).toArray(); } catch (_) { return null; }
+  }
+
+  function swingTargets(aimPos) {
+    const out = [];
+    const attackArc = tune('WASD_ATK_ARC', 240);
+    const attackRange = tune('WASD_ATK_RANGE', 45);
+    const arc = attackArc / 2 * Math.PI / 180;
+    const aim = (attackArc < 360 && aimPos)
+      ? Math.atan2(aimPos[0] - player.pos[0], aimPos[1] - player.pos[1]) : null;
+    const inArc = pos => {
+      if (aim === null) return true;
+      let d = Math.atan2(pos[0] - player.pos[0], pos[1] - player.pos[1]) - aim;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return Math.abs(d) <= arc;
+    };
+    if (typeof enemies !== 'undefined') {
+      for (const e of enemies) {
+        if (!e || e.state === 'dead' || e.state === 'retreat') continue;
+        if (e.kingdom === playerKingdom) continue;
+        if (haversine(player.pos, e.pos) > attackRange || !inArc(e.pos)) continue;
+        out.push({ kind: 'squad', foe: e,
+          battle: battles.find(b => (b.a === player && b.b === e) || (b.b === player && b.a === e)) || null });
+      }
+    }
+    if (typeof mobs !== 'undefined') {
+      for (const m of mobs) {
+        if (!m || m.dead || m.isLair) continue;
+        if (haversine(player.pos, m.pos) > attackRange || !inArc(m.pos)) continue;
+        out.push({ kind: 'mob', foe: m, battle: null });
+      }
+    }
+    out.sort((a, b) => haversine(player.pos, a.foe.pos) - haversine(player.pos, b.foe.pos));
+    return out;
+  }
+
+  function swing() {
+    if (['dead', 'retreat', 'ferry'].includes(player.state)) return;
+    const aimPos = aimPosNow();
+    const hits = swingTargets(aimPos);
+    const at = hits.length ? hits[0].foe.pos : (aimPos || player.pos);
+    if (typeof player.playCombatMotion === 'function') {
+      player.playCombatMotion('strike', at, 380,
+        hits.length && hits[0].kind === 'squad' ? hits[0].foe : null);
+    }
+    if (!hits.length) return;
+
+    const shown = Math.round(player.attackTotal || 0);
+    for (const h of hits) {
+      if (h.kind === 'mob') {
+        if (h.foe.dead) continue;
+        const mobDamage = typeof TUNE === 'object' ? (TUNE.MOB_PLAYER_DMG ?? 1) : 1;
+        const dmg = Math.max(1, Math.round(mobDamage * player.atkMul));
+        const c = player.critRoll(dmg);
+        const killed = damageMob(h.foe, c.dmg, c.crit, shown);
+        if (!killed) h.foe.aggro = true;
+        continue;
+      }
+      if (h.foe.state === 'dead') continue;
+      const c = player.critRoll(duelHitDamage(player, h.foe, 1));
+      h.foe.loseTroop(gangDmg(c.dmg, h.foe, h.battle), c.crit, player, shown);
+    }
+  }
+
+  /* ---------- 이동 ---------- */
+  let walking = false;
+  function movePlayer() {
+    const v = attackHeld ? null : inputVec();
+    if (!v) {
+      player.vel = null;
+      if (walking) { player.el.classList.remove('walking'); walking = false; }
+      return;
+    }
+    if (player.path) player.stop();
+    if (typeof destMarker !== 'undefined' && destMarker) { destMarker.remove(); destMarker = null; }
+    if (!walking) { player.el.classList.add('walking'); walking = true; }
+    const br = map.getBearing() * Math.PI / 180;
+    const sin = Math.sin(br), cos = Math.cos(br);
+    const right = v[0], up = -v[1];
+    player.vel = {
+      east: up * sin + right * cos,
+      north: up * cos - right * sin,
+      sprint: keys.has('Shift'),
+    };
+  }
+
+  /* ---------- 루프 ---------- */
+  let last = 0;
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    const dt = last ? Math.min(0.1, (ts - last) / 1000) : 0;
+    last = ts;
+    if (!dt) return;
+
+    if (typeof player === 'undefined' || !player || !player.marker
+        || player.state === 'dead' || !inGame()) {
+      if (typeof player !== 'undefined' && player) player.vel = null;
+      ready = false; grabAt = 0; return;
+    }
+    if (!ready) {
+      if (!grabAt) { grabAt = ts + FLY_WAIT_MS; return; }
+      if (ts < grabAt) return;
+      ready = true; grabCamera();
+    }
+
+    movePlayer();
+    if (attackHeld && ts >= nextSwingAt) {
+      nextSwingAt = ts + tune('WASD_ATK_CD', 0.45) * 1000;
+      swing();
+    }
+    if (performance.now() >= holdUntil) applyCamera(dt);
+  }
+
+  addEventListener('load', () => {
+    const wait = setInterval(() => {
+      if (typeof map === 'undefined' || !map) return;
+      clearInterval(wait);
+      bindCamera();
+      window.__wasd = { cam, aimPosNow, swingTargets, swing, get aim() { return aimPosNow(); } };
+      console.info('[wasd] 비교 모드 — WASD 이동 / 드래그·QE 회전 / 휠 줌 / 좌클릭 공격');
+      requestAnimationFrame(frame);
+    }, 100);
+  });
+})();
