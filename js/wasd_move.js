@@ -3,7 +3,7 @@
  * ⌨ WASD 이동 + 추적 카메라 + 좌클릭 광역 공격 — WASD 비교판 전용
  *
  * C:\game\temp 의 검증용 프로토타입을 본게임 객체(player·map)에 연결한 파일이다.
- * 위치 적분은 여기서 하지 않고 Squad.tick 이 본편 이동속도·한강 규칙과 함께 처리한다.
+ * 위치 적분은 이 파일의 rAF가 Squad.tickVel 을 불러 본편 이동속도·한강 규칙으로 처리한다.
  * =================================================================== */
 (function () {
   if (typeof wasdMode !== 'function' || !wasdMode()) return;
@@ -26,7 +26,10 @@
     keys.delete(e.code);
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.delete('Shift');
   });
-  addEventListener('blur', () => { keys.clear(); attackHeld = false; });
+  addEventListener('blur', () => {
+    keys.clear(); attackHeld = false;
+    if (typeof player !== 'undefined' && player) player.vel = null;
+  });
   addEventListener('pointerup', () => { attackHeld = false; });
   addEventListener('pointercancel', () => { attackHeld = false; });
 
@@ -235,6 +238,13 @@
       if (walking) { player.el.classList.remove('walking'); walking = false; }
       return;
     }
+    /* ⚔ 전투 중 이동 입력 = 이탈 시도. 원판의 "전투 중 클릭 이동"과 같은 규칙을 탄다 —
+     * fleeFromBattle(combat.js, 기존 함수)이 교전을 끊고 3게임초 재교전 유예를 준다.
+     * 실패하면 이번 프레임은 안 걷는다. tickVel 이 battle 을 제외하므로
+     * 이 관문 없이는 전투 중 이동이 아예 안 먹는다(= 갇힌 느낌). */
+    if (player.state === 'battle') {
+      if (typeof fleeFromBattle !== 'function' || !fleeFromBattle()) return;
+    }
     if (player.path) player.stop();
     if (typeof destMarker !== 'undefined' && destMarker) { destMarker.remove(); destMarker = null; }
     if (!walking) { player.el.classList.add('walking'); walking = true; }
@@ -268,6 +278,12 @@
     }
 
     movePlayer();
+    /* 적분은 60Hz(rAF)에서 — Squad.tick(20Hz)에 두면 추적 카메라와 박자가 어긋나
+     * 캐릭터가 뚝뚝 끊긴다. running(일시정지·게임오버)과 배속은 본편 규칙을 따른다. */
+    if (typeof running !== 'undefined' && running
+        && typeof player.tickVel === 'function' && typeof timescale !== 'undefined') {
+      player.tickVel(dt * timescale);
+    }
     if (attackHeld && ts >= nextSwingAt) {
       nextSwingAt = ts + tune('WASD_ATK_CD', 0.45) * 1000;
       swing();

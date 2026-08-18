@@ -620,24 +620,6 @@ class Squad {
   }
   tick(gdt) { // gdt: 게임시간 dt(초)
     if (this.state === 'dead') return;
-    if (this.vel && this.state !== 'retreat' && this.state !== 'ferry') {
-      const prev = this.pos.slice();
-      const mps = BASE_SPEED * this.moveBoost * typeMod(this.type).speed
-        * (1 + this.depotSpeedBonus) * (TUNE.WASD_SPEED_MUL ?? 1)
-        * (this.vel.sprint ? (TUNE.WASD_SPRINT_MUL ?? 3) : 1);
-      const dist = mps * gdt;
-      let next = [
-        prev[0] + this.vel.east * dist / mPerDegLng(prev[1]),
-        prev[1] + this.vel.north * dist / M_PER_DEG_LAT,
-      ];
-      if (typeof clampMoveBeforeHan === 'function') next = clampMoveBeforeHan(prev, next);
-      this.pos = next;
-      this.marker.setLngLat(next);
-      this.shadowMarker.setLngLat(next);
-      if (this.faction === 'player' && typeof guAt === 'function') this.guName = guAt(next);
-      applyMarchFlip(this, screenXOf(next) - screenXOf(prev));
-      return;
-    }
     if (this.path && (this.state === 'moving' || this.state === 'retreat')) {
       const prev = this.pos.slice();
       // 주인공 기본 이동·인삼은 moveBoost에서 매 틱 선택한다 — 복용·만료 중에도 경로를 다시 찍을 필요가 없다.
@@ -663,6 +645,32 @@ class Squad {
         }
       }
     }
+  }
+  /* ⌨ WASD 속도 적분 — rAF(60Hz)에서 부른다. 호출자는 js/wasd_move.js 의 frame() 뿐이다.
+   * ⚠ loop 의 tick(50ms=20Hz)에 넣었더니 추적 카메라(60Hz)와 박자가 어긋나 캐릭터가
+   *   뚝뚝 끊겨 보였다(2026-08-18 실기 확인). 그래서 적분만 rAF로 돌아왔다 —
+   *   속도 사슬·한강 clamp 는 본편 것 그대로다. gdt = 실시간 dt × timescale(배속 반영).
+   * ⚠ battle 도 제외한다 — 전투 참가자의 위치는 combat.js 의 closeIn 이 매 틱 직접
+   *   옮긴다. 여기서도 옮기면 두 주인이 pos 를 놓고 싸운다. 전투 중 이동 입력은
+   *   wasd_move.js 가 fleeFromBattle 로 풀어 준다. */
+  tickVel(gdt) {
+    if (!this.vel || gdt <= 0) return;
+    if (['dead', 'retreat', 'ferry', 'battle'].includes(this.state)) return;
+    const prev = this.pos.slice();
+    const mps = BASE_SPEED * this.moveBoost * typeMod(this.type).speed
+      * (1 + this.depotSpeedBonus) * (TUNE.WASD_SPEED_MUL ?? 1)
+      * (this.vel.sprint ? (TUNE.WASD_SPRINT_MUL ?? 3) : 1);
+    const dist = mps * gdt;
+    let next = [
+      prev[0] + this.vel.east * dist / mPerDegLng(prev[1]),
+      prev[1] + this.vel.north * dist / M_PER_DEG_LAT,
+    ];
+    if (typeof clampMoveBeforeHan === 'function') next = clampMoveBeforeHan(prev, next);
+    this.pos = next;
+    this.marker.setLngLat(next);
+    this.shadowMarker.setLngLat(next);
+    if (this.faction === 'player' && typeof guAt === 'function') this.guName = guAt(next);
+    applyMarchFlip(this, screenXOf(next) - screenXOf(prev));
   }
   loseTroop(n = 1, crit = false, attacker = null, shownDamage = null) {
     /* 테스트용 무적 — 플레이어 부대만. 병력 감소·부상·후퇴·전멸을 통째로 건너뛴다.
