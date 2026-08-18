@@ -630,7 +630,11 @@ function playerHotkey(e) {
     use();
     return;
   }
-  const idx = ({ KeyQ: 0, KeyW: 1, KeyE: 2, KeyR: 3 })[e.code];
+  /* ⚠ 옛 배치는 Q/W/E/R 이었다. WASD 이동과 Q·E 회전이 들어오면서 셋이 통째로 겹쳐
+   *   아이템이 안 나갔다(2026-08-18 대개편). 1·2·3 은 스킬이 이미 쓰므로 4~7 로 내려왔다.
+   *   Numpad 도 같이 받는다 — 바로 위 스킬 쪽과 같은 형태다. */
+  const idx = ({ Digit4: 0, Numpad4: 0, Digit5: 1, Numpad5: 1,
+                 Digit6: 2, Numpad6: 2, Digit7: 3, Numpad7: 3 })[e.code];
   if (!Number.isInteger(idx) || typeof quickBar === 'undefined' || typeof TIMED_ITEMS === 'undefined') return;
   const slot = (typeof QUICK_ITEM_START === 'number' ? QUICK_ITEM_START : 4) + idx;
   if (!quickBar[slot] || !TIMED_ITEMS[quickBar[slot]] || typeof useTimedItem !== 'function') return;

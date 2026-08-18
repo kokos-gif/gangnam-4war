@@ -2,7 +2,7 @@
  * 빠른칸 (2026-08-08) — 강남 전용. 부모판엔 이 파일이 없다.
  *
  * 맵 상단 중앙의 8칸(4칸 × 2줄)이다. 윗줄은 스킬1·2·3 자동 등록과 빈 스킬4,
- * 아랫줄은 인벤토리에서 **끌어다 놓는** Q/W/E/R 아이템 칸이다. 빈 칸은 빈 액자로
+ * 아랫줄은 인벤토리에서 **끌어다 놓는** 4/5/6/7 아이템 칸이다. 빈 칸은 빈 액자로
  * 남는다 — 칸 수가 내용물에 따라 변하면 손이 기억한 자리가 바뀌기 때문이다.
  *
  * ⚠ 아이템 칸에 저장하는 것은 `TIMED_ITEMS` 의 열쇠뿐이고, 그 열쇠로 hud.js 의
@@ -13,7 +13,7 @@
 
 const QUICK_SKILL_SLOTS = 4;
 const QUICK_ITEM_START = QUICK_SKILL_SLOTS;
-const QUICK_ITEM_KEYS = ['Q', 'W', 'E', 'R'];
+const QUICK_ITEM_KEYS = ['4', '5', '6', '7'];
 const QUICK_SLOTS = QUICK_SKILL_SLOTS + QUICK_ITEM_KEYS.length;
 /** 윗줄은 스킬 예약칸이라 null, 아랫줄만 TIMED_ITEMS 열쇠를 저장한다. */
 let quickBar = new Array(QUICK_SLOTS).fill(null);
