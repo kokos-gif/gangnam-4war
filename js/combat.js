@@ -52,7 +52,7 @@ function tryStartBattles() {
        *   플레이어를 둘러싸 손쓸 새 없이 녹는다. */
       if (battles.some(b => (b.a === player && b.b === e) || (b.b === player && b.a === e))) continue;
       const dist = haversine(player.pos, e.pos);
-      // 전투 시작은 **긴 쪽** 기준이다 — 궁병이 90m 에서 먼저 걸 수 있어야 '선제 사격'이 된다.
+      // 전투 시작은 **긴 쪽** 기준이다 — 궁병이 150m 에서 먼저 걸 수 있어야 '선제 사격'이 된다.
       // 실제로 때릴 수 있는지는 duel() 이 자기 사거리로 다시 판정한다(비대칭 전투).
       const range = Math.max(player.engageRange, e.engageRange);
       if (dist <= range) startBattle(player, e);
@@ -534,6 +534,12 @@ function tickBattles(gdt) {
   for (const b of battles.slice()) {
     // 한쪽이라도 전투 상태가 아니면 유령 전투 → 정리 (영구 멈춤 방지)
     if (b.a.state !== 'battle' || b.b.state !== 'battle') { removeBattle(b); continue; }
+    /* 2026-08-18 — 죽거나 후퇴하지 않아도 충분히 멀어지면 교전을 끊는다. 궁병은 자기
+     * 150m 사거리 안에서 끊기지 않도록 두 부대 사거리보다 작게 자르지 않는다. */
+    const breakAt = typeof TUNE === 'object' ? (TUNE.BATTLE_BREAK_RANGE ?? 75) : 75;
+    if (haversine(b.a.pos, b.b.pos) > Math.max(breakAt, b.a.engageRange, b.b.engageRange)) {
+      removeBattle(b); continue;
+    }
     b.timer += gdt;
     if (b.timer >= DUEL_INTERVAL) {
       b.timer = 0;
@@ -594,21 +600,24 @@ function duelHitDamage(attacker, defender, damageMul = 1) {
   return Math.max(1, Math.round(DUEL_DAMAGE * attacker.atkMul / defender.defMul * damageMul));
 }
 /* 지금 이 순간 그쪽이 상대에게 닿는가 — **자기 사거리**로만 판정한다(2026-08-08 비대칭 전투).
- * 이게 없으면 교전 거리가 '둘 중 긴 쪽'이라 궁병과 붙은 검병이 90m 밖에서 칼을 휘둘렀다.
- * 이제 궁병은 90m 부터 일방적으로 쏘고, 검병·창병은 ENGAGE_RANGE 안으로 들어와야 반격한다. */
+ * 이게 없으면 교전 거리가 '둘 중 긴 쪽'이라 궁병과 붙은 검병이 궁병 거리에서 칼을 휘둘렀다.
+ * 궁병은 150m부터 일방적으로 쏘고, 검병·창병은 ENGAGE_RANGE 안으로 들어와야 반격한다. */
 function canReach(s, foe) {
   return haversine(s.pos, foe.pos) <= s.engageRange;
 }
 /* 사거리 밖이면 상대에게 **직선으로 걸어 들어간다**(2026-08-08 리뷰 — 비대칭 전투의 다리).
- * 이게 없으면 전투가 걸린 자리(궁병전은 최대 90m)에서 둘 다 얼어붙어 근접이 영영 못 붙고
+ * 이게 없으면 전투가 걸린 자리(궁병전은 최대 150m)에서 둘 다 얼어붙어 근접이 영영 못 붙고
  * 일방 사격만 남았다 — startBattle 이 양쪽을 stop() 하고, battle 상태는 경로 전진이 없고,
  * tickAI 도 battle 을 건너뛰어 붙는 통로가 어디에도 없었다. 여기가 유일한 통로다.
- * ⚠ 직선 이동 — 수비대 순찰과 같은 예외다(90m 접근에 경로 서버를 부르면 폭주한다).
+ * ⚠ 직선 이동 — 수비대 순찰과 같은 예외다(150m 접근에 경로 서버를 부르면 폭주한다).
  * ⚠ 속도 공식은 squad.tick 의 행군 공식과 같다(도주 3배만 뺀다) — 다르게 쓰면
  *   '전투 중에만 빨라지는' 유령 배수가 생긴다.
  * ⚠ 멈추는 지점은 자기 사거리의 90% — 정확히 사거리에 세우면 부동소수 오차로
  *   canReach 가 참·거짓을 오가며 한 발짝씩 떤다. */
 function closeIn(s, foe, gdt) {
+  /* 2026-08-18 — WASD 플레이어는 자기 입력으로만 움직인다. 원판에는 wasdMode가 없으므로
+   * typeof 가드 뒤에서만 확인한다. */
+  if (s.faction === 'player' && typeof wasdMode === 'function' && wasdMode()) return;
   if (canReach(s, foe)) { s.el.classList.remove('walking'); return; }
   const dist = haversine(s.pos, foe.pos);
   const step = Math.min(
@@ -1098,7 +1107,7 @@ function fleeFromBattle() {
   endBattlesOf(player);
   player.state = 'idle';
   player.attackTarget = null; clearTargetRing(); setFrontBadge(false);
-  /* 재교전 유예 — 없으면 한 발짝 떼는 순간 사거리(45m·궁병 90m) 안이라 즉시 다시 붙어
+  /* 재교전 유예 — 없으면 한 발짝 떼는 순간 사거리(근접 50m·궁병 150m) 안이라 즉시 다시 붙어
    * 도망이라는 행동 자체가 성립하지 않는다. 짧게 준다(사용자 결정: 3게임초).
    * ⚠ 유예가 끝난 뒤에는 순수 거리 싸움이다 — 못 벗어났으면 다시 붙는 게 맞다. */
   player.retreatGrace = (typeof TUNE === 'object' && TUNE.FLEE_GRACE) || 3;

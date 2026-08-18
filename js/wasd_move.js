@@ -171,7 +171,7 @@
   function swingTargets(aimPos) {
     const out = [];
     const attackArc = tune('WASD_ATK_ARC', 240);
-    const attackRange = tune('WASD_ATK_RANGE', 45);
+    const attackRange = tune('WASD_ATK_RANGE', 50);
     const arc = attackArc / 2 * Math.PI / 180;
     const aim = (attackArc < 360 && aimPos)
       ? Math.atan2(aimPos[0] - player.pos[0], aimPos[1] - player.pos[1]) : null;
@@ -225,8 +225,10 @@
     if (!hits.length) return;
 
     const shown = Math.round(player.attackTotal || 0);
+    let squadHitIdx = 0;
     for (const h of hits) {
       if (h.kind === 'mob') {
+        // 2026-08-18 — 잡몹을 쓸어 담는 속도에는 부대용 배수·감쇠를 걸지 않는다.
         if (h.foe.dead) continue;
         const mobDamage = typeof TUNE === 'object' ? (TUNE.MOB_PLAYER_DMG ?? 1) : 1;
         const dmg = Math.max(1, Math.round(mobDamage * player.atkMul));
@@ -236,7 +238,12 @@
         continue;
       }
       if (h.foe.state === 'dead') continue;
-      const c = player.critRoll(duelHitDamage(player, h.foe, 1));
+      const fall = squadHitIdx === 0 ? 1
+        : squadHitIdx === 1 ? tune('WASD_SWING_FALLOFF_2', 0.6)
+        : tune('WASD_SWING_FALLOFF_3', 0.35);
+      squadHitIdx++;
+      const base = duelHitDamage(player, h.foe, tune('WASD_ATK_SQUAD_MUL', 0.5) * fall);
+      const c = player.critRoll(base);
       h.foe.loseTroop(gangDmg(c.dmg, h.foe, h.battle), c.crit, player, shown);
     }
   }
@@ -250,16 +257,6 @@
       if (typeof player.tickStamina === 'function') player.tickStamina(realDt, false);
       if (walking) { player.el.classList.remove('walking'); walking = false; }
       return;
-    }
-    /* ⚔ 전투 중 이동 입력 = 이탈 시도. 원판의 "전투 중 클릭 이동"과 같은 규칙을 탄다 —
-     * fleeFromBattle(combat.js, 기존 함수)이 교전을 끊고 3게임초 재교전 유예를 준다.
-     * 실패하면 이번 프레임은 안 걷는다. tickVel 이 battle 을 제외하므로
-     * 이 관문 없이는 전투 중 이동이 아예 안 먹는다(= 갇힌 느낌). */
-    if (player.state === 'battle') {
-      if (typeof fleeFromBattle !== 'function' || !fleeFromBattle()) {
-        if (typeof player.tickStamina === 'function') player.tickStamina(realDt, false);
-        return;
-      }
     }
     if (player.path) player.stop();
     if (typeof destMarker !== 'undefined' && destMarker) { destMarker.remove(); destMarker = null; }

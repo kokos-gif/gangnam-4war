@@ -35,7 +35,7 @@ const indexV2ScriptSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'in
 assert(fs.existsSync(path.join(__dirname, '..', 'map-style.json')), '오프라인 지도 폴백 map-style.json 누락');
 assert(indexV2Source.includes('js/index_v2.js?v=20260818-wasd1'));
 assert(indexV2ScriptSource.includes("location.replace('index.html?wasd=1' + location.hash)"));
-assert(indexSource.includes('js/wasd_move.js?v=20260818-reviewfix1'));
+assert(indexSource.includes('js/wasd_move.js?v=20260818-rangebalance1'));
 assert(utilSource.includes('function wasdMode()'));
 assert(utilSource.includes('const M_PER_DEG_LAT = 111320'));
 assert(utilSource.includes('function mPerDegLng(lat)'));
@@ -64,11 +64,18 @@ assert(loopSource.includes("? '⌨ W·A·S·D로 이동하고 Shift로 질주하
 assert(wasdSource.includes('player.vel = {'));
 assert(!wasdSource.includes('player.pos = next'));
 assert(squadSource.includes('tickVel(gdt)'));
-assert(squadSource.includes("['dead', 'retreat', 'ferry', 'battle'].includes(this.state)"));
+assert(squadSource.includes("['dead', 'retreat', 'ferry'].includes(this.state)"));
+assert(!squadSource.includes("['dead', 'retreat', 'ferry', 'battle'].includes(this.state)"));
 assert(!squadSource.includes("if (this.vel && this.state !== 'retreat'"));
 assert(wasdSource.includes('player.tickVel(dt * timescale)'));
-assert(wasdSource.includes("if (player.state === 'battle')"));
-assert(wasdSource.includes('!fleeFromBattle()'));
+assert(!wasdSource.includes("if (player.state === 'battle')"));
+assert(!wasdSource.includes('!fleeFromBattle()'));
+assert(wasdSource.includes("tune('WASD_ATK_SQUAD_MUL', 0.5) * fall"));
+assert(wasdSource.includes("tune('WASD_SWING_FALLOFF_2', 0.6)"));
+assert(wasdSource.includes("tune('WASD_SWING_FALLOFF_3', 0.35)"));
+assert(wasdSource.includes('let squadHitIdx = 0'));
+assert(combatSource.includes("s.faction === 'player' && typeof wasdMode === 'function' && wasdMode()"));
+assert(combatSource.includes('Math.max(breakAt, b.a.engageRange, b.b.engageRange)'));
 assert(wasdSource.includes("addEventListener('blur', () => {"));
 assert(wasdSource.includes('if (typeof player !== \'undefined\' && player) player.vel = null;'));
 assert(!wasdSource.includes('window.commandMove ='));
@@ -306,7 +313,7 @@ assert.strictEqual(g.heroType.name, '장군');
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.heroNames)), {
   wei: '반포 장군', shu: '잠실 장군', wu: '압구정 장군', jin: '대치 장군',
 });
-assert.deepStrictEqual(JSON.parse(JSON.stringify(g.balance)), { melee: 30, archer: 90, critChance: 0.2, critMul: 2 });
+assert.deepStrictEqual(JSON.parse(JSON.stringify(g.balance)), { melee: 50, archer: 150, critChance: 0.2, critMul: 2 });
 assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.probe())), {
   before: 16, added: true, after: 16, sameRows: 1, count: 2,
 }, '장착 1개와 같은 ID 가방 1개가 한 칸의 수량 2로 합쳐지지 않았다');
@@ -621,7 +628,7 @@ assert(indexSource.includes('js/audio.js?v=20260815-bgmretry1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260815-fileaudio2'));
 assert(indexSource.includes('style.css?v=20260818-capturemeter1'));
 assert(indexSource.includes('js/util.js?v=20260818-tiphide1'));
-assert(indexSource.includes('js/squad.js?v=20260818-retreat1'));
+assert(indexSource.includes('js/squad.js?v=20260818-rangebalance1'));
 assert(indexSource.includes('js/mob.js?v=20260818-mobtip1'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
@@ -686,13 +693,13 @@ assert(indexSource.includes('style.css?v=20260818-capturemeter1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260818-siege75'));
+assert(indexSource.includes('tune_defaults.js?v=20260818-rangebalance1'));
 assert(indexSource.includes('js/data.js?v=20260818-research1'));
 assert(indexSource.includes('js/loop.js?v=20260818-retreat1'));
 assert(indexSource.includes('js/util.js?v=20260818-tiphide1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/squad.js?v=20260818-retreat1'));
-assert(indexSource.includes('js/combat.js?v=20260818-invasion1'));
+assert(indexSource.includes('js/squad.js?v=20260818-rangebalance1'));
+assert(indexSource.includes('js/combat.js?v=20260818-rangebalance1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260818-castleshopconfirm1'));
 assert(indexSource.includes('js/mob.js?v=20260818-mobtip1'));
@@ -728,7 +735,7 @@ assert(territorySource.includes('spawnCapitalHero(k);   // 주요거점 주변 �
 assert(territorySource.includes('function tickCapitalHero(k, h, gdt)'));
 assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
 assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, 120, 260)'));
-assert(indexSource.includes('js/combat.js?v=20260818-invasion1'));
+assert(indexSource.includes('js/combat.js?v=20260818-rangebalance1'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));

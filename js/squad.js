@@ -678,12 +678,11 @@ class Squad {
    * ⚠ loop 의 tick(50ms=20Hz)에 넣었더니 추적 카메라(60Hz)와 박자가 어긋나 캐릭터가
    *   뚝뚝 끊겨 보였다(2026-08-18 실기 확인). 그래서 적분만 rAF로 돌아왔다 —
    *   속도 사슬·한강 clamp 는 본편 것 그대로다. gdt = 실시간 dt × timescale(배속 반영).
-   * ⚠ battle 도 제외한다 — 전투 참가자의 위치는 combat.js 의 closeIn 이 매 틱 직접
-   *   옮긴다. 여기서도 옮기면 두 주인이 pos 를 놓고 싸운다. 전투 중 이동 입력은
-   *   wasd_move.js 가 fleeFromBattle 로 풀어 준다. */
+   * 2026-08-18 — battle 은 제외하지 않는다. WASD 판은 넓어진 50m 교전 안에서도 직접 걷고,
+   * combat.js closeIn 은 WASD 플레이어를 건드리지 않아 위치 주인이 겹치지 않는다. */
   tickVel(gdt) {
     if (!this.vel || gdt <= 0) return;
-    if (['dead', 'retreat', 'ferry', 'battle'].includes(this.state)) return;
+    if (['dead', 'retreat', 'ferry'].includes(this.state)) return;
     const prev = this.pos.slice();
     const mps = BASE_SPEED * this.moveBoost * typeMod(this.type).speed
       * (1 + this.depotSpeedBonus) * (TUNE.WASD_SPEED_MUL ?? 1)

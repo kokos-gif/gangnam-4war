@@ -334,13 +334,19 @@ const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const wasd = fs.readFileSync(path.join(ROOT, 'js/wasd_move.js'), 'utf8');
 function wasdLairStrikeProbe() {
   let loadHandler = null, intervalHandler = null, destroyed = false;
+  const squadDamage = [0, 0, 0];
   const lair = {
     name: '시험 소굴', pos: [0, 0.0001], hp: 2, maxHp: 2,
     active: true, dead: false, isLair: true, kind: 'lair', aggro: false,
   };
+  const enemySquads = [0.00015, 0.0002, 0.00025].map((lat, i) => ({
+    kingdom: 'wei', state: 'idle', pos: [0, lat],
+    loseTroop(n) { squadDamage[i] += n; },
+  }));
   const ctx = {
     wasdMode: () => true,
-    TUNE: { WASD_ATK_RANGE: 45, WASD_ATK_ARC: 240, MOB_PLAYER_DMG: 2 },
+    TUNE: { WASD_ATK_RANGE: 50, WASD_ATK_ARC: 240, MOB_PLAYER_DMG: 2,
+      WASD_ATK_SQUAD_MUL: 0.5, WASD_SWING_FALLOFF_2: 0.6, WASD_SWING_FALLOFF_3: 0.35 },
     location: { pathname: '/index.html', search: '?wasd=1' },
     document: { getElementById: () => null },
     addEventListener: (name, fn) => { if (name === 'load') loadHandler = fn; },
@@ -351,14 +357,14 @@ function wasdLairStrikeProbe() {
       pos: [0, 0], state: 'idle', attackTotal: 2, atkMul: 1,
       critRoll: dmg => ({ dmg, crit: false }), playCombatMotion: () => {},
     },
-    playerKingdom: 'wu', enemies: [], battles: [], mobs: [], MOB_LAIRS: [lair],
+    playerKingdom: 'wu', enemies: enemySquads, battles: [], mobs: [], MOB_LAIRS: [lair],
     haversine: (a, b) => Math.hypot((b[0] - a[0]) * 111320, (b[1] - a[1]) * 111320),
     damageMob: (foe, dmg) => {
       foe.hp -= dmg;
       if (foe.hp > 0) return false;
       foe.dead = true; foe.active = false; destroyed = true; return true;
     },
-    duelHitDamage: () => 1, gangDmg: dmg => dmg,
+    duelHitDamage: (attacker, defender, mul) => Math.max(1, Math.round(4 * mul)), gangDmg: dmg => dmg,
   };
   ctx.window = ctx;
   vm.runInNewContext(wasd, ctx, { filename: 'js/wasd_move.js' });
@@ -366,11 +372,13 @@ function wasdLairStrikeProbe() {
   intervalHandler();
   const targets = ctx.__wasd.swingTargets(null);
   ctx.__wasd.swing();
-  return { selected: targets.length === 1 && targets[0].foe === lair, destroyed, hp: lair.hp };
+  return { selected: targets.some(hit => hit.foe === lair), destroyed, hp: lair.hp, squadDamage };
 }
 const wasdLairStrike = wasdLairStrikeProbe();
 ok(wasdLairStrike.selected && wasdLairStrike.destroyed && wasdLairStrike.hp <= 0,
   'WASD 좌클릭 대상에 MOB_LAIRS 목책이 들어가 damageMob 경로로 파괴되지 않는다');
+ok(wasdLairStrike.squadDamage.join(',') === '2,1,1',
+  `WASD 부대 거리순 감쇠가 적용되지 않았다 (실제 ${wasdLairStrike.squadDamage.join(',')})`);
 ok(typeof G.requestNpcNarration === 'function' && typeof G.tickNpcNarration === 'function'
     && npc.includes("new CustomEvent('gangnam:narration-request'")
     && npc.includes('window.npcNarration ='),

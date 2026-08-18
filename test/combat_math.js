@@ -639,8 +639,15 @@ ok(!canStartAiPair(third, busyAi), '무관한 제3국이 기존 전투 한쪽을
 ok(!canStartAiPair(busyAi, allyFoe), '이미 교전 중인 같은 쌍을 다시 연결하면 안 된다');
 ok(!canStartAiPair(busyAi, { state: 'battle', kingdom: 'third' }), '이미 교전 중인 두 부대를 추가 연결하면 안 된다');
 setBattles([]);
-ok(TUNE.ENGAGE_RANGE > 0 && TUNE.ENGAGE_RANGE < TUNE.ARCHER_RANGE,
-  '근접 교전 거리는 양수이며 궁병 사거리보다 짧아야 한다');
+ok(TUNE.ENGAGE_RANGE === 50 && TUNE.ARCHER_RANGE === 150,
+  '근접 50m·궁병 150m 사거리 계약이 어긋났다');
+ok(TUNE.WASD_ATK_RANGE === 50 && TUNE.WASD_ATK_ARC === 240 && TUNE.WASD_ATK_CD === 0.45,
+  'WASD 좌클릭 50m·240도·0.45초 계약이 어긋났다');
+ok(TUNE.WASD_ATK_SQUAD_MUL === 0.5 && TUNE.WASD_SWING_FALLOFF_2 === 0.6
+    && TUNE.WASD_SWING_FALLOFF_3 === 0.35,
+  'WASD 부대 피해 배수·다중 대상 감쇠 계약이 어긋났다');
+ok(TUNE.BATTLE_BREAK_RANGE === 75,
+  '근접 교전 해제 거리가 75m가 아니다');
 
 /* =================================================================
  * 3. 상성 표 자체의 정합성 — relation() 과 TYPES.beats 가 어긋나지 않는가

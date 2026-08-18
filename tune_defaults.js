@@ -6,13 +6,18 @@
  * =================================================================== */
 const TUNE_DEFAULTS = {
   // 전투
-  BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 2.25, ENGAGE_RANGE: 30, ARCHER_RANGE: 90,
+  BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 2.25, ENGAGE_RANGE: 50, ARCHER_RANGE: 150,
   /* ⌨ WASD 조작 — 임시값, 원판과 비교해 G-8 측정에서 확정. */
-  WASD_SPRINT_MUL: 3, WASD_ATK_RANGE: 45, WASD_ATK_ARC: 240, WASD_ATK_CD: 0.45,
+  WASD_SPRINT_MUL: 3, WASD_ATK_RANGE: 50, WASD_ATK_ARC: 240, WASD_ATK_CD: 0.45,
+  /* 2026-08-18 — 0.45초 좌클릭은 원판 결투보다 3.4배 잦으므로 부대에만 피해 배수와
+   * 거리순 감쇠를 건다. 몹 피해는 그대로 유지한다. */
+  WASD_ATK_SQUAD_MUL: 0.5,
+  WASD_SWING_FALLOFF_2: 0.6, WASD_SWING_FALLOFF_3: 0.35,
   WASD_CAM_K: 6, WASD_ROT_DPS: 90, WASD_ZOOM_MIN: 13, WASD_ZOOM_MAX: 19,
   WASD_PITCH_MAX: 60, WASD_SPEED_MUL: 1, WASD_CAM_GRAB_DELAY_MS: 2200,
   STAMINA_MAX_SEC: 3, STAMINA_DRAIN_PER_SEC: 1, STAMINA_REGEN_PER_SEC: 1,
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500, PLAYER_TARGET_LEASH: 300,
+  BATTLE_BREAK_RANGE: 75, // 근접 교전거리의 1.5배 — 멀어지면 유령 교전을 정리
   AI_REACT_AFTER_BATTLE: 0.5, // 전투가 끝난 적이 다시 판단하기까지(초) — 이 값만 짧다. 전체 AI 쿨다운을 줄이면 경로 서버가 폭주한다
   // 협공 피해 — 첫 교전 ×1, 두 번째 ×0.8, 세 번째 이후 ×0.5.
   // 세 번째 이후를 더 깎지 않아 포위가 오래 끌리면서도 공격자가 무의미해지지 않게 한다.
@@ -460,9 +465,9 @@ const TUNE_DEFAULTS = {
 const TUNE_GROUPS = [
   /* ═══════════ 전투 ═══════════ */
   { cat: 'combat', title: '⚔ 전투', items: [
-    ['ENGAGE_RANGE', '근접 교전 거리', 'm — 보병·창병·영웅은 30m까지 접근(궁병은 ARCHER_RANGE)'],
+    ['ENGAGE_RANGE', '근접 교전 거리', 'm — 보병·창병·영웅이 서로 닿는 거리(궁병은 ARCHER_RANGE)'],
     ['AI_REACT_AFTER_BATTLE', '전투 후 반응', '초 — 전투가 끝난 적이 다시 판단하기까지'],
-    ['ARCHER_RANGE', '궁병 사거리', 'm — 궁병 선제 리치'],
+    ['ARCHER_RANGE', '궁병 사거리', 'm — 근접의 3배. 붙으면 불리하니 쏘고 빠지는 병종이다'],
     ['DUEL_INTERVAL', '결투 간격', '게임초 — 작을수록 전투 빠름'],
     ['DUEL_DAMAGE', '결투 1회 사상자', '명'],
     ['HIT_FLASH_MS', '피격 흰 플래시', '실시간 ms — 맞은 순간 내부 캐릭터가 밝아지는 시간'],
@@ -488,6 +493,7 @@ const TUNE_GROUPS = [
     ['GANG_FALLOFF_THIRD', '협공 3번째+ 피해', '0.5 = 세 번째 이후 공격 피해 ×0.5'],
     ['HUNT_RANGE', '적 추격 거리', 'm'],
     ['PLAYER_TARGET_LEASH', '내 타겟 추격 해제 거리', 'm — 적 부대·몹이 이보다 멀어지면 자동 이동과 타겟 해제'],
+    ['BATTLE_BREAK_RANGE', '교전 해제 거리', 'm — 이보다 벌어지면 전투가 끊긴다(교전거리의 1.5배)'],
     ['CRIT_CHANCE', '치명타 확률', '0.2 = 5번 중 1번 (아이템으로 곱해서 올린다)'],
     ['CRIT_MUL', '치명타 배수', '2 = 피해 2배 (아이템으로 0.1씩 더한다)'],
     ['CRIT_CHANCE_MAX', '치명타 확률 상한', '0.35 = 10번 중 3~4번 — 아이템을 아무리 쌓아도 여기까지'],
@@ -518,6 +524,9 @@ const TUNE_GROUPS = [
     ['WASD_ATK_RANGE', '좌클릭 공격 거리', 'm'],
     ['WASD_ATK_ARC', '좌클릭 공격 각도', '도 — 360이면 전방위'],
     ['WASD_ATK_CD', '좌클릭 공격 간격', '실시간 초'],
+    ['WASD_ATK_SQUAD_MUL', '좌클릭 부대 피해 배수', '× — 부대에만 적용(몹은 그대로). 0.5 = 1타 2명 → 1명'],
+    ['WASD_SWING_FALLOFF_2', '부채꼴 2번째 대상 피해', '0.6 = 두 번째로 가까운 적은 ×0.6'],
+    ['WASD_SWING_FALLOFF_3', '부채꼴 3번째+ 대상 피해', '0.35 = 세 번째 이후는 ×0.35'],
     ['WASD_CAM_K', '추적 카메라 감쇠', '클수록 주인공을 빠르게 따라감'],
     ['WASD_ROT_DPS', 'Q·E 카메라 회전', '도/실시간 초'],
     ['WASD_ZOOM_MIN', 'WASD 최소 줌', 'MapLibre 줌 단계'],
