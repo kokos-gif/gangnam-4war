@@ -3,6 +3,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const { loadGameJoined, LAIR_FILES, ROOT } = require('./_load.js');
 
 let pass = 0;
@@ -302,14 +303,14 @@ ok(G.normalMobItemTier(huntMob('rat'), 0.999) === 1
     && G.normalMobItemTier(huntMob('frog'), 0) === 1
     && G.normalMobItemTier(huntMob('snake'), 0.5) === 1,
   '쥐·개구리·뱀 드롭 티어가 T1로 고정되지 않았다');
-ok(G.normalMobItemTier(huntMob('bee'), 0.999) === 2
-    && G.normalMobItemTier(huntMob('boar'), 0) === 2,
-  '벌·멧돼지 드롭 티어가 T2로 고정되지 않았다');
+ok(G.normalMobItemTier(huntMob('bee'), 0.999) === 3
+    && G.normalMobItemTier(huntMob('boar'), 0) === 3,
+  '벌·멧돼지 드롭 등급이 중급으로 스냅되지 않았다');
 const wolf = huntMob('wolf');
 ok(G.normalMobItemDropRate(wolf) === G.TUNE.MOB_ITEM_DROP
-    && G.normalMobItemTier(wolf, 0.999) === 2
-    && G.normalMobItemTier(huntMob('fox'), 0) === 2,
-  '늑대·여우 드롭 티어가 T2로 고정되지 않았다');
+    && G.normalMobItemTier(wolf, 0.999) === 3
+    && G.normalMobItemTier(huntMob('fox'), 0) === 3,
+  '늑대·여우 드롭 등급이 중급으로 스냅되지 않았다');
 ok(['bear', 'leopard', 'bandit', 'deserter']
     .every(key => G.normalMobItemTier(huntMob(key), 0.999) === 3),
   '곰·표범·도적·탈주병 드롭 티어가 T3로 고정되지 않았다');
@@ -322,11 +323,54 @@ ok(G.bossItemTierFromRoll(0.005) === 3 && G.bossItemTierFromRoll(0.034999) === 3
   '3티어 3% 구간 경계가 틀렸다');
 ok(G.bossItemTierFromRoll(0.035) === 2 && G.bossItemTierFromRoll(0.999999) === 2,
   '나머지 우두머리 드롭이 2티어가 아니다');
+ok(G.TUNE.MOB_ITEM_T2_SHARE === 0
+    && G.normalMobItemTier({ type: {}, kind: 'beast', lairId: null }, 0) === 1,
+  '링1의 옛 20% T2 굴림이 폐지되지 않았다');
 
 const npc = fs.readFileSync(path.join(ROOT, 'js/npcs.js'), 'utf8');
 const territory = fs.readFileSync(path.join(ROOT, 'js/territory.js'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const wasd = fs.readFileSync(path.join(ROOT, 'js/wasd_move.js'), 'utf8');
+function wasdLairStrikeProbe() {
+  let loadHandler = null, intervalHandler = null, destroyed = false;
+  const lair = {
+    name: '시험 소굴', pos: [0, 0.0001], hp: 2, maxHp: 2,
+    active: true, dead: false, isLair: true, kind: 'lair', aggro: false,
+  };
+  const ctx = {
+    wasdMode: () => true,
+    TUNE: { WASD_ATK_RANGE: 45, WASD_ATK_ARC: 240, MOB_PLAYER_DMG: 2 },
+    location: { pathname: '/index.html', search: '?wasd=1' },
+    document: { getElementById: () => null },
+    addEventListener: (name, fn) => { if (name === 'load') loadHandler = fn; },
+    setInterval: fn => { intervalHandler = fn; return 1; }, clearInterval: () => {},
+    requestAnimationFrame: () => {}, console: { info: () => {} },
+    map: { getContainer: () => ({ addEventListener: () => {} }) },
+    player: {
+      pos: [0, 0], state: 'idle', attackTotal: 2, atkMul: 1,
+      critRoll: dmg => ({ dmg, crit: false }), playCombatMotion: () => {},
+    },
+    playerKingdom: 'wu', enemies: [], battles: [], mobs: [], MOB_LAIRS: [lair],
+    haversine: (a, b) => Math.hypot((b[0] - a[0]) * 111320, (b[1] - a[1]) * 111320),
+    damageMob: (foe, dmg) => {
+      foe.hp -= dmg;
+      if (foe.hp > 0) return false;
+      foe.dead = true; foe.active = false; destroyed = true; return true;
+    },
+    duelHitDamage: () => 1, gangDmg: dmg => dmg,
+  };
+  ctx.window = ctx;
+  vm.runInNewContext(wasd, ctx, { filename: 'js/wasd_move.js' });
+  loadHandler();
+  intervalHandler();
+  const targets = ctx.__wasd.swingTargets(null);
+  ctx.__wasd.swing();
+  return { selected: targets.length === 1 && targets[0].foe === lair, destroyed, hp: lair.hp };
+}
+const wasdLairStrike = wasdLairStrikeProbe();
+ok(wasdLairStrike.selected && wasdLairStrike.destroyed && wasdLairStrike.hp <= 0,
+  'WASD 좌클릭 대상에 MOB_LAIRS 목책이 들어가 damageMob 경로로 파괴되지 않는다');
 ok(typeof G.requestNpcNarration === 'function' && typeof G.tickNpcNarration === 'function'
     && npc.includes("new CustomEvent('gangnam:narration-request'")
     && npc.includes('window.npcNarration ='),
@@ -346,4 +390,4 @@ if (fails.length) {
   console.error(fails.map(x => `  ✖ ${x}`).join('\n'));
   process.exit(1);
 }
-console.log('🎉 통과 — 시작점 링·물가·비선공 · 신규 T1/T2·기존 드롭표 · 소굴/나레이션 정상\n');
+console.log('🎉 통과 — 시작점 링·물가·비선공 · 하급/중급 스냅 · 소굴/나레이션 정상\n');

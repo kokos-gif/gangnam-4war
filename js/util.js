@@ -134,6 +134,17 @@ function fireArrow(from, to, sourceSquad = null, targetSquad = null) { // 궁병
 
 /* ---------- 거점 툴팁 (마우스 오버 설명) ---------- */
 let mapTip = null;
+let mapTipHideTimer = null;
+function hideMapTip() {
+  if (mapTipHideTimer) clearTimeout(mapTipHideTimer);
+  mapTipHideTimer = null;
+  if (mapTip) mapTip.style.display = 'none';
+}
+function scheduleMapTipHide() {
+  if (mapTipHideTimer) clearTimeout(mapTipHideTimer);
+  const ms = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.MAP_TIP_CLICK_HIDE_MS ?? 1200) : 1200));
+  mapTipHideTimer = setTimeout(hideMapTip, ms);
+}
 /* 툴팁은 pointer-events를 켜야 해서 마커가 지도 클릭을 가로챈다 →
  * 자체 클릭 기능이 없는 마커는 movePos(마커 위치)를 넘겨 클릭을 이동 명령으로 전달.
  * 자체 클릭이 있는 마커(무역지점·상단·나루터)는 movePos 생략. */
@@ -146,7 +157,10 @@ function addTip(el, textFn, movePos) {
       if (p) commandMove(p.slice());
     });
   }
+  // 클릭 뒤 포인터가 마커 위에 그대로 있어도 설명 패널이 화면을 오래 가리지 않게 한다.
+  el.addEventListener('click', scheduleMapTipHide);
   el.addEventListener('mouseenter', () => {
+    if (mapTipHideTimer) { clearTimeout(mapTipHideTimer); mapTipHideTimer = null; }
     if (!mapTip) {
       mapTip = document.createElement('div');
       mapTip.id = 'map-tip';
@@ -161,7 +175,7 @@ function addTip(el, textFn, movePos) {
     mapTip.style.left = x + 'px';
     mapTip.style.top = (e.clientY + 16) + 'px';
   });
-  el.addEventListener('mouseleave', () => { if (mapTip) mapTip.style.display = 'none'; });
+  el.addEventListener('mouseleave', hideMapTip);
 }
 
 function floatText(pos, text, good = false, combat = false, scale = 1, critical = false) {

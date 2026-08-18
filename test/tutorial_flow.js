@@ -8,6 +8,7 @@ const { loadGameJoined, ITEM_FILES, LAIR_FILES, TERRITORY_FILES } = require('./_
 const tutorialSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'tutorial.js'), 'utf8');
 const indexSource = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const indexV2Source = fs.readFileSync(path.join(__dirname, '..', 'index_v2.html'), 'utf8');
+const tuneSource = fs.readFileSync(path.join(__dirname, '..', 'tune_defaults.js'), 'utf8');
 const squadSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'squad.js'), 'utf8');
 const styleSource = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
 const combatSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'combat.js'), 'utf8');
@@ -34,7 +35,7 @@ const indexV2ScriptSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'in
 assert(fs.existsSync(path.join(__dirname, '..', 'map-style.json')), '오프라인 지도 폴백 map-style.json 누락');
 assert(indexV2Source.includes('js/index_v2.js?v=20260818-wasd1'));
 assert(indexV2ScriptSource.includes("location.replace('index.html?wasd=1' + location.hash)"));
-assert(indexSource.includes('js/wasd_move.js?v=20260818-wasdstutter1'));
+assert(indexSource.includes('js/wasd_move.js?v=20260818-qert1'));
 assert(utilSource.includes('function wasdMode()'));
 assert(utilSource.includes('const M_PER_DEG_LAT = 111320'));
 assert(utilSource.includes('function mPerDegLng(lat)'));
@@ -49,6 +50,17 @@ assert(wasdSource.includes("btn('▲', '북쪽으로 정렬'"));
 assert(appSource.includes('window.navControl = navControl'));
 assert(appSource.includes("if (typeof wasdMode === 'function' && wasdMode() && window.__wasd)"));
 assert(styleSource.includes('.wasd-nav button {'));
+assert(appSource.includes("if (typeof wasdMode === 'function' && wasdMode()) return;\n    commandMove([ev.lngLat.lng, ev.lngLat.lat]);"));
+assert(mobSource.includes('WASD 판에서는 몹 마커 클릭 자동추격을 쓰지 않는다'));
+assert(mobSource.includes("if (typeof wasdMode === 'function' && wasdMode()) return;\n    // 아직 접근 중"));
+assert(wasdSource.includes("if (typeof MOB_LAIRS !== 'undefined')"));
+assert(wasdSource.includes("out.push({ kind: 'mob', foe: lair, battle: null })"));
+assert(wasdSource.includes("console.info('[wasd] WASD 조작 활성"));
+assert(indexSource.includes('id="control-help"'));
+assert(wasdSource.includes("help.innerHTML = 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격"));
+assert(tutorialSource.includes("text: (typeof wasdMode === 'function' && wasdMode())"));
+assert(tutorialSource.includes('W·A·S·D 로 이동하고(Shift 질주) 좌클릭으로 공격합니다.'));
+assert(loopSource.includes("? '⌨ W·A·S·D로 이동하고 Shift로 질주하세요. 좌클릭은 앞쪽 부채꼴 공격입니다.'"));
 assert(wasdSource.includes('player.vel = {'));
 assert(!wasdSource.includes('player.pos = next'));
 assert(squadSource.includes('tickVel(gdt)'));
@@ -63,6 +75,7 @@ assert(!wasdSource.includes('window.commandMove ='));
 assert(!wasdSource.includes('window.huntMob ='));
 assert(squadSource.includes('this.path = null; this.vel = null;'));
 assert(squadSource.includes("* (TUNE.WASD_SPEED_MUL ?? 1)"));
+assert(!wasdSource.includes('KeyQ') && !wasdSource.includes('KeyE'), 'Q/E 빠른칸과 카메라 회전 키가 충돌합니다');
 assert(tutorialSource.includes("const TUTORIAL_DONE_KEY = 'tutorialDone_v3'"));
 assert(!tutorialSource.includes("tutorialSafeGet('gangnamSave_v1')"));
 assert(tutorialSource.includes('sessionStorage.setItem(key, value)'));
@@ -147,6 +160,47 @@ const stackG = loadGameJoined(ITEM_FILES.concat(['js/hud.js']), `({
     return { equipped, separate, removed, baseBack, typeGuard };
   },
 })`);
+
+const researchG = loadGameJoined(ITEM_FILES.concat(['js/sites.js']), `({
+  probe: kingdom => {
+    player = { kingdom, tacticsBonus: 0, formationBonus: 0 };
+    const costs = key => {
+      const r = academySpec(key), out = [];
+      for (let lv = 0; lv < r.max; lv++) {
+        player[r.bonusKey] = lv * r.inc;
+        out.push(academyCost(key));
+      }
+      return { out, time: r.time, inc: r.inc, max: r.max };
+    };
+    return { tactics: costs('tactics'), formation: costs('formation') };
+  },
+  build: {
+    time: TUNE.RESEARCH_TIME,
+    atk: [TUNE.TRAIN_ATK_1, TUNE.TRAIN_ATK_2, TUNE.TRAIN_ATK_3],
+    def: [TUNE.TRAIN_DEF_1, TUNE.TRAIN_DEF_2, TUNE.TRAIN_DEF_3],
+    crit: [TUNE.TRAIN_CRIT_1, TUNE.TRAIN_CRIT_2, TUNE.TRAIN_CRIT_3],
+    depotDef: [TUNE.DEPOT_DEF_1, TUNE.DEPOT_DEF_2, TUNE.DEPOT_DEF_3],
+    depotMul: [TUNE.DEPOT_MUL_1, TUNE.DEPOT_MUL_2, TUNE.DEPOT_MUL_3],
+    clinic: [TUNE.CLINIC_AD_1, TUNE.CLINIC_AD_2, TUNE.CLINIC_AD_3],
+    tonic: [TUNE.TONIC_COST_1, TUNE.TONIC_COST_2, TUNE.TONIC_COST_3],
+  },
+})`);
+const academyBase = researchG.probe('wei');
+const academyJin = researchG.probe('jin');
+assert.deepStrictEqual(Array.from(academyBase.tactics.out), [15, 25, 40]);
+assert.deepStrictEqual(Array.from(academyJin.tactics.out), [12, 20, 32]);
+assert.deepStrictEqual(Array.from(academyJin.formation.out), [12, 20, 32]);
+assert.deepStrictEqual([academyBase.tactics.time, academyBase.tactics.inc, academyBase.tactics.max], [45, 0.05, 3]);
+assert.deepStrictEqual([academyJin.tactics.time, academyJin.tactics.inc, academyJin.tactics.max], [35, 0.052, 3]);
+assert.deepStrictEqual([academyJin.formation.time, academyJin.formation.inc, academyJin.formation.max], [35, 0.05, 3]);
+assert.strictEqual(researchG.build.time, 45);
+assert.deepStrictEqual(Array.from(researchG.build.atk), [0.06, 0.10, 0.15]);
+assert.deepStrictEqual(Array.from(researchG.build.def), [0.06, 0.10, 0.15]);
+assert.deepStrictEqual(Array.from(researchG.build.crit), [0.04, 0.07, 0.10]);
+assert.deepStrictEqual(Array.from(researchG.build.depotDef), [0.06, 0.10, 0.15]);
+assert.deepStrictEqual(Array.from(researchG.build.depotMul), [1.2, 1.35, 1.5]);
+assert.deepStrictEqual(Array.from(researchG.build.clinic), [0.06, 0.10, 0.15]);
+assert.deepStrictEqual(Array.from(researchG.build.tonic), [3, 2, 1]);
 
 const reviveG = loadGameJoined(TERRITORY_FILES.concat(['js/hud.js', 'js/loop.js']), `({
   probe: () => {
@@ -238,9 +292,9 @@ assert(Math.max(...g.attackArc) - Math.min(...g.attackArc) >= 200);
 assert.deepStrictEqual(Array.from(g.quick), [
   'ginseng', 'jerky', 'herbal_medicine', 'herbal_decoction', 'premium_herbal_pill',
 ]);
-assert.deepStrictEqual(Array.from(g.weapons.inf), ['worn_dagger', 'dagger', 'silver_dagger']);
-assert.deepStrictEqual(Array.from(g.weapons.arc), ['bamboo_bow', 'oak_bow', 'bone_bow']);
-assert.deepStrictEqual(Array.from(g.weapons.spear), ['wooden_spear', 'iron_spear', 'sharp_spear']);
+assert.deepStrictEqual(Array.from(g.weapons.inf), ['worn_dagger', 'silver_dagger', 'king_sword']);
+assert.deepStrictEqual(Array.from(g.weapons.arc), ['bamboo_bow', 'bone_bow', 'gold_bow']);
+assert.deepStrictEqual(Array.from(g.weapons.spear), ['wooden_spear', 'sharp_spear', 'general_spear']);
 assert.strictEqual(g.constants.hero, 150);
 assert.strictEqual(g.constants.force, 100);
 assert.strictEqual(g.constants.max, 120);
@@ -565,10 +619,10 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260815-bgmretry1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260815-fileaudio2'));
-assert(indexSource.includes('style.css?v=20260818-wasdcam1'));
-assert(indexSource.includes('js/util.js?v=20260818-wasd1'));
-assert(indexSource.includes('js/squad.js?v=20260818-wasdstutter1'));
-assert(indexSource.includes('js/mob.js?v=20260815-itemdrop1'));
+assert(indexSource.includes('style.css?v=20260818-capturemeter1'));
+assert(indexSource.includes('js/util.js?v=20260818-tiphide1'));
+assert(indexSource.includes('js/squad.js?v=20260818-retreat1'));
+assert(indexSource.includes('js/mob.js?v=20260818-mobtip1'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
 assert(audioSource.includes('primeGameAudioContext();'));
@@ -605,9 +659,10 @@ assert(combatSource.includes('player.skill2ReadyAt = gameTime + playerSkill2Cool
 assert(combatSource.includes('playerSkill3Until = Date.now() + playerSkill3DurationMs()'));
 assert(squadSource.includes("typeof playerSkill3Multiplier === 'function'"));
 assert(hudSource.includes('Digit1: 1, Numpad1: 1, Digit2: 2, Numpad2: 2, Digit3: 3, Numpad3: 3'));
-assert(hudSource.includes('Digit4: 0, Numpad4: 0, Digit5: 1, Numpad5: 1'));
+assert(hudSource.includes('KeyQ: 0, KeyE: 1, KeyR: 2, KeyT: 3'));
 assert(!tutorialSource.includes('function tutorialHotkey'));
-assert(tutorialSource.includes('숫자 4/5/6/7은 빠른칸 아이템, 숫자 1/2/3은 스킬을 사용합니다.'));
+assert(tutorialSource.includes('Q/E/R/T는 빠른칸 아이템, 숫자 1/2/3은 스킬을 사용합니다.'));
+assert(tutorialSource.includes("title: 'T · 고급 탕약'"));
 assert(tutorialSource.includes('function tutorialResetRuntimeState()'));
 assert(tutorialSource.includes('if (!cfg || !KINGDOMS[cfg.enemy]'));
 assert(combatSource.includes('haversine(s._crowdSlotAnchor, s.pos) >= 40'));
@@ -615,8 +670,8 @@ assert.strictEqual((combatSource.match(/enableCrowdEase\(s\);/g) || []).length, 
   '혼전 전이는 슬롯 배정·해제에서만 켜야 한다');
 assert(!tutorialSource.includes('/^Digit[1-5]$/'));
 assert(!indexSource.includes('빠른칸 1~5는 숫자키'));
-assert(indexSource.includes('빠른칸 4/5/6/7 · 스킬 1/2/3'));
-assert(quickSource.includes("const QUICK_ITEM_KEYS = ['4', '5', '6', '7']"));
+assert(indexSource.includes('빠른칸 Q/E/R/T · 스킬 1/2/3'));
+assert(quickSource.includes("const QUICK_ITEM_KEYS = ['Q', 'E', 'R', 'T']"));
 assert(quickSource.includes('const QUICK_ITEM_START = QUICK_SKILL_SLOTS'));
 assert(quickSource.includes('const QUICK_SLOTS = QUICK_SKILL_SLOTS + QUICK_ITEM_KEYS.length'));
 assert(quickSource.includes("cell.classList.add('filled', `skill-${i + 1}`)"));
@@ -627,33 +682,40 @@ assert(!combatSource.includes('(toFront ? 3 : 1) * player.moveMul'));
 assert(indexSource.includes('class="mini-btn speed-btn" data-s="10">×10</button>'));
 assert(!indexSource.includes('data-s="20"'));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260818-wasdcam1'));
+assert(indexSource.includes('style.css?v=20260818-capturemeter1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260818-wasdcam1'));
-assert(indexSource.includes('js/data.js?v=20260815-equipslot2'));
-assert(indexSource.includes('js/loop.js?v=20260815-equipslot1'));
-assert(indexSource.includes('js/util.js?v=20260818-wasd1'));
+assert(indexSource.includes('tune_defaults.js?v=20260818-siege75'));
+assert(indexSource.includes('js/data.js?v=20260818-research1'));
+assert(indexSource.includes('js/loop.js?v=20260818-retreat1'));
+assert(indexSource.includes('js/util.js?v=20260818-tiphide1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/squad.js?v=20260818-wasdstutter1'));
-assert(indexSource.includes('js/combat.js?v=20260815-skillmob1'));
+assert(indexSource.includes('js/squad.js?v=20260818-retreat1'));
+assert(indexSource.includes('js/combat.js?v=20260818-invasion1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260815-uifix1'));
-assert(indexSource.includes('js/mob.js?v=20260815-itemdrop1'));
-assert(indexSource.includes('js/hud.js?v=20260818-hotkeys1'));
-assert(indexSource.includes('js/tutorial.js?v=20260818-hotkeys1'));
+assert(indexSource.includes('js/territory.js?v=20260818-castleshopconfirm1'));
+assert(indexSource.includes('js/mob.js?v=20260818-mobtip1'));
+assert(indexSource.includes('js/hud.js?v=20260818-qert1'));
+assert(indexSource.includes('js/tutorial.js?v=20260818-qert1'));
 assert(indexSource.includes('js/audio.js?v=20260815-bgmretry1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260815-fileaudio2'));
 assert(indexSource.includes('js/raid.js?v=20260814-crowdgeo1'));
 assert(indexSource.includes('js/quests.js?v=20260814-g6-quests1'));
-assert(indexSource.includes('js/sites.js?v=20260815-equipguard1'));
+assert(indexSource.includes('js/sites.js?v=20260818-research1'));
 assert(indexSource.includes('js/npcs.js?v=20260815-skillarea1'));
 assert(indexSource.includes('js/save.js?v=20260812-troops2'));
-assert(indexSource.includes('js/app.js?v=20260818-wasdcam1'));
+assert(indexSource.includes('js/app.js?v=20260818-pause1'));
 assert(indexSource.includes('js/doll.js?v=20260815-equipslot1'));
 assert(indexSource.includes('js/power.js?v=20260815-equipslot1'));
-assert(indexSource.includes('js/quick.js?v=20260818-hotkeys1'));
+assert(indexSource.includes('js/quick.js?v=20260818-qert1'));
+assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260818-singleframe1'));
+assert(indexSource.includes('js/wide_frame_theme.js?v=20260818-singleframe1'));
+assert(tuneSource.includes('CAPTURE_RATE: 0.12'));
+assert(territorySource.includes('`점령 중 ${Math.min(100, Math.floor(st.progress))}%`'));
+assert(styleSource.includes('.gu-capture-status.contested { display: flex; }'));
+assert(mobSource.includes('`${name} · ${Math.max(0, Math.ceil(mob.hp))}명`'));
+assert(!mobSource.includes('클릭 → 공격 (${TUNE.MOB_HUNT_RADIUS}m'));
 assert(appSource.includes('const castleZoomInBs = B0 * Math.pow(2, z - Z0)'));
 assert(appSource.includes('Math.min(2.56, castleZoomInBs)'));
 assert(appSource.includes("setProperty('--castle-bs', castleBs.toFixed(3))"));
@@ -666,7 +728,7 @@ assert(territorySource.includes('spawnCapitalHero(k);   // 주요거점 주변 �
 assert(territorySource.includes('function tickCapitalHero(k, h, gdt)'));
 assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
 assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, 120, 260)'));
-assert(indexSource.includes('js/combat.js?v=20260815-skillmob1'));
+assert(indexSource.includes('js/combat.js?v=20260818-invasion1'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));
@@ -678,6 +740,51 @@ assert(dataSource.includes('!sharesEquippedSlot && bagFull()'));
 assert(dataSource.includes('function stashIncompatibleWeaponForType('));
 assert(sitesSource.includes('stashIncompatibleWeaponForType(t)'));
 assert(sitesSource.includes('player.weaponItem && player.weaponItem.id === d.id'));
+assert.strictEqual((tuneSource.match(/PLAYER_BASE_MOVE_MUL: 2\.25/g) || []).length, 1);
+assert(tuneSource.includes('STAMINA_MAX_SEC: 3'));
+assert(tuneSource.includes('ENEMY_SKILL_COOLDOWN_MUL: 2'));
+assert(tuneSource.includes('ENEMY_SKILL_DAMAGE_MUL: 0.7'));
+assert(indexSource.includes('id="hud-stamina-fill"'));
+assert(indexSource.includes('id="pause-btn"'));
+assert(styleSource.includes('.bar.stamina .bar-fill'));
+assert(squadSource.includes('tickStamina(realDt, wantsSprint)'));
+assert(wasdSource.includes("player.tickStamina(realDt, keys.has('Shift'))"));
+assert(loopSource.includes('if (!running || gamePaused) return;'));
+assert(loopSource.includes('function shiftPausedRealtimeDeadlines(ms)'));
+assert(appSource.includes("setGamePaused(!gamePaused)"));
+assert(combatSource.includes('function tickEnemySkills('));
+assert(combatSource.includes('playerMul * Math.max(0, enemyMul)'));
+assert(tuneSource.includes('PLAYER_TARGET_LEASH: 300'));
+assert(tuneSource.includes('PLAYER_RETREAT_DISTANCE: 180'));
+assert(tuneSource.includes('REVIVE_PANEL_DELAY_MS: 350'));
+assert(tuneSource.includes('MAP_TIP_CLICK_HIDE_MS: 1200'));
+assert(combatSource.includes('function safeEnemyDest(from, dest) {\n  return dest.slice();'));
+assert(!combatSource.includes('factionAt(e.pos) === playerKingdom || !guAt(e.pos)'));
+assert(combatSource.includes("f !== k && f !== 'neutral' && canReach"));
+assert(territorySource.includes('적군도 플레이어 영토를 침공하고'));
+assert(!territorySource.includes("s.faction === 'enemy' && k !== playerKingdom"));
+assert(combatSource.includes('function playerTargetBeyondLeash('));
+assert(mobSource.includes("typeof playerTargetLeash === 'function' ? playerTargetLeash() : 300"));
+assert(squadSource.includes('TUNE.PLAYER_RETREAT_DISTANCE ?? 180'));
+assert(loopSource.includes('TUNE.REVIVE_PANEL_DELAY_MS ?? 350'));
+assert(utilSource.includes('function scheduleMapTipHide()'));
+assert(utilSource.includes("el.addEventListener('click', scheduleMapTipHide)"));
+assert(dataSource.includes('const ITEM_TIERS_ON = [1, 3, 6]'));
+assert(dataSource.includes("const ITEM_TIER_LABEL = { 1: '하급', 3: '중급', 6: '상급' }"));
+assert(dataSource.includes('ITEM_TIERS_ON.includes(itemTier(d))'));
+assert(mobSource.includes('tier = bossItemTierFromRoll() >= 4 ? 6 : 3'));
+assert(tutorialSource.includes('return [1, 3, 6].map(tier =>'));
+for (const src of [hudSource, mobSource, sitesSource, tutorialSource]) {
+  assert(!/\$\{(?:itemTier\([^}]+\)|tier)\}티어/.test(src), '사용자 화면에 숫자 티어 표기가 남았습니다');
+}
+assert(dataSource.includes('function academyCost(key)'));
+assert(sitesSource.includes('const cost = academyCost(key)'));
+assert(!sitesSource.includes('r.cost'));
+assert(sitesSource.includes('function castleShopStock()'));
+assert(sitesSource.includes("shop.kind === 'castle'"));
+assert(territorySource.includes("openCastleShop(name)"));
+assert(territorySource.includes("confirm('성내 상점을 이용하시겠습니까?')"));
+assert(territorySource.includes("`${guShort(k.capital)}성 (주요거점 탈락)`"));
 assert(appSource.includes('stashIncompatibleWeaponForType(c.type)'));
 assert(tutorialSource.includes('TUTORIAL_QUICK_KEYS.slice(0, QUICK_ITEM_KEYS.length)'));
 assert(tutorialSource.includes("quick: 3, itemKey: 'premium_herbal_pill'"));

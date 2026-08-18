@@ -235,16 +235,8 @@ function spawnMob(kind, forcedKey = null) {
   };
   el.addEventListener('click', ev => { ev.stopPropagation(); huntMob(mob); });
   mob.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(pos).addTo(map);
-  addTip(el, () => `${t.icon} ${name}  ❤ ${Math.max(0, Math.ceil(mob.hp))}/${mob.maxHp}\n`
-    + `클릭 → 공격 (${TUNE.MOB_HUNT_RADIUS}m 안에서 교전 · 멀면 자동 추격)\n`
-    + (K.flee ? `💨 반격하지 않고 도망칩니다 — ${TUNE.MOB_THIEF_ESCAPE}초 놓치면 사라짐\n`
-              : `⚠ 반격 ${+mobDmg(t, kind).toFixed(1)}명/타\n`)
-    + `드롭: ${mobDrop(mob, 'gold')}냥`
-    + (mobDrop(mob, 'ginseng') ? ` · 🌿인삼 ${mobDrop(mob, 'ginseng')}개` : '')
-    + (mob.lairId ? `\n🏚️ 소굴 주변에서만 나타난다 · 처치 전과 +${meritText(TUNE.MOB_MERIT ?? 0.25)}` : '')
-    + (t.zone === 'ally' ? `\n🏰 동맹성 주변에만 나타난다` : '')
-    + (t.passive ? `\n🛡 먼저 공격하지 않는다` : '')
-    + (boss ? `\n👑 우두머리 — 체력 ×${TUNE.MOB_BOSS_HP_MUL} · 드롭 ×${TUNE.MOB_BOSS_DROP_MUL}` : ''));
+  // 전투를 가리지 않도록 지도 정보창은 이름과 현재 남은 수만 한 줄로 제한한다.
+  addTip(el, () => `${name} · ${Math.max(0, Math.ceil(mob.hp))}명`);
   mobs.push(mob);
   return mob;
 }
@@ -340,7 +332,7 @@ function killMobByHero(mob) {
   mobRespawn.push(mobRespawnTicket(mob, gameTime + TUNE[K.respawn || 'MOB_RESPAWN']));
   return true;
 }
-/* 우두머리는 장비를 확정 지급하되, 기본 2티어·3티어 3%·4티어 0.5%다.
+/* 우두머리는 장비를 확정 지급한다. 옛 4티어 0.5% 굴림은 3단 체계의 상급 당첨선으로 쓴다.
  * 높은 티어부터 판정해야 4티어 0.5%가 3티어 3% 안에 먹히지 않는다. roll을 받는 이유는
  * 실제 드롭과 확률 경계 테스트가 같은 함수를 쓰게 하기 위해서다. */
 function bossItemTierFromRoll(roll = Math.random()) {
@@ -358,8 +350,10 @@ function normalMobItemDropRate(mob) {
 }
 function normalMobItemTier(mob, roll = Math.random()) {
   const fixed = mob && mob.type ? Number(mob.type.itemTier) : 0;
-  if (Number.isInteger(fixed) && fixed > 0) return fixed;
-  return roll < mobTune('MOB_ITEM_T2_SHARE', 0) ? 2 : 1;
+  /* 표의 고정 등급을 유통 티어로 스냅한다. 링1 몹의 옛 T2 굴림은 기본 0으로 폐지해
+   * 초반에는 하급만 나오고, 늑대·여우부터 중급이 확실히 체감되게 한다. */
+  if (Number.isInteger(fixed) && fixed > 0) return snapItemTier(fixed);
+  return roll < mobTune('MOB_ITEM_T2_SHARE', 0) ? snapItemTier(2) : 1;
 }
 /* [아이템 확장 지점] 좀도둑·우두머리 전리품 — UNIQUE_ITEMS에 등록만 하면 여기서 지급된다.
  * 군영 '소환창' 계통(tryUniqueDrop)과는 일부러 분리 — 서로의 기회를 잡아먹지 않게. */
@@ -383,13 +377,12 @@ function mobLootDrop(mob, flees) {
     renderInventory();
     return;
   }
-  // 티어 뽑기 — 우두머리는 몹 기본 등급+1 이상 확정, 일반 몹은 확률
+  // 등급 뽑기 — 우두머리는 중급 이상 확정, 일반 몹은 표 등급을 유통 티어로 스냅
   let tier;
   if (mob.boss) {
-    /* 2026-08-15 — 우두머리는 그 몹의 기본 등급보다 한 칸 위를 확정으로 준다. 굴림(2·3·4)이
-     * 그보다 높게 나오면 굴림을 쓴다. 안 그러면 T3 몹의 우두머리가 T2를 주는 역전이 난다. */
-    const base = normalMobItemTier(mob, 1); // roll=1 → 표의 고정 등급, 없으면 1
-    tier = Math.min(6, Math.max(bossItemTierFromRoll(), base + 1));
+    /* 2026-08-18 — 3단 체계의 우두머리는 중급 확정 + 저확률 상급이다.
+     * 옛 T4 굴림(0.5%)만 상급 당첨선으로 남겨 데모 중 환호 지점을 만든다. */
+    tier = bossItemTierFromRoll() >= 4 ? 6 : 3;
   } else {
     if (Math.random() >= normalMobItemDropRate(mob)) return;
     tier = normalMobItemTier(mob);
@@ -403,7 +396,7 @@ function mobLootDrop(mob, flees) {
   }
   const usable = typeof itemUsable !== 'function' || itemUsable(d, player.type);
   floatText(player.pos, `✨ ${d.name}!`, true);
-  log(`✨ ${mob.name} 전리품 [${d.name}] 획득 (${tier}티어) — ${(typeof itemStatText === 'function' && itemStatText(d.stats)) || '(수치 없음)'}`
+  log(`✨ ${mob.name} 전리품 [${d.name}] 획득 (${itemTierLabel(d)}) — ${(typeof itemStatText === 'function' && itemStatText(d.stats)) || '(수치 없음)'}`
     + (usable ? ' · 가방에서 눌러 장착' : ` · ${typeof itemWhyNot === 'function' ? itemWhyNot(d, player.type) : ''}이라 팔 물건입니다`), 't-win');
   renderInventory();
 }
@@ -411,7 +404,16 @@ function mobLootDrop(mob, flees) {
  * 부대 전투(battles)와는 별개 계통 — 몹은 Squad가 아니라 단일 개체다. */
 function huntMob(mob) {
   if (!player || ['dead', 'ferry', 'retreat'].includes(player.state)) return;
+  /* ⌨ WASD 판에서는 몹 마커 클릭 자동추격을 쓰지 않는다 (2026-08-18 대개편).
+   * 좌클릭이 공격이라, 때리려고 누른 클릭이 곧바로 진군 명령이 되어 조작을 잡아먹는다.
+   * 소굴 목책도 예외 없이 좌클릭 공격 대상으로 처리한다(js/wasd_move.js). */
+  if (typeof wasdMode === 'function' && wasdMode()) return;
   if (player.state === 'battle') { log('⚔️ 교전 중에는 몹을 공격할 수 없습니다!', 't-battle'); return; }
+  const leash = typeof playerTargetLeash === 'function' ? playerTargetLeash() : 300;
+  if (haversine(player.pos, mob.pos) > leash) {
+    log(`🎯 ${mob.name}${josa(mob.name, '은', '는')} 너무 멉니다 — ${leash}m 안에서 지정하세요`, 't-info');
+    return;
+  }
   // 부대 타겟팅 해제 — 남겨두면 근접 교전 중 tickTargeting이 적 부대 쪽으로 재경로를 잡는다
   if (player.attackTarget) { player.attackTarget = null; clearTargetRing(); setFrontBadge(false); }
   mob.myTimer = 0; mob.hisTimer = 0;
@@ -439,7 +441,17 @@ function tickMobFight(gdt, dt) {
   if (mobTarget.dead || ['dead', 'ferry', 'retreat', 'battle'].includes(player.state)) { mobTarget = null; return; }
   const mob = mobTarget;
   const d = haversine(player.pos, mob.pos);
+  const leash = typeof playerTargetLeash === 'function' ? playerTargetLeash() : 300;
+  if (d > leash) {
+    if (player.state === 'moving' && player.path) player.stop();
+    if (destMarker) { destMarker.remove(); destMarker = null; }
+    setFrontBadge(false);
+    mobTarget = null;
+    log(`🎯 ${mob.name}${josa(mob.name, '과', '와')} ${leash}m 이상 멀어져 타겟을 해제했습니다`, 't-info');
+    return;
+  }
   if (d > mobEngageRange()) {
+    if (typeof wasdMode === 'function' && wasdMode()) return;
     // 아직 접근 중. 몹이 어슬렁대며 옮겨갔고 내가 멈춰 있으면 경로를 다시 잡는다.
     // 추격 목적지 갱신은 실시간 쿨다운으로만 — 게임 배속을 올려도 판단 횟수는 늘리지 않는다
     if (player.state === 'idle' && mobChaseCd <= 0) {

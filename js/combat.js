@@ -88,6 +88,11 @@ function startBattle(a, b) {
   a.stop(); b.stop();
   a.patrolTo = b.patrolTo = null; // 순찰 중이었다면 목표 해제 — 전투가 끝나면 새로 뽑는다
   a.state = 'battle'; b.state = 'battle';
+  for (const [s, hadBattle] of [[a, aHadBattle], [b, bHadBattle]]) {
+    if (!hadBattle && s.faction !== 'player' && playerSkill1Allowed(s)) {
+      s.enemySkillReadyAt = gameTime + enemySkillCooldown();
+    }
+  }
   a.lastFoe = b; b.lastFoe = a; // 처치 귀속 — AI가 잡은 부대에 플레이어 승수를 주지 않기 위함
   const pvp = a.faction === 'player' || b.faction === 'player';
   const mid = [(a.pos[0] + b.pos[0]) / 2, (a.pos[1] + b.pos[1]) / 2];
@@ -550,6 +555,7 @@ function tickBattles(gdt) {
   syncBattleFocusVisuals(faceFoes);
   spreadBattleCrowds(faceFoes);
   faceCurrentBattleFoes(faceFoes);
+  tickEnemySkills(faceFoes);
   // 준비된 battle끼리 다시 짝을 뽑으면 타이머가 어긋날 때 주 상대가 매 타격마다 바뀐다.
   // 화면이 보고 있는 전역 짝을 그 틱의 공격도 그대로 사용한다.
   const duelFoes = faceFoes;
@@ -712,6 +718,57 @@ function playerSkill2Radius() { return Math.max(1, TUNE.SKILL2_RADIUS || 60); }
 function playerSkill2Cooldown() { return TUNE.SKILL2_COOLDOWN || 5; }
 function playerSkill2CooldownRemain() {
   return player ? Math.max(0, (player.skill2ReadyAt || 0) - gameTime) : 0;
+}
+
+/* 적군은 공력 없이 스킬1·2 중 하나를 쓴다. 둘을 각각 돌리면 같은 순간 두 번 발동해
+ * "플레이어 빈도의 절반"이 아니게 되므로 공용 쿨다운 하나만 둔다. */
+function enemySkillCooldown() {
+  const mul = typeof TUNE === 'object' ? (TUNE.ENEMY_SKILL_COOLDOWN_MUL ?? 2) : 2;
+  return Math.max(0.1, Math.min(playerSkill1Cooldown(), playerSkill2Cooldown()) * Math.max(0, mul));
+}
+function enemySkillDamageMul(skillNo) {
+  const playerMul = skillNo === 1
+    ? (typeof TUNE === 'object' ? (TUNE.SKILL1_DMG_MUL ?? 2.5) : 2.5)
+    : (typeof TUNE === 'object' ? (TUNE.SKILL2_DMG_MUL ?? 2.5) : 2.5);
+  const enemyMul = typeof TUNE === 'object' ? (TUNE.ENEMY_SKILL_DAMAGE_MUL ?? 0.7) : 0.7;
+  return playerMul * Math.max(0, enemyMul);
+}
+function enemySkillAreaTargets(caster) {
+  const kingdom = squadKingdom(caster), radius = playerSkill2Radius();
+  const all = (player ? [player] : []).concat(enemies || []);
+  return all.filter(target => target && target !== caster
+    && target.state !== 'dead' && target.state !== 'retreat'
+    && squadKingdom(target) !== kingdom && haversine(caster.pos, target.pos) <= radius)
+    .sort((a, b) => haversine(caster.pos, a.pos) - haversine(caster.pos, b.pos));
+}
+function enemySkillHit(caster, target, skillNo) {
+  const battle = battles.find(b => (b.a === caster && b.b === target) || (b.b === caster && b.a === target));
+  const mul = enemySkillDamageMul(skillNo);
+  const c = caster.critRoll(duelHitDamage(caster, target, mul));
+  const dmg = battle ? gangDmg(c.dmg, target, battle) : c.dmg;
+  const shown = Math.round(caster.attackTotal * mul);
+  target.loseTroop(dmg, c.crit, caster, shown);
+}
+function tickEnemySkills(focus = pairedBattleFoes()) {
+  for (const [caster, hit] of focus) {
+    if (!caster || caster.faction === 'player' || caster.state !== 'battle'
+        || !playerSkill1Allowed(caster) || gameTime < (caster.enemySkillReadyAt || 0)) continue;
+    const one = hit && hit.foe && hit.foe.state === 'battle' && canReach(caster, hit.foe) ? hit.foe : null;
+    const area = enemySkillAreaTargets(caster);
+    if (!one && !area.length) continue;
+    const skillNo = one && area.length ? (Math.random() < 0.5 ? 1 : 2) : one ? 1 : 2;
+    const targets = skillNo === 1 ? [one] : area;
+    const primary = targets[0];
+    if (!primary) continue;
+    caster.enemySkillReadyAt = gameTime + enemySkillCooldown();
+    caster.skill1(primary.pos, primary);
+    for (const target of targets) {
+      if (target && target.state !== 'dead') enemySkillHit(caster, target, skillNo);
+    }
+    if (targets.includes(player)) {
+      log(`⚠️ [${caster.name}] 적군 스킬 ${skillNo}! 피해 ${Math.round((TUNE.ENEMY_SKILL_DAMAGE_MUL ?? 0.7) * 100)}%`, 't-battle');
+    }
+  }
 }
 function playerSkill2Targets() {
   if (!playerSkill1Allowed() || ['dead', 'retreat', 'ferry'].includes(player.state)) return [];
@@ -947,6 +1004,20 @@ function syncPlayerTargetIndicator(focus = null) {
   if (target) setTargetRing(target);
   else clearTargetRing();
 }
+function playerTargetLeash() {
+  return Math.max(1, typeof TUNE === 'object' ? (TUNE.PLAYER_TARGET_LEASH ?? 300) : 300);
+}
+function playerTargetBeyondLeash(target, from = player && player.pos) {
+  return !!(target && from && target.pos && haversine(from, target.pos) > playerTargetLeash());
+}
+function releasePlayerAttackTarget(message = '') {
+  if (!player || !player.attackTarget) return false;
+  player.attackTarget = null;
+  if (player.state === 'moving' && player.path) player.stop();
+  clearTargetRing(); setFrontBadge(false);
+  if (message) log(message, 't-info');
+  return true;
+}
 async function commandAttack(enemy) {
   if (!player || enemy.state === 'dead') return;
   // 아군 수비대도 faction 'enemy'로 그려진다(같은 Squad 클래스) → 아군은 때리지 않는다
@@ -965,6 +1036,10 @@ async function commandAttack(enemy) {
     return;
   }
   if (['dead', 'retreat', 'ferry'].includes(player.state)) return;
+  if (playerTargetBeyondLeash(enemy)) {
+    log(`🎯 공격 목표가 너무 멉니다 — ${playerTargetLeash()}m 안에서 지정하세요`, 't-info');
+    return;
+  }
   // 몹 추격과 부대 타겟팅이 동시에 걸리면 tickMobFight(2.5초)와 tickTargeting(5초)이
   // 서로 다른 목적지로 번갈아 재경로를 잡는다 → 부대 타겟이 우선, 몹 추격은 해제
   mobTarget = null;
@@ -985,10 +1060,14 @@ function tickTargeting(dt) { // 타겟이 움직이면 주기적으로 재추적
   if (!player || !player.attackTarget) { syncPlayerTargetIndicator(); return; }
   const t = player.attackTarget;
   if (t.state === 'dead' || player.state === 'dead') {
-    player.attackTarget = null; syncPlayerTargetIndicator(); return;
+    releasePlayerAttackTarget(); syncPlayerTargetIndicator(); return;
   }
   if (player.state === 'battle') {
     player.attackTarget = null; syncPlayerTargetIndicator(); return;
+  }
+  if (playerTargetBeyondLeash(t)) {
+    releasePlayerAttackTarget(`🎯 목표와 ${playerTargetLeash()}m 이상 멀어져 타겟을 해제했습니다`);
+    return;
   }
   player.retargetCd = (player.retargetCd || 0) - dt;
   if (player.retargetCd <= 0 && player.state === 'moving' && player.path) {
@@ -1090,20 +1169,20 @@ function borderToward(from, to) {
   }
   return a;
 }
-/* 적 이동 목적지 결정 시 아군 영토 진입 금지 */
+/* 2026-08-18 — 적군도 플레이어 영토로 침공한다. 호출점 호환을 위해 함수 이름은 유지한다. */
 function safeEnemyDest(from, dest) {
-  return factionAt(dest) === playerKingdom ? borderToward(from, dest) : dest;
+  return dest.slice();
 }
 /* 여러 부대가 같은 성·플레이어 좌표를 받으면 마커와 이름표가 한 점에 포개진다. 부대마다
  * 안정적인 슬롯을 주고 목표 둘레에 작은 대형을 만든다. 점령 반경 안에는 그대로 머물며,
- * 물·판 밖·플레이어 영토 후보는 쓰지 않는다. */
+ * 물·판 밖 후보는 쓰지 않는다. 플레이어 영토도 침공 대형의 정상 목적지다. */
 function formationDest(e, center, radius = 70) {
   const slot = Number.isFinite(e.warSlot) ? e.warSlot : (Number.isFinite(e.aiSlot) ? e.aiSlot : 0);
   const ring = radius + Math.floor((slot % 16) / 8) * radius * 0.55;
   const angle = (slot * 137.508 + 23) % 360;
   for (const da of [0, 35, -35, 70, -70]) {
     const p = offsetPoint(center, ring, angle + da);
-    if (guAt(p) && !nearHanRiver(p) && factionAt(p) !== playerKingdom) return p;
+    if (guAt(p) && !nearHanRiver(p)) return p;
   }
   return safeEnemyDest(e.pos, center.slice());
 }
@@ -1121,7 +1200,7 @@ function tickWar(dt) {
   const k = ks[warIdx++ % ks.length]; // 진영이 번갈아 공세 (한쪽만 일방적으로 밀리는 것 방지)
   const K = KINGDOMS[k];
   const cap = CAPITAL_POS[K.capital];
-  // 목표: 다른 AI 진영 소유 거점 중 자국 수도에서 가장 가까운 곳 (플레이어·중립 제외 — 헌법 4조)
+  // 목표: 다른 진영 소유 거점. 플레이어 땅도 같은 공세·점령 규칙으로 공격한다.
   const targets = Object.keys(GU_OFFICE).filter(n => {
     const f = guFaction(n);
     /* 강남판의 직선 이동은 한강 본류 앞에서 멈춘다. 수도→목적지가 강에 막히는 동을
@@ -1129,7 +1208,7 @@ function tickWar(dt) {
      * 공유 부모판에는 clampMoveBeforeHan 이 없어서 기존 후보 판정을 그대로 쓴다. */
     const canReach = typeof clampMoveBeforeHan !== 'function'
       || haversine(clampMoveBeforeHan(cap, GU_OFFICE[n]), GU_OFFICE[n]) <= 1;
-    return n !== '용산구' && f !== k && f !== playerKingdom && f !== 'neutral' && canReach;
+    return n !== '용산구' && f !== k && f !== 'neutral' && canReach;
   });
   if (!targets.length) return;
   // 목표 선정 — '가장 가까운 동'만 노리면 값싼 1★·동맹성만 뺏고 뺏겨 서열(★)이 정지한 채
@@ -1141,8 +1220,8 @@ function tickWar(dt) {
     const f = guFaction(n);
     if (f && f !== 'neutral') total[f] = (total[f] || 0) + starOf(n);
   }
-  let lead = null, lv = -1; // ★ 1위 AI 진영 (플레이어 제외 — 어차피 못 친다)
-  for (const [f, v] of Object.entries(total)) if (f !== playerKingdom && v > lv) { lv = v; lead = f; }
+  let lead = null, lv = -1; // ★ 1위 진영 — 플레이어도 견제 대상이다
+  for (const [f, v] of Object.entries(total)) if (v > lv) { lv = v; lead = f; }
   let target = targets[0], bestScore = -1;
   for (const n of targets) {
     const s = starOf(n) * (guFaction(n) === lead ? TUNE.AI_WAR_LEAD_BIAS : 1)
@@ -1150,8 +1229,7 @@ function tickWar(dt) {
     if (s > bestScore) { bestScore = s; target = n; }
   }
   // 공세 부대 소집: 유휴 야전 부대 우선, 모자라면 야전 상한 내에서 수도 증원
-  // ⚠ 영웅은 공세에 안 끌려간다 — 자기 영지를 지키는 것이 역할이고, 끌려가면 헌법 4조
-  //   (적은 플레이어 영토 진입 금지)를 어길 길이 열린다. 부모판엔 hero 가 없어 무해하다.
+  // ⚠ 영웅은 공세에 안 끌려간다 — 자기 영지 순찰·지원이라는 별도 역할을 유지한다.
   const mine = enemies.filter(e => e.kingdom === k && !e.garrison && !e.hero && e.state !== 'dead');
   const party = mine.filter(e => e.state === 'idle' && !inAnyBattle(e) && !e.warTarget)
     .slice(0, TUNE.AI_WAR_PARTY);
@@ -1174,11 +1252,11 @@ function tickAI(dt) { // 실제 시간 기준 — 배속을 올려도 AI 판단 
     if (e.garrison || e.hero) continue; // 수비대는 자리를 지키고, 영웅은 자기 순찰 AI(tickHero)를 쓴다
     if (['dead', 'retreat', 'battle'].includes(e.state)) continue;
 
-    // 원칙: 적은 아군 영토에 들어올 수 없다 + 서울 밖 이탈 금지 — 위반 시 자국 수도로 복귀
+    // 서울 밖 이탈만 복귀시킨다. 플레이어 영토 진입은 이제 정상 침공이다.
     e.terrCd = (e.terrCd || 0) - dt;
     if (e.terrCd <= 0) {
       e.terrCd = 2;
-      if (factionAt(e.pos) === playerKingdom || !guAt(e.pos)) {
+      if (!guAt(e.pos)) {
         const cap = CAPITAL_POS[KINGDOMS[e.kingdom].capital];
         e.stop();
         e.moveTo(cap.slice(), 1);
@@ -1193,26 +1271,26 @@ function tickAI(dt) { // 실제 시간 기준 — 배속을 올려도 AI 판단 
     const playerAlive = player && player.state !== 'dead' && player.state !== 'retreat';
     const distP = playerAlive ? haversine(e.pos, player.pos) : Infinity;
     if (distP < HUNT_RANGE) {
-      // 추격 — 단, 플레이어가 아군 영토 안이면 전선(경계)까지만 접근해 대치
+      // 추격 — 플레이어 영토 안까지 들어와 교전을 건다
       e.moveTo(formationDest(e, safeEnemyDest(e.pos, player.pos.slice()), 32), 1);
     } else if (e.warTarget) {
-      // 공세 명령 수행 — 목표가 함락됐거나(자국 소유) 플레이어 손에 넘어가면 해제
+      // 공세 명령 수행 — 목표가 자국 소유가 됐을 때만 해제
       const f = guFaction(e.warTarget);
-      if (f === e.kingdom || f === playerKingdom || !GU_OFFICE[e.warTarget]) { e.warTarget = null; e.warSlot = null; }
+      if (f === e.kingdom || !GU_OFFICE[e.warTarget]) { e.warTarget = null; e.warSlot = null; }
       else if (e.state === 'idle') e.moveTo(formationDest(e, GU_OFFICE[e.warTarget], 70), 1);
     } else if (e.state === 'idle' && Math.random() < TUNE.AI_ATTACK_CHANCE) {
-      // 점령 진군: 자국 소유가 아닌 가장 가까운 구청으로 (플레이어 영토·중립 제외)
+      // 점령 진군: 자국 소유가 아닌 가장 가까운 구청으로 (플레이어 영토 포함·중립 제외)
       const targets = Object.keys(GU_OFFICE).filter(n =>
-        n !== '용산구' && guFaction(n) !== e.kingdom && guFaction(n) !== playerKingdom);
+        n !== '용산구' && guFaction(n) !== e.kingdom);
       if (targets.length) {
         targets.sort((a, b) => haversine(e.pos, GU_OFFICE[a]) - haversine(e.pos, GU_OFFICE[b]));
         e.moveTo(formationDest(e, GU_OFFICE[targets[0]], 70), 1);
       }
     } else if (e.state === 'idle' || Math.random() < 0.3) {
-      // 배회 — 서울 안 && 아군 영토가 아닌 지점만 (서울 밖 랜덤워크 표류 방지)
+      // 배회 — 서울 안이면 플레이어 영토도 통과한다 (서울 밖 랜덤워크 표류만 방지)
       for (let i = 0; i < 6; i++) {
         const cand = offsetPoint(e.pos, 400 + Math.random() * 1000, Math.random() * 360);
-        if (guAt(cand) && factionAt(cand) !== playerKingdom) { e.moveTo(cand, 1); break; }
+        if (guAt(cand)) { e.moveTo(cand, 1); break; }
       }
     }
   }

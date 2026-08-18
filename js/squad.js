@@ -115,6 +115,12 @@ class Squad {
     this.skill1ReadyAt = 0;          // 전 병종 스킬1 재사용 가능 gameTime
     this.skill2ReadyAt = 0;          // 전 병종 스킬2 재사용 가능 gameTime
     this.skill3ReadyAt = 0;          // 전 병종 스킬3 재사용 가능 gameTime
+    this.enemySkillReadyAt = 0;      // 적군 스킬1·2 공용 재사용 가능 gameTime
+    /* 스태미너는 실시간 초 단위다. bonus·mul은 이후 아이템/연구가 붙을 자리이며,
+     * 지금은 주인공만 기본 3초로 시작한다. */
+    this.staminaMaxBonus = 0;
+    this.staminaMaxMul = 1;
+    this.stamina = this.faction === 'player' ? this.staminaMax : 0;
     this.combatMotionTimer = null;   // 이전 모션 타이머가 새 모션 클래스를 지우지 않게 한 곳에서 관리
     this.injured = 0;                // 부상병 (10초당 1명 복귀, 구청에서 일괄 회복)
     this.permaLost = 0;              // 영구 손실 (피해의 20%)
@@ -257,12 +263,34 @@ class Squad {
    *   새 TUNE 키를 읽기 시작하면 그 키가 없는 부모판이 undefined 곱셈으로 조용히 NaN 이 된다. */
   get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1) * this.itemMul(this.moveBonus) * this.potionMul('move'); }
   /* 주인공 기본 이동과 인삼 — 행군 도중 복용·만료돼도 tick에서 즉시 바뀐다.
-   * 인삼 ×3.5는 기본 ×1.5 위에 곱하지 않고 대체한다. NPC 부대는 두 배수 모두 받지 않는다. */
+   * 인삼 ×3.5는 기본 ×2.25 위에 곱하지 않고 대체한다. NPC 부대는 두 배수 모두 받지 않는다. */
   get moveBoost() {
     if (this.faction !== 'player') return 1;
     if (ginsengUntil > Date.now())
       return typeof TUNE === 'object' ? (TUNE.GINSENG_MOVE_MUL ?? 3.5) : 3.5;
-    return typeof TUNE === 'object' ? (TUNE.PLAYER_BASE_MOVE_MUL ?? 1.5) : 1.5;
+    return typeof TUNE === 'object' ? (TUNE.PLAYER_BASE_MOVE_MUL ?? 2.25) : 2.25;
+  }
+  get staminaMax() {
+    const base = typeof TUNE === 'object' ? (TUNE.STAMINA_MAX_SEC ?? 3) : 3;
+    return Math.max(0, (base + (Number(this.staminaMaxBonus) || 0))
+      * Math.max(0, Number(this.staminaMaxMul) || 1));
+  }
+  /* Shift를 계속 누른 채 0이 되면 손을 뗄 때까지 회복하지 않는다.
+   * 그렇지 않으면 0↔아주 작은 값 사이에서 질주가 매 프레임 깜빡인다. */
+  tickStamina(realDt, wantsSprint) {
+    if (this.faction !== 'player' || !(realDt > 0)) return false;
+    const max = this.staminaMax;
+    if (!Number.isFinite(this.stamina)) this.stamina = max;
+    this.stamina = Math.max(0, Math.min(max, this.stamina));
+    if (wantsSprint) {
+      if (this.stamina <= 0) return false;
+      const drain = typeof TUNE === 'object' ? (TUNE.STAMINA_DRAIN_PER_SEC ?? 1) : 1;
+      this.stamina = Math.max(0, this.stamina - Math.max(0, drain) * realDt);
+      return true;
+    }
+    const regen = typeof TUNE === 'object' ? (TUNE.STAMINA_REGEN_PER_SEC ?? 1) : 1;
+    this.stamina = Math.min(max, this.stamina + Math.max(0, regen) * realDt);
+    return false;
   }
   /* 병참 병기수선이 주는 이동속도 — 영구형에서는 이 트랙 자체가 이속을 담당하고,
    * 지속·범위형에서는 Lv.3 을 찍었을 때만 덤(DEPOT_SPD_TOP)이 붙는다.
@@ -912,14 +940,17 @@ class Squad {
     this.state = 'retreat';
     this.el.classList.add('retreating');
     log(`🏳 [${this.name}] 병력 30% 이하! 퇴각 → 도망!`, 't-battle');
-    // 가장 가까운 적 반대 방향으로 1.5km 도주
+    // 주인공은 부활 안내를 오래 기다리지 않게 짧게 이탈한다. 적 부대는 기존 1.5km 도주 유지.
     const foe = this.faction === 'player'
       ? enemies.filter(e => e.state !== 'dead' && e.kingdom !== playerKingdom) // 아군 수비대에서 도망치지 않는다
           .sort((a, b) => haversine(this.pos, a.pos) - haversine(this.pos, b.pos))[0]
       : player;
     const brg = foe ? bearingBetween(foe.pos, this.pos) : Math.random() * 360;
-    let dest = offsetPoint(this.pos, 1500, brg + (Math.random() * 40 - 20));
-    // 적 부대는 도주 중에도 아군 영토 진입·서울 이탈 불가 → 여의치 않으면 자국 수도 방향
+    const retreatM = this.faction === 'player'
+      ? (typeof TUNE === 'object' ? (TUNE.PLAYER_RETREAT_DISTANCE ?? 180) : 180)
+      : 1500;
+    let dest = offsetPoint(this.pos, retreatM, brg + (Math.random() * 40 - 20));
+    // 적 부대는 서울 밖으로만 나가지 않게 한다. 플레이어 영토 쪽 퇴각도 침공 중에는 허용된다.
     if (this.faction === 'enemy') {
       dest = safeEnemyDest(this.pos, dest);
       if (!guAt(dest)) dest = CAPITAL_POS[KINGDOMS[this.kingdom].capital].slice();

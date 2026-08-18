@@ -8,8 +8,63 @@
 
 /* ==================== 게임 루프 ==================== */
 let loopTimer = null;
+let gamePaused = false;
+let gamePausedAt = 0;
+function syncPauseUI() {
+  document.documentElement.classList.toggle('game-paused', gamePaused);
+  const btn = document.getElementById('pause-btn');
+  if (!btn) return;
+  btn.classList.toggle('active', gamePaused);
+  btn.setAttribute('aria-pressed', gamePaused ? 'true' : 'false');
+  btn.textContent = gamePaused ? '계속하기' : '잠시 멈춤';
+}
+/* 실시간 만료값은 정지한 실제 시간만큼 뒤로 민다. 게임초 기반 상태는 tick 자체가
+ * 멈추므로 따로 손댈 필요가 없다. */
+function shiftPausedRealtimeDeadlines(ms) {
+  if (!(ms > 0)) return;
+  const activeAtPause = until => until > gamePausedAt;
+  if (typeof ginsengUntil !== 'undefined' && activeAtPause(ginsengUntil)) ginsengUntil += ms;
+  if (typeof jerkyUntil !== 'undefined' && activeAtPause(jerkyUntil)) jerkyUntil += ms;
+  if (typeof POTION_ON === 'object' && POTION_ON) {
+    for (const b of Object.values(POTION_ON)) if (b && activeAtPause(b.until)) b.until += ms;
+  }
+  if (typeof playerSkill3Until !== 'undefined' && activeAtPause(playerSkill3Until)) playerSkill3Until += ms;
+  if (typeof specialWindowUntil !== 'undefined' && activeAtPause(specialWindowUntil)) specialWindowUntil += ms;
+  if (typeof specialNextAt !== 'undefined' && activeAtPause(specialNextAt)) specialNextAt += ms;
+  if (typeof cityAttackCd === 'object' && cityAttackCd) {
+    for (const city of Object.keys(cityAttackCd)) if (activeAtPause(cityAttackCd[city])) cityAttackCd[city] += ms;
+  }
+  if (typeof ferries !== 'undefined' && Array.isArray(ferries)) {
+    for (const f of ferries) if (f && activeAtPause(f.dwellUntil)) f.dwellUntil += ms;
+  }
+  if (typeof FOG === 'object' && FOG && FOG.t0 > 0) FOG.t0 += ms;
+}
+function setGamePaused(paused) {
+  const next = !!paused;
+  if (next && !running) return false;
+  if (next === gamePaused) return gamePaused;
+  if (next) {
+    gamePaused = true;
+    gamePausedAt = Date.now();
+    if (player) { player.vel = null; if (player.el) player.el.classList.remove('walking'); }
+  } else {
+    shiftPausedRealtimeDeadlines(Math.max(0, Date.now() - gamePausedAt));
+    gamePaused = false;
+    gamePausedAt = 0;
+    lastTs = null; // 정지 시간을 다음 틱의 dt로 한꺼번에 먹지 않는다
+  }
+  syncPauseUI();
+  log(gamePaused ? '⏸ 게임을 일시정지했습니다' : '▶ 게임을 계속합니다', 't-info');
+  return gamePaused;
+}
+function resetGamePause() {
+  gamePaused = false;
+  gamePausedAt = 0;
+  lastTs = null;
+  syncPauseUI();
+}
 function tick() {
-  if (!running) return;
+  if (!running || gamePaused) return;
   const t0 = performance.now();
   const now = t0;
   if (lastTs === null) lastTs = now;
@@ -102,6 +157,8 @@ let gameEpoch = 0; // 재시작 세대 — 이전 게임이 예약한 setTimeout
 let pendingRevival = null; // 퇴각·전멸 뒤에도 현재 판을 보존한 채 같은 부대를 되살린다
 async function startGame(addrName, pos, keepStats, join, options = null) {
   gameEpoch++;
+  resetGamePause();
+  if (typeof clearCastleShop === 'function') clearCastleShop();
   pendingRevival = null;
   const gameoverOverlay = document.getElementById('gameover-overlay');
   if (gameoverOverlay) gameoverOverlay.classList.add('hidden');
@@ -252,7 +309,9 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
       }
       if (pk.slogan) log(`📣 "${pk.slogan}"`, 't-info');
       log(`🛡 병종 선택: ${TYPES[player.type].name} ${TYPES[player.type].icon}`, 't-info');
-      log('🗺 지도를 클릭해 이동 명령을 내리세요. (도로 행군 · 한강은 나룻배 이용)', 't-info');
+      log(typeof wasdMode === 'function' && wasdMode()
+        ? '⌨ W·A·S·D로 이동하고 Shift로 질주하세요. 좌클릭은 앞쪽 부채꼴 공격입니다.'
+        : '🗺 지도를 클릭해 이동 명령을 내리세요. (도로 행군 · 한강은 나룻배 이용)', 't-info');
       if (typeof tutorialApplyMainCarry === 'function') tutorialApplyMainCarry();
       spawnInitialEnemies();
       spawnAllGarrisons(); // 구청 수비대 배치
@@ -316,10 +375,12 @@ function nearestRevivalCastle(from) {
 
 function gameOver(title, desc) {
   running = false;
+  resetGamePause();
   const squad = player;
   const epoch = gameEpoch;
   const castle = nearestRevivalCastle(squad && squad.pos);
   const request = pendingRevival = { squad, castle, epoch };
+  const panelDelay = Math.max(0, typeof TUNE === 'object' ? (TUNE.REVIVE_PANEL_DELAY_MS ?? 350) : 350);
   setTimeout(() => {
     if (pendingRevival !== request) return;
     document.getElementById('gameover-title').textContent = title;
@@ -327,7 +388,7 @@ function gameOver(title, desc) {
       ? `${desc} ${guShort(castle.gu)}성에서 부대를 재정비할 수 있습니다.`
       : desc;
     document.getElementById('gameover-overlay').classList.remove('hidden');
-  }, 1500);
+  }, panelDelay);
 }
 
 function revivePlayer() {

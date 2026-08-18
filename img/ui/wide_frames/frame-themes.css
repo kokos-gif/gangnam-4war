@@ -1,5 +1,6 @@
 :root {
-  --wide-info-frame-image: url('./03_ink_strategy_scroll.png');
+  /* 2026-08-18 — 단일 컨셉 에셋이 확정되면 이 변수 한 곳에 지정한다. */
+  --wide-info-frame-image: none;
   --wide-info-safe-x: 8.6%;
   --wide-info-safe-top: 7.03%;
   --wide-info-safe-bottom: 8.6%;
@@ -23,7 +24,7 @@
   inset: 0;
   z-index: -1;
   border: 1px solid rgba(47, 38, 26, .24);
-  border-image-source: none;
+  border-image-source: var(--wide-info-frame-image);
   border-image-slice: 270 330 330 330 fill;
   border-image-width: clamp(16px, 8%, 42px);
   border-image-repeat: stretch;
@@ -61,23 +62,4 @@
   background: rgba(47, 38, 26, .10);
 }
 
-/* 선택창은 보존하고 메뉴 옆의 독립 패널로 둔다. */
 #menu-pop { position: relative; }
-.frame-theme-row {
-  position: absolute;
-  top: 0;
-  right: calc(100% + 8px);
-  width: 264px;
-  margin: 0;
-  padding: 10px 12px;
-  color: var(--ink);
-}
-.frame-theme-row .menu-title {
-  flex-basis: 68px;
-  line-height: 1.15;
-}
-.frame-theme-row .mini-btn {
-  min-width: 0;
-  padding: 5px 3px;
-  font-size: var(--fs-xs);
-}

@@ -132,7 +132,8 @@ checks++;
 checks++;
 {
   const { ITEM_FILES } = require('./_load.js');
-  const I = loadGameJoined(ITEM_FILES, `({ UNIQUE_ITEMS, ITEM_POOL, itemsOfTier, itemUsable, itemBuyPrice, itemSellPrice,
+  const I = loadGameJoined(ITEM_FILES, `({ UNIQUE_ITEMS, ITEM_POOL, ITEM_TIERS_ON, itemsOfTier, itemUsable,
+    itemBuyPrice, itemSellPrice, itemTierLabel, snapItemTier,
     ITEM_CAT_TYPE, ITEM_CAT_OFF, itemTier, itemCat, TYPES, TUNE })`);
   if (!I.UNIQUE_ITEMS.length) {
     fail('아이템 표가 비었다', 'item_defs.js 에 ITEM_DEFS 가 없다',
@@ -156,8 +157,22 @@ checks++;
           'ITEM_CAT_TYPE 배정을 보거나 ITEM_CAT_OFF 에서 그 병종 계열을 뺄 것');
       }
     }
+    const liveTiers = [...new Set(I.ITEM_POOL.map(I.itemTier))].sort((a, b) => a - b);
+    if (JSON.stringify(liveTiers) !== JSON.stringify([1, 3, 6])) {
+      fail('이번 시즌 유통 티어가 3단이 아니다', `실제 ${liveTiers.join('·') || '없음'}`,
+        'ITEM_TIERS_ON은 1·3·6만 유지할 것');
+    }
+    if (I.snapItemTier(2) !== 3 || I.snapItemTier(4) !== 6 || I.snapItemTier(5) !== 6) {
+      fail('미유통 티어 스냅이 위쪽 등급을 향하지 않는다', '2→3, 4·5→6 계약 위반',
+        'snapItemTier의 ITEM_TIERS_ON 순회를 확인할 것');
+    }
+    const labels = I.ITEM_POOL.map(I.itemTierLabel);
+    if (labels.some(x => !['하급', '중급', '상급'].includes(x))) {
+      fail('유통 아이템 등급명이 3단 표기와 다르다', [...new Set(labels)].join(' · '),
+        'ITEM_TIER_LABEL을 확인할 것');
+    }
     // 드롭·상점이 실제로 뽑을 수 있는가 (비면 조용히 아무 일도 안 일어난다)
-    for (const t of [1, 2, 3, 4, I.TUNE.CARAVAN_ITEM_TIER]) {
+    for (const t of [1, 3, 6, I.TUNE.CARAVAN_ITEM_TIER]) {
       if (!I.itemsOfTier(t).length) {
         fail('그 티어에 도는 아이템이 없다', `${t}티어 — 드롭·상점이 조용히 아무것도 안 준다`,
           `ITEM_CAT_OFF 에서 계열을 되살리거나, 해당 TUNE 티어 값을 실재하는 티어로 바꿀 것`);
@@ -170,10 +185,17 @@ checks++;
         'CARAVAN_ITEM_TIER 를 실재하는 티어로 바꾸거나 무기 계열을 되살릴 것');
     }
     // 매입가가 붙은 티어는 실제로 팔 수 있어야 한다(값만 있고 물건이 없으면 죽은 규칙이다)
-    for (const t of [1, 2, 3]) {
+    for (const t of [1, 3, 6]) {
       if (I.TUNE['ITEM_SELL_T' + t] > 0 && !I.itemsOfTier(t).length) {
         fail('매입가만 있고 물건이 없다', `${t}티어 매입가 ${I.TUNE['ITEM_SELL_T' + t]}냥`,
           '그 티어가 이번 시즌에 도는지 확인할 것 (ITEM_CAT_OFF)');
+      }
+    }
+    for (const [tier, expected] of [[1, 5], [3, 30], [6, 300]]) {
+      const sample = I.itemsOfTier(tier).find(d => !Object.prototype.hasOwnProperty.call(d, 'sell'));
+      if (!sample || I.itemSellPrice(sample) !== expected) {
+        fail('3단 유통 매입가가 다르다', `${tier}티어 기대 ${expected}냥 · 실제 ${sample ? I.itemSellPrice(sample) : '표본 없음'}`,
+          'ITEM_SELL_T1/T3/T6 기본값을 확인할 것');
       }
     }
     const priced = I.ITEM_POOL[0];

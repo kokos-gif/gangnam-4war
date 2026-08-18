@@ -34,6 +34,14 @@ function updateHUD() {
   if (mpFill) mpFill.style.width = Math.max(0, playerMp / mpMax() * 100) + '%';
   const mpTxt = document.getElementById('hud-mp');
   if (mpTxt) mpTxt.textContent = `${Math.floor(playerMp)} / ${mpMax()}`;
+  // 스태미너(초록 바) — 실시간 초. Shift 질주만 소모하며 멈추면 회복한다.
+  const staminaMax = Math.max(0.001, Number(player.staminaMax) || 3);
+  const stamina = Math.max(0, Math.min(staminaMax,
+    Number.isFinite(player.stamina) ? player.stamina : staminaMax));
+  const staminaFill = document.getElementById('hud-stamina-fill');
+  if (staminaFill) staminaFill.style.width = (stamina / staminaMax * 100) + '%';
+  const staminaTxt = document.getElementById('hud-stamina');
+  if (staminaTxt) staminaTxt.textContent = `${stamina.toFixed(1)} / ${staminaMax.toFixed(1)}`;
   // 계급 단계 — 디아블로의 레벨 자리. 계급 이름은 글자라 원 안에 안 들어간다.
   const lv = document.getElementById('prof-level');
   if (lv) lv.textContent = (player.rankIdx || 0) + 1;
@@ -566,7 +574,7 @@ function renderUnitInfo(force) {
   const nr = nextRank();
   const remain = nr ? Math.max(0, nr.need - wins) : null;
   const weaponText = player.weaponItem
-    ? `${player.weaponItem.name}(${itemTier(player.weaponItem)}티어 · ${itemStatText(player.weaponItem.stats) || '수치 없음'})`
+    ? `${player.weaponItem.name}(${itemTierLabel(player.weaponItem)} · ${itemStatText(player.weaponItem.stats) || '수치 없음'})`
     : player.weaponTierEquipped !== false
       ? `${weaponNameOf(player.weaponTier, player.type)}(${player.weaponTier}등급 ${pctUp(player.weapon.atk)})`
       : '맨손';
@@ -630,11 +638,9 @@ function playerHotkey(e) {
     use();
     return;
   }
-  /* ⚠ 옛 배치는 Q/W/E/R 이었다. WASD 이동과 Q·E 회전이 들어오면서 셋이 통째로 겹쳐
-   *   아이템이 안 나갔다(2026-08-18 대개편). 1·2·3 은 스킬이 이미 쓰므로 4~7 로 내려왔다.
-   *   Numpad 도 같이 받는다 — 바로 위 스킬 쪽과 같은 형태다. */
-  const idx = ({ Digit4: 0, Numpad4: 0, Digit5: 1, Numpad5: 1,
-                 Digit6: 2, Numpad6: 2, Digit7: 3, Numpad7: 3 })[e.code];
+  /* 2026-08-18 — 빠른칸은 Q/E/R/T. WASD판의 Q/E 키보드 회전은 폐기하고
+   * 마우스 드래그 회전만 남겨 두 입력이 한 키를 함께 먹지 않게 한다. */
+  const idx = ({ KeyQ: 0, KeyE: 1, KeyR: 2, KeyT: 3 })[e.code];
   if (!Number.isInteger(idx) || typeof quickBar === 'undefined' || typeof TIMED_ITEMS === 'undefined') return;
   const slot = (typeof QUICK_ITEM_START === 'number' ? QUICK_ITEM_START : 4) + idx;
   if (!quickBar[slot] || !TIMED_ITEMS[quickBar[slot]] || typeof useTimedItem !== 'function') return;

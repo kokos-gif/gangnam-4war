@@ -270,6 +270,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 .bar.hp .bar-fill { background-color: #c8331f; background-image: var(--bar-hp); }
 .bar.mp .bar-fill { background-color: #2f6fd0; background-image: var(--bar-mp); }
+.bar.stamina .bar-fill {
+  background-color: #2f9e44;
+  background-image: linear-gradient(to bottom, rgba(143,235,131,.78), rgba(28,122,48,.88));
+}
 /* 숫자는 바 위에 얹는다(참조한 디아블로식 배치) — 바 폭을 숫자에 뺏기지 않는다 */
 .bar-txt {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -389,6 +393,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   border-radius: 8px; background: rgba(255, 246, 218, .96);
   box-shadow: 0 5px 18px rgba(0,0,0,.24);
 }
+
+/* 일시정지 중에도 지도는 볼 수 있지만, 병사·효과의 CSS 재생도 함께 멈춘다. */
+.game-paused #map *, .game-paused #action-dock * { animation-play-state: paused !important; }
 .quest-tour-head { display: flex; justify-content: space-between; gap: 6px; font-size: var(--fs-md); }
 .quest-tour-head span { color: #8a7a5e; }
 #quest-tour-list { list-style: none; margin: 4px 0; padding: 0; }
@@ -496,18 +503,28 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  *   transform-origin(bottom center)은 .bldg-sprite에서 상속 — 발밑이 고정돼 성이 땅에서 안 뜬다. */
 .gu-office.ally-gu .fort-sprite { transform: scale(calc(var(--castle-bs, var(--bs, 1)) * .7)); }
 .gu-office.ally-gu .gu-office-label { border-style: dashed; } /* 라벨은 점선만 — 가독성 때문에 크기·투명도 그대로 */
-.gu-cap-bar {
-  display: none; width: 54px; height: 7px; border-radius: 3px; overflow: hidden;
-  background: rgba(30,30,30,.55); border: 1px solid rgba(0,0,0,.4);
+.gu-capture-status {
+  display: none; position: absolute; left: 50%;
+  bottom: calc(210px * var(--castle-bs, var(--bs, 1)) + 12px);
+  z-index: 6; transform: translateX(-50%);
+  flex-direction: column; align-items: center; gap: 3px;
+  pointer-events: none;
 }
-.gu-cap-bar.contested { display: block; }
+.gu-capture-status.contested { display: flex; }
+.gu-office.ally-gu .gu-capture-status {
+  bottom: calc(147px * var(--castle-bs, var(--bs, 1)) + 10px);
+}
+.gu-cap-bar {
+  width: 112px; height: 10px; border-radius: 6px; overflow: hidden;
+  background: rgba(20,20,20,.82); border: 2px solid rgba(255,255,255,.9);
+  box-shadow: 0 2px 7px rgba(0,0,0,.55);
+}
 .gu-cap-fill { height: 100%; width: 0; transition: width .2s; }
 .gu-cap-label {
-  display: none; font-size: 10px; font-weight: 800; color: #fff;
-  background: rgba(20,20,20,.75); border-radius: 6px; padding: 1px 6px;
-  white-space: nowrap; margin-top: 1px;
+  font-size: 13px; font-weight: 900; color: #fff;
+  background: rgba(20,20,20,.88); border-radius: 8px; padding: 2px 8px;
+  white-space: nowrap; text-shadow: 0 1px 2px #000;
 }
-.gu-cap-label.show { display: block; }
 
 /* ===== 건물 PNG 스프라이트 표시 틀 =====
  * 진영 건물은 JS가 img/bld/{진영}/{건물}.png와 100% 배율을 인라인으로 넣는다.

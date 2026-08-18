@@ -39,6 +39,8 @@ const G = loadGameJoined(COMBAT_FILES, `({
   crowdLaneX: CROWD_LANE_X, crowdPairGap: CROWD_PAIR_GAP,
   playerSkill1Cost, playerSkill1Damage, playerSkill1MobDamage, playerSkill1Cooldown, playerSkill1Allowed,
   playerSkill2Cost, playerSkill2Damage, playerSkill2MobDamage, playerSkill2Radius, playerSkill2Cooldown,
+  enemySkillCooldown, enemySkillDamageMul,
+  playerTargetLeash, playerTargetBeyondLeash, safeEnemyDest,
   playerSkill3Cost, playerSkill3Cooldown, playerSkill3DurationMs, playerSkill3Multiplier,
   meritText, addWarMerit,
   killStreakStage, killStreakRewardProfile, killStreakGoldAmount, killStreakDropRate,
@@ -84,6 +86,40 @@ const G = loadGameJoined(COMBAT_FILES, `({
   setGinsengUntil: (v) => { ginsengUntil = v; },
   setPotionOn: (v) => { POTION_ON = v; },
   setPlayerSkill3Until: (v) => { playerSkill3Until = v; },
+  enemySkillProbe: () => {
+    const oldPlayer = player, oldEnemies = enemies, oldBattles = battles, oldTime = gameTime, oldKingdom = playerKingdom;
+    const result = { damage: 0, motions: 0, readyAt: 0 };
+    const target = {
+      faction: 'player', kingdom: 'wei', state: 'idle', pos: [127, 37], defMul: 1,
+      loseTroop(n) { result.damage += n; },
+    };
+    const caster = {
+      faction: 'enemy', kingdom: 'shu', type: 'inf', state: 'battle', pos: [127.0001, 37],
+      engageRange: 30, enemySkillReadyAt: 0, atkMul: 1, attackTotal: 100,
+      critRoll: n => ({ dmg: n, crit: false }), skill1() { result.motions++; },
+    };
+    try {
+      player = target; playerKingdom = 'wei'; enemies = [caster]; battles = []; gameTime = 10;
+      tickEnemySkills(new Map([[caster, null]]));
+      result.readyAt = caster.enemySkillReadyAt;
+      return result;
+    } finally {
+      player = oldPlayer; playerKingdom = oldKingdom; enemies = oldEnemies; battles = oldBattles; gameTime = oldTime;
+    }
+  },
+  targetLeashProbe: () => {
+    const oldPlayer = player;
+    let stopped = 0;
+    const target = { state: 'idle', pos: [127.01, 37], el: document.createElement('div') };
+    try {
+      player = {
+        pos: [127, 37], state: 'moving', path: { coords: [[127, 37], target.pos] },
+        attackTarget: target, stop() { stopped++; this.path = null; this.state = 'idle'; },
+      };
+      tickTargeting(0.1);
+      return { stopped, target: player.attackTarget, state: player.state };
+    } finally { player = oldPlayer; }
+  },
 })`);
 
 const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
@@ -92,8 +128,10 @@ const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, c
   refreshBattleCrowdOffsets, crowdGroupPoint, addFrontline, frontlineRushOn,
   playerSkill1Cost, playerSkill1Damage, playerSkill1MobDamage, playerSkill1Cooldown, playerSkill1Allowed,
   playerSkill2Cost, playerSkill2Damage, playerSkill2MobDamage, playerSkill2Radius, playerSkill2Cooldown,
+  enemySkillCooldown, enemySkillDamageMul,
+  playerTargetLeash, playerTargetBeyondLeash, safeEnemyDest,
   playerSkill3Cost, playerSkill3Cooldown, playerSkill3DurationMs, playerSkill3Multiplier, setPlayerSkill3Until,
-  Squad, rollCombatShownDamage, setBattles, setFireArrow } = G;
+  Squad, rollCombatShownDamage, setBattles, setFireArrow, enemySkillProbe, targetLeashProbe } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
 near(Object.getOwnPropertyDescriptor(Squad.prototype, 'attackTotal').get.call({ troops: 90, atkMul: 1.22 }),
   110, '화면 공격력 총합은 병력 × atkMul');
@@ -122,6 +160,17 @@ near(duelHitDamage({ atkMul: 1.5 }, { defMul: 1.25 }), Math.round(TUNE.DUEL_DAMA
   '평타 피해는 공격자 atkMul과 방어자 defMul을 한 경로에서 반영');
 near(playerSkill1Cooldown(), 5, '스킬1 재사용 대기시간은 5게임초');
 near(playerSkill2Cooldown(), 5, '스킬2 재사용 대기시간은 5게임초');
+near(enemySkillCooldown(), playerSkill1Cooldown() * TUNE.ENEMY_SKILL_COOLDOWN_MUL,
+  '적군 스킬은 플레이어보다 재사용 시간이 2배다');
+near(enemySkillDamageMul(1), TUNE.SKILL1_DMG_MUL * TUNE.ENEMY_SKILL_DAMAGE_MUL,
+  '적군 스킬1 피해는 플레이어 공식의 70%다');
+near(enemySkillDamageMul(2), TUNE.SKILL2_DMG_MUL * TUNE.ENEMY_SKILL_DAMAGE_MUL,
+  '적군 스킬2 피해는 플레이어 공식의 70%다');
+const enemySkillRun = enemySkillProbe();
+ok(enemySkillRun.damage > 0, '적군 스킬2가 반경 안 플레이어에게 실제 피해를 준다');
+near(enemySkillRun.motions, 1, '적군 스킬 발동 모션은 1회다');
+near(enemySkillRun.readyAt, 10 + playerSkill1Cooldown() * TUNE.ENEMY_SKILL_COOLDOWN_MUL,
+  '적군 스킬 발동 뒤 공용 쿨다운을 건다');
 near(playerSkill3Cost(), TUNE.MP_MAX * TUNE.SKILL3_MP_COST, '스킬3 공력 소모는 TUNE 비율을 따른다');
 near(playerSkill3Cooldown(), 5, '스킬3 재사용 대기시간은 5게임초');
 near(playerSkill3DurationMs(), 60000, '스킬3은 실시간 1분 지속');
@@ -132,16 +181,33 @@ ok(playerSkill1Allowed({ type: 'inf' }), '보병은 스킬1 사용 가능');
 ok(playerSkill1Allowed({ type: 'spear' }), '창병은 스킬1 사용 가능');
 ok(playerSkill1Allowed({ type: 'arc' }), '궁병은 스킬1 사용 가능');
 near(TUNE.MP_REGEN, 1, '공력은 게임초당 1 회복');
+near(playerTargetLeash(), TUNE.PLAYER_TARGET_LEASH, '적 부대·몹 타겟 추격 해제 거리는 TUNE 값을 따른다');
+ok(playerTargetBeyondLeash({ pos: [127.01, 37] }, [127, 37]), '300m 밖 목표는 추격 범위를 벗어난다');
+ok(!playerTargetBeyondLeash({ pos: [127.001, 37] }, [127, 37]), '300m 안 목표는 유지한다');
+const leashRun = targetLeashProbe();
+ok(leashRun.target === null && leashRun.stopped === 1 && leashRun.state === 'idle',
+  '적 부대가 추격 상한 밖이면 타겟과 자동 이동을 함께 해제한다');
+const invasionDest = [127.01, 37.5];
+ok(safeEnemyDest([127, 37.5], invasionDest).every((v, i) => v === invasionDest[i]),
+  '적군 목적지는 플레이어 영토라는 이유로 경계에서 잘리지 않는다');
 
 const moveBoost = Object.getOwnPropertyDescriptor(Squad.prototype, 'moveBoost').get;
 G.setGinsengUntil(0);
 near(moveBoost.call({ faction: 'player' }), TUNE.PLAYER_BASE_MOVE_MUL,
-  '주인공은 인삼 없이 기본 이동 1.5배');
+  '주인공은 인삼 없이 기본 이동 2.25배');
 near(moveBoost.call({ faction: 'enemy' }), 1, 'NPC 부대는 주인공 기본 이동 배수를 받지 않는다');
 G.setGinsengUntil(Date.now() + 60000);
 near(moveBoost.call({ faction: 'player' }), TUNE.GINSENG_MOVE_MUL,
   '인삼 중에는 기본 배수와 곱하지 않고 최종 3.5배');
 G.setGinsengUntil(0);
+
+const staminaPlayer = Object.create(Squad.prototype);
+Object.assign(staminaPlayer, { faction: 'player', staminaMaxBonus: 0, staminaMaxMul: 1, stamina: 3 });
+near(staminaPlayer.staminaMax, TUNE.STAMINA_MAX_SEC, '주인공 기본 스태미너는 실시간 3초');
+ok(staminaPlayer.tickStamina(1, true), '스태미너가 있으면 Shift 질주 가능');
+near(staminaPlayer.stamina, 2, '질주 1초에 스태미너 1초 소모');
+staminaPlayer.tickStamina(1, false);
+near(staminaPlayer.stamina, 3, '질주를 놓으면 실시간 1초에 스태미너 1초 회복');
 
 // 동시에 열린 교전도 첫 타격 위상이 갈리되, 분포 중심은 기존 첫 타격 시각을 보존한다.
 const startPhases = Array.from({ length: 32 }, () => battleStartTimer());

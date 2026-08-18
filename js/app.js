@@ -196,6 +196,13 @@ async function initMap() {
   });
   map.on('click', ev => {
     if (document.getElementById('hud').classList.contains('hidden')) return;
+    /* ⌨ WASD 판에서는 지도 클릭 이동을 쓰지 않는다 (2026-08-18 대개편).
+     * 좌클릭이 공격이 됐기 때문에, 여기가 살아 있으면 때릴 때마다 이동 명령이 같이 나가
+     * 캐릭터가 제 발로 적에게 걸어간다.
+     * ⚠ 원판(index.html)은 지금까지 그대로 클릭 이동으로 논다 — 두 판 비교가 목적이다.
+     *   그래서 지우지 않고 가른다. 상점·나룻배 등의 자동 이동은 commandMove 를 직접
+     *   부르는 쪽에 두 판 모두 살아 있다. */
+    if (typeof wasdMode === 'function' && wasdMode()) return;
     commandMove([ev.lngLat.lng, ev.lngLat.lat]);
   });
   // 우클릭(드래그 회전 아님) → 통합 패널 [부대] 탭 (舊 우클릭 팝업 자리)
@@ -251,6 +258,9 @@ function initUI() {
       updateHUD();
     });
   });
+  { const b = document.getElementById('pause-btn');
+    if (b) b.addEventListener('click', () => setGamePaused(!gamePaused));
+  }
 
   document.getElementById('tonic-btn').addEventListener('click', () => {
     if (player && player.drinkTonic()) updateTonicBtn();
@@ -289,6 +299,7 @@ function initUI() {
   initPanel(); // 통합 정보 패널 탭·접기 배선 (hud.js)
   document.getElementById('shop-close').addEventListener('click', () => {
     document.getElementById('shop').classList.add('hidden');
+    if (typeof clearCastleShop === 'function') clearCastleShop();
   });
   document.getElementById('academy-close').addEventListener('click', () => {
     document.getElementById('academy').classList.add('hidden');

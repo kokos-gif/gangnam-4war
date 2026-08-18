@@ -13,11 +13,23 @@ function initialFaction(guName) {
 }
 const guOwner = {};  // 동적 소유권 (점령으로 변동)
 const guState = {};  // 구별 점령 상태 { owner, attacker, progress, marker, fillEl, labelEl }
+const capitalLabels = {}; // 원래 주요거점 위치의 표시만 동적 소유권에 맞춘다
 function guFaction(guName) {
   return guOwner[guName] || initialFaction(guName);
 }
 function isCapitalGu(guName) {
   return Object.values(KINGDOMS).some(k => k.capital === guName);
+}
+function capitalLabelText(key, k) {
+  return guFaction(k.capital) === key
+    ? `${k.label} 주요거점 · ${k.capital}`
+    : `${guShort(k.capital)}성 (주요거점 탈락)`;
+}
+function updateCapitalLabels() {
+  for (const [key, k] of Object.entries(KINGDOMS)) {
+    if (!k.capital || !capitalLabels[key]) continue;
+    capitalLabels[key].textContent = capitalLabelText(key, k);
+  }
 }
 /* 주요거점 등장점 — 성 그림과 포개지지 않게 같은 수도 동 안에서 무작위로 고른다. */
 function majorHubSpawnPoint(k, minM = 120, maxM = 260) {
@@ -45,6 +57,7 @@ function resetGuOwnership() {
   }
   updateGuPaint();
   updateLegend();
+  updateCapitalLabels();
 }
 
 /* 아군 땅인가 — '적진에서는 시설을 못 쓴다' 규칙을 여기 한 곳에 둔다.
@@ -236,7 +249,7 @@ async function loadKingdomLayers() {
       // 성곽은 전 구 공통 큰 PNG 스프라이트. 용산(중립)은 진영 칸이 없어 0열 사용 + CSS 회색 처리(neutral-gu)
       const fortHTML = `<div class="bldg-sprite fort-sprite"></div>`;
       el.innerHTML = `
-        <div class="gu-cap-bar"><div class="gu-cap-fill"></div></div><div class="gu-cap-label"></div>
+        <div class="gu-capture-status"><div class="gu-cap-label">점령 중 0%</div><div class="gu-cap-bar"><div class="gu-cap-fill"></div></div></div>
         ${fortHTML}
         <span class="gu-office-label">${name === '용산구' ? '용산 중립' : dongShort(name) + (isAlly(name) ? ' 동맹성' : '성' + '★'.repeat(GU_POINTS[name] || 0))}</span>`;
       // 용산(중립)은 Boat_Bcasl-900.png의 성 부분을 CSS(.neutral-gu .fort-sprite)에서 크롭 → 시트 지정 생략
@@ -249,17 +262,28 @@ async function loadKingdomLayers() {
       guState[name] = {
         owner, attacker: null, progress: 0, frontlineAdded: false,
         marker, el, fortEl, fillEl: el.querySelector('.gu-cap-fill'), barEl: el.querySelector('.gu-cap-bar'),
-        capLabelEl: el.querySelector('.gu-cap-label'),
+        capLabelEl: el.querySelector('.gu-cap-label'), captureEl: el.querySelector('.gu-capture-status'),
       };
+      el.addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (!player) return;
+        if (haversine(player.pos, officePos) <= TRADE_RADIUS) {
+          if (typeof openCastleShop === 'function'
+              && confirm('성내 상점을 이용하시겠습니까?')) openCastleShop(name);
+          return;
+        }
+        commandMove(officePos.slice(), '🏰');
+        log(`🏰 ${dongShort(name)}성으로 이동 — 도착(${TRADE_RADIUS}m 이내) 후 다시 클릭하면 상점`, 't-info');
+      });
       addTip(el, () => {
         const K = KINGDOMS[guFaction(name)];
         const cap = isCapitalGu(name) ? ' · 주요거점' : '';
         if (isAlly(name)) {
           const real = DONG_ALIAS[name] ? ` (${name})` : ''; // 별칭 쓰는 곳은 실제 법정동명 병기
-          return `🏰 ${dongShort(name)} 동맹성${real} (${K.label}${cap}) · ${dongPoints(name)}★ · 내구도 ${castleHP(name)}\n동맹성 — 모든 수치가 일반 성의 절반. 점령 거점(반경 ${OFFICE_RADIUS}m) · 수비대 ${TUNE.GARRISON_SQ_ALLY}부대(소병력)`;
+          return `🏰 ${dongShort(name)} 동맹성${real} (${K.label}${cap}) · ${dongPoints(name)}★ · 내구도 ${castleHP(name)}\n동맹성 — 모든 수치가 일반 성의 절반. 점령 거점(반경 ${OFFICE_RADIUS}m) · 수비대 ${TUNE.GARRISON_SQ_ALLY}부대(소병력)\n클릭 → 가까우면 상점`;
         }
         // ⚠ 부대 수를 여기 박지 말 것 — admin 에서 편성을 돌리면 툴팁이 거짓말을 한다(헌법: 하드코딩 금지)
-        return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★ · 내구도 ${castleHP(name)}\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n수비대 — ★3+ ${TUNE.GARRISON_SQ_S3}부대 · ★2 ${TUNE.GARRISON_SQ_S2}부대 · ★1 ${TUNE.GARRISON_SQ_S1}부대(소병력)`;
+        return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★ · 내구도 ${castleHP(name)}\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n수비대 — ★3+ ${TUNE.GARRISON_SQ_S3}부대 · ★2 ${TUNE.GARRISON_SQ_S2}부대 · ★1 ${TUNE.GARRISON_SQ_S1}부대(소병력)\n클릭 → 가까우면 상점`;
       }, officePos);
       // 병참기지 마커 (백화점/몰) — 실좌표 있는 동에만 (동 37개 전부 깔면 도배)
       if (DEPOT_POS[name]) {
@@ -333,10 +357,12 @@ async function loadKingdomLayers() {
       const el = document.createElement('div');
       el.className = 'capital-marker';
       el.style.borderColor = k.color;
-      el.innerHTML = `<span class="crown">👑</span><span>${k.label} 주요거점 · ${k.capital}</span>`;
+      el.innerHTML = `<span class="crown">👑</span><span class="capital-text">${capitalLabelText(key, k)}</span>`;
+      capitalLabels[key] = el.querySelector('.capital-text');
       new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(CAPITAL_POS[k.capital]).addTo(map);
-      addTip(el, `👑 ${k.label} 주요거점 · ${k.capital}\n"${k.slogan}"\n함락되면 그 나라가 무너진다`, CAPITAL_POS[k.capital]);
+      addTip(el, () => `👑 ${capitalLabelText(key, k)}\n"${k.slogan}"\n함락 시 원래 자리의 이름만 주요거점 탈락으로 바뀝니다`, CAPITAL_POS[k.capital]);
     }
+    updateCapitalLabels();
     // 기마훈련소 마커 (각 진영 수도 공원) — 특임대 전직 시 기병 (item 시트 행2, 진영별)
     for (const [k, s] of Object.entries(STABLE_POS)) {
       const el = document.createElement('div');
@@ -477,9 +503,7 @@ function tickCapture(gdt, dt) {
     if (!s.guName || !guState[s.guName]) continue;
     const k = s.faction === 'player' ? playerKingdom : s.kingdom;
     if (!k || k === 'neutral') continue;
-    // 적은 아군 영토에 들어올 수 없다 → 통과 중이라도 아군 구 점령 기여 불가 (헌법 4조).
-    // ⚠ 단 '아군 수비대'는 faction이 'enemy'여도 우리 편이다 — 제외하면 내 성이 무방비가 된다.
-    if (s.faction === 'enemy' && k !== playerKingdom && guFaction(s.guName) === playerKingdom) continue;
+    // 2026-08-18 — 적군도 플레이어 영토를 침공하고, 구청 주둔 시 정상적으로 점령에 기여한다.
     const office = GU_OFFICE[s.guName];
     const w = office && haversine(s.pos, office) < OFFICE_RADIUS ? 3 : 1;
     (presence[s.guName] = presence[s.guName] || {})[k] = (presence[s.guName][k] || 0) + w;
@@ -506,26 +530,24 @@ function tickCapture(gdt, dt) {
       st.progress = Math.max(0, st.progress - DECAY_RATE * gdt);
       if (st.progress === 0) { st.attacker = null; st.frontlineAdded = false; }
     }
-    // 게이지 표시
-    if (st.progress > 1) {
+    // 수비대가 밀려 점령도가 오를 때만 성 위에 0→100% 게이지를 표시한다.
+    if (st.progress > 0) {
       st.barEl.classList.add('contested');
       st.fillEl.style.width = Math.min(100, st.progress) + '%';
       st.fillEl.style.background = st.attacker ? KINGDOMS[st.attacker].color : '#888';
+      if (st.captureEl) st.captureEl.classList.add('contested');
     } else {
       st.barEl.classList.remove('contested');
+      if (st.captureEl) st.captureEl.classList.remove('contested');
     }
-    // 점령 판정을 화면에 상시 표시 — 게이지(progress>1)보다 먼저 뜬다.
-    // 수비대를 없앴는데도 안 된다는 신고 진단용: 여기 뜨는 수비 숫자가 0이 아니면
-    // 순찰·재편성 중인 다른 부대가 남아있다는 뜻이다 — 조용히 넘어가지 않는다.
     /* ⚠ 값이 **바뀔 때만** 쓴다. 예전엔 프레임마다 성 25~30곳에 textContent 를 대입해
      *   레이아웃을 계속 건드렸다 — 무적 표시가 20배속에서 화면을 멈추게 했던 것과 같은 계열이다.
      *   숫자는 0.5초마다(guScanCd) 갱신되므로 대부분의 프레임은 쓸 일이 없다. */
     if (st.capLabelEl) {
-      const txt = (atkW > 0 || defW > 0) ? `수비 ${defW} · 공격 ${atkW}` : '';
+      const txt = st.progress > 0 ? `점령 중 ${Math.min(100, Math.floor(st.progress))}%` : '';
       if (txt !== st.capLabelTxt) {
         st.capLabelTxt = txt;
         st.capLabelEl.textContent = txt;
-        st.capLabelEl.classList.toggle('show', !!txt);
       }
     }
   }
@@ -537,6 +559,7 @@ function captureGu(name, k) {
   st.progress = 0; st.attacker = null; st.frontlineAdded = false;
   updateGuPaint();
   updateLegend();
+  updateCapitalLabels();
   // 수비대 교체: 기존 해산 → 새 소유국 수비대 (아군이 점령해도 아군 수비대가 선다)
   removeGarrison(name);
   spawnGarrison(name);
@@ -928,9 +951,9 @@ function tickPatrol(gdt) {
  *
  * ⚠ 이동은 직선 보간이다(buildPath/pointAlong — 떠돌이 상단과 같은 방식).
  *   순찰은 '분위기'지 도로 정확도가 목적이 아니다.
- * ⚠ 영지 밖으로 안 나간다. 그래서 헌법 4조(적은 플레이어 영토 진입 금지)가 따로 검사 없이
- *   지켜진다 — 적 영웅의 순찰선에는 플레이어 동이 애초에 안 들어간다. 루트를 만들 때
- *   구간마다 '자기 영지 안인가'를 실제로 재기 때문이다(heroSegOK).
+ * ⚠ 영웅은 영지 밖으로 안 나간다 — 적 일반 부대의 플레이어 영토 침공과 별개로,
+ *   순찰 영웅은 자기 영지 방어 역할을 유지한다. 루트를 만들 때 구간마다
+ *   '자기 영지 안인가'를 실제로 재기 때문이다(heroSegOK).
  * ⚠ 영웅은 AI 전쟁 공세에 안 끌려간다(combat.js tickWar 가 !e.hero 로 거른다). 끌려가면
  *   위 두 줄이 동시에 깨진다. */
 const heroes = {};        // 진영 키 → 지역 순찰 영웅 Squad
@@ -948,7 +971,7 @@ const HERO_NEAR = 2500;
 /* 순찰 구간 표본 간격(m) — 이 간격으로 '내 땅인가'를 재 본다.
  * ⚠ 실측으로 정한 값이다(2026-08-07, test/hero_route.js 퍼즈가 찾았다).
  *   처음엔 160 이었는데 **표본 사이에 낀 40m 남짓한 남의 땅 띠를 통째로 건너뛰었다** —
- *   무작위 소유권 200회에서 루트 466개 중 16개가 남의 땅을 밟았다(헌법 4조 위반).
+ *   무작위 소유권 200회에서 루트 466개 중 16개가 남의 땅을 밟았다(영웅 순찰 역할 위반).
  *   초기 배치에서는 안 나오고 전쟁이 진행돼 영토가 섞여야 나오는 '조용한 실패'였다.
  *   80·40 으로 낮춰도 2개가 남았고 **20 에서 0** 이 된다.
  *   비용 실측(페이블 감사 재측정): 4진영 루트 재생성 4.7ms(舊160) → 25ms(20, bbox 포함).
@@ -968,7 +991,7 @@ function heroBorder(k) {
     all.some(m => guFaction(m) !== k && haversine(GU_OFFICE[n], GU_OFFICE[m]) < HERO_NEAR));
 }
 
-/** a→b 직선이 **내 영지 안**이고 강물이 아닌가. 이 검사가 헌법 4조를 지키는 자리다 —
+/** a→b 직선이 **내 영지 안**이고 강물이 아닌가. 이 검사가 영웅 순찰 역할을 지키는 자리다 —
  *  통과 못 한 구간은 루트에서 통째로 빠지므로 영웅이 남의 땅을 가로지를 길이 없다.
  *  ⚠ '직전에 맞은 동 먼저 보기' 캐시는 시도했다가 접었다(2026-08-07 실측: 이득 0) —
  *    bbox 사전필터가 빗나간 동 비용을 이미 걷어냈고, 남는 비용은 적중한 동의 링 판정과

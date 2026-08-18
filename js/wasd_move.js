@@ -14,7 +14,7 @@
 
   /* ---------- 입력 ---------- */
   const keys = new Set();
-  const CAP = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1, KeyQ: 1, KeyE: 1,
+  const CAP = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1,
                 ArrowUp: 1, ArrowLeft: 1, ArrowDown: 1, ArrowRight: 1 };
   addEventListener('keydown', e => {
     const t = e.target;
@@ -139,8 +139,6 @@
      * 시작 flyTo 말고도 있다 — 튜토리얼 공성 이동의 카메라를 매 프레임 덮지 않는다.
      * 우리 자신의 jumpTo 는 동기 완료라 다음 프레임에는 isMoving 이 false 다. */
     if (typeof map.isMoving === 'function' && map.isMoving()) return;
-    if (keys.has('KeyQ')) cam.bearing -= tune('WASD_ROT_DPS', 90) * dt;
-    if (keys.has('KeyE')) cam.bearing += tune('WASD_ROT_DPS', 90) * dt;
     if (cam.bearing > 180) cam.bearing -= 360;
     else if (cam.bearing < -180) cam.bearing += 360;
 
@@ -197,6 +195,17 @@
         out.push({ kind: 'mob', foe: m, battle: null });
       }
     }
+    /* 🏚️ 소굴 목책 — mobs 배열이 아니라 MOB_LAIRS 에 따로 산다.
+     * 예전엔 마커를 눌러 huntMob(lair) 로 붙었는데, WASD 판은 그 문을 닫았으므로
+     * 여기에 넣어 주지 않으면 목책을 영영 못 부순다(소굴 = 아이템·전과 주 공급원).
+     * 피해 경로는 새로 만들지 않는다 — damageMob 이 목책을 이미 처리한다(js/mob.js). */
+    if (typeof MOB_LAIRS !== 'undefined') {
+      for (const lair of MOB_LAIRS) {
+        if (!lair || lair.dead || !lair.active) continue;
+        if (haversine(player.pos, lair.pos) > attackRange || !inArc(lair.pos)) continue;
+        out.push({ kind: 'mob', foe: lair, battle: null });
+      }
+    }
     out.sort((a, b) => haversine(player.pos, a.foe.pos) - haversine(player.pos, b.foe.pos));
     return out;
   }
@@ -231,10 +240,11 @@
 
   /* ---------- 이동 ---------- */
   let walking = false;
-  function movePlayer() {
+  function movePlayer(realDt) {
     const v = attackHeld ? null : inputVec();
     if (!v) {
       player.vel = null;
+      if (typeof player.tickStamina === 'function') player.tickStamina(realDt, false);
       if (walking) { player.el.classList.remove('walking'); walking = false; }
       return;
     }
@@ -243,7 +253,10 @@
      * 실패하면 이번 프레임은 안 걷는다. tickVel 이 battle 을 제외하므로
      * 이 관문 없이는 전투 중 이동이 아예 안 먹는다(= 갇힌 느낌). */
     if (player.state === 'battle') {
-      if (typeof fleeFromBattle !== 'function' || !fleeFromBattle()) return;
+      if (typeof fleeFromBattle !== 'function' || !fleeFromBattle()) {
+        if (typeof player.tickStamina === 'function') player.tickStamina(realDt, false);
+        return;
+      }
     }
     if (player.path) player.stop();
     if (typeof destMarker !== 'undefined' && destMarker) { destMarker.remove(); destMarker = null; }
@@ -251,10 +264,12 @@
     const br = map.getBearing() * Math.PI / 180;
     const sin = Math.sin(br), cos = Math.cos(br);
     const right = v[0], up = -v[1];
+    const sprint = typeof player.tickStamina === 'function'
+      ? player.tickStamina(realDt, keys.has('Shift')) : keys.has('Shift');
     player.vel = {
       east: up * sin + right * cos,
       north: up * cos - right * sin,
-      sprint: keys.has('Shift'),
+      sprint,
     };
   }
 
@@ -277,9 +292,15 @@
       ready = true; grabCamera();
     }
 
-    movePlayer();
+    if (typeof gamePaused !== 'undefined' && gamePaused) {
+      player.vel = null;
+      if (walking) { player.el.classList.remove('walking'); walking = false; }
+      return;
+    }
+
+    movePlayer(dt);
     /* 적분은 60Hz(rAF)에서 — Squad.tick(20Hz)에 두면 추적 카메라와 박자가 어긋나
-     * 캐릭터가 뚝뚝 끊긴다. running(일시정지·게임오버)과 배속은 본편 규칙을 따른다. */
+     * 캐릭터가 뚝뚝 끊긴다. running(게임오버)·gamePaused(일시정지)·배속은 본편 규칙을 따른다. */
     if (typeof running !== 'undefined' && running
         && typeof player.tickVel === 'function' && typeof timescale !== 'undefined') {
       player.tickVel(dt * timescale);
@@ -292,12 +313,14 @@
   }
 
   addEventListener('load', () => {
+    const help = document.getElementById('control-help');
+    if (help) help.innerHTML = 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격 · 드래그 시야 회전 · 휠 줌<br>×10 배속은 테스트용';
     const wait = setInterval(() => {
       if (typeof map === 'undefined' || !map) return;
       clearInterval(wait);
       bindCamera();
       window.__wasd = { cam, aimPosNow, swingTargets, swing, get aim() { return aimPosNow(); } };
-      console.info('[wasd] 비교 모드 — WASD 이동 / 드래그·QE 회전 / 휠 줌 / 좌클릭 공격');
+      console.info('[wasd] WASD 조작 활성 — 이동 / 드래그 회전 / 휠 줌 / 좌클릭 공격');
       requestAnimationFrame(frame);
     }, 100);
   });

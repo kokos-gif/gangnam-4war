@@ -41,7 +41,7 @@ function contract(actual, expected, what) {
 }
 
 const G = loadGameJoined(TERRITORY_FILES, `({
-  GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG,
+  GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG, CAPTURE_RATE,
   ALLY_MUL, dongPoints, inOwnArea, nearHanRiver, nearHanMain, pointInHanRiver, clampMoveBeforeHan,
   routeEntersHanRiver, haversine, DONG_ALIAS, dongShort,
   captureSwitchProbe: () => {
@@ -61,9 +61,37 @@ const G = loadGameJoined(TERRITORY_FILES, `({
     player = beforePlayer; enemies = beforeEnemies; guScanCd = beforeScan;
     return out;
   },
+  playerLandInvasionProbe: () => {
+    const beforePlayer = player, beforeKingdom = playerKingdom;
+    const beforeEnemies = enemies, beforeScan = guScanCd;
+    let name = null, oldState;
+    try {
+      playerKingdom = 'wei';
+      name = Object.keys(GU_OFFICE).find(n => n !== '용산구' && guFaction(n) === playerKingdom);
+      const owner = guFaction(name);
+      const invader = Object.keys(KINGDOMS).find(k => !['neutral', owner].includes(k));
+      oldState = guState[name];
+      const el = document.createElement('div');
+      guState[name] = { owner, attacker: null, progress: 0, frontlineAdded: false,
+        barEl: el, fillEl: el, capLabelEl: null };
+      player = null;
+      enemies = [{ faction: 'enemy', kingdom: invader, state: 'idle', guName: name,
+        pos: GU_OFFICE[name].slice() }];
+      guScanCd = 1;
+      tickCapture(1, 0.1);
+      return { attacker: guState[name].attacker, progress: guState[name].progress, invader };
+    } finally {
+      if (name) {
+        if (oldState === undefined) delete guState[name];
+        else guState[name] = oldState;
+      }
+      player = beforePlayer; playerKingdom = beforeKingdom;
+      enemies = beforeEnemies; guScanCd = beforeScan;
+    }
+  },
 })`);
 
-const { GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG,
+const { GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG, CAPTURE_RATE,
         ALLY_MUL, dongPoints, inOwnArea, nearHanRiver, nearHanMain, pointInHanRiver, clampMoveBeforeHan,
         routeEntersHanRiver, haversine, DONG_ALIAS, dongShort } = G;
 
@@ -163,6 +191,11 @@ const switched = G.captureSwitchProbe();
 ok(switched.attacker === switched.next, '우세한 새 공격 진영으로 attacker가 바뀌어야 한다');
 ok(switched.progress > 0 && switched.progress < 1,
   `공격 진영 교체 시 이전 점령도 50을 승계했다 (실제 ${switched.progress})`);
+const invadedPlayerLand = G.playerLandInvasionProbe();
+ok(invadedPlayerLand.attacker === invadedPlayerLand.invader && invadedPlayerLand.progress > 0,
+  `적 부대가 플레이어 영토 점령에 기여하지 않았다 (공격자 ${invadedPlayerLand.attacker} · 진행도 ${invadedPlayerLand.progress})`);
+ok(CAPTURE_RATE === 0.12 && 0.09 / CAPTURE_RATE === 0.75,
+  `점령 시간이 기존의 75%가 아니다 (CAPTURE_RATE ${CAPTURE_RATE})`);
 
 /* =================================================================
  * 6. [계약] 지금의 설계 숫자 — 깨지면 문서도 같이 고친다

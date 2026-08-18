@@ -7,6 +7,20 @@
 'use strict';
 
 /* ==================== 상점 (고정 무역지점 + 떠돌이 상단) ==================== */
+let castleShopGu = null;
+function clearCastleShop() { castleShopGu = null; }
+function nearestCastleShop() {
+  if (!player || !castleShopGu || !GU_OFFICE[castleShopGu]) return null;
+  const pos = GU_OFFICE[castleShopGu];
+  if (haversine(player.pos, pos) > TRADE_RADIUS) { clearCastleShop(); return null; }
+  return { gu: castleShopGu, pos };
+}
+function castleShopStock() {
+  if (typeof ITEM_POOL === 'undefined') return [];
+  const top = typeof TUNE === 'object' ? (TUNE.CASTLE_ITEM_MAX_TIER ?? 3) : 3;
+  return ITEM_POOL.filter(d => itemTier(d) >= 1 && itemTier(d) <= top
+    && !ITEM_CAT_TYPE[itemCat(d)] && d.stats && (d.stats.atk || d.stats.def));
+}
 function nearestTradeStation() {
   if (!player) return null;
   let best = null, bestD = Infinity;
@@ -24,9 +38,11 @@ function nearestWorldPost() {
   if (haversine(player.pos, worldPost.pos) > WORLD_RADIUS) return null;
   return { gu: worldPost.gu, pos: worldPost.pos, name: worldPost.name };
 }
-/* 지금 열 수 있는 상점 결정 — 등급이 높은 쪽이 이긴다
- * (국제무역상 4등급 > 떠돌이 상단 3등급 > 고정 무역상 2등급) */
+/* 지금 열 수 있는 상점 결정. 성은 직접 눌러 연 상점만 우선하고,
+ * 그 밖에는 국제무역상 4등급 > 떠돌이 상단 3등급 > 고정 무역상 2등급 순이다. */
 function activeShop() {
+  const castle = nearestCastleShop();
+  if (castle) return { kind: 'castle', title: `${dongShort(castle.gu)}성 상점`, tier: 0, gu: castle.gu };
   const w = nearestWorldPost();
   if (w) return { kind: 'world', title: `${w.name} 국제무역상`, tier: WORLD_TIER };
   if (player && nearestCaravanDist() < CARAVAN_RADIUS) {
@@ -45,8 +61,8 @@ function renderShop() {
   const box = document.getElementById('shop-items');
   box.innerHTML = '';
   if (!shop) return;
-  // 무기는 등급만 저장하므로 이 상점의 등급을 3병종으로 펼쳐 보여준다
-  for (const it of weaponItems(shop.tier)) {
+  // 무기는 등급만 저장하므로 이 상점의 등급을 3병종으로 펼쳐 보여준다. 성은 비무기만 판다.
+  for (const it of (shop.kind === 'castle' ? [] : weaponItems(shop.tier))) {
     const mine = player && it.type === player.type;
     const owned = player && player.weaponTier >= shop.tier;
     const canBuy = player && mine && !owned && player.gold >= it.price;
@@ -76,14 +92,33 @@ function renderShop() {
       row.className = 'shop-item' + (mine ? '' : ' dim');
       row.innerHTML = `
         <span class="shop-icon">💠</span>
-        <span class="shop-info"><b>${d.name}</b><small>${itemStatText(d.stats) || ''} · ${ITEM_CAT_NAME[itemCat(d)]} ${tier}티어</small></span>
+        <span class="shop-info"><b>${d.name}</b><small>${itemStatText(d.stats) || ''} · ${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)}</small></span>
         <button class="shop-buy-item" data-id="${d.id}" ${canBuy ? '' : 'disabled'}>
           ${!mine ? itemWhyNot(d, player.type) : have ? '장착 중' : !price ? '판매 안 함' : bagFull() ? '가방 가득' : price + '냥'}
         </button>`;
       box.appendChild(row);
     }
   }
-  /* ── 팔기 — 세 상점 모두 매입한다. 장착 중인 것은 목록에 없다(팔고 나서 알면 늦다). ── */
+  /* ── 모든 성 상점 — 하급·중급 비무기 공격·방어 장비 ──
+   * 현재 아이템 규격에는 체력 키가 없어 방어력이 생존 축을 맡는다. 그래서 방패·도장처럼
+   * atk/def가 있는 공용 장비만 진열하고 검·창·활은 기존 무역상에 남긴다. */
+  if (shop.kind === 'castle') {
+    for (const d of castleShopStock()) {
+      const price = itemBuyPrice(d);
+      const room = (typeof bag === 'object' && bag[d.id] > 0) || !bagFull();
+      const canBuy = player && price > 0 && player.gold >= price && room;
+      const row = document.createElement('div');
+      row.className = 'shop-item';
+      row.innerHTML = `
+        <span class="shop-icon">🏰</span>
+        <span class="shop-info"><b>${d.name}</b><small>${itemStatText(d.stats) || ''} · ${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)}</small></span>
+        <button class="shop-buy-item" data-id="${d.id}" ${canBuy ? '' : 'disabled'}>
+          ${!price ? '판매 안 함' : !room ? '가방 가득' : price + '냥'}
+        </button>`;
+      box.appendChild(row);
+    }
+  }
+  /* ── 팔기 — 모든 상점이 매입한다. 장착 중인 것은 목록에 없다(팔고 나서 알면 늦다). ── */
   if (typeof bag === 'object' && typeof itemSellPrice === 'function') {
     const sellable = bagKinds().map(id => ITEM_BY_ID[id]).filter(d => d && itemSellPrice(d) > 0);
     if (sellable.length) {
@@ -97,7 +132,7 @@ function renderShop() {
         row.className = 'shop-item';
         row.innerHTML = `
           <span class="shop-icon">💠</span>
-          <span class="shop-info"><b>${d.name}</b><small>${ITEM_CAT_NAME[itemCat(d)]} ${itemTier(d)}티어 · ${n}개 보유</small></span>
+          <span class="shop-info"><b>${d.name}</b><small>${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)} · ${n}개 보유</small></span>
           <button class="shop-sell" data-id="${d.id}">${price}냥에 팔기</button>`;
         box.appendChild(row);
       }
@@ -113,19 +148,22 @@ function renderShop() {
     b.addEventListener('click', () => sellUniqueItem(b.dataset.id));
   });
 }
-/** 떠돌이 상단에서 유니크 아이템을 산다 — 산 것은 **가방으로** 간다(끼는 것은 사람이 고른다) */
+/** 떠돌이 상단·성에서 아이템을 산다 — 산 것은 **가방으로** 간다(끼는 것은 사람이 고른다) */
 function buyUniqueItem(id) {
   const shop = activeShop();
-  if (!shop || shop.kind !== 'caravan' || !player) return;
+  if (!shop || !player || (shop.kind !== 'caravan' && shop.kind !== 'castle')) return;
   const d = ITEM_BY_ID[id];
   const price = itemBuyPrice(d);
-  if (!d || itemTier(d) !== TUNE.CARAVAN_ITEM_TIER || !itemUsable(d, player.type)) return;
+  const allowed = shop.kind === 'castle'
+    ? castleShopStock().some(x => x.id === id)
+    : d && itemTier(d) === TUNE.CARAVAN_ITEM_TIER && itemUsable(d, player.type);
+  if (!d || !allowed) return;
   if (price <= 0) return;
   if (player.gold < price) return;
   if (!bagAdd(d.id)) { log('🎒 가방이 가득 찼습니다 — 쓰지 않는 것을 먼저 파세요', 't-info'); return; }
   player.gold -= price;
-  log(`💠 [${d.name}] 구매! ${itemStatText(d.stats) || ''} — 가방에서 눌러 장착 (남은 돈 ${player.gold}냥)`, 't-win');
-  floatText(player.pos, `💠 ${d.name}!`, true);
+  log(`${shop.kind === 'castle' ? '🏰' : '💠'} [${d.name}] 구매! ${itemStatText(d.stats) || ''} — 가방에서 눌러 장착 (남은 돈 ${player.gold}냥)`, 't-win');
+  floatText(player.pos, `${shop.kind === 'castle' ? '🏰' : '💠'} ${d.name}!`, true);
   renderShop(); updateHUD(); renderInventory();
 }
 /** 가방의 아이템을 판다 — 한 번에 한 개. 장착 중인 것은 애초에 목록에 없다. */
@@ -154,11 +192,13 @@ function buyItem(id) {
   renderShop();
   updateHUD();
 }
-function openShop() {
-  if (!activeShop()) { log(`${TRADE_ICON} 무역상(지하철역)·떠돌이 상단(🐫)·국제무역상에 가까이 가세요`, 't-info'); return; }
+function openShop(castleGu = null) {
+  castleShopGu = castleGu && GU_OFFICE[castleGu] ? castleGu : null;
+  if (!activeShop()) { log(`${TRADE_ICON} 성·무역상(지하철역)·떠돌이 상단(🐫)·국제무역상에 가까이 가세요`, 't-info'); return; }
   renderShop();
   document.getElementById('shop').classList.remove('hidden');
 }
+function openCastleShop(gu) { openShop(gu); }
 
 /* ==================== 국제무역상 (주기 이벤트 — 아군 땅에 잠깐 선다) ====================
  * 舊: 4국 수도 상권에 고정 상점 4개. 항상 있으니 4등급 무기는 '언제든 가면 사는 것'이었다.
@@ -582,14 +622,15 @@ function tryUniqueDrop(city) {
   }
   /* 2026-08-15 — 여기만 옛 '즉시 장착' 길로 남아 있었다. 이번 시즌 제외 계열을 끼우고
    * 끼고 있던 장비를 말없이 버리던 자리라, mobLootDrop과 같은 가방 경유로 맞춘다. */
-  const pool = ITEM_POOL.filter(d => itemTier(d) >= 4);   // 군영은 상위 등급 전용 경로
+  // 유통 티어가 1·3·6뿐이라 >=4 필터는 자동으로 상급 전용 경로가 된다.
+  const pool = ITEM_POOL.filter(d => itemTier(d) >= 4);
   const d = rand(pool.length ? pool : ITEM_POOL);
   if (!bagAdd(d.id)) {
     log(`🎒 가방이 가득 차 ${city} 군영 보급품을 못 받았습니다 — 쓰지 않는 것을 상점에 파세요`, 't-info');
     return;
   }
   floatText(player.pos, `✨ ${d.name}!`, true);
-  log(`✨ ${city} 군영에서 유니크 [${d.name}] 획득 (${itemTier(d)}티어) — ${itemStatText(d.stats) || '(수치 없음)'}`
+  log(`✨ ${city} 군영에서 유니크 [${d.name}] 획득 (${itemTierLabel(d)}) — ${itemStatText(d.stats) || '(수치 없음)'}`
     + (itemUsable(d, player.type) ? ' · 가방에서 눌러 장착' : ` · ${itemWhyNot(d, player.type)}이라 팔 물건입니다`), 't-win');
   renderInventory();
 }
@@ -865,12 +906,13 @@ function openAcademy() {
     }
     const bonus = player[r.bonusKey] || 0;
     const lv = academyLevel(key), maxed = lv >= r.max;
+    const cost = academyCost(key);
     const pend = academyPending[key];
     const state = pend
       ? `⏳ 연구중 — ${Math.max(0, Math.ceil(pend.done - gameTime))}초 후 완성`
       : maxed
         ? `<span style="color:#4fc98a;font-weight:700">✔ 최대 단계</span>`
-        : `<button class="mini-btn gold" data-k="${key}">연구 ${r.cost}냥 · ${Math.round(r.time / 60 * 10) / 10}분</button>`;
+        : `<button class="mini-btn gold" data-k="${key}">연구 ${cost}냥 · ${Math.round(r.time / 60 * 10) / 10}분</button>`;
     row.innerHTML = `<span>${r.icon} <b>${r.name}</b> — ${r.stat} +${(r.inc * 100).toFixed(2)}% 영구`
       + ` <i style="color:#8b95a8">(Lv.${lv}/${r.max} · 현재 +${(bonus * 100).toFixed(2)}%)</i></span><span>${state}</span>`;
     box.appendChild(row);
@@ -893,8 +935,9 @@ function startResearch(key) {
   if (!r || r.soon || academyPending[key]) return; // 예약 슬롯은 아직 연구 불가
   // 무한 반복 연구로 이속·공속이 인플레되는 것을 막는다 (스타크래프트 업그레이드 3단계와 같은 취지)
   if (academyLevel(key) >= r.max) { log(`${r.icon} [${r.name}]은 이미 최대 단계(Lv.${r.max})입니다`, 't-info'); return; }
-  if (player.gold < r.cost) { log(`💰 연구 비용 ${r.cost}냥이 부족합니다 (보유 ${player.gold}냥)`, 't-info'); return; }
-  player.gold -= r.cost;
+  const cost = academyCost(key);
+  if (player.gold < cost) { log(`💰 연구 비용 ${cost}냥이 부족합니다 (보유 ${player.gold}냥)`, 't-info'); return; }
+  player.gold -= cost;
   academyPending[key] = { done: gameTime + r.time, inc: r.inc, bonusKey: r.bonusKey };
   log(`${r.icon} [${r.name}] 연구 시작! ${Math.round(r.time / 60 * 10) / 10}분 후 ${r.stat} +${(r.inc * 100).toFixed(2)}% (영구)`, 't-win');
   updateHUD(); openAcademy(); // 패널 갱신

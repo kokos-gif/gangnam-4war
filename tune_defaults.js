@@ -6,12 +6,13 @@
  * =================================================================== */
 const TUNE_DEFAULTS = {
   // 전투
-  BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 1.5, ENGAGE_RANGE: 30, ARCHER_RANGE: 90,
+  BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 2.25, ENGAGE_RANGE: 30, ARCHER_RANGE: 90,
   /* ⌨ WASD 조작 — 임시값, 원판과 비교해 G-8 측정에서 확정. */
   WASD_SPRINT_MUL: 3, WASD_ATK_RANGE: 45, WASD_ATK_ARC: 240, WASD_ATK_CD: 0.45,
   WASD_CAM_K: 6, WASD_ROT_DPS: 90, WASD_ZOOM_MIN: 13, WASD_ZOOM_MAX: 19,
   WASD_PITCH_MAX: 60, WASD_SPEED_MUL: 1, WASD_CAM_GRAB_DELAY_MS: 2200,
-  DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500,
+  STAMINA_MAX_SEC: 3, STAMINA_DRAIN_PER_SEC: 1, STAMINA_REGEN_PER_SEC: 1,
+  DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500, PLAYER_TARGET_LEASH: 300,
   AI_REACT_AFTER_BATTLE: 0.5, // 전투가 끝난 적이 다시 판단하기까지(초) — 이 값만 짧다. 전체 AI 쿨다운을 줄이면 경로 서버가 폭주한다
   // 협공 피해 — 첫 교전 ×1, 두 번째 ×0.8, 세 번째 이후 ×0.5.
   // 세 번째 이후를 더 깎지 않아 포위가 오래 끌리면서도 공격자가 무의미해지지 않게 한다.
@@ -101,26 +102,26 @@ const TUNE_DEFAULTS = {
    * BUILDING_MODE — 버프가 언제 켜지나. ⚠ 문자열이 아니라 숫자다(tune_override 는 숫자만 싣는다).
    *   0 지속형 10초 주둔 → 지속시간 동안 어디서든 · 1 범위형 건물 반경 안에서만 · 2 영구형 항상 */
   BUILDING_MODE: 0,
-  RESEARCH_TIME: 180,                                            // 연구 소요(게임초) — 학당과 같다
+  RESEARCH_TIME: 45,                                             // 연구 소요(게임초) — 짧게 기다리고 크게 오른다
   RESEARCH_COST_1: 15, RESEARCH_COST_2: 20, RESEARCH_COST_3: 25, // Lv.1/2/3 연구비(냥)
   // 병참기지 — 신속보급(병력) · 갑옷수선(방어) · 병기수선(유지력: 모드에 따라 지속/반경/이속)
-  DEPOT_MUL: 1.1,        DEPOT_MUL_1: 1.15,   DEPOT_MUL_2: 1.2,    DEPOT_MUL_3: 1.25,
-  DEPOT_DEF_BONUS: 0.03, DEPOT_DEF_1: 0.035,  DEPOT_DEF_2: 0.04,   DEPOT_DEF_3: 0.05,
+  DEPOT_MUL: 1.1,        DEPOT_MUL_1: 1.2,    DEPOT_MUL_2: 1.35,   DEPOT_MUL_3: 1.5,
+  DEPOT_DEF_BONUS: 0.03, DEPOT_DEF_1: 0.06,   DEPOT_DEF_2: 0.10,   DEPOT_DEF_3: 0.15,
   DEPOT_BUFF: 600,       DEPOT_BUFF_1: 660,   DEPOT_BUFF_2: 720,   DEPOT_BUFF_3: 780,   // 지속형
   DEPOT_RADIUS: 160,     DEPOT_RADIUS_1: 180, DEPOT_RADIUS_2: 200, DEPOT_RADIUS_3: 220, // 범위형
   DEPOT_SPD_1: 0.005,    DEPOT_SPD_2: 0.01,   DEPOT_SPD_3: 0.015,                       // 영구형
   DEPOT_SPD_TOP: 0.01,   // 지속·범위형에서 병기수선 Lv.3 이 얹어 주는 이동속도 덤
   DEPOT_DWELL: 10,
   // 훈련도감 — 체력강화(방어) · 전투훈련(공격) · 진법훈련(치명타 확률)
-  TRAIN_DEF_BONUS: 0.03, TRAIN_DEF_1: 0.04, TRAIN_DEF_2: 0.05, TRAIN_DEF_3: 0.07,
-  TRAIN_ATK_BONUS: 0.03, TRAIN_ATK_1: 0.04, TRAIN_ATK_2: 0.05, TRAIN_ATK_3: 0.07,
+  TRAIN_DEF_BONUS: 0.03, TRAIN_DEF_1: 0.06, TRAIN_DEF_2: 0.10, TRAIN_DEF_3: 0.15,
+  TRAIN_ATK_BONUS: 0.03, TRAIN_ATK_1: 0.06, TRAIN_ATK_2: 0.10, TRAIN_ATK_3: 0.15,
   /* ⚠ 진법훈련은 치명타 확률 상한(CRIT_CHANCE_MAX)을 **넘는 유일한 길**이다(사용자 결정).
    *   상한 안에 넣으면 아이템으로 이미 20% 인 사람에게 180냥이 아무 일도 안 한다. %p 덧셈. */
-  TRAIN_CRIT: 0.02, TRAIN_CRIT_1: 0.03, TRAIN_CRIT_2: 0.04, TRAIN_CRIT_3: 0.05,
+  TRAIN_CRIT: 0.02, TRAIN_CRIT_1: 0.04, TRAIN_CRIT_2: 0.07, TRAIN_CRIT_3: 0.10,
   TRAIN_BUFF: 900, TRAIN_DWELL: 10,
   // 치료소 — 탕약연구(해금·Lv.1뿐) · 약재강화(복용비) · 의서보급(공/방)
-  CLINIC_BONUS: 0.03, CLINIC_AD_1: 0.045, CLINIC_AD_2: 0.06, CLINIC_AD_3: 0.075,
-  TONIC_COST: 5,      TONIC_COST_1: 4,     TONIC_COST_2: 3,    TONIC_COST_3: 2,
+  CLINIC_BONUS: 0.03, CLINIC_AD_1: 0.06, CLINIC_AD_2: 0.10, CLINIC_AD_3: 0.15,
+  TONIC_COST: 5,      TONIC_COST_1: 3,    TONIC_COST_2: 2,    TONIC_COST_3: 1,
   CLINIC_BUFF: 600,
   // 보급 아이템
   COIN_GOLD: 3, MED_BUFF: 600, // (COIN_MUL·COIN_BUFF 폐기 — 동전은 금만 준다)
@@ -135,11 +136,12 @@ const TUNE_DEFAULTS = {
   BAG_SLOTS: 16,            // 인벤토리 칸 — 무기·장착품·소모품까지 **다 합쳐** 이 안에서 센다
   MOB_ITEM_DROP: 0.1,       // 일반 몹 처치당 드롭 확률
   MOB_RING1_ITEM_DROP: 0.24, // 쥐·개구리·뱀 T1 드롭률 — 임시값, G-8 측정에서 확정
-  MOB_ITEM_T2_SHARE: 0.2,   // 그 드롭 중 2티어 몫(나머지는 1티어) → 전체로 2티어 1% · 1티어 4%
-  BOSS_ITEM_T3_RATE: 0.03, BOSS_ITEM_T4_RATE: 0.005, // 우두머리 확정 드롭: 나머지 2티어 · 3티어 3% · 4티어 0.5%
+  MOB_ITEM_T2_SHARE: 0,     // 2026-08-18 폐지 — 링1 몹은 순수 하급
+  BOSS_ITEM_T3_RATE: 0.03, BOSS_ITEM_T4_RATE: 0.005, // 옛 T4 0.5% 굴림만 우두머리 상급 당첨선으로 사용
   ITEM_SELL_T1: 5, ITEM_SELL_T2: 12, ITEM_SELL_T3: 30,
   ITEM_SELL_T4: 70, ITEM_SELL_T5: 150, ITEM_SELL_T6: 300,  // 매입가(냥)
   CARAVAN_ITEM_TIER: 3, CARAVAN_ITEM_PRICE: 50,  // 떠돌이 상단이 파는 아이템 티어·값
+  CASTLE_ITEM_MAX_TIER: 3, // 성 상점의 비무기 공격·방어 장비 최고 티어
   RECRUIT_MAX_STACK: 5,     // 고급모병서 누적 상한 (5개 = 병력 상한 +25%)
   START_BUCK: 0,            // 시작 보유 '불' — 아직 벌 곳도 쓸 곳도 없다(그릇만 만들어 둠)
   // 점령·수비대
@@ -150,7 +152,7 @@ const TUNE_DEFAULTS = {
    * 수비대 넷이 성 발밑에 모여 섰다. 실측(압구정, 반경 900m 안 12개): 최근접 거리 중앙값 213m.
    * ⚠ 같이 넓어지는 것: 점령 ×3 범위와 순찰 허용 범위. 점령이 조금 쉬워진다 —
    *   admin(🛠 밸런스)에서 되돌릴 수 있는 값이고, 좁히면 다시 모여 선다. */
-  CAPTURE_RATE: 0.09, OFFICE_RADIUS: 450, // 강남판: 동 단위(구보다 좁음) — 점령 가속
+  CAPTURE_RATE: 0.12, OFFICE_RADIUS: 450, // 2026-08-18 — 기존 공성 시간의 75%가 되도록 0.09에서 상향
   OFFICE_HEAL_RADIUS: 150, // 아군 성 부상병 회복 반경 — 점령·수비대 배치 반경과 분리
   // MINOR = ★1 동·동맹성의 소병력.
   /* ⚠ MINOR 3 → 30 (2026-08-08). ★1·동맹성을 지키는 병력이 **3명**이라 성이라기보다 표지판이었다.
@@ -239,6 +241,9 @@ const TUNE_DEFAULTS = {
   // 무역상 이용 반경 · 후퇴 비용 · 인삼(봇짐 획득) (신규)
   TRADE_RADIUS: 300,        // 무역상 상점 이용 반경(m) — 클수록 열기 쉬움
   FLEE_GRACE: 3,            // 도망 직후 재교전 유예(게임초) — 0 이면 사거리 안이라 즉시 다시 붙어 도망이 불가능하다
+  PLAYER_RETREAT_DISTANCE: 180, // 병력 30% 자동 퇴각 때 주인공이 달아나는 거리(m)
+  REVIVE_PANEL_DELAY_MS: 350,   // 퇴각·전멸 확정 뒤 부활 안내가 뜨기까지(실시간 ms)
+  MAP_TIP_CLICK_HIDE_MS: 1200,  // 지도 설명 패널을 클릭한 뒤 자동으로 숨기는 시간(실시간 ms)
   /* 인삼(🌿) — 이동속도만 올린다. 2026-08-06 개편으로 홍삼(🫚)을 흡수했다.
    * ⚠ 옛 인삼의 '배속(timescale)' 효과는 폐지됐다. 배속은 이제 ×1/×10 버튼만이 바꾼다 —
    *   아이템이 세상 전체의 시간을 건드리면 다른 모든 지속시간이 같이 왜곡됐다.
@@ -274,6 +279,8 @@ const TUNE_DEFAULTS = {
   SKILL2_DMG_MUL: 2.5,      // 스킬2 광역 피해 — 실제 평타 피해의 배수
   SKILL2_RADIUS: 60,        // 스킬2 광역 피해 반경(m) — 임시값, G-8 측정에서 확정
   SKILL2_COOLDOWN: 5,       // 전 병종 스킬2 재사용 대기시간(게임초)
+  ENEMY_SKILL_COOLDOWN_MUL: 2, // 적군 스킬 빈도 — 플레이어 재사용 시간의 배수
+  ENEMY_SKILL_DAMAGE_MUL: 0.7, // 적군 스킬 피해 — 같은 플레이어 스킬 피해의 배수
   SKILL3_MP_COST: 0.1,      // 스킬3 공력 비용 — 임시값, G-8 측정에서 확정
   SKILL3_MUL: 1.5,          // 스킬3 공·방·치명타 확률·치명타 배율
   SKILL3_DURATION_MS: 60000,// 스킬3 지속시간(실시간 ms) — 배속과 무관한 실제 1분
@@ -406,11 +413,11 @@ const TUNE_DEFAULTS = {
   THIEF_DMG: 0,             // 반격 없음 (0=무손실)
   // 학당 (교육 거점) — 영구 연구. 진영 편향은 data.js ACADEMY_RESEARCH의 jin 오버라이드
   ACADEMY_RADIUS: 200,      // 학당 이용 반경(m)
-  ACADEMY_COST: 15,         // 연구 1회 비용(냥)
-  ACADEMY_TIME: 180,        // 연구 소요(게임초)
-  ACADEMY_MAX: 10,          // 항목당 최대 연구 단계 — 무한 인플레 방지
-  ACADEMY_TACTICS_INC: 0.0135, // 병법 1회당 이동속도 증가율
-  ACADEMY_FORMATION_INC: 0.013, // 진법 1회당 공격속도 증가율
+  ACADEMY_COST_1: 15, ACADEMY_COST_2: 25, ACADEMY_COST_3: 40, // 다음 연구 단계별 비용(냥)
+  ACADEMY_TIME: 45,         // 연구 소요(게임초)
+  ACADEMY_MAX: 3,           // 항목당 최대 연구 단계 — 3회에 확실한 성장
+  ACADEMY_TACTICS_INC: 0.05,   // 병법 1회당 이동속도 증가율
+  ACADEMY_FORMATION_INC: 0.05, // 진법 1회당 공격속도 증가율
   // 동맹성 — 모든 수치가 일반 성의 절반(승점·내구도)
   ALLY_MUL: 0.5,            // 동맹성 배수
 
@@ -480,6 +487,7 @@ const TUNE_GROUPS = [
     ['GANG_FALLOFF', '협공 2번째 피해', '0.8 = 두 번째 공격 피해 ×0.8'],
     ['GANG_FALLOFF_THIRD', '협공 3번째+ 피해', '0.5 = 세 번째 이후 공격 피해 ×0.5'],
     ['HUNT_RANGE', '적 추격 거리', 'm'],
+    ['PLAYER_TARGET_LEASH', '내 타겟 추격 해제 거리', 'm — 적 부대·몹이 이보다 멀어지면 자동 이동과 타겟 해제'],
     ['CRIT_CHANCE', '치명타 확률', '0.2 = 5번 중 1번 (아이템으로 곱해서 올린다)'],
     ['CRIT_MUL', '치명타 배수', '2 = 피해 2배 (아이템으로 0.1씩 더한다)'],
     ['CRIT_CHANCE_MAX', '치명타 확률 상한', '0.35 = 10번 중 3~4번 — 아이템을 아무리 쌓아도 여기까지'],
@@ -501,6 +509,9 @@ const TUNE_GROUPS = [
     ['BASE_SPEED', '기준 이동속도', 'm/s(내부값, 1분=1km≈16.67)'],
     ['PLAYER_BASE_MOVE_MUL', '주인공 기본 이동 배수', '× — 임시 테스트, 인삼 중에는 인삼 배수로 대체 · G-8 측정에서 확정'],
     ['FLEE_GRACE', '도망 유예', '게임초 — 이탈 직후 재교전 차단(0이면 도망 불가)'],
+    ['PLAYER_RETREAT_DISTANCE', '주인공 자동 퇴각 거리', 'm — 병력 30% 이하에서 부활 안내 전 달아나는 거리'],
+    ['REVIVE_PANEL_DELAY_MS', '부활 안내 지연', '실시간 ms — 퇴각·전멸 확정 뒤 패널 표시까지'],
+    ['MAP_TIP_CLICK_HIDE_MS', '지도 설명 클릭 후 숨김', '실시간 ms — 마커를 클릭한 뒤 툴팁 자동 닫힘'],
   ]},
   { cat: 'combat', title: '⌨ WASD 조작', note: '임시값 — 원판과 나란히 비교해 G-8 측정에서 확정.', items: [
     ['WASD_SPRINT_MUL', 'Shift 질주 배수', '×'],
@@ -514,6 +525,9 @@ const TUNE_GROUPS = [
     ['WASD_PITCH_MAX', 'WASD 최대 기울기', '도 — 지도 maxPitch 이하'],
     ['WASD_SPEED_MUL', 'WASD 이동 배수', '× — 본편 이동속도 사슬 뒤에 적용'],
     ['WASD_CAM_GRAB_DELAY_MS', '추적 카메라 시작 지연', '실시간 ms — 시작 flyTo 연출 뒤에 카메라를 잡음'],
+    ['STAMINA_MAX_SEC', '기본 스태미너', '실시간 초 — 아이템·연구 확장 전 기본 최대치'],
+    ['STAMINA_DRAIN_PER_SEC', '질주 소모', '실시간 초당 스태미너'],
+    ['STAMINA_REGEN_PER_SEC', '스태미너 회복', '실시간 초당 — 질주하지 않을 때'],
   ]},
   { cat: 'combat', title: '💥 타격 피드백 4등급', note: '임시값 — G-8 측정에서 확정. 1 일반 · 2 치명타 · 3 격파 · 4 우두머리/장군/성문 격파.', items: [
     ['HIT_FX_STOP_1_MS', '1단 히트스톱', '실시간 ms'],
@@ -589,6 +603,8 @@ const TUNE_GROUPS = [
     ['SKILL2_DMG_MUL', '스킬2 광역 피해', '실제 평타 피해 배수'],
     ['SKILL2_RADIUS', '스킬2 광역 반경', 'm — 주변의 적 부대와 몹 모두 피해'],
     ['SKILL2_COOLDOWN', '스킬2 재사용', '게임초 — 발동 후 다시 쓸 수 있을 때까지'],
+    ['ENEMY_SKILL_COOLDOWN_MUL', '적군 스킬 재사용 배수', '2면 플레이어보다 사용 빈도 절반'],
+    ['ENEMY_SKILL_DAMAGE_MUL', '적군 스킬 피해 배수', '0.7이면 같은 플레이어 스킬 피해의 70%'],
     ['SKILL3_MP_COST', '스킬3 공력 비용', '최대 공력 비율 — 0.1이면 최대치의 10%'],
     ['SKILL3_MUL', '스킬3 강화 배수', '공격·방어·치명타 확률·치명타 배율 공통 배수'],
     ['SKILL3_DURATION_MS', '스킬3 지속시간', '실시간 ms — 60000이면 실제 1분'],
@@ -674,16 +690,16 @@ const TUNE_GROUPS = [
   { cat: 'build', title: '🏗 건물 공통 (연구)', items: [
     ['BUILDING_MODE', '버프 발동 방식', '', 'enum', ['지속형 — 10초 주둔 → 지속시간 동안 어디서든',
       '범위형 — 건물 반경 안에 있는 동안만', '영구형 — 연구만 끝나면 항상']],
-    ['RESEARCH_TIME', '연구 소요', '게임초 — 학당과 같은 180'],
+    ['RESEARCH_TIME', '연구 소요', '게임초 — 45초 뒤 한 단계 완성'],
     ['RESEARCH_COST_1', 'Lv.1 연구비', '냥'],
     ['RESEARCH_COST_2', 'Lv.2 연구비', '냥'],
     ['RESEARCH_COST_3', 'Lv.3 연구비', '냥'],
   ]},
   { cat: 'build', title: '📦 병참기지', items: [
     ['DEPOT_MUL', '신속보급 · 병력 (기본)', '1.1 = +10%'],
-    ['DEPOT_MUL_1', '└ Lv.1', ''], ['DEPOT_MUL_2', '└ Lv.2', ''], ['DEPOT_MUL_3', '└ Lv.3', ''],
+    ['DEPOT_MUL_1', '└ Lv.1', '1.2 = 병력 ×1.2'], ['DEPOT_MUL_2', '└ Lv.2', '1.35 = 병력 ×1.35'], ['DEPOT_MUL_3', '└ Lv.3', '1.5 = 병력 ×1.5'],
     ['DEPOT_DEF_BONUS', '갑옷수선 · 방어 (기본)', '0.03 = +3%'],
-    ['DEPOT_DEF_1', '└ Lv.1', ''], ['DEPOT_DEF_2', '└ Lv.2', ''], ['DEPOT_DEF_3', '└ Lv.3', ''],
+    ['DEPOT_DEF_1', '└ Lv.1', '0.06 = +6%'], ['DEPOT_DEF_2', '└ Lv.2', '0.10 = +10%'], ['DEPOT_DEF_3', '└ Lv.3', '0.15 = +15%'],
     ['DEPOT_BUFF', '병기수선 · 지속 (기본)', '게임초 — 지속형에서만 쓰인다'],
     ['DEPOT_BUFF_1', '└ Lv.1', ''], ['DEPOT_BUFF_2', '└ Lv.2', ''], ['DEPOT_BUFF_3', '└ Lv.3', ''],
     ['DEPOT_RADIUS', '병기수선 · 반경 (기본)', 'm — 범위형에서 병기수선이 이걸 올린다'],
@@ -695,28 +711,30 @@ const TUNE_GROUPS = [
   ]},
   { cat: 'build', title: '🏟 훈련도감', items: [
     ['TRAIN_DEF_BONUS', '체력강화 · 방어 (기본)', '0.03 = +3%'],
-    ['TRAIN_DEF_1', '└ Lv.1', ''], ['TRAIN_DEF_2', '└ Lv.2', ''], ['TRAIN_DEF_3', '└ Lv.3', ''],
+    ['TRAIN_DEF_1', '└ Lv.1', '0.06 = +6%'], ['TRAIN_DEF_2', '└ Lv.2', '0.10 = +10%'], ['TRAIN_DEF_3', '└ Lv.3', '0.15 = +15%'],
     ['TRAIN_ATK_BONUS', '전투훈련 · 공격 (기본)', '0.03 = +3%'],
-    ['TRAIN_ATK_1', '└ Lv.1', ''], ['TRAIN_ATK_2', '└ Lv.2', ''], ['TRAIN_ATK_3', '└ Lv.3', ''],
+    ['TRAIN_ATK_1', '└ Lv.1', '0.06 = +6%'], ['TRAIN_ATK_2', '└ Lv.2', '0.10 = +10%'], ['TRAIN_ATK_3', '└ Lv.3', '0.15 = +15%'],
     ['TRAIN_CRIT', '진법훈련 · 치명타 확률 (기본)', '0.02 = +2%p — 20% 상한을 넘는 유일한 길'],
-    ['TRAIN_CRIT_1', '└ Lv.1', ''], ['TRAIN_CRIT_2', '└ Lv.2', ''], ['TRAIN_CRIT_3', '└ Lv.3', ''],
+    ['TRAIN_CRIT_1', '└ Lv.1', '0.04 = +4%p'], ['TRAIN_CRIT_2', '└ Lv.2', '0.07 = +7%p'], ['TRAIN_CRIT_3', '└ Lv.3', '0.10 = +10%p'],
     ['TRAIN_BUFF', '버프 지속', '게임초'],
     ['TRAIN_DWELL', '발동 주둔시간', '게임초'],
   ]},
   { cat: 'build', title: '🏥 치료소', items: [
     ['CLINIC_BONUS', '의서보급 · 공/방 (기본)', '0.03 = +3%'],
-    ['CLINIC_AD_1', '└ Lv.1', ''], ['CLINIC_AD_2', '└ Lv.2', ''], ['CLINIC_AD_3', '└ Lv.3', ''],
+    ['CLINIC_AD_1', '└ Lv.1', '0.06 = +6%'], ['CLINIC_AD_2', '└ Lv.2', '0.10 = +10%'], ['CLINIC_AD_3', '└ Lv.3', '0.15 = +15%'],
     ['TONIC_COST', '탕약 복용비 (기본)', '냥 — 약재강화가 이걸 깎는다'],
-    ['TONIC_COST_1', '└ Lv.1', ''], ['TONIC_COST_2', '└ Lv.2', ''], ['TONIC_COST_3', '└ Lv.3', ''],
+    ['TONIC_COST_1', '└ Lv.1', '3냥'], ['TONIC_COST_2', '└ Lv.2', '2냥'], ['TONIC_COST_3', '└ Lv.3', '1냥'],
     ['CLINIC_BUFF', '버프 지속', '게임초'],
   ]},
   { cat: 'build', title: '📚 학당 (영구 연구)', items: [
     ['ACADEMY_RADIUS', '학당 이용 반경', 'm'],
-    ['ACADEMY_COST', '연구 1회 비용', '냥 (대치는 data.js에서 별도)'],
-    ['ACADEMY_TIME', '연구 소요 시간', '게임초'],
-    ['ACADEMY_MAX', '항목당 최대 단계', '회 — 무한 인플레 방지'],
-    ['ACADEMY_TACTICS_INC', '병법 1회 이속 증가', '0.0135 = +1.35%'],
-    ['ACADEMY_FORMATION_INC', '진법 1회 공속 증가', '0.013 = +1.3%'],
+    ['ACADEMY_COST_1', 'Lv.1 연구비', '15냥 (대치는 12냥)'],
+    ['ACADEMY_COST_2', 'Lv.2 연구비', '25냥 (대치는 20냥)'],
+    ['ACADEMY_COST_3', 'Lv.3 연구비', '40냥 (대치는 32냥)'],
+    ['ACADEMY_TIME', '연구 소요 시간', '게임초 — 기본 45, 대치 35'],
+    ['ACADEMY_MAX', '항목당 최대 단계', '3회 — 무한 인플레 방지'],
+    ['ACADEMY_TACTICS_INC', '병법 1회 이속 증가', '0.05 = +5% (대치는 +5.2%)'],
+    ['ACADEMY_FORMATION_INC', '진법 1회 공속 증가', '0.05 = +5%'],
   ]},
 
   /* ═══════════ 영토 ═══════════ */
@@ -730,7 +748,7 @@ const TUNE_GROUPS = [
     ['FOG_DRIFT', '흐르는 속도', 'px/초 — 크면 어지럽다'],
   ]},
   { cat: 'terr', title: '🚩 점령·수비대', items: [
-    ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준'],
+    ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준 — 0.12는 옛 0.09 대비 점령시간 75%'],
     ['OFFICE_RADIUS', '거점 영향 반경', 'm(안에서 ×3)'],
     ['OFFICE_HEAL_RADIUS', '성 회복 반경', 'm — 아군 성 부상병 일괄 회복'],
     ['GARRISON_TROOPS', '수비대 병력', '명 — ★2 이상'],
@@ -799,7 +817,7 @@ const TUNE_GROUPS = [
     ['BAG_SLOTS', '인벤토리 칸', '칸 — 무기·장착품·소모품을 다 합쳐 센다'],
     ['MOB_ITEM_DROP', '몹 아이템 드롭률', '0.1 = 처치 10번에 한 번'],
     ['MOB_RING1_ITEM_DROP', '링1 T1 드롭률', '0.24 = 쥐·개구리·뱀 전용 — 임시값, G-8 측정에서 확정'],
-    ['MOB_ITEM_T2_SHARE', '드롭 중 2티어 몫', '0.2 = 다섯 번에 한 번은 2티어(나머지 1티어)'],
+    ['MOB_ITEM_T2_SHARE', '링1 중급 스냅 굴림', '0 = 폐지(2026-08-18) — 링1은 순수 하급'],
     ['BOSS_ITEM_T3_RATE', '우두머리 3티어 확률', '0.03 = 3% — 우두머리는 나머지 확률로 2티어'],
     ['BOSS_ITEM_T4_RATE', '우두머리 4티어 확률', '0.005 = 0.5%'],
     ['ITEM_SELL_T1', '1티어 매입가', '냥'],
@@ -810,6 +828,7 @@ const TUNE_GROUPS = [
     ['ITEM_SELL_T6', '6티어 매입가', '냥'],
     ['CARAVAN_ITEM_TIER', '떠돌이 판매 티어', '티어 — 떠돌이는 검·창·활만 판매'],
     ['CARAVAN_ITEM_PRICE', '떠돌이 아이템 값', '냥'],
+    ['CASTLE_ITEM_MAX_TIER', '성 상점 장비 최고 티어', '티어 — 비무기 공격·방어 장비만 진열'],
     ['RECRUIT_MAX_STACK', '고급모병서 누적 상한', '개 — 1개당 병력 상한 +5%'],
     ['START_BUCK', '시작 보유 불', '불 — 아직 벌 곳도 쓸 곳도 없다(그릇만)'],
   ]},

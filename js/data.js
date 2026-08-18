@@ -403,8 +403,23 @@ const ITEM_CAT_NAME = {
 };
 function itemCat(d) { return (d && d.cat) || 'etc'; }
 function itemTier(d) { return (d && d.tier) || 0; }
+/* 이번 시즌 유통 티어 — 6단 표(item_defs.js) 중 세 단만 돌린다 (2026-08-18 사용자 확정).
+ * 인접 티어 간격이 +3~6%p 라 10분 데모에서 구분이 안 됐다. 1·3·6 만 남기면
+ * 공격 기준 +5% → +12% → +28% 로 단계마다 배 이상 뛴다.
+ * 표·그림·수치는 그대로다 — 되돌리려면 이 목록만 고치면 된다. */
+const ITEM_TIERS_ON = [1, 3, 6];
+/* 사라진 티어의 드롭 굴림을 위로 붙인다: 2→3, 4·5→6. (아래로 붙이면 손해 본 기분이 든다) */
+function snapItemTier(t) {
+  for (const on of ITEM_TIERS_ON) if (t <= on) return on;
+  return ITEM_TIERS_ON[ITEM_TIERS_ON.length - 1];
+}
+/* 화면 표기 — 유통이 세 단이 된 마당에 숫자 티어는 헷갈리므로 등급명으로 보여 준다. */
+const ITEM_TIER_LABEL = { 1: '하급', 3: '중급', 6: '상급' };
+function itemTierLabel(d) { return ITEM_TIER_LABEL[itemTier(d)] || `${itemTier(d)}티어`; }
 function itemEquipSlot(d) { return ITEM_CAT_TYPE[itemCat(d)] ? 'weapon' : 'trinket'; }
-function itemInPlay(d) { return !!d && !!itemTier(d) && !ITEM_CAT_OFF.has(itemCat(d)); }
+function itemInPlay(d) {
+  return !!d && ITEM_TIERS_ON.includes(itemTier(d)) && !ITEM_CAT_OFF.has(itemCat(d));
+}
 /** 이 병종이 낄 수 있는가 (공용이면 언제나 참) */
 function itemUsable(d, type) {
   if (!itemInPlay(d)) return false;
@@ -1026,16 +1041,17 @@ const ACADEMY_POS = {       // 실제 학원 밀집지 — 소속 동 폴리곤 
 };
 /* 연구 항목 — 학당은 앞으로 공격·이속·방어 버프가 모두 연구될 곳이라 6슬롯을 미리 잡아 둔다.
  * 지금은 2개만 활성(active), 나머지 4개는 자리만 잡아 UI에 '준비중'으로 노출된다.
- * [확장 지점] soon:true를 지우고 stat/bonusKey/cost/time/inc만 채우면 그대로 동작한다.
+ * [확장 지점] soon:true를 지우고 stat/bonusKey/time/inc만 채우면 그대로 동작한다.
+ *   비용은 academyCost의 공통 3단 표를 쓰며, 진영 특전이 필요할 때만 costs 배열을 둔다.
  *   bonusKey = player에 누적될 속성명. squad.js 게터가 (1 + player[bonusKey])로 읽는다.
  * jin(대치)은 학원가 원탑 밈 — 별도 수치 오버라이드. inc는 1회 연구당 영구 증가율. */
 const ACADEMY_RESEARCH = {
   tactics:   { name: '병법', icon: '📜', stat: '이동속도', bonusKey: 'tacticsBonus',
-               cost: TUNE.ACADEMY_COST, time: TUNE.ACADEMY_TIME, inc: TUNE.ACADEMY_TACTICS_INC, max: TUNE.ACADEMY_MAX,
-               jin: { cost: 12, time: 120, inc: 0.014 } }, // 🎓 대치 특전(학원가 원탑) — 값은 여기서만
+               time: TUNE.ACADEMY_TIME, inc: TUNE.ACADEMY_TACTICS_INC, max: TUNE.ACADEMY_MAX,
+               jin: { costs: [12, 20, 32], time: 35, inc: 0.052 } }, // 🎓 대치 특전(학원가 원탑) — 값은 여기서만
   formation: { name: '진법', icon: '🛡️', stat: '공격속도', bonusKey: 'formationBonus',
-               cost: TUNE.ACADEMY_COST, time: TUNE.ACADEMY_TIME, inc: TUNE.ACADEMY_FORMATION_INC, max: TUNE.ACADEMY_MAX,
-               jin: { cost: 13, time: 150, inc: 0.013 } },
+               time: TUNE.ACADEMY_TIME, inc: TUNE.ACADEMY_FORMATION_INC, max: TUNE.ACADEMY_MAX,
+               jin: { costs: [12, 20, 32], time: 35 } },
   // ── 이하 4슬롯 예약 (추후 업데이트) — 활성화 시 max도 반드시 지정할 것 ──
   might:     { name: '무예', icon: '⚔️', stat: '공격력',   bonusKey: 'mightBonus',    soon: true },
   bulwark:   { name: '방벽', icon: '🛡',  stat: '방어력',   bonusKey: 'bulwarkBonus',  soon: true },
@@ -1045,4 +1061,11 @@ const ACADEMY_RESEARCH = {
 function academySpec(key) { // 내 진영 기준 수치 (대치는 jin 오버라이드)
   const r = ACADEMY_RESEARCH[key];
   return (player && player.kingdom === 'jin' && r.jin) ? Object.assign({}, r, r.jin) : r;
+}
+function academyCost(key) { // 다음 단계(1~3) 비용 — 건물 연구 bCost와 같은 계약
+  const r = academySpec(key);
+  const costs = r && r.costs
+    ? r.costs
+    : [TUNE.ACADEMY_COST_1, TUNE.ACADEMY_COST_2, TUNE.ACADEMY_COST_3];
+  return costs[academyLevel(key)] || 0;
 }
