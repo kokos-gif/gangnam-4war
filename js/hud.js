@@ -29,22 +29,11 @@ function updateHUD() {
   if (typeof updateKillStreakHUD === 'function') updateKillStreakHUD();
   const pct = Math.max(0, player.troops / player.maxTroops * 100);
   document.getElementById('hud-gauge-fill').style.width = pct + '%';
-  // 공력(파란 바) — 보병·창병 스킬1이 최대치의 10%를 소모한다.
+  // 공력(파란 바) — 상단 빠른칸의 세 스킬이 함께 쓴다.
   const mpFill = document.getElementById('hud-mp-fill');
   if (mpFill) mpFill.style.width = Math.max(0, playerMp / mpMax() * 100) + '%';
   const mpTxt = document.getElementById('hud-mp');
   if (mpTxt) mpTxt.textContent = `${Math.floor(playerMp)} / ${mpMax()}`;
-  const skill1Btn = document.getElementById('skill1-btn');
-  if (skill1Btn) {
-    const cost = typeof playerSkill1Cost === 'function' ? playerSkill1Cost() : mpMax() * 0.1;
-    const allowed = typeof playerSkill1Allowed === 'function' ? playerSkill1Allowed() : player.type === 'inf';
-    const target = allowed && typeof playerSkill1Battle === 'function' ? playerSkill1Battle() : null;
-    const cd = typeof playerSkill1CooldownRemain === 'function' ? playerSkill1CooldownRemain() : 0;
-    skill1Btn.disabled = !allowed || !target || !canSpendMp(cost) || cd > 0;
-    skill1Btn.textContent = !allowed ? '1 · 스킬 1 (보병·창병)'
-      : cd > 0 ? `1 · 스킬 1 (${cd.toFixed(1)}초)` : `1 · 스킬 1 (공력 ${cost})`;
-    skill1Btn.title = '보병·창병 전용 · 현재 근접 교전 대상에게 공격력 2배 · 최대 공력의 10% 소모 · 재사용 5초';
-  }
   // 계급 단계 — 디아블로의 레벨 자리. 계급 이름은 글자라 원 안에 안 들어간다.
   const lv = document.getElementById('prof-level');
   if (lv) lv.textContent = (player.rankIdx || 0) + 1;
@@ -61,7 +50,7 @@ function updateHUD() {
   // ⚠ MOUNT_ATK_BONUS 는 배수(1.3)가 아니라 보너스분(0.3)이라 pctOf 를 쓴다.
   //   pctUp 을 쓰면 (0.3-1)*100 = "+-70%" 가 나온다(2026-08-07 실측으로 잡음).
   if (player.mounted) typeTxt += ` 🐎×${MOUNT_SPEED_MUL.toFixed(2).replace(/0$/, '')}·+${pctOf(MOUNT_ATK_BONUS)}`;
-  if (player.weaponTier > 1) typeTxt += ` ⚔${pctUp(player.weapon.atk)}`;
+  if (player.weaponTierEquipped !== false && player.weaponTier > 1) typeTxt += ` ⚔${pctUp(player.weapon.atk)}`;
   /* ⚠ 여기 숫자를 글자로 박지 말 것. 2026-08-05 건물 연구로 값이 3~7.5% 로 바뀌었는데
    *   칩은 옛 '+30%'·'+10%' 를 그대로 말하고 있었다 — 밸런스를 잘못 읽게 하는 종류다.
    *   조건도 buffOn 으로 통일한다(옛 조건은 지속형 전용이라 범위·영구형에선 안 떴다). */
@@ -110,8 +99,10 @@ function updateHUD() {
     }
     if (remain > 0) quick.push(`${c.icon}${potionEffectText(c)} ${Math.ceil(remain / 1000)}초`);
   }
+  const skill3Remain = typeof playerSkill3RemainMs === 'function' ? playerSkill3RemainMs() : 0;
+  if (skill3Remain > 0) quick.push(`🔥전투 강화 ×${TUNE.SKILL3_MUL ?? 1.5} ${Math.ceil(skill3Remain / 1000)}초`);
   const qb = document.getElementById('quick-buffs');
-  if (qb) qb.textContent = quick.length ? quick.join(' · ') : '(클릭해 복용 — 배속/이동속도/공격속도는 각각 별개)';
+  if (qb) qb.textContent = quick.length ? quick.join(' · ') : '활성 버프 없음';
   // 펼쳐진 탭만 갱신한다. 접혀 있으면 아무것도 안 그린다 — 안 보이는 DOM 을 매 프레임
   // 쓰는 것이 2026-08-05 감사에서 잡힌 종류의 낭비다(점령 라벨 건과 같은 교훈).
   /* 빠른칸(강남 전용 quick.js)은 **상시 띠**라 패널과 무관하게 매 프레임 그린다(2026-08-08 리뷰).
@@ -343,7 +334,8 @@ function addTimedItem(key, n) {
 }
 
 /* ---------- 인벤토리 (부대 정보창 하단 6칸) ----------
- * 슬롯 구성: 무기 · 갑옷(추후) · 유니크 · 버프템(인삼·육포). 소모품은 클릭하면 사용된다.
+ * 슬롯 구성: 갑옷(추후) · 유니크 · 버프템(인삼·육포). 소모품은 클릭하면 사용된다.
+ * 기본 무기는 장착 중에는 위 무기 칸에만 보이고, 벗으면 가방 한 칸으로 내려온다.
  * ⚠ 2026-08-06: 홍삼을 인삼에 합치면서 10칸 → 6칸. 지금 실제로 찰 수 있는 것은
  *   무기·유니크·인삼·육포 넷이고 나머지 둘은 앞으로 채울 자리다(빈 칸이 정상). */
 /* ⚠ 칸 수는 TUNE 이 정한다(2026-08-08, 가방 신설). 그 키가 없는 판(부모)에서는 6칸 그대로다 —
@@ -352,25 +344,33 @@ const INV_SLOTS = (typeof TUNE === 'object' && TUNE.BAG_SLOTS) || 6;
 function inventoryItems() {
   if (!player) return [];
   const list = [];
-  // 무기는 1등급(연습용)부터 항상 들고 있으므로 무조건 노출된다
-  list.push({
-    icon: WEAPON_ICON[player.type], name: player.weaponName, kind: '무기',
-    desc: `${player.weaponTier}등급 / ${WEAPON_MAX_TIER}등급 · 공격 ${pctUp(player.weapon.atk)}`
-      + (player.weaponTier < WEAPON_MAX_TIER ? `\n다음 등급: ${weaponNameOf(player.weaponTier + 1, player.type)}` : '\n최고 등급'),
-  });
   if (player.armor) list.push({ icon: '🛡', name: player.armor.name, kind: '갑옷', desc: player.armor.desc || '' });
-  /* 유니크 — 그림이 있으면 그림, 없으면 이모지. 수치 줄은 표에서 만든다(하드코딩 금지).
-   * ⚠ itemStatText·itemPngPath 는 판별 파일(data.js)에 산다 — 없는 판에서도 돌게 typeof 로 부른다. */
-  if (player.unique) {
-    const u = player.unique;
+  /* 장착 아이템 — 검·활·창은 무기 칸, 나머지는 장신구 칸이다. 그림이 있으면 그림,
+   * 없으면 이모지. itemStatText·itemPngPath는 data.js에 있어 없는 판에서도 돌게 막는다. */
+  for (const [equipSlot, u] of [['weapon', player.weaponItem], ['trinket', player.unique]]) {
+    if (!u) continue;
     const stat = (typeof itemStatText === 'function' && itemStatText(u.stats)) || '';
+    const bagCopies = typeof bag === 'object' ? (bag[u.id] || 0) : 0;
     list.push({
       icon: u.icon || '💠',
       png: (typeof itemPngPath === 'function' ? itemPngPath(u) : u.png) || '',
-      name: u.name, kind: '장착 중', itemId: u.id, equipped: true,
+      name: u.name, kind: equipSlot === 'weapon' ? '무기 장착 중' : '장신구 장착 중',
+      itemId: u.id, equipped: true, count: 1 + bagCopies,
       desc: (stat || u.desc || '') + (stat ? '\n장착 중 — 이 수치가 지금 부대에 적용되고 있습니다' : '')
+        + (bagCopies ? `\n같은 아이템 ${bagCopies}개는 가방에 보관 중` : '')
         + (typeof unequipToBag === 'function' ? '\n더블클릭하면 벗어서 가방으로' : ''),
-      use: typeof unequipToBag === 'function' ? (() => unequipToBag()) : null,
+      use: typeof unequipToBag === 'function' ? (() => unequipToBag(equipSlot)) : null,
+    });
+  }
+  /* 등급 무기(연습용 포함)를 벗으면 가방의 한 칸으로 내려온다. ITEM_DEFS 물건은 아니므로
+   * bag 객체에 가짜 ID를 섞지 않고 이 행 하나로만 보관 상태를 나타낸다. */
+  if (player.weaponTierEquipped === false) {
+    const baseName = weaponNameOf(player.weaponTier, player.type);
+    list.push({
+      icon: (typeof WEAPON_ICON === 'object' && WEAPON_ICON[player.type]) || '🗡',
+      name: baseName, kind: '가방', count: 1,
+      desc: `${player.weaponTier}등급 · 공격 ${pctUp(weaponOf(player.weaponTier).atk)}\n더블클릭하면 무기 칸에 장착합니다`,
+      use: typeof equipTierWeaponFromBag === 'function' ? (() => equipTierWeaponFromBag()) : null,
     });
   }
   // 인삼·육포 (표에 등록된 순서대로 자동 노출)
@@ -393,6 +393,8 @@ function inventoryItems() {
     for (const id of Object.keys(bag)) {
       const d = ITEM_BY_ID[id];
       if (!d || !(bag[id] > 0)) continue;
+      if ((player.weaponItem && player.weaponItem.id === id)
+          || (player.unique && player.unique.id === id)) continue; // 장착 1개와 가방 복사본은 위 한 칸에서 합산
       const ok = typeof itemUsable === 'function' ? itemUsable(d, player.type) : true;
       const why = ok ? '' : (typeof itemWhyNot === 'function' ? itemWhyNot(d, player.type) : '착용 불가');
       const price = typeof itemSellPrice === 'function' ? itemSellPrice(d) : 0;
@@ -430,7 +432,8 @@ function renderInventory() {
       if (it.use) slot.classList.add('usable');
       if (it.locked) slot.classList.add('locked');       // 병종이 못 끼는 것 — 회색 + 자물쇠
       if (it.equipped) slot.classList.add('equipped');   // 지금 끼고 있는 것 — 테두리로 구분
-      if (it.itemId && typeof tutorialPulseItem === 'function' && tutorialPulseItem(it.itemId)) slot.classList.add('tutorial-pulse');
+      const pulseKey = it.itemId || it.qkey;
+      if (pulseKey && typeof tutorialPulseItem === 'function' && tutorialPulseItem(pulseKey)) slot.classList.add('tutorial-pulse');
       /* 빠른칸으로 끌어다 놓기 — 먹는 것(qkey 가 있는 줄)만 끌린다. 무기·유니크는 안 끌린다
        * (빠른칸은 '쓰는 것' 자리라 장착품을 올리면 눌렀을 때 할 일이 없다).
        * ⚠ 빠른칸이 없는 판(부모)에서는 qkey 가 애초에 안 붙어 이 블록이 조용히 넘어간다. */
@@ -562,11 +565,16 @@ function renderUnitInfo(force) {
   if (!el || !player) return;
   const nr = nextRank();
   const remain = nr ? Math.max(0, nr.need - wins) : null;
+  const weaponText = player.weaponItem
+    ? `${player.weaponItem.name}(${itemTier(player.weaponItem)}티어 · ${itemStatText(player.weaponItem.stats) || '수치 없음'})`
+    : player.weaponTierEquipped !== false
+      ? `${weaponNameOf(player.weaponTier, player.type)}(${player.weaponTier}등급 ${pctUp(player.weapon.atk)})`
+      : '맨손';
   const html = `
     <p><b>${player.rank}</b> · ${player.mounted ? '🐎' : ''}${TYPES[player.type].icon} ${player.typeName}${player.mounted ? ' <span class="elite-tag">기병</span>' : player.elite ? ' <span class="elite-tag">특임</span>' : ''}</p>
     <p>병력 ${Math.max(0, player.troops)} / ${player.maxTroops}
        (부상 ${Math.floor(player.injured)} · 영구손실 ${Math.round(player.permaLost)})</p>
-    <p>${player.gold}냥 · ${player.weaponName}(${player.weaponTier}등급 ${pctUp(player.weapon.atk)})${player.mounted ? ` · 기병(이동 ×${MOUNT_SPEED_MUL.toFixed(2).replace(/0$/, '')}·공 +${pctOf(MOUNT_ATK_BONUS)})` : ''}</p>
+    <p>${player.gold}냥 · ${weaponText}${player.mounted ? ` · 기병(이동 ×${MOUNT_SPEED_MUL.toFixed(2).replace(/0$/, '')}·공 +${pctOf(MOUNT_ATK_BONUS)})` : ''}</p>
     <p>${nr ? `다음 승급 [${nr.elite ? TYPES[player.type].eliteName + ' 전직' : nr.name}]까지 <b>전과 ${meritText(remain)}</b> 남음`
         : player.elite && !player.mounted ? '🐎 기마훈련소에서 기병 전직 가능' : '최고 계급 달성 🏆'}</p>`;
   if (!force && html === unitSig) return;
@@ -614,17 +622,20 @@ function playerHotkey(e) {
   if (typeof player === 'undefined' || !player || e.ctrlKey || e.altKey || e.metaKey) return;
   const tag = e.target && e.target.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
-  if (e.code === 'Digit1' || e.code === 'Numpad1') {
-    if (typeof usePlayerSkill1 !== 'function') return;
+  const skillNo = ({ Digit1: 1, Numpad1: 1, Digit2: 2, Numpad2: 2, Digit3: 3, Numpad3: 3 })[e.code];
+  if (skillNo) {
+    const use = globalThis[`usePlayerSkill${skillNo}`];
+    if (typeof use !== 'function') return;
     e.preventDefault();
-    usePlayerSkill1();
+    use();
     return;
   }
   const idx = ({ KeyQ: 0, KeyW: 1, KeyE: 2, KeyR: 3 })[e.code];
   if (!Number.isInteger(idx) || typeof quickBar === 'undefined' || typeof TIMED_ITEMS === 'undefined') return;
-  if (!quickBar[idx] || !TIMED_ITEMS[quickBar[idx]] || typeof useTimedItem !== 'function') return;
+  const slot = (typeof QUICK_ITEM_START === 'number' ? QUICK_ITEM_START : 4) + idx;
+  if (!quickBar[slot] || !TIMED_ITEMS[quickBar[slot]] || typeof useTimedItem !== 'function') return;
   e.preventDefault();
-  const key = quickBar[idx];
+  const key = quickBar[slot];
   const before = typeof potionCount === 'function' ? potionCount(TIMED_ITEMS[key]) : null;
   useTimedItem(key);
   if (before !== null && typeof potionCount === 'function' && potionCount(TIMED_ITEMS[key]) < before

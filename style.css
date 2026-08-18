@@ -377,10 +377,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 
 /* 15분 밈 투어 — 상시 HUD 안에서 현재 할 일 하나와 전체 순서를 함께 보인다. */
 #quest-tour {
-  margin: 6px 0; padding: 6px 7px; border: 1px solid rgba(138, 109, 31, .42);
-  border-radius: 7px; background: rgba(255, 236, 174, .34);
+  align-self: flex-end; width: min(360px, calc(100vw - 76px)); box-sizing: border-box;
+  margin: 0; padding: 10px 12px; border: 1px solid rgba(138, 109, 31, .55);
+  border-radius: 8px; background: rgba(255, 246, 218, .96);
+  box-shadow: 0 5px 18px rgba(0,0,0,.24);
 }
-.quest-tour-head { display: flex; justify-content: space-between; gap: 6px; font-size: var(--fs-xs); }
+.quest-tour-head { display: flex; justify-content: space-between; gap: 6px; font-size: var(--fs-md); }
 .quest-tour-head span { color: #8a7a5e; }
 #quest-tour-list { list-style: none; margin: 4px 0; padding: 0; }
 #quest-tour-list li {
@@ -1188,6 +1190,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-atk-anim: sheetAtkInf;
   --inf-sk1-sheet: url('img/sheet/army/ko_footman_sk1_sheet_A.png');
   --spr-sk1-sheet: url('img/sheet/army/ko_spearman_sk1_sheet_A.png');
+  --arc-sk1-sheet: url('img/sheet/army/ko_archer_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/go_sword_atk_A.png');  --inf-ab: url('img/png/ko/go_sword_atk_B.png');
   --spr-aa: url('img/png/ko/go_spear_atk_A.png');  --spr-ab: url('img/png/ko/go_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/ko_spearman_atk_sheet_A.png');
@@ -1214,6 +1217,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-atk-anim: sheetAtkInf;
   --inf-sk1-sheet: url('img/sheet/army/bak_footman_sk1_sheet_A.png');
   --spr-sk1-sheet: url('img/sheet/army/bak_spearman_sk1_sheet_A.png');
+  --arc-sk1-sheet: url('img/sheet/army/bak_archer_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/bak_sword_atk_A.png');  --inf-ab: url('img/png/ko/bak_sword_atk_B.png');
   --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
@@ -1240,6 +1244,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-atk-anim: sheetAtkInf;
   --inf-sk1-sheet: url('img/sheet/army/shin_footman_sk1_sheet_A.png');
   --spr-sk1-sheet: url('img/sheet/army/shin_spearman_sk1_sheet_A.png');
+  --arc-sk1-sheet: url('img/sheet/army/shin_archer_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/shin_sword_atk_A.png');  --inf-ab: url('img/png/ko/shin_sword_atk_B.png');
   --spr-aa: url('img/png/ko/shin_spear_atk_A.png');  --spr-ab: url('img/png/ko/shin_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/shin_spearman_atk_sheet_A.png');
@@ -1261,6 +1266,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-atk-anim: sheetAtkInf;
   --inf-sk1-sheet: url('img/sheet/army/dae_footman_sk1_sheet_A.png');
   --spr-sk1-sheet: url('img/sheet/army/dae_spearman_sk1_sheet_A.png');
+  --arc-sk1-sheet: url('img/sheet/army/dae_archer_sk1_sheet_A.png');
   --inf-aa: url('img/png/ko/dae_sword_atk_A.png');  --inf-ab: url('img/png/ko/dae_sword_atk_B.png');
   --spr-aa: url('img/png/ko/dae_spear_atk_A.png');  --spr-ab: url('img/png/ko/dae_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
@@ -1365,6 +1371,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 /* 스킬1 재생 속도는 :root 의 --char-sk1 한 곳에서 준다(폴백 .55s = 도입 당시 값). */
 .unit .char-wrap.skill1 .char-png.c-inf   { animation: sheetSkill1Inf var(--char-sk1, .55s) step-end; }
 .unit .char-wrap.skill1 .char-png.c-spear { animation: sheetSkill1Spear var(--char-sk1, .55s) step-end; }
+.unit .char-wrap.skill1 .char-png.c-arc   { animation: sheetSkill1Arc var(--char-sk1, .55s) step-end; }
 /* 대치 보병 공격 시트만 원본 프레임이 칼질 완료→준비 순서다. 걷기·방향 반전은 정상이라
  * 이미지나 공통 애니메이션을 뒤집지 않고 이 공격 재생 방향만 거꾸로 돌린다. */
 .unit.f-jin .char-wrap.strike .char-png.c-inf { animation-direction: reverse; }
@@ -1431,6 +1438,19 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
          background-position-x: 0; }
   to   { background-image: var(--spr-sk1-sheet); background-size: auto var(--sheet-h);
+         width: var(--sk1-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
+         background-position-x: calc(var(--sk1-frame) * -6); }
+}
+@keyframes sheetSkill1Arc {
+  from { animation-timing-function: steps(6);
+         background-image: var(--arc-sk1-sheet); background-size: auto var(--sheet-h);
+         width: var(--sk1-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
+         background-position-x: 0; }
+  to   { background-image: var(--arc-sk1-sheet); background-size: auto var(--sheet-h);
          width: var(--sk1-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
@@ -1773,8 +1793,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 .float-text.combat.critical::before {
   content: 'CRITICAL'; position: absolute; left: 50%; bottom: calc(100% + 5px);
-  transform: translateX(-50%); font-size: 13px; line-height: 1; letter-spacing: .08em;
-  color: #ffd75e; -webkit-text-stroke: 0; text-shadow: 0 1px 3px rgba(0,0,0,.9);
+  transform: translateX(-50%); font-size: 20px; font-weight: 900; line-height: 1; letter-spacing: .08em;
+  color: #ff2929; -webkit-text-stroke: .7px rgba(80,0,0,.9);
+  text-shadow: 0 2px 4px rgba(0,0,0,.95), 0 0 8px rgba(255,45,45,.65);
 }
 @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-36px); opacity: 0; } }
 @keyframes combatFloatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-52px); opacity: 0; } }
@@ -1790,16 +1811,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * 상시 노출 4가지(자원·프로필·전투버튼·⚙) 합의에 따라 나머지를 여기로 모았다.
  * 알림 띠·채팅은 기본 숨김(.off) — 이 메뉴의 토글이 .off 를 붙였다 뗀다. */
 #view-btns { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-#menu-btn { font-size: var(--fs-lg); line-height: 1; padding: 8px 12px; }
+#menu-btn { min-width: 112px; font-size: 20px; line-height: 1.2; padding: 12px 20px; }
 #menu-pop {
-  width: 264px; background: var(--hanji); color: var(--ink); border-radius: 4px;
+  width: 320px; background: var(--hanji); color: var(--ink); border-radius: 4px;
   outline: 2px solid var(--ink); outline-offset: -2px;
   box-shadow: inset 0 0 0 3px var(--gilt), 0 8px 24px rgba(0,0,0,.35);
-  padding: 10px 12px;
+  padding: 14px 16px;
 }
 .menu-row { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
 .menu-row .mini-btn { flex: 1; }
-.menu-title { flex: 0 0 44px; font-size: var(--fs-xs); color: var(--ink-soft); font-weight: 700; }
+.menu-title { flex: 0 0 60px; font-size: var(--fs-sm); color: var(--ink-soft); font-weight: 700; }
+#menu-pop .mini-btn { padding: 8px 12px; font-size: var(--fs-md); }
 /* ⚠ 반드시 #menu-pop 으로 좁힌다 — 맨몸 .mini-btn.on 은 .quick-btn.on(초록, 인삼·육포
  * 효과 켜짐)과 특이도가 같은데 이 파일 뒤에 있어 이겨 버린다(페블 리뷰 2026-08-08 실측). */
 #menu-pop .mini-btn.on { background: #7a5a24; color: #fff; border-color: #7a5a24; }
@@ -1809,18 +1831,28 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 #panel-ticker.off, #chat.off { display: none; }
 
-/* ===== 빠른칸 10칸 (2026-08-08 · 舊 단축 버튼 3개를 대체) =====
- * 한 변 54px 은 옛 [후퇴] 버튼의 가로(54px)를 그대로 정사각형 한 변으로 삼은 값이다.
- * 패널 안쪽 폭 288px 에 5칸(270) + 간격 4x4(16) = 286 — 한 줄에 정확히 다섯이 든다.
- * ⚠ 칸을 더 늘릴 때는 TUNE.QUICK_SLOTS 만 올리고 --q-cols 는 5로 두는 편이 안전하다
- *   (열을 늘리면 칸이 작아져 그림이 뭉개진다 — 줄이 늘어나는 쪽이 낫다). */
-:root { --q-cols: 5; }
+/* ===== 상단 중앙 스킬·빠른 아이템 8칸 (4칸 × 2줄) =====
+ * 윗줄 스킬 1·2·3은 자동 등록, 4번은 이후 스킬용 빈칸이다. 아랫줄만 가방에서
+ * 아이템을 끌어다 놓는다. 스킬 그림이 준비되면 아래 세 변수에 url만 연결한다. */
+:root {
+  --q-cols: 4; --q-size: 58px;
+  --skill1-icon: none;
+  --skill2-icon: none;
+  --skill3-icon: none;
+}
+#action-dock {
+  position: absolute; top: 30px; left: 50%; transform: translateX(-50%); z-index: 610;
+  width: max-content; box-sizing: border-box; padding: 8px;
+  color: var(--ink); background: rgba(247,240,222,.92);
+  border: 1px solid rgba(122,90,36,.42); border-radius: 10px;
+  box-shadow: 0 5px 16px rgba(0,0,0,.24); backdrop-filter: blur(2px);
+}
 #quick-grid {
-  display: grid; grid-template-columns: repeat(var(--q-cols), 1fr);
-  gap: 4px; margin-bottom: 6px;
+  display: grid; grid-template-columns: repeat(var(--q-cols), var(--q-size));
+  gap: 5px; margin: 0;
 }
 .q-slot {
-  position: relative; aspect-ratio: 1 / 1; border-radius: 4px;
+  position: relative; width: var(--q-size); height: var(--q-size); border-radius: 5px;
   background-color: rgba(47,38,26,.08); background-image: var(--panel-slot);
   background-size: 100% 100%; border: 1px solid rgba(47,38,26,.20);
   display: flex; align-items: center; justify-content: center;
@@ -1828,6 +1860,20 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 .q-slot.filled { background-color: rgba(201,164,92,.26); border-color: var(--gilt); cursor: pointer; }
 .q-slot.filled:hover { box-shadow: 0 0 0 2px rgba(201,164,92,.55); }
+.q-slot.skill {
+  --skill-icon: none;
+  background-image: var(--skill-icon), var(--panel-slot);
+  background-size: 70% 70%, 100% 100%; background-position: center; background-repeat: no-repeat;
+}
+.q-slot.skill-1 { --skill-icon: var(--skill1-icon); }
+.q-slot.skill-2 { --skill-icon: var(--skill2-icon); }
+.q-slot.skill-3 { --skill-icon: var(--skill3-icon); }
+.q-slot.skill-empty { opacity: .55; }
+.q-skill-name {
+  padding: 2px 4px; border-radius: 4px; background: rgba(247,240,222,.82);
+  color: var(--ink); font-size: 12px; font-weight: 800; line-height: 1;
+  pointer-events: none;
+}
 /* 효과가 걸려 있는 동안 — 舊 .quick-btn.on 의 초록을 그대로 물려받는다 */
 .q-slot.on { border-color: #24a06a; box-shadow: inset 0 0 0 2px rgba(36,160,106,.55); }
 /* 다 떨어진 것 — 칸은 지키고 흐리게(자리가 사라지면 손이 기억한 위치가 바뀐다) */
@@ -1840,9 +1886,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   color: #fff; background: rgba(30,24,16,.85); border-radius: 5px; padding: 0 4px;
 }
 .q-timer {
-  position: absolute; left: 2px; top: 1px; font-size: 11px; font-weight: 800;
+  position: absolute; right: 2px; top: 1px; font-size: 11px; font-weight: 800;
   color: #fff; background: rgba(36,160,106,.9); border-radius: 5px; padding: 0 4px;
 }
+#action-dock > .buff-row { max-width: calc(var(--q-size) * 4 + 15px); margin: 5px 0 0; min-height: 0; }
 
 /* ===== 장착창 (사람 형상 + 좌우 칸) =====
  * 칸은 js/doll.js 의 표(DOLL_SLOTS)가 만들고, 표 앞 절반이 왼쪽·뒤 절반이 오른쪽에 붙는다.

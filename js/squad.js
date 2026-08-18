@@ -112,7 +112,9 @@ class Squad {
     this.state = 'idle';             // idle | moving | battle | retreat | dead
     this.path = null; this.progress = 0; this.speedMul = 1;
     this.duelCd = 0; this.aiCd = Math.random() * 4;
-    this.skill1ReadyAt = 0;          // 보병·창병 스킬1 재사용 가능 gameTime
+    this.skill1ReadyAt = 0;          // 전 병종 스킬1 재사용 가능 gameTime
+    this.skill2ReadyAt = 0;          // 전 병종 스킬2 재사용 가능 gameTime
+    this.skill3ReadyAt = 0;          // 전 병종 스킬3 재사용 가능 gameTime
     this.combatMotionTimer = null;   // 이전 모션 타이머가 새 모션 클래스를 지우지 않게 한 곳에서 관리
     this.injured = 0;                // 부상병 (10초당 1명 복귀, 구청에서 일괄 회복)
     this.permaLost = 0;              // 영구 손실 (피해의 20%)
@@ -129,6 +131,8 @@ class Squad {
     this.horseCharge = false;        // 말 아이템: 점령지 내 즉시 이동 1회
     this.gold = START_GOLD;          // 소지금(냥)
     this.weaponTier = 1;             // 무기 등급 1~8 (1=연습용). 이름은 병종에 따라 자동
+    this.weaponTierEquipped = true;  // 기본 등급 무기도 무기 칸에서 벗어 가방으로 내릴 수 있다
+    this.weaponItem = null;          // ITEM_DEFS의 검·활·창 — 장신구와 분리된 무기 칸
     this.trainUntil = 0;             // 훈련도감 방어 버프 만료(gameTime)
     this.trainDwell = 0;             // 훈련도감 주둔 누적(게임초)
     this.clinicUntil = 0;            // 치료소 공/방 버프 만료(gameTime)
@@ -159,8 +163,11 @@ class Squad {
     return this.elite ? TYPES[this.type].eliteName : TYPES[this.type].name;
   }
   // 무기 — 등급만 들고 있고 이름·배수는 WEAPON_TIERS 표에서 병종에 맞춰 꺼낸다
-  get weapon() { return weaponOf(this.weaponTier); }
-  get weaponName() { return weaponNameOf(this.weaponTier, this.type); }
+  get weapon() { return this.weaponTierEquipped === false ? { atk: 1 } : weaponOf(this.weaponTier); }
+  get weaponName() {
+    if (this.weaponItem) return this.weaponItem.name;
+    return this.weaponTierEquipped === false ? '맨손' : weaponNameOf(this.weaponTier, this.type);
+  }
   // 전투 배수 — 특임대 공/방 ×1.25, 기병 공격 +30%, 무기 등급(1~8), 훈련도감 방 +30%
   /* 건물 버프가 켜져 있나 — **판정은 여기 한 곳뿐이다.**
    * 예전엔 같은 모양의 판정이 네 군데(clinicOn·trained·depotOn·recalcMax)에 흩어져 있었다.
@@ -241,6 +248,7 @@ class Squad {
       * (typeMod(this.type).atk || 1)                               // 병종 공격 배수 (없는 판은 undefined→1)
       * this.itemMul(this.atkBonus)                                // 장착 아이템
       * this.potionMul('atk')                                      // 복용 중인 물약
+      * (this.faction === 'player' && typeof playerSkill3Multiplier === 'function' ? playerSkill3Multiplier() : 1)
       * this.villageMul;
   }
   // 기병 이동 배수 (경로 지시 시점에 고정) × 학당 병법 영구 보너스(tacticsBonus — 학당 없는 판은 0)
@@ -249,12 +257,12 @@ class Squad {
    *   새 TUNE 키를 읽기 시작하면 그 키가 없는 부모판이 undefined 곱셈으로 조용히 NaN 이 된다. */
   get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1) * this.itemMul(this.moveBonus) * this.potionMul('move'); }
   /* 주인공 기본 이동과 인삼 — 행군 도중 복용·만료돼도 tick에서 즉시 바뀐다.
-   * 인삼 ×3.5는 기본 ×2.25 위에 곱하지 않고 대체한다. NPC 부대는 두 배수 모두 받지 않는다. */
+   * 인삼 ×3.5는 기본 ×1.5 위에 곱하지 않고 대체한다. NPC 부대는 두 배수 모두 받지 않는다. */
   get moveBoost() {
     if (this.faction !== 'player') return 1;
     if (ginsengUntil > Date.now())
       return typeof TUNE === 'object' ? (TUNE.GINSENG_MOVE_MUL ?? 3.5) : 3.5;
-    return typeof TUNE === 'object' ? (TUNE.PLAYER_BASE_MOVE_MUL ?? 2.25) : 2.25;
+    return typeof TUNE === 'object' ? (TUNE.PLAYER_BASE_MOVE_MUL ?? 1.5) : 1.5;
   }
   /* 병참 병기수선이 주는 이동속도 — 영구형에서는 이 트랙 자체가 이속을 담당하고,
    * 지속·범위형에서는 Lv.3 을 찍었을 때만 덤(DEPOT_SPD_TOP)이 붙는다.
@@ -285,11 +293,17 @@ class Squad {
     /* ⚠ 훈련도감 진법훈련은 **상한 밖**에서 더한다 — 상한을 넘는 유일한 길이다(사용자 결정).
      *   상한 안에 넣으면 아이템으로 이미 20% 인 사람에게 진법훈련 180냥이 아무 일도 안 하고,
      *   조용히 버려진다. 버프라 15분이면 꺼지므로 영구 인플레도 아니다. */
-    return base + (this.buffOn('train') ? bVal('train', 'tactics') : 0);
+    const total = base + (this.buffOn('train') ? bVal('train', 'tactics') : 0);
+    const skillMul = this.faction === 'player' && typeof playerSkill3Multiplier === 'function'
+      ? playerSkill3Multiplier() : 1;
+    return Math.min(1, total * skillMul);
   }
   get critMul() {
-    return Math.min(TUNE.CRIT_MUL_MAX,
+    const base = Math.min(TUNE.CRIT_MUL_MAX,
       TUNE.CRIT_MUL * typeMod(this.type).critM + (this.critMulBonus || 0) + this.potionAdd('critm'));
+    const skillMul = this.faction === 'player' && typeof playerSkill3Multiplier === 'function'
+      ? playerSkill3Multiplier() : 1;
+    return Math.min(TUNE.CRIT_MUL_MAX, base * skillMul);
   }
   /** 이 부대가 n 만큼 때릴 때 — 치명타를 굴려 {dmg, crit} 을 돌려준다.
       때리는 쪽이 굴린다(맞는 쪽 loseTroop 이 아니다) — 아이템은 공격자의 것이다. */
@@ -321,15 +335,34 @@ class Squad {
    * ⚠ **null 을 주면 전부 0 으로 돌아간다.** 뺐는데 수치가 남는 것이 가장 찾기 어려운
    *   버그다(아이템을 버렸는데 세다). 그래서 '해제'를 별도 함수로 두지 않는다. */
   equipItem(def) {
-    this.unique = def || null;
-    const s = (def && def.stats) || {};
-    this.moveBonus = s.move || 0;
-    this.atkSpeedBonus = s.atkspd || 0;
-    this.atkBonus = s.atk || 0;
-    this.defBonus = s.def || 0;
-    this.critChanceBonus = s.critc || 0;
-    this.critMulBonus = s.critm || 0;
-    this.dodgeBonus = s.dodge || 0;
+    if (!def) {
+      this.weaponItem = null;
+      this.unique = null;
+    } else if (typeof itemEquipSlot === 'function' && itemEquipSlot(def) === 'weapon') {
+      this.weaponItem = def;
+      this.weaponTierEquipped = false;
+    } else {
+      this.unique = def;
+    }
+    Squad.prototype.refreshItemBonuses.call(this);
+  }
+  unequipItem(slot) {
+    const had = slot === 'weapon' ? this.weaponItem : this.unique;
+    if (slot === 'weapon') this.weaponItem = null;
+    else this.unique = null;
+    Squad.prototype.refreshItemBonuses.call(this);
+    return had;
+  }
+  refreshItemBonuses() {
+    const defs = [this.weaponItem, this.unique].filter(Boolean);
+    const sum = key => defs.reduce((n, d) => n + (((d.stats || {})[key]) || 0), 0);
+    this.moveBonus = sum('move');
+    this.atkSpeedBonus = sum('atkspd');
+    this.atkBonus = sum('atk');
+    this.defBonus = sum('def');
+    this.critChanceBonus = sum('critc');
+    this.critMulBonus = sum('critm');
+    this.dodgeBonus = sum('dodge');
   }
   get defMul() {
     return (this.elite ? ELITE_MUL : 1)
@@ -341,6 +374,7 @@ class Squad {
       * (this.heroDef || 1)                                         // 대장군 (territory.js spawnHero — 없는 판은 undefined→1)
       * this.itemMul(this.defBonus)                                 // 장착 아이템
       * this.potionMul('def')                                       // 복용 중인 물약
+      * (this.faction === 'player' && typeof playerSkill3Multiplier === 'function' ? playerSkill3Multiplier() : 1)
       * this.villageMul;
   }
   /* 화면 전투 숫자용 공격력 총합 — 실제 병력 차감 공식과 분리한다.
@@ -490,9 +524,9 @@ class Squad {
     }
     return true;
   }
-  /* 보병·창병 스킬1의 시각 연결점. 피해·공력 판정은 combat.js 한 곳에서 처리한다. */
+  /* 전 병종 스킬1의 시각 연결점. 피해·공력 판정은 combat.js 한 곳에서 처리한다. */
   skill1(targetPos, targetSquad = null) {
-    if (this.type !== 'inf' && this.type !== 'spear') {
+    if (this.type !== 'inf' && this.type !== 'spear' && this.type !== 'arc') {
       this.playCombatMotion('strike', targetPos, 380, targetSquad); return false;
     }
     this.playCombatMotion('skill1', targetPos, this.skill1MotionMs(), targetSquad);

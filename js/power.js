@@ -36,7 +36,8 @@ function combatPower(sq) {
 /* 지금 켜져 있는 힘의 출처 — **수치가 아니라 on/off 만** 본다(위 ⚠ 참조).
  * 여기 한 줄을 더하면 화면에 딱지가 하나 는다. 순서가 곧 표시 순서다. */
 const POWER_SOURCES = [
-  { icon: '🗡', name: () => (player ? player.weaponName : ''), on: () => player && player.weaponTier > 1 },
+  { icon: '🗡', name: () => (player ? player.weaponName : ''),
+    on: () => player && (!!player.weaponItem || (player.weaponTierEquipped !== false && player.weaponTier > 1)) },
   { icon: '⭐', name: () => '정예', on: () => player && player.elite },
   { icon: '🐎', name: () => '기병', on: () => player && player.mounted },
   { icon: '🧙', name: () => '도사 축복', on: () => player && ((player.sageAtk || 1) > 1 || (player.sageDef || 1) > 1 || (player.sageMove || 1) > 1) },

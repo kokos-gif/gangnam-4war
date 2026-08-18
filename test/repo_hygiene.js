@@ -205,8 +205,9 @@ checks++;
     fail('주소 변경 전에 기존 플레이어 전투를 끝내지 않는다', '옛 Squad가 battles에 남아 새 판에 gameOver를 띄울 수 있다',
       '새 Squad를 만들기 전에 endBattlesOf(player)를 호출할 것');
   }
-  if (!loop.includes('armor: player.armor, unique: player.unique')
-      || !loop.includes('player.equipItem(keep ? keep.unique : null)')) {
+  if (!loop.includes('armor: player.armor, weaponItem: player.weaponItem, unique: player.unique')
+      || !loop.includes('if (keep && keep.weaponItem) player.equipItem(keep.weaponItem)')
+      || !loop.includes('if (keep && keep.unique) player.equipItem(keep.unique)')) {
     fail('주소 변경이 장착품을 이관하지 않는다', '장착 유니크가 가방에도 돌아가지 않고 사라진다',
       'keep에 armor·unique를 담고 새 Squad에 equipItem으로 복원할 것');
   }

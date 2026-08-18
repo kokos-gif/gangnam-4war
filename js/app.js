@@ -227,10 +227,11 @@ function initUI() {
   let nationStarting = false;
   document.querySelectorAll('.main-kingdom-btn').forEach(b => b.addEventListener('click', async () => {
     const k = b.dataset.k;
-    if (nationStarting || !KINGDOMS[k] || !STATIONS[k]) return;
+    if (nationStarting || !KINGDOMS[k]) return;
     nationStarting = true;
     const short = KINGDOMS[k].label.split(' ')[0];
-    const g = { name: `${short} 역참`, pos: STATIONS[k].pos.slice(), kingdom: k };
+    const cap = KINGDOMS[k].capital;
+    const g = { name: `${short} 주요거점`, pos: (CAPITAL_POS[cap] || GU_OFFICE[cap]).slice(), kingdom: k };
     try {
       localStorage.setItem('mainKingdom_v1', k);
       localStorage.setItem('lastAddr', JSON.stringify(g));
@@ -246,7 +247,6 @@ function initUI() {
       updateHUD();
     });
   });
-  { const b = document.getElementById('skill1-btn'); if (b) b.addEventListener('click', usePlayerSkill1); }
 
   document.getElementById('tonic-btn').addEventListener('click', () => {
     if (player && player.drinkTonic()) updateTonicBtn();
@@ -347,7 +347,7 @@ function initUI() {
         research: bResearchSnapshot(), researchPending: buildingSnapshot(),
       },
       // 골드 · 무기 · 아이템
-      gold: player.gold, weaponTier: player.weaponTier,
+      gold: player.gold, weaponTier: player.weaponTier, weaponTierEquipped: player.weaponTierEquipped !== false,
       ginseng: player.ginseng, jerky: player.jerky, // 🫚홍삼은 2026-08-06 개편에서 인삼에 흡수
       // 툴이 등록한 물약 — 가방(개수)과 켜져 있는 효과를 통째로. 몇 종이 늘어도 이 두 줄뿐이다
       bag: typeof potionBag === 'object' ? potionBag : undefined,
@@ -358,7 +358,7 @@ function initUI() {
       recruitStack: player.recruitStack || 0, recruitPct: player.recruitPct || 0, buck: player.buck || 0,
       // 빠른칸 배치 — 안 넣으면 불러올 때마다 사용자가 잡아 둔 자리가 날아간다
       quickBar: typeof quickBar !== 'undefined' ? quickBar : undefined,
-      armor: player.armor, unique: player.unique,
+      armor: player.armor, weaponItem: player.weaponItem, unique: player.unique,
       // 학당 영구 연구(병법=이속·진법=공속) — 영구 자산이므로 저장 대상
       tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
       academy: academySnapshot(), // 진행 중 연구(남은 초) — 비용을 선불로 냈으므로 반드시 함께 저장
@@ -415,8 +415,17 @@ function initUI() {
      * 밸런스를 고친 뒤 옛 저장본을 열면 옛 수치가 되살아나는데, 그게 지금 표와 다르다는
      * 것을 아무도 못 본다(툴에서 5 로 바꿨는데 게임은 3 인 상태). 표가 정본이다.
      * 표에서 사라진 아이템이면 조용히 빈손이 된다 — 없는 수치가 남아 있는 것보다 낫다. */
-    const saved = s.unique;
-    player.equipItem(saved && (UNIQUE_ITEMS.find(d => d.id === saved.id) || null));
+    player.equipItem(null);
+    player.weaponTierEquipped = s.weaponTierEquipped !== false;
+    /* 구 저장본은 무기류도 unique에 들어 있다. equipItem이 cat을 보고 새 무기 칸으로
+     * 자동 이관하므로 weaponItem이 없던 저장본도 아이템을 잃지 않는다. */
+    for (const saved of [s.weaponItem, s.unique]) {
+      const def = saved && UNIQUE_ITEMS.find(d => d.id === saved.id);
+      if (def) player.equipItem(def);
+    }
+    const stashedWeapon = typeof stashIncompatibleWeaponForType === 'function'
+      ? stashIncompatibleWeaponForType(c.type) : null;
+    if (stashedWeapon) log(`🎽 저장된 [${stashedWeapon.name}]은(는) 현재 병종이 쓸 수 없어 가방으로 이동했습니다`, 't-info');
     player.tacticsBonus = s.tacticsBonus || 0; player.formationBonus = s.formationBonus || 0;
     academyRestore(s.academy); // 진행 중 연구 복원 (구 저장본은 빈 값 → 잔재만 정리)
     // 공력 복원 — mp 필드가 없는 구 저장본은 가득 채워 준다(불이익 없음)

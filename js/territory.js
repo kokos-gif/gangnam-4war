@@ -19,6 +19,18 @@ function guFaction(guName) {
 function isCapitalGu(guName) {
   return Object.values(KINGDOMS).some(k => k.capital === guName);
 }
+/* 주요거점 등장점 — 성 그림과 포개지지 않게 같은 수도 동 안에서 무작위로 고른다. */
+function majorHubSpawnPoint(k, minM = 120, maxM = 260) {
+  const cap = KINGDOMS[k] && KINGDOMS[k].capital;
+  const center = cap && (CAPITAL_POS[cap] || GU_OFFICE[cap]);
+  if (!center) return null;
+  const lo = Math.max(0, Number(minM) || 0), hi = Math.max(lo, Number(maxM) || lo);
+  for (let t = 0; t < 24; t++) {
+    const p = offsetPoint(center, lo + Math.random() * (hi - lo), Math.random() * 360);
+    if (!nearHanRiver(p) && inOwnArea(cap, p)) return p;
+  }
+  return center.slice();
+}
 function resetGuOwnership() {
   legendPrevTop = null; // 재시작 시 이전 판의 1위 기억으로 가짜 '서열 변동' 로그가 찍히는 것 방지
   for (const f of SEOUL_GU.features) {
@@ -220,6 +232,7 @@ async function loadKingdomLayers() {
       const owner = guFaction(name);
       const el = document.createElement('div');
       el.className = 'gu-office' + (name === '용산구' ? ' neutral-gu' : '');
+      el.dataset.depthLayer = '0'; // 2026-08-15 — 확대된 성이 주변 캐릭터를 가리지 않는 배경 레이어
       // 성곽은 전 구 공통 큰 PNG 스프라이트. 용산(중립)은 진영 칸이 없어 0열 사용 + CSS 회색 처리(neutral-gu)
       const fortHTML = `<div class="bldg-sprite fort-sprite"></div>`;
       el.innerHTML = `
@@ -902,7 +915,7 @@ function tickPatrol(gdt) {
   }
 }
 /* ==================== 영웅 (2026-08-07) ====================
- * 진영당 1부대. 수비대(한 동에 못 박힘)도 야전부대(적진으로 진군)도 아닌 제3의 갈래다.
+ * 진영당 2명. 한 명은 지역 순찰·지원, 한 명은 주요거점 주변을 도는 퀘스트 영웅이다.
  *
  * 하는 일 — 자기 영지의 **국경 동**을 잇는 선을 왕복하다가(순찰=감시),
  * 영지 안에서 아군이 교전하거나 적이 들어오면 순찰을 끊고 달려가 붙는다(지원),
@@ -920,7 +933,8 @@ function tickPatrol(gdt) {
  *   구간마다 '자기 영지 안인가'를 실제로 재기 때문이다(heroSegOK).
  * ⚠ 영웅은 AI 전쟁 공세에 안 끌려간다(combat.js tickWar 가 !e.hero 로 거른다). 끌려가면
  *   위 두 줄이 동시에 깨진다. */
-const heroes = {};        // 진영 키 → Squad
+const heroes = {};        // 진영 키 → 지역 순찰 영웅 Squad
+const capitalHeroes = {}; // 진영 키 → 주요거점 주변 순찰 퀘스트 영웅
 const heroRespawn = {};   // 진영 키 → 부활 예정 시각(gameTime)
 const heroRoute = {};     // 진영 키 → { dongs, path, sig, skipped }
 let heroSigCd = 0;        // 영토 변화 재확인 주기(실시간 초) — 매 프레임 52동을 훑지 않게
@@ -1044,10 +1058,64 @@ function spawnHero(k) {
   enemies.push(h);
   heroes[k] = h;
 }
+function spawnCapitalHero(k) {
+  if (capitalHeroes[k]) return capitalHeroes[k];
+  const pos = majorHubSpawnPoint(k, 150, 260);
+  if (!pos) return null;
+  const h = new Squad('enemy', 'hero', pos, `${HERO_NAME[k] || '장군'} · 퀘스트`, TUNE.HERO_TROOPS, k);
+  h.questHero = true;
+  h.el.classList.add('hero-unit', 'quest-hero');
+  h.el.classList.remove('enemy-unit');
+  const gauge = h.el.querySelector('.gauge'), troops = h.el.querySelector('.troops-label');
+  if (gauge) gauge.classList.add('hidden');
+  if (troops) troops.classList.add('hidden');
+  const tag = h.el.querySelector('.name-tag');
+  if (tag) tag.textContent = `[${KINGDOMS[k].label.split(' ')[0]}-퀘스트 영웅]`;
+  h.el.addEventListener('click', ev => {
+    ev.preventDefault(); ev.stopImmediatePropagation();
+    if (typeof requestNpcNarration === 'function') requestNpcNarration(h, 'hero', 'quest');
+  }, true);
+  h.questTo = null;
+  h.questHold = 2 + Math.random() * 4;
+  capitalHeroes[k] = h;
+  return h;
+}
+function clearCapitalHeroes() {
+  for (const k of Object.keys(capitalHeroes)) {
+    const h = capitalHeroes[k];
+    if (h && h.marker) h.marker.remove();
+    if (h && h.shadowMarker) h.shadowMarker.remove();
+    delete capitalHeroes[k];
+  }
+}
 function spawnAllHeroes() {
   for (const k of Object.keys(KINGDOMS)) {
     if (k === 'neutral' || !KINGDOMS[k].capital) continue;
-    spawnHero(k);
+    spawnHero(k);          // 지역 순찰 영웅
+    spawnCapitalHero(k);   // 주요거점 주변 순찰 퀘스트 영웅
+  }
+}
+
+/* 퀘스트 영웅은 전투·지역 지원에 참가하지 않고 주요거점 동 안에서만 짧게 순찰한다. */
+function tickCapitalHero(k, h, gdt) {
+  if (!h || h.state === 'dead') return;
+  if (typeof tickNpcNarration === 'function') tickNpcNarration(h, 'hero');
+  if (h.questHold > 0) {
+    h.questHold -= gdt;
+    h.el.classList.remove('walking');
+    return;
+  }
+  if (!h.questTo) {
+    const cap = KINGDOMS[k] && KINGDOMS[k].capital;
+    for (let n = 0; cap && n < 12; n++) {
+      const next = majorHubSpawnPoint(k, 100, 300);
+      if (next && heroSegOK(h.pos, next, [cap])) { h.questTo = next; break; }
+    }
+    if (!h.questTo) { h.questHold = 3; return; }
+  }
+  if (heroMoveTo(h, h.questTo, BASE_SPEED * TUNE.HERO_PATROL_SPEED * gdt)) {
+    h.questTo = null;
+    h.questHold = 3 + Math.random() * 5;
   }
 }
 
@@ -1122,6 +1190,8 @@ function tickHero(gdt, dt) {
 
   for (const k of Object.keys(KINGDOMS)) {
     if (k === 'neutral' || !KINGDOMS[k].capital) continue;
+    const questHero = capitalHeroes[k];
+    tickCapitalHero(k, questHero, gdt);
     const h = heroes[k];
 
     // ---- 전멸 → 부활 ----

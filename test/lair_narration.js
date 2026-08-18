@@ -307,9 +307,12 @@ ok(G.normalMobItemTier(huntMob('bee'), 0.999) === 2
   '벌·멧돼지 드롭 티어가 T2로 고정되지 않았다');
 const wolf = huntMob('wolf');
 ok(G.normalMobItemDropRate(wolf) === G.TUNE.MOB_ITEM_DROP
-    && G.normalMobItemTier(wolf, G.TUNE.MOB_ITEM_T2_SHARE - 1e-6) === 2
-    && G.normalMobItemTier(wolf, G.TUNE.MOB_ITEM_T2_SHARE) === 1,
-  '기존 야외몹 드롭률·T1/T2 표가 바뀌었다');
+    && G.normalMobItemTier(wolf, 0.999) === 2
+    && G.normalMobItemTier(huntMob('fox'), 0) === 2,
+  '늑대·여우 드롭 티어가 T2로 고정되지 않았다');
+ok(['bear', 'leopard', 'bandit', 'deserter']
+    .every(key => G.normalMobItemTier(huntMob(key), 0.999) === 3),
+  '곰·표범·도적·탈주병 드롭 티어가 T3로 고정되지 않았다');
 ok(G.normalMobItemDropRate({ type: G.MOB_TYPES.bandit, kind: 'bandit', lairId: 'test' })
     === G.TUNE.MOB_LAIR_ITEM_DROP,
   '기존 소굴몹 드롭률이 바뀌었다');

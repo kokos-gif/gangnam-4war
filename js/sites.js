@@ -61,8 +61,8 @@ function renderShop() {
     box.appendChild(row);
   }
   /* ── 떠돌이 상단만 파는 유니크 아이템 (2026-08-08) ──
-   * 무기 계열(검·창·활)의 정해진 티어만 진열한다. 쌍검·도끼·방패는 이번 시즌 제외라
-   * ITEM_CAT_OFF 가 걸러 주므로 여기서 또 적지 않는다 — 목록의 단일 출처는 data.js 다.
+   * 무기 계열(검·창·활)의 정해진 티어만 진열한다. 방패는 공용 드롭품이라 상단 무기 목록에는
+   * 섞지 않는다 — 목록의 단일 출처는 data.js 다.
    * ⚠ 내 병종이 못 쓰는 것도 **보여 준다**(잠금). 안 보이면 상점에 물건이 하나뿐인 줄 안다. */
   if (shop.kind === 'caravan' && typeof ITEM_POOL !== 'undefined') {
     const tier = TUNE.CARAVAN_ITEM_TIER;
@@ -70,7 +70,7 @@ function renderShop() {
     for (const d of stock) {
       const price = itemBuyPrice(d);
       const mine = player && itemUsable(d, player.type);
-      const have = player && player.unique && player.unique.id === d.id;
+      const have = player && player.weaponItem && player.weaponItem.id === d.id;
       const canBuy = player && mine && !have && price > 0 && player.gold >= price && !bagFull();
       const row = document.createElement('div');
       row.className = 'shop-item' + (mine ? '' : ' dim');
@@ -580,11 +580,17 @@ function tryUniqueDrop(city) {
     log(`✨ ${city} 군영에서 유니크 보급품 발견! — 아이템 목록은 추후 지정 (현재 미획득)`, 't-info');
     return;
   }
-  const had = player.unique;
-  player.equipItem(rand(UNIQUE_ITEMS));            // 수치까지 같이 들어간다
-  floatText(player.pos, `✨ ${player.unique.name}!`, true);
-  log(`✨ ${city} 군영에서 유니크 [${player.unique.name}] 획득! ${itemStatText(player.unique.stats) || '(수치 없음)'}`
-    + (had && had.id !== player.unique.id ? ` — [${had.name}] 을 대신 내려놓았다` : ''), 't-win');
+  /* 2026-08-15 — 여기만 옛 '즉시 장착' 길로 남아 있었다. 이번 시즌 제외 계열을 끼우고
+   * 끼고 있던 장비를 말없이 버리던 자리라, mobLootDrop과 같은 가방 경유로 맞춘다. */
+  const pool = ITEM_POOL.filter(d => itemTier(d) >= 4);   // 군영은 상위 등급 전용 경로
+  const d = rand(pool.length ? pool : ITEM_POOL);
+  if (!bagAdd(d.id)) {
+    log(`🎒 가방이 가득 차 ${city} 군영 보급품을 못 받았습니다 — 쓰지 않는 것을 상점에 파세요`, 't-info');
+    return;
+  }
+  floatText(player.pos, `✨ ${d.name}!`, true);
+  log(`✨ ${city} 군영에서 유니크 [${d.name}] 획득 (${itemTier(d)}티어) — ${itemStatText(d.stats) || '(수치 없음)'}`
+    + (itemUsable(d, player.type) ? ' · 가방에서 눌러 장착' : ` · ${itemWhyNot(d, player.type)}이라 팔 물건입니다`), 't-win');
   renderInventory();
 }
 
@@ -673,12 +679,15 @@ function changeUnitType(t) {
   if (!player || player.type === t || !TYPES[t] || player.gold < TUNE.UNIT_CHANGE_COST || player.state === 'battle') return;
   player.gold -= TUNE.UNIT_CHANGE_COST;
   player.type = t;
+  const stashedWeapon = typeof stashIncompatibleWeaponForType === 'function'
+    ? stashIncompatibleWeaponForType(t) : null;
   // ⚠ 병종이 바뀌면 최대 병력도 다시 계산해야 한다. 안 하면 창병(240)으로 병력을 채우고
   //   궁병으로 갈아타 240명짜리 궁병을 만드는 구멍이 생긴다(5냥이면 된다).
   player.recalcMax();  // 병종이 바뀌면 체력 배수도 바뀐다
   player.renderChar(); player.renderGauge(); updateHUD();
   floatText(player.pos, `🛠 ${TYPES[t].name} 전환!`, true);
   log(`🛠 병종 변경 완료! → ${player.typeName} (−${TUNE.UNIT_CHANGE_COST}냥, 남은 ${player.gold}냥)`, 't-win');
+  if (stashedWeapon) log(`🎽 [${stashedWeapon.name}]은(는) 새 병종이 쓸 수 없어 가방으로 이동 · 기본 무기 자동 장착`, 't-info');
   renderArmory();
 }
 

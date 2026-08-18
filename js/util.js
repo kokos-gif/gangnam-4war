@@ -64,12 +64,15 @@ function sortMarkerDepth(force = false) {
   for (let i = 0; i < n; i++) {
     const el = els[i];
     const m = MARKER_XY_RE.exec(el.style.transform);
-    const row = depthBuf[i] || (depthBuf[i] = { el: null, y: 0 });
+    const row = depthBuf[i] || (depthBuf[i] = { el: null, layer: 1, y: 0 });
     row.el = el;
+    row.layer = +(el.dataset.depthLayer || 1);
     row.y = (m ? +m[2] : 0) + (+(el.dataset.depthOffsetY || 0));
   }
   depthBuf.length = n; // 마커가 줄었을 때 이전 항목이 정렬에 남지 않게
-  depthBuf.sort((a, b) => a.y - b.y); // 화면 위(먼 것)부터
+  // 2026-08-15 — 큰 성은 화면 Y만으로 정렬하면 주변 병사를 통째로 가린다.
+  // depthLayer가 낮은 배경 마커를 먼저 놓고, 같은 레이어 안에서만 화면 Y로 앞뒤를 가른다.
+  depthBuf.sort((a, b) => a.layer - b.layer || a.y - b.y); // 화면 위(먼 것)부터
   for (let i = 0; i < n; i++) {
     const el = depthBuf[i].el;
     // 혼전 분산으로 화면 y가 달라진 만큼 앞뒤 순서도 맞춘다. 플레이어도 같은 깊이 규칙을 따른다.

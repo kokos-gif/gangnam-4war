@@ -37,7 +37,9 @@ const G = loadGameJoined(COMBAT_FILES, `({
   addFrontline, frontlineRushOn, Squad,
   rollCombatShownDamage,
   crowdLaneX: CROWD_LANE_X, crowdPairGap: CROWD_PAIR_GAP,
-  playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
+  playerSkill1Cost, playerSkill1Damage, playerSkill1MobDamage, playerSkill1Cooldown, playerSkill1Allowed,
+  playerSkill2Cost, playerSkill2Damage, playerSkill2MobDamage, playerSkill2Radius, playerSkill2Cooldown,
+  playerSkill3Cost, playerSkill3Cooldown, playerSkill3DurationMs, playerSkill3Multiplier,
   meritText, addWarMerit,
   killStreakStage, killStreakRewardProfile, killStreakGoldAmount, killStreakDropRate,
   bestKillStreak, playerCreditedEnemyDefeat,
@@ -81,13 +83,16 @@ const G = loadGameJoined(COMBAT_FILES, `({
   setFireArrow: (v) => { fireArrow = v; },
   setGinsengUntil: (v) => { ginsengUntil = v; },
   setPotionOn: (v) => { POTION_ON = v; },
+  setPlayerSkill3Until: (v) => { playerSkill3Until = v; },
 })`);
 
 const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
   battleStartTimer,
   nearestBattleFoes, pairedBattleFoes, squadFacesLeft, faceCurrentBattleFoes, spreadBattleCrowds,
   refreshBattleCrowdOffsets, crowdGroupPoint, addFrontline, frontlineRushOn,
-  playerSkill1Cost, playerSkill1Damage, playerSkill1Cooldown, playerSkill1Allowed,
+  playerSkill1Cost, playerSkill1Damage, playerSkill1MobDamage, playerSkill1Cooldown, playerSkill1Allowed,
+  playerSkill2Cost, playerSkill2Damage, playerSkill2MobDamage, playerSkill2Radius, playerSkill2Cooldown,
+  playerSkill3Cost, playerSkill3Cooldown, playerSkill3DurationMs, playerSkill3Multiplier, setPlayerSkill3Until,
   Squad, rollCombatShownDamage, setBattles, setFireArrow } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
 near(Object.getOwnPropertyDescriptor(Squad.prototype, 'attackTotal').get.call({ troops: 90, atkMul: 1.22 }),
@@ -97,27 +102,41 @@ near(rollCombatShownDamage(100, 1, () => 0.5), 100, '화면 타격 중앙값은 
 near(rollCombatShownDamage(100, 1, () => 1), 110, '화면 타격 상한은 공격력 +10%');
 near(rollCombatShownDamage(100, 2, () => 0.5), 200, '치명타 화면 숫자는 기존 치명타 배율을 반영한다');
 near(playerSkill1Cost(), TUNE.MP_MAX * TUNE.SKILL1_MP_COST, '스킬1 공력 소모는 TUNE 비율을 따른다');
+near(playerSkill2Cost(), TUNE.MP_MAX * TUNE.SKILL2_MP_COST, '스킬2 공력 소모는 TUNE 비율을 따른다');
+near(playerSkill2Radius(), TUNE.SKILL2_RADIUS, '스킬2 광역 반경은 TUNE 값을 따른다');
+near(TUNE.SKILL2_RADIUS, 60, '스킬2 광역 반경은 60m');
+near(playerSkill2MobDamage({ atkMul: 1 }), Math.round(TUNE.MOB_PLAYER_DMG * TUNE.SKILL2_DMG_MUL),
+  '몹 대상 스킬2도 일반 몹 공격력의 스킬 배수를 따른다');
+near(playerSkill1MobDamage({ atkMul: 1 }), Math.round(TUNE.MOB_PLAYER_DMG * TUNE.SKILL1_DMG_MUL),
+  '몹 대상 스킬1도 일반 몹 공격력의 스킬 배수를 따른다');
 const skillTarget = { defMul: 1 };
 const skillT1 = { atkMul: TUNE.WEAPON_T1_ATK };
 const skillT4 = { atkMul: TUNE.WEAPON_T4_ATK };
-near(playerSkill1Damage(skillT1, skillTarget), 4, '1등급 스킬1은 실제 평타의 TUNE 배수');
-near(playerSkill1Damage(skillT4, skillTarget), 5, '4등급 스킬1은 무기 공격 배수를 반영');
-ok(gangDmg(playerSkill1Damage(skillT1, skillTarget), skillTarget, null) === 4,
-  '1등급 스킬1 실제 사상자는 4명');
-ok(gangDmg(playerSkill1Damage(skillT4, skillTarget), skillTarget, null) === 5,
-  '4등급 스킬1 실제 사상자는 5명');
+near(playerSkill1Damage(skillT1, skillTarget), 5, '1등급 스킬1은 실제 평타의 TUNE 배수');
+near(playerSkill1Damage(skillT4, skillTarget), 6, '4등급 스킬1은 무기 공격 배수를 반영');
+ok(gangDmg(playerSkill1Damage(skillT1, skillTarget), skillTarget, null) === 5,
+  '1등급 스킬1 실제 사상자는 5명');
+ok(gangDmg(playerSkill1Damage(skillT4, skillTarget), skillTarget, null) === 6,
+  '4등급 스킬1 실제 사상자는 6명');
 near(duelHitDamage({ atkMul: 1.5 }, { defMul: 1.25 }), Math.round(TUNE.DUEL_DAMAGE * 1.5 / 1.25),
   '평타 피해는 공격자 atkMul과 방어자 defMul을 한 경로에서 반영');
 near(playerSkill1Cooldown(), 5, '스킬1 재사용 대기시간은 5게임초');
+near(playerSkill2Cooldown(), 5, '스킬2 재사용 대기시간은 5게임초');
+near(playerSkill3Cost(), TUNE.MP_MAX * TUNE.SKILL3_MP_COST, '스킬3 공력 소모는 TUNE 비율을 따른다');
+near(playerSkill3Cooldown(), 5, '스킬3 재사용 대기시간은 5게임초');
+near(playerSkill3DurationMs(), 60000, '스킬3은 실시간 1분 지속');
+setPlayerSkill3Until(61000);
+near(playerSkill3Multiplier(1000), TUNE.SKILL3_MUL, '스킬3 활성 중 공통 배수는 1.5배');
+near(playerSkill3Multiplier(61000), 1, '스킬3 만료 뒤 공통 배수는 해제된다');
 ok(playerSkill1Allowed({ type: 'inf' }), '보병은 스킬1 사용 가능');
 ok(playerSkill1Allowed({ type: 'spear' }), '창병은 스킬1 사용 가능');
-ok(!playerSkill1Allowed({ type: 'arc' }), '궁병은 스킬1 사용 불가');
+ok(playerSkill1Allowed({ type: 'arc' }), '궁병은 스킬1 사용 가능');
 near(TUNE.MP_REGEN, 1, '공력은 게임초당 1 회복');
 
 const moveBoost = Object.getOwnPropertyDescriptor(Squad.prototype, 'moveBoost').get;
 G.setGinsengUntil(0);
 near(moveBoost.call({ faction: 'player' }), TUNE.PLAYER_BASE_MOVE_MUL,
-  '주인공은 인삼 없이 기본 이동 2.25배');
+  '주인공은 인삼 없이 기본 이동 1.5배');
 near(moveBoost.call({ faction: 'enemy' }), 1, 'NPC 부대는 주인공 기본 이동 배수를 받지 않는다');
 G.setGinsengUntil(Date.now() + 60000);
 near(moveBoost.call({ faction: 'player' }), TUNE.GINSENG_MOVE_MUL,
@@ -638,11 +657,18 @@ near(dummy.critChanceBonus, 0.05, 'equipItem: 치명타 확률');
 near(dummy.critMulBonus, 0.06, 'equipItem: 치명타 피해');
 near(dummy.dodgeBonus, 0.07, 'equipItem: 회피');
 ok(dummy.unique && dummy.unique.id === 'x', 'equipItem 이 장착물 자체도 들고 있어야 한다(HUD·저장이 읽는다)');
+Squad.prototype.equipItem.call(dummy,
+  { id: 'bow', name: '시험활', cat: 'bow', stats: { atkspd: 0.08, critc: 0.03 } });
+ok(dummy.weaponItem && dummy.weaponItem.id === 'bow', '활·검·창은 장신구가 아니라 무기 칸에 들어가야 한다');
+ok(dummy.unique && dummy.unique.id === 'x', '무기 장착이 기존 장신구를 밀어내면 안 된다');
+near(dummy.moveBonus, 0.01, '무기와 장신구를 함께 껴도 장신구 이동속도가 유지된다');
+near(dummy.atkSpeedBonus, 0.1, '무기와 장신구의 공격속도 수치가 함께 적용된다');
 // 뺐을 때 0 으로 돌아가는가 — '버렸는데 세다' 가 가장 찾기 어려운 버그다
 Squad.prototype.equipItem.call(dummy, null);
 for (const k of ['moveBonus', 'atkSpeedBonus', 'atkBonus', 'defBonus', 'critChanceBonus', 'critMulBonus', 'dodgeBonus'])
   near(dummy[k], 0, `아이템을 빼면 ${k} 가 0 으로 돌아가야 한다`);
 ok(dummy.unique === null, '아이템을 빼면 장착물도 비어야 한다');
+ok(dummy.weaponItem === null, '아이템 전체 해제 시 무기 칸도 비어야 한다');
 // 수치가 없는 아이템도 안전한가 (수치를 아직 안 매긴 아이템이 60개 중 대부분이다)
 Squad.prototype.equipItem.call(dummy, { id: 'y', name: '민검' });
 for (const k of ['moveBonus', 'atkBonus', 'dodgeBonus'])
@@ -682,6 +708,10 @@ const critMulGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'critMul').g
 const critMulOf = (b) => critMulGet.call({ ...POT, type: 'inf', critMulBonus: b });
 near(critMulOf(0.05) - critMulOf(0), 0.05, '치명타 피해 +5%p 가 배수에 그대로 더해져야 한다');
 ok(critMulOf(99) <= TUNE.CRIT_MUL_MAX, `치명타 피해 상한 ${TUNE.CRIT_MUL_MAX} 이 아이템으로 뚫리면 안 된다`);
+setPlayerSkill3Until(Date.now() + 60000);
+const skill3CritMul = critMulGet.call({ ...POT, faction: 'player', type: 'inf', critMulBonus: 99 });
+ok(skill3CritMul <= TUNE.CRIT_MUL_MAX, `스킬3가 치명타 피해 상한 ${TUNE.CRIT_MUL_MAX} 을 뚫으면 안 된다`);
+setPlayerSkill3Until(0);
 
 // 치명타 확률은 **덧셈**이다 (2026-08-08 개편 — 화면의 '5'와 게임의 일이 같아야 한다)
 const critGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'critChance').get;

@@ -279,7 +279,7 @@ function mobStrikeFx(mob) {
   mob.el.classList.add('striking');
   setTimeout(() => mob.el && mob.el.classList.remove('striking'), 320);
 }
-function damageMob(mob, n, crit = false) {
+function damageMob(mob, n, crit = false, shownDamage = null) {
   const hitGrade = typeof hitFxGradeForMob === 'function' ? hitFxGradeForMob(mob, n, crit) : 1;
   mob.hp -= n;
   if (typeof playPlayerHitFeedback === 'function') playPlayerHitFeedback(player, mob, hitGrade);
@@ -287,7 +287,8 @@ function damageMob(mob, n, crit = false) {
   // (20배속에서 타격마다 DOM 이 늘면 화면이 멈춘다. 무적 표시로 실측했다.)
   const scale = typeof hitFxDamageScale === 'function' ? hitFxDamageScale(hitGrade) : 1;
   if (typeof allowCombatFloat !== 'function' || allowCombatFloat()) {
-    const attackPower = player && Number.isFinite(player.attackTotal) ? player.attackTotal : n;
+    const attackPower = Number.isFinite(shownDamage) ? shownDamage
+      : (player && Number.isFinite(player.attackTotal) ? player.attackTotal : n);
     const criticalMultiplier = player && Number.isFinite(player.critMul) ? player.critMul : 1;
     if (typeof showCombatDamage === 'function') {
       showCombatDamage(mob.pos, attackPower, crit, criticalMultiplier, scale);
@@ -382,10 +383,13 @@ function mobLootDrop(mob, flees) {
     renderInventory();
     return;
   }
-  // 티어 뽑기 — 우두머리는 확정(기본 2 · 3티어 3% · 4티어 0.5%), 일반 몹은 확률
+  // 티어 뽑기 — 우두머리는 몹 기본 등급+1 이상 확정, 일반 몹은 확률
   let tier;
   if (mob.boss) {
-    tier = bossItemTierFromRoll();
+    /* 2026-08-15 — 우두머리는 그 몹의 기본 등급보다 한 칸 위를 확정으로 준다. 굴림(2·3·4)이
+     * 그보다 높게 나오면 굴림을 쓴다. 안 그러면 T3 몹의 우두머리가 T2를 주는 역전이 난다. */
+    const base = normalMobItemTier(mob, 1); // roll=1 → 표의 고정 등급, 없으면 1
+    tier = Math.min(6, Math.max(bossItemTierFromRoll(), base + 1));
   } else {
     if (Math.random() >= normalMobItemDropRate(mob)) return;
     tier = normalMobItemTier(mob);

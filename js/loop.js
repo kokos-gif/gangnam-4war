@@ -108,12 +108,17 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
   const tutorial = !!(options && options.tutorial);
   // 툴이 등록한 물약을 소모품 표에 합류시킨다(한 번이면 된다 — 이미 있으면 건너뛴다)
   if (typeof registerPotions === 'function') registerPotions();
-  // 지원군·원군은 소속 국가의 역참에서 집결 (원거리 행군 생략)
-  if (!tutorial && join && join.kingdom && STATIONS[join.kingdom]) {
-    pos = STATIONS[join.kingdom].pos.slice();
+  // 새 사용자는 선택한 진영의 주요거점 주변 무작위 위치에서 집결한다.
+  if (!tutorial && join && join.kingdom) {
+    const cap = KINGDOMS[join.kingdom] && KINGDOMS[join.kingdom].capital;
+    const fallback = cap && (CAPITAL_POS[cap] || GU_OFFICE[cap]);
+    const picked = typeof majorHubSpawnPoint === 'function' ? majorHubSpawnPoint(join.kingdom, 120, 260) : null;
+    if (picked || fallback) pos = (picked || fallback).slice();
   }
   document.getElementById('start-overlay').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
+  const actionDock = document.getElementById('action-dock');
+  if (actionDock) actionDock.classList.remove('hidden');
   document.getElementById('view-btns').classList.remove('hidden');
   // 로그는 통합 패널 [기록] 탭 안이라 따로 켤 것이 없다 (2026-08-06 통합)
   document.getElementById('chat').classList.remove('hidden');
@@ -127,7 +132,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     // maxT는 버프 전 기준(baseMax), 현재 병력은 병종·영구 모병을 포함한 보존 상한으로 이관
     type: player.type, troops: Math.min(player.troops, player.permanentMaxTroops), maxT: player.baseMax, rank: player.rank,
     rankIdx: player.rankIdx, elite: player.elite, mounted: player.mounted, injured: player.injured, permaLost: player.permaLost,
-    gold: player.gold, weaponTier: player.weaponTier,
+    gold: player.gold, weaponTier: player.weaponTier, weaponTierEquipped: player.weaponTierEquipped !== false,
     // 건물 연구는 **플레이어에게 붙은 것**이라 판이 바뀌어도 따라간다(학당과 같은 규칙)
     research: bResearchSnapshot(), researchPending: (typeof buildingSnapshot === 'function' ? buildingSnapshot() : {}),
     // 소모품도 소지금과 같은 규칙으로 이관 (예전엔 인삼 30개가 주소 변경으로 10개가 되는 모순)
@@ -137,7 +142,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     // 고급모병서로 올린 병력 상한과 '불'도 영구·소지품이라 같이 이관한다
     recruitStack: player.recruitStack || 0, recruitPct: player.recruitPct || 0, buck: player.buck || 0,
     // 장착품도 소지품이다. 새 Squad 생성자가 null로 시작하므로 명시적으로 이관한다.
-    armor: player.armor, unique: player.unique,
+    armor: player.armor, weaponItem: player.weaponItem, unique: player.unique,
   } : null;
   if (player) {
     endBattlesOf(player); // 주소 변경 중이던 옛 부대가 뒤에서 계속 싸우다 gameOver를 띄우는 유령 전투 방지
@@ -151,6 +156,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     bag = {};                          // 가방도 비운다 — 새 판에 옛 전리품이 남아 있으면 안 된다
     HEAL_OVER = { until: 0, rate: 0, carry: 0 };
     playerMp = TUNE.MP_START; // 공력은 새 게임에만 초기화 — 주소 변경은 그대로 이어진다
+    if (typeof resetPlayerSkills === 'function') resetPlayerSkills();
     if (typeof resetKillStreak === 'function') resetKillStreak();
     if (typeof resetContinuousRaid === 'function') resetContinuousRaid();
     if (typeof resetHitFx === 'function') resetHitFx();
@@ -186,8 +192,11 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
   // 영구 상한(병종 체력·고급모병서)을 모두 복원한 뒤 병력을 넣어야 중간 상한에서 잘리지 않는다.
   player.troops = Math.min(keep ? keep.troops : startTroops, player.maxTroops);
   player.weaponTier = keep ? keep.weaponTier : 1;
+  player.weaponTierEquipped = keep ? keep.weaponTierEquipped !== false : true;
   player.armor = keep ? keep.armor : null;
-  player.equipItem(keep ? keep.unique : null);
+  player.equipItem(null);
+  if (keep && keep.weaponItem) player.equipItem(keep.weaponItem);
+  if (keep && keep.unique) player.equipItem(keep.unique);
   if (keep) { player.ginseng = keep.ginseng; player.jerky = keep.jerky; }
   if (keep) { player.tacticsBonus = keep.tacticsBonus || 0; player.formationBonus = keep.formationBonus || 0; }
   if (player.elite || player.mounted) player.renderChar();
@@ -227,6 +236,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     //   spawnAllHeroes 가 '아직 살아 있다'고 보고 건너뛰어 그 진영만 영웅이 영영 안 선다.
     //   (수비대가 garrisonRespawn 을 비우는 것과 같은 이유·같은 자리)
     Object.keys(heroes).forEach(k => delete heroes[k]);
+    if (typeof clearCapitalHeroes === 'function') clearCapitalHeroes();
     Object.keys(heroRespawn).forEach(k => delete heroRespawn[k]);
     Object.keys(heroRoute).forEach(k => delete heroRoute[k]);
     if (tutorial && typeof tutorialPopulateBattle === 'function') {
@@ -236,7 +246,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
       log(`🚩 ${addrName}에 주둔! 당신은 ${RANKS[0].name}, 병사 ${player.troops}명을 이끕니다.`, 't-win');
       if (join) {
         log(`🤝 ${join.label}으로 참전! 소속: ${pk.label} — 소속 변경 불가${join.role === '객장' ? ' (서버 종료까지 고정)' : ''}`, 't-win');
-        log(`🐎 ${STATIONS[playerKingdom].name} 역참에서 집결 완료! 전선으로 진군하세요`, 't-info');
+        log(`🏯 ${guShort(pk.capital)} 주요거점에서 집결 완료! 전선으로 진군하세요`, 't-info');
       } else {
         log(`🏯 소속: ${pk.label} (주요거점 ${guShort(pk.capital)}성) — 적은 우리 영토에 들어올 수 없습니다`, 't-win');
       }
@@ -246,8 +256,8 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
       if (typeof tutorialApplyMainCarry === 'function') tutorialApplyMainCarry();
       spawnInitialEnemies();
       spawnAllGarrisons(); // 구청 수비대 배치
-      spawnAllHeroes();    // 진영별 영웅 1부대 — 국경 순찰선 위에 선다
-      if (typeof spawnAllSages === 'function') spawnAllSages(); // 진영별 도사 — 영지 배회(js/npcs.js)
+      spawnAllHeroes();    // 진영별 2명 — 주요거점 퀘스트 영웅 + 지역 순찰 영웅
+      if (typeof spawnAllSages === 'function') spawnAllSages(); // 진영별 도사 2명 — 주요거점 주변
       if (typeof startQuestTour === 'function') startQuestTour();
     }
   } else {

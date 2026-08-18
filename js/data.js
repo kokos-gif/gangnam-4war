@@ -388,10 +388,10 @@ for (const d of UNIQUE_ITEMS) ITEM_BY_ID[d.id] = d;
  *   "내 병종은 쓸 수 없는 아이템"이 늘어난다 — 못 쓰는 것은 팔라고 매입가가 있다. */
 const ITEM_CAT_TYPE = { sword: 'inf', spear: 'spear', bow: 'arc' };
 /* 이번 시즌엔 안 도는 종류 — 드롭·상점·가방 어디에도 안 나온다.
- * (2026-08-08 사용자 지시: "쌍검 도끼 방패는 일단 뺄 것, 나중에 천천히 업데이트")
+ * (2026-08-15 사용자 지시: 방패는 개방하고 쌍검·도끼만 보류)
  * 되살리려면 이 집합에서 빼기만 하면 된다 — 그림도 수치도 이미 다 들어와 있다. */
 const ITEM_CAT_OFF = new Set([
-  'dual', 'axe', 'shield',      // 이번 시즌 제외 (사용자 지시 · 나중에 개방)
+  'dual', 'axe',                // 이번 시즌 제외 (쌍검·도끼는 낄 병종이 없어 계속 보류)
   /* 재료·무명은 **게임에 쓰임이 없다**(툴이 MATERIAL_DEFS 로 따로 내보낸다).
    * 여기 적어 두는 것은 이중 안전장치다 — 옛 설치본에서 재료가 장착 표에 섞여 들어와도
    * 몹이 전리품으로 떨어뜨리지 않는다. 제작 시스템이 생기면 그때 빼면 된다. */
@@ -403,6 +403,7 @@ const ITEM_CAT_NAME = {
 };
 function itemCat(d) { return (d && d.cat) || 'etc'; }
 function itemTier(d) { return (d && d.tier) || 0; }
+function itemEquipSlot(d) { return ITEM_CAT_TYPE[itemCat(d)] ? 'weapon' : 'trinket'; }
 function itemInPlay(d) { return !!d && !!itemTier(d) && !ITEM_CAT_OFF.has(itemCat(d)); }
 /** 이 병종이 낄 수 있는가 (공용이면 언제나 참) */
 function itemUsable(d, type) {
@@ -438,8 +439,8 @@ function itemSellPrice(d) {
 }
 
 /* ── 가방 — id → 개수. 장착 중인 것은 여기 **없다**(끼면 나가고 벗으면 돌아온다). ──
- * ⚠ 칸 수는 가방만 세지 않는다. 무기·장착품·인삼·육포까지 **화면에 보이는 칸 전부**를
- *   센다(inventoryItems). 사람 눈에 칸이 16개니 규칙도 "보이는 칸 16개"여야 한다. */
+ * ⚠ 칸 수는 가방만 세지 않는다. 장착품·인삼·육포까지 **화면에 보이는 칸 전부**를
+ *   센다(inventoryItems). 기본 무기도 벗은 동안에는 가방 한 칸으로 센다. */
 let bag = {};
 function bagKinds() { return Object.keys(bag).filter(id => bag[id] > 0); }
 function invUsed() { return typeof inventoryItems === 'function' ? inventoryItems().length : 0; }
@@ -447,7 +448,9 @@ function bagFull() { return invUsed() >= (TUNE.BAG_SLOTS || 6); }
 /** 가방에 넣는다 — 자리가 없으면 false. **조용히 버리지 않는다.** */
 function bagAdd(id, n = 1) {
   if (!ITEM_BY_ID[id]) return false;
-  if (!bag[id] && bagFull()) return false;      // 새 칸이 필요한데 자리가 없다 (겹치는 건 언제나 가능)
+  const sharesEquippedSlot = player && ((player.weaponItem && player.weaponItem.id === id)
+    || (player.unique && player.unique.id === id));
+  if (!bag[id] && !sharesEquippedSlot && bagFull()) return false; // 장착 중인 같은 ID도 한 칸에 겹친다
   bag[id] = (bag[id] || 0) + n;
   return true;
 }
@@ -465,11 +468,17 @@ function equipFromBag(id) {
     log(`✋ [${d.name}]은(는) ${itemWhyNot(d, player.type)}이라 낄 수 없습니다`, 't-info');
     return;
   }
+  const slot = itemEquipSlot(d);
+  const had = slot === 'weapon' ? player.weaponItem : player.unique;
+  /* 기본 등급 무기를 가방으로 내리면 새 한 칸이 생긴다. 장착품도 인벤토리 한 칸으로
+   * 계속 보이므로 가방이 꽉 찬 상태에서는 교체를 막아 슬롯 상한을 뚫지 않는다. */
+  if (slot === 'weapon' && player.weaponTierEquipped !== false && bagFull()) {
+    log('🎒 가방이 가득 차 기존 무기를 벗을 자리가 없습니다', 't-info'); return;
+  }
   if (!bagTake(id)) return;
-  const had = player.unique;
   player.equipItem(d);
   if (had) bag[had.id] = (bag[had.id] || 0) + 1;
-  log(`🎽 [${d.name}] 장착 — ${itemStatText(d.stats) || '(수치 없음)'}`
+  log(`🎽 [${d.name}] ${slot === 'weapon' ? '무기' : '장신구'} 장착 — ${itemStatText(d.stats) || '(수치 없음)'}`
     + (had ? ` · [${had.name}]은(는) 가방으로` : ''), 't-win');
   if (typeof renderInventory === 'function') renderInventory();
   if (typeof updateHUD === 'function') updateHUD();
@@ -537,14 +546,46 @@ function tickHealOver(gdt) {
 }
 
 /** 장착 해제 — 가방이 꽉 차 있으면 벗지 못한다(벗은 물건이 증발하면 안 된다) */
-function unequipToBag() {
-  if (!player || !player.unique) return;
-  const d = player.unique;
-  if (!bagAdd(d.id)) { log('🎒 가방이 가득 차 벗을 자리가 없습니다', 't-info'); return; }
-  player.equipItem(null);
-  log(`🎽 [${d.name}] 해제 — 가방으로`, 't-info');
+function unequipToBag(slot = 'trinket') {
+  if (!player) return;
+  const d = slot === 'weapon' ? player.weaponItem : player.unique;
+  if (d) {
+    if (!bagAdd(d.id)) { log('🎒 가방이 가득 차 벗을 자리가 없습니다', 't-info'); return; }
+    player.unequipItem(slot);
+    log(`🎽 [${d.name}] 해제 — 가방으로`, 't-info');
+  } else if (slot === 'weapon' && player.weaponTierEquipped !== false) {
+    if (bagFull()) { log('🎒 가방이 가득 차 연습용 무기를 벗을 자리가 없습니다', 't-info'); return; }
+    player.weaponTierEquipped = false;
+    log(`🎽 [${weaponNameOf(player.weaponTier, player.type)}] 해제 — 가방으로`, 't-info');
+  } else return;
   if (typeof renderInventory === 'function') renderInventory();
   if (typeof updateHUD === 'function') updateHUD();
+}
+
+/** 가방에 내려 둔 기본 등급 무기를 다시 무기 칸에 장착한다. */
+function equipTierWeaponFromBag() {
+  if (!player || player.weaponTierEquipped !== false) return;
+  const had = player.weaponItem;
+  player.weaponTierEquipped = true; // 가방의 기본 무기 행을 먼저 없애 교체품이 돌아올 칸을 만든다
+  if (had) {
+    player.unequipItem('weapon');
+    bag[had.id] = (bag[had.id] || 0) + 1;
+  }
+  log(`🎽 [${weaponNameOf(player.weaponTier, player.type)}] 무기 장착`
+    + (had ? ` · [${had.name}]은(는) 가방으로` : ''), 't-win');
+  if (typeof renderInventory === 'function') renderInventory();
+  if (typeof updateHUD === 'function') updateHUD();
+}
+
+/** 병종이 바뀌거나 저장본을 불러올 때 전용 무기가 새 병종과 안 맞으면 가방으로 돌린다. */
+function stashIncompatibleWeaponForType(type = player && player.type) {
+  if (!player || !player.weaponItem || itemUsable(player.weaponItem, type)) return null;
+  const d = player.weaponItem;
+  /* 장착 중인 한 칸이 그대로 가방 한 칸이 되므로 가방이 가득 찼어도 같은 ID는 안전하게 들어간다. */
+  if (!bagAdd(d.id)) return null;
+  player.unequipItem('weapon');
+  player.weaponTierEquipped = true;
+  return d;
 }
 
 /* ═══════════ 소모품(물약류) — 장착과 **같은 7축**을 잠깐 켠다 ═══════════
@@ -893,7 +934,7 @@ let lastTs = null;
  *   거기서 좀도둑 경로를 들어내면 부모와 어긋나고, TUNE.MOB_THIEF_* 는 그 파일이 직접 읽어서
  *   지우면 undefined 곱셈으로 번진다. 되살리려면 이 표에 줄을 도로 넣으면 된다. */
 const MOB_TYPES = {
-  wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5,
+  wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5, itemTier: 2,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'wolf', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   // 시작 사냥 링 5종 — 시트가 생기기 전까지 icon 이모지로 표시한다. 수치는 G-8 측정에서 확정.
@@ -925,20 +966,20 @@ const MOB_TYPES = {
               noBoss: true, png: null },
   // 신규 야수 3종 — 인삼(🌿 이동속도)을 문다. 곰·표범은 드물고 아프다
   // ⚠ 2026-08-06 개편으로 홍삼이 인삼에 흡수돼 옛 redGinseng 수치가 ginseng 으로 옮겨왔다
-  fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 1,
+  fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 1, itemTier: 2,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'fox', vars: [''], atk: [''], boss: [], bossAtk: [] } },
-  bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 2.5, gold: 3, ginseng: 2, weight: 0.5,
+  bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 2.5, gold: 3, ginseng: 2, weight: 0.5, itemTier: 3,
             // 에셋 툴(char_make_tool) 시트로 그린다 — 없으면 icon 이모지로 돌아간다.
             // vars = 그 종의 변종들. 스폰할 때 하나를 무작위로 골라 걷기·공격에 같이 쓴다.
             sheet: { fam: 'bear', vars: ['black', 'brown'], atk: ['black', 'brown'], boss: ['black', 'brown'], bossAtk: ['black', 'brown'] } },
-  leopard:  { name: '표범',   boss: '우두머리 표범',   icon: '🐆', kind: 'beast',  hp: 35, png: null, dmg: 3,   gold: 3, ginseng: 3, weight: 0.25, zone: 'ally',
+  leopard:  { name: '표범',   boss: '우두머리 표범',   icon: '🐆', kind: 'beast',  hp: 35, png: null, dmg: 3,   gold: 3, ginseng: 3, weight: 0.25, zone: 'ally', itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'leopard', vars: [''], atk: [''], boss: [''], bossAtk: [''] } },
-  bandit:   { name: '도적',   boss: '도적 우두머리',   icon: '🥷', kind: 'bandit', hp: 'MOB_HP_BANDIT',   png: null,
+  bandit:   { name: '도적',   boss: '도적 우두머리',   icon: '🥷', kind: 'bandit', hp: 'MOB_HP_BANDIT',   png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'bandit', vars: ['', 'fat'], atk: ['', 'fat'], boss: [], bossAtk: [] } },
-  deserter: { name: '탈주병', boss: '탈주병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null,
+  deserter: { name: '탈주병', boss: '탈주병 우두머리', icon: '🪖', kind: 'bandit', hp: 'MOB_HP_DESERTER', png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'deserter', vars: ['', 'sword'], atk: ['', 'sword'], boss: [], bossAtk: [] } },
 };

@@ -237,7 +237,9 @@ function tutorialPopulateBattle(options) {
   player.jerky = 5;
   potionBag = { herbal_medicine: 3, herbal_decoction: 2, premium_herbal_pill: 1 };
   quickBar = new Array(QUICK_SLOTS).fill(null);
-  TUTORIAL_QUICK_KEYS.forEach((key, i) => { if (TIMED_ITEMS[key]) quickBar[i] = key; });
+  TUTORIAL_QUICK_KEYS.slice(0, QUICK_ITEM_KEYS.length).forEach((key, i) => {
+    if (TIMED_ITEMS[key]) quickBar[(typeof QUICK_ITEM_START === 'number' ? QUICK_ITEM_START : 4) + i] = key;
+  });
   const weapons = tutorialWeaponIds(options.type);
   bag = {};
   if (weapons[0] && ITEM_BY_ID[weapons[0]]) player.equipItem(ITEM_BY_ID[weapons[0]]);
@@ -316,7 +318,7 @@ const TUTORIAL_GUIDES = [
   { id: 'bag', title: '가방', text: '부대 탭을 열면 장비와 물약을 관리할 수 있습니다.', selector: '.ptab[data-tab="unit"]' },
   { id: 'equip', title: '무기 교체', text: '가방의 무기를 한 번 누르면 설명, 더블클릭하면 장착합니다.', itemTier: 2 },
   { id: 'decoction', title: 'R · 고급 탕약', text: '고급 탕약은 10초 동안 매초 부상병 3명을 복귀시킵니다.', quick: 3 },
-  { id: 'pill', title: '빠른칸 · 고급 환약', text: '고급 환약은 전사자 10명을 되살립니다. 빠른칸을 눌러 사용하며 받을 효과가 없으면 소모되지 않습니다.', quick: 4 },
+  { id: 'pill', title: '빠른칸 교체 · 고급 환약', text: '가방의 고급 환약을 R칸으로 끌어 교체한 뒤 사용하세요. 병력 10명을 보충하며 받을 효과가 없으면 소모되지 않습니다.', quick: 3, itemKey: 'premium_herbal_pill' },
 ];
 
 function tutorialClearPulse() {
@@ -334,6 +336,7 @@ function tutorialShowGuide(step) {
   tutorialState.guideElapsed = 0;
   tutorialState.guide = { id: step.id, quick: Number.isFinite(step.quick) ? step.quick : -1, item: null };
   if (step.itemTier) tutorialState.guide.item = tutorialWeaponIds(tutorialState.type)[step.itemTier - 1] || null;
+  if (step.itemKey) tutorialState.guide.item = step.itemKey;
   const guide = document.getElementById('tutorial-guide');
   document.getElementById('tutorial-guide-title').textContent = step.title;
   document.getElementById('tutorial-guide-text').textContent = step.text;
@@ -355,7 +358,9 @@ function tutorialAdvanceGuide(action, detail) {
     || (step.id === 'jerky' && action === 'quick' && detail === 'jerky')
     || (step.id === 'heal' && action === 'quick' && detail === 'herbal_medicine')
     || (step.id === 'bag' && action === 'bag')
-    || (step.id === 'equip' && action === 'equip');
+    || (step.id === 'equip' && action === 'equip')
+    || (step.id === 'decoction' && action === 'quick' && detail === 'herbal_decoction')
+    || (step.id === 'pill' && action === 'quick' && detail === 'premium_herbal_pill');
   if (!matches) return;
   tutorialNextGuide();
 }
@@ -565,7 +570,7 @@ function tutorialBeginCapture() {
 const TUTORIAL_SUMMARY_CARDS = [
   { id: 'tutorial-territory', title: '영토와 성', text: '지도 위 성은 각 나라의 영토를 지킵니다. 적 수비대를 물리치고 성을 점령하면 전선과 순위가 달라집니다.' },
   { id: 'tutorial-assist', title: '이동·전투·협공', text: '지도를 눌러 이동하고 적 부대를 눌러 공격합니다. 적을 아군 가까이 유인하면 주변 아군이 함께 싸웁니다.' },
-  { id: 'tutorial-items', title: '아이템·상점·장비', text: '가방에서 장비를 교체하고 소모품을 빠른칸에 배치할 수 있습니다. Q/W/E/R은 빠른칸 아이템, 숫자 1은 스킬을 사용합니다.' },
+  { id: 'tutorial-items', title: '아이템·상점·장비', text: '가방에서 장비를 교체하고 소모품을 빠른칸에 배치할 수 있습니다. Q/W/E/R은 빠른칸 아이템, 숫자 1/2/3은 스킬을 사용합니다.' },
   { id: 'tutorial-save', title: '저장과 목표', text: '메뉴에서 캐릭터와 재산을 저장할 수 있습니다. 성을 확보하고 전과를 쌓아 강남의 대장 자리를 노리세요.' },
 ];
 function tutorialRenderSummary() {
@@ -605,6 +610,7 @@ function tutorialResetRuntimeState() {
   if (typeof resetHitFx === 'function') resetHitFx();
   if (typeof resetQuestTour === 'function') resetQuestTour();
   if (typeof resetCombatFeedbackState === 'function') resetCombatFeedbackState();
+  if (typeof resetPlayerSkills === 'function') resetPlayerSkills();
   if (typeof resetGameAudioTransient === 'function') resetGameAudioTransient();
 }
 function tutorialLeaveForMain() {

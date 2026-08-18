@@ -28,10 +28,23 @@ const DOLL_SLOTS = [
 function dollContent(key) {
   if (!player) return null;
   if (key === 'weapon') {
+    if (player.weaponItem) {
+      const w = player.weaponItem;
+      return {
+        icon: w.icon || ((typeof WEAPON_ICON === 'object' && WEAPON_ICON[player.type]) || '🗡'),
+        png: (typeof itemPngPath === 'function' ? itemPngPath(w) : w.png) || '',
+        name: w.name,
+        desc: ((typeof itemStatText === 'function' && itemStatText(w.stats)) || w.desc || '')
+          + (typeof unequipToBag === 'function' ? '\n클릭하면 벗어서 가방으로' : ''),
+        use: typeof unequipToBag === 'function' ? (() => unequipToBag('weapon')) : null,
+      };
+    }
+    if (player.weaponTierEquipped === false) return null;
     return {
       icon: (typeof WEAPON_ICON === 'object' && WEAPON_ICON[player.type]) || '🗡',
-      name: player.weaponName,
+      name: weaponNameOf(player.weaponTier, player.type),
       desc: `${player.weaponTier}등급 · 공격 ${typeof pctUp === 'function' ? pctUp(player.weapon.atk) : ''}`,
+      use: typeof unequipToBag === 'function' ? (() => unequipToBag('weapon')) : null,
     };
   }
   if (key === 'trinket' && player.unique) {
@@ -42,7 +55,7 @@ function dollContent(key) {
       name: u.name,
       desc: ((typeof itemStatText === 'function' && itemStatText(u.stats)) || u.desc || '')
         + (typeof unequipToBag === 'function' ? '\n클릭하면 벗어서 가방으로' : ''),
-      use: typeof unequipToBag === 'function' ? (() => unequipToBag()) : null,
+      use: typeof unequipToBag === 'function' ? (() => unequipToBag('trinket')) : null,
     };
   }
   return null;

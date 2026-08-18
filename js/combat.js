@@ -645,37 +645,146 @@ function duel(a, b, battle, focus = null) {
 /* ==================== 플레이어 스킬 ==================== */
 function playerSkill1Cost() { return TUNE.MP_MAX * (TUNE.SKILL1_MP_COST ?? 0.1); }
 function playerSkill1Damage(attacker, defender) {
-  return duelHitDamage(attacker, defender, TUNE.SKILL1_DMG_MUL ?? 2);
+  return duelHitDamage(attacker, defender, TUNE.SKILL1_DMG_MUL ?? 2.5);
+}
+function playerSkill1MobDamage(attacker) {
+  return Math.max(1, Math.round((TUNE.MOB_PLAYER_DMG || 1) * attacker.atkMul * (TUNE.SKILL1_DMG_MUL ?? 2.5)));
 }
 function playerSkill1Cooldown() { return TUNE.SKILL1_COOLDOWN || 5; }
-function playerSkill1Allowed(sq = player) { return !!sq && (sq.type === 'inf' || sq.type === 'spear'); }
+function playerSkill1Allowed(sq = player) { return !!sq && (sq.type === 'inf' || sq.type === 'spear' || sq.type === 'arc'); }
 function playerSkill1CooldownRemain() {
   return player ? Math.max(0, (player.skill1ReadyAt || 0) - gameTime) : 0;
 }
 function playerSkill1Battle() {
-  if (!playerSkill1Allowed() || player.state !== 'battle') return null;
-  const candidates = battles.filter(b => b.a === player || b.b === player).map(b => ({
-    battle: b, foe: b.a === player ? b.b : b.a,
-  })).filter(x => x.foe && x.foe.state === 'battle' && canReach(player, x.foe));
-  candidates.sort((x, y) => haversine(player.pos, x.foe.pos) - haversine(player.pos, y.foe.pos));
-  return candidates[0] || null;
+  if (!playerSkill1Allowed() || ['dead', 'retreat', 'ferry'].includes(player.state)) return null;
+  const hits = [];
+  if (player.state === 'battle') {
+    for (const battle of battles) {
+      const foe = battle.a === player ? battle.b : battle.b === player ? battle.a : null;
+      if (!foe || foe.state !== 'battle' || !canReach(player, foe)) continue;
+      hits.push({ kind: 'squad', foe, battle });
+    }
+  }
+  /* 몹 교전은 battles에 들어가지 않아 player.state도 battle이 되지 않는다.
+   * 클릭해 추격 중인 몹이 실제 사거리 안에 들어온 경우만 현재 일대일 대상으로 인정한다. */
+  if (typeof mobTarget !== 'undefined' && mobTarget && !mobTarget.dead && !mobTarget.isLair) {
+    const engageRange = typeof mobEngageRange === 'function' ? mobEngageRange() : (TUNE.MOB_HUNT_RADIUS || 150);
+    if (haversine(player.pos, mobTarget.pos) <= engageRange) {
+      hits.push({ kind: 'mob', foe: mobTarget, battle: null });
+    }
+  }
+  hits.sort((a, b) => haversine(player.pos, a.foe.pos) - haversine(player.pos, b.foe.pos));
+  return hits[0] || null;
 }
-/* 스킬1 — 보병·창병 즉시 타격. 공력 10%를 먼저 확인하되 유효 대상이 없으면 차감하지 않는다. */
+/* 스킬1 — 지금 일대일로 맞붙은 적 부대나 몹 하나를 실제 평타의 2.5배로 타격한다. */
 function usePlayerSkill1() {
-  if (!playerSkill1Allowed()) { log('스킬 1은 보병과 창병만 사용할 수 있습니다', 't-info'); return false; }
+  if (!playerSkill1Allowed()) { log('스킬 1을 사용할 수 없는 병종입니다', 't-info'); return false; }
   const remain = playerSkill1CooldownRemain();
   if (remain > 0) { log(`스킬 1 재사용 대기 ${remain.toFixed(1)}초`, 't-info'); return false; }
   const hit = playerSkill1Battle();
-  if (!hit) { log('스킬 1을 사용할 수 있는 근접 교전 대상이 없습니다', 't-info'); return false; }
+  if (!hit) { log('스킬 1은 적과 직접 교전 중일 때 사용할 수 있습니다', 't-info'); return false; }
   const cost = playerSkill1Cost();
   if (!spendMp(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
   player.skill1ReadyAt = gameTime + playerSkill1Cooldown();
-  player.skill1(hit.foe.pos, hit.foe);
-  const c = player.critRoll(playerSkill1Damage(player, hit.foe));
-  const dealt = gangDmg(c.dmg, hit.foe, hit.battle);
-  hit.foe.loseTroop(dealt, c.crit, player,
-    Math.round(player.attackTotal * (TUNE.SKILL1_DMG_MUL ?? 2)));
-  log(`⚔️ 스킬 1 발동! 공력 -${cost} · 공격력 ×${TUNE.SKILL1_DMG_MUL ?? 2}`, 't-battle');
+  player.skill1(hit.foe.pos, hit.kind === 'squad' ? hit.foe : null);
+  const shownDamage = Math.round(player.attackTotal * (TUNE.SKILL1_DMG_MUL ?? 2.5));
+  if (hit.kind === 'mob') {
+    const c = player.critRoll(playerSkill1MobDamage(player));
+    const killed = damageMob(hit.foe, c.dmg, c.crit, shownDamage);
+    if (!killed) hit.foe.aggro = true;
+  } else {
+    const c = player.critRoll(playerSkill1Damage(player, hit.foe));
+    hit.foe.loseTroop(gangDmg(c.dmg, hit.foe, hit.battle), c.crit, player, shownDamage);
+  }
+  log(`⚔️ 스킬 1 일격! 공격력 ×${TUNE.SKILL1_DMG_MUL ?? 2.5}`, 't-battle');
+  updateHUD();
+  return true;
+}
+
+function playerSkill2Cost() { return TUNE.MP_MAX * (TUNE.SKILL2_MP_COST ?? 0.1); }
+function playerSkill2Damage(attacker, defender) {
+  return duelHitDamage(attacker, defender, TUNE.SKILL2_DMG_MUL ?? 2.5);
+}
+function playerSkill2MobDamage(attacker) {
+  return Math.max(1, Math.round((TUNE.MOB_PLAYER_DMG || 1) * attacker.atkMul * (TUNE.SKILL2_DMG_MUL ?? 2.5)));
+}
+function playerSkill2Radius() { return Math.max(1, TUNE.SKILL2_RADIUS || 60); }
+function playerSkill2Cooldown() { return TUNE.SKILL2_COOLDOWN || 5; }
+function playerSkill2CooldownRemain() {
+  return player ? Math.max(0, (player.skill2ReadyAt || 0) - gameTime) : 0;
+}
+function playerSkill2Targets() {
+  if (!playerSkill1Allowed() || ['dead', 'retreat', 'ferry'].includes(player.state)) return [];
+  const radius = playerSkill2Radius();
+  const targets = enemies
+    .filter(e => e && e.state !== 'dead' && e.state !== 'retreat'
+      && e.kingdom !== playerKingdom && haversine(player.pos, e.pos) <= radius)
+    .map(foe => ({ kind: 'squad', foe,
+      battle: battles.find(b => (b.a === player && b.b === foe) || (b.b === player && b.a === foe)) || null }));
+  if (typeof mobs !== 'undefined') {
+    for (const mob of mobs) {
+      if (!mob || mob.dead || mob.isLair || haversine(player.pos, mob.pos) > radius) continue;
+      targets.push({ kind: 'mob', foe: mob, battle: null });
+    }
+  }
+  targets.sort((a, b) => haversine(player.pos, a.foe.pos) - haversine(player.pos, b.foe.pos));
+  return targets;
+}
+/* 스킬2 — 주변 적 부대와 몹 전체를 즉시 타격. 유효 대상이 없으면 공력을 차감하지 않는다. */
+function usePlayerSkill2() {
+  if (!playerSkill1Allowed()) { log('스킬 2를 사용할 수 없는 병종입니다', 't-info'); return false; }
+  const remain = playerSkill2CooldownRemain();
+  if (remain > 0) { log(`스킬 2 재사용 대기 ${remain.toFixed(1)}초`, 't-info'); return false; }
+  const hits = playerSkill2Targets();
+  if (!hits.length) { log(`스킬 2 반경 ${playerSkill2Radius()}m 안에 적이 없습니다`, 't-info'); return false; }
+  const cost = playerSkill2Cost();
+  if (!spendMp(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
+  player.skill2ReadyAt = gameTime + playerSkill2Cooldown();
+  const primary = hits[0];
+  player.skill1(primary.foe.pos, primary.kind === 'squad' ? primary.foe : null);
+  const shownDamage = Math.round(player.attackTotal * (TUNE.SKILL2_DMG_MUL ?? 2.5));
+  for (const hit of hits) {
+    if (hit.kind === 'mob') {
+      if (hit.foe.dead) continue;
+      const c = player.critRoll(playerSkill2MobDamage(player));
+      const killed = damageMob(hit.foe, c.dmg, c.crit, shownDamage);
+      if (!killed) hit.foe.aggro = true;
+      if (typeof mobTarget !== 'undefined' && !mobTarget && !killed) mobTarget = hit.foe;
+      continue;
+    }
+    if (hit.foe.state === 'dead') continue;
+    const c = player.critRoll(playerSkill2Damage(player, hit.foe));
+    hit.foe.loseTroop(gangDmg(c.dmg, hit.foe, hit.battle), c.crit, player, shownDamage);
+  }
+  log(`⚔️ 스킬 2 광역 발동! ${hits.length}개 대상 · 반경 ${playerSkill2Radius()}m`, 't-battle');
+  updateHUD();
+  return true;
+}
+
+let playerSkill3Until = 0;
+function playerSkill3Cost() { return TUNE.MP_MAX * (TUNE.SKILL3_MP_COST ?? 0.1); }
+function playerSkill3Cooldown() { return TUNE.SKILL3_COOLDOWN || 5; }
+function playerSkill3DurationMs() { return Math.max(1000, TUNE.SKILL3_DURATION_MS || 60000); }
+function playerSkill3CooldownRemain() {
+  return player ? Math.max(0, (player.skill3ReadyAt || 0) - gameTime) : 0;
+}
+function playerSkill3RemainMs(now = Date.now()) { return Math.max(0, playerSkill3Until - now); }
+function playerSkill3Multiplier(now = Date.now()) {
+  return playerSkill3RemainMs(now) > 0 ? (TUNE.SKILL3_MUL ?? 1.5) : 1;
+}
+function resetPlayerSkills() { playerSkill3Until = 0; }
+function usePlayerSkill3() {
+  if (!playerSkill1Allowed() || ['dead', 'retreat', 'ferry'].includes(player.state)) {
+    log('스킬 3을 사용할 수 없는 상태입니다', 't-info'); return false;
+  }
+  const remain = playerSkill3CooldownRemain();
+  if (remain > 0) { log(`스킬 3 재사용 대기 ${remain.toFixed(1)}초`, 't-info'); return false; }
+  const cost = playerSkill3Cost();
+  if (!spendMp(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
+  player.skill3ReadyAt = gameTime + playerSkill3Cooldown();
+  playerSkill3Until = Date.now() + playerSkill3DurationMs();
+  const mul = TUNE.SKILL3_MUL ?? 1.5;
+  log(`🔥 스킬 3 강화! 1분간 공격·방어·치명타 계열 ×${mul}`, 't-battle');
   updateHUD();
   return true;
 }
