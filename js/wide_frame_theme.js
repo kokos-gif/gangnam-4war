@@ -8,7 +8,8 @@
     '#menu-pop',
     '#tutorial-overlay > .tutorial-box',
     '#tutorial-summary > .tutorial-box',
-    '#tutorial-guide',
+    /* #tutorial-guide 는 뺀다 — 540x29 짜리 얇은 띠라 테두리 두께가 높이를 넘어
+     * 글자가 사라진다(실측 2026-08-19). 창이 아니라 화면 위 안내 문구다. */
     '#tutorial-victory',
     '#shop',
     '#armory',

@@ -1,6 +1,8 @@
 :root {
-  /* 2026-08-18 — 단일 컨셉 에셋이 확정되면 이 변수 한 곳에 지정한다. */
-  --wide-info-frame-image: none;
+  /* 2026-08-19 — 그림과 9분할 숫자는 **에셋 툴이** `img/ui/frame-vars.css` 에 적는다.
+   * 여기 있던 하드코딩 분할값(3840x2160 기준 270/330)이 실제로 놓인 파일(960x437)과
+   * 어긋나 가운데가 사라지는 상태였다. 숫자를 사람이 두 번 적는 자리를 없앤 것이다.
+   * 그 파일이 없으면 아래 기본값이 쓰이고 화면은 지금과 똑같다. */
   --wide-info-safe-x: 8.6%;
   --wide-info-safe-top: 7.03%;
   --wide-info-safe-bottom: 8.6%;
@@ -12,8 +14,9 @@
  */
 .game-ui-frame {
   isolation: isolate;
-  /* 2026-08-15: 프레임 원본 교체 전 캡처에서도 지도가 비치지 않게 흰색 솔리드로 둔다. */
-  background-color: #fff !important;
+  /* 액자가 없는 동안은 흰 솔리드(지도가 비치지 않게). 액자가 들어오면 툴이
+   * --wide-info-paper 를 한지색으로 적어 주고 그때 바뀐다. */
+  background-color: var(--wide-info-paper, #fff) !important;
   background-image: none !important;
   outline: 0 !important;
   box-shadow: none !important;
@@ -24,9 +27,11 @@
   inset: 0;
   z-index: -1;
   border: 1px solid rgba(47, 38, 26, .24);
-  border-image-source: var(--wide-info-frame-image);
-  border-image-slice: 270 330 330 330 fill;
-  border-image-width: clamp(16px, 8%, 42px);
+  /* ⚠ 세 줄 다 툴이 정한다. 그림 크기를 모르는 채로 분할값을 여기 적으면 안 된다 —
+   * 위+아래 슬라이스가 그림 세로를 넘으면 가운데가 통째로 사라진다. */
+  border-image-source: var(--wide-info-frame-image, none);
+  border-image-slice: var(--wide-info-frame-slice, 0 fill);
+  border-image-width: var(--wide-info-frame-width, 0px);
   border-image-repeat: stretch;
   filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .38));
   pointer-events: none;
