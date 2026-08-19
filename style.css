@@ -1143,7 +1143,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 /* 시야가 넓으면 글자를 숨긴다 — 도사도 같이 숨겨야 한다(안 그러면 줌아웃했을 때
  * 병사 이름표는 사라지는데 도사 이름표만 남아 지도를 덮는다). */
 .far-zoom .unit .name-tag, .far-zoom .unit .gauge, .far-zoom .unit .troops-label,
-.far-zoom .sage-marker .name-tag { display: none; }
+.far-zoom .sage-marker .name-tag, .far-zoom .ambient-npc-marker .name-tag { display: none; }
 .unit .gauge { width: 52px; height: 8px; margin-bottom: 2px; }
 .gauge {
   background: rgba(30,30,30,.55); border: 1px solid rgba(0,0,0,.45);
@@ -1162,11 +1162,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * transform: 발(50% 100%)을 원점으로 확대 → 확대해도 발끝 위치가 안 변한다.
  * margin-top: transform은 레이아웃 높이를 바꾸지 않으므로, 커져서 위로 삐져나온 만큼
  *   (기본 높이 58px × (배율-1)) 자리를 비워 이름표·게이지가 머리에 안 가리게 한다. */
-/* ⚠ 도사(.sage-marker)도 **같은 규칙을 받아야 한다.** 부대가 아니라 `.unit` 이 아니지만,
+/* ⚠ 도사(.sage-marker)와 비전투 NPC도 **같은 규칙을 받아야 한다.** 부대가 아니라 `.unit` 이 아니지만,
  * 화면에 서는 사람이라는 점은 같다. 여기서 빼면 --char-scale(훈련장에서 맞추는 캐릭터
- * 표시 배율)이 도사에게만 안 걸려 **혼자 작아진다** — 실측 2026-08-07: 병사 38.6px 인데
+ * 표시 배율)이 새 인물에게만 안 걸려 **혼자 작아진다** — 실측 2026-08-07: 병사 38.6px 인데
  * 도사 25.7px(정확히 1/1.5). 선택자를 나누지 말고 여기 한 줄에 같이 둘 것. */
-.unit .char-wrap, .sage-marker .char-wrap {
+.unit .char-wrap, .sage-marker .char-wrap, .ambient-npc-marker .char-wrap {
   margin-bottom: -4px;
   /* --hero-k: 내 캐릭터(1.1)와 장군(1.536)의 표시 배수. 나머지 병사·도사는 1이다. */
   margin-top: calc(58px * (var(--char-scale, 1) * var(--hero-k, 1) - 1));
@@ -1430,6 +1430,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * 멀쩡한 것이 게임에선 멈춰 있거나 그 반대가 된다(실측: 여기가 빠져 훈련장만 정지했다). */
 .unit.walking .char-png.c-sage       { animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-bob-walk, .8s) ease-in-out infinite; }
 .unit.flip.walking .char-png.c-sage  { animation: pngWalkSage var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-bob-walk, .8s) ease-in-out infinite; }
+.unit.walking .char-png.c-npc        { animation: pngWalkNpc var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-bob-walk, .8s) ease-in-out infinite; }
+.unit.flip.walking .char-png.c-npc   { animation: pngWalkNpc var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-bob-walk, .8s) ease-in-out infinite; }
 @keyframes pngBob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(calc(-1 * var(--char-bob, 2px))); }
@@ -1715,6 +1717,35 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   0%   { filter: none; }
   40%  { filter: drop-shadow(0 0 7px rgba(255,225,140,.95)); }
   100% { filter: none; }
+}
+
+/* ---- 병사 NPC · 마을사람 (2026-08-19 설치 그림 배치) ----
+ * 마커 루트는 움직이지 않고 내부 그림만 반전·상하 이동한다. 그림은 개체별 --npc-sheet다. */
+.ambient-npc-marker { text-align: center; }
+.ambient-npc-marker .name-tag {
+  margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  background: rgba(20,24,32,.85); color: var(--npc-label-color, #cbd5e1); white-space: nowrap; display: inline-block;
+}
+.ambient-npc-marker .npc-emoji {
+  display: inline-block; font-size: 26px; filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); transition: transform .2s;
+}
+.ambient-npc-marker.flip .npc-emoji { transform: scaleX(-1); }
+.ambient-npc-marker.walking .npc-emoji { animation: pngBob .6s step-end infinite; }
+.ambient-npc-marker.flip.walking .npc-emoji { animation: pngBobFlip .6s step-end infinite; }
+.char-png.c-npc {
+  background-image: var(--npc-sheet); background-size: auto var(--sheet-h);
+  background-position: 0 calc(100% + var(--sheet-foot));
+}
+.ambient-npc-marker.flip .char-png.c-npc { transform: scaleX(-1); }
+.ambient-npc-marker.walking .char-png.c-npc {
+  animation: pngWalkNpc var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-bob-walk, .8s) ease-in-out infinite;
+}
+.ambient-npc-marker.flip.walking .char-png.c-npc {
+  animation: pngWalkNpc var(--char-walk, .5s) steps(8) infinite, pngBobFlip var(--char-bob-walk, .8s) ease-in-out infinite;
+}
+@keyframes pngWalkNpc {
+  from { background-position-x: 0; }
+  to   { background-position-x: calc(var(--sheet-frame) * -8); }
 }
 
 /* ==================== 첫 출정 튜토리얼 ====================

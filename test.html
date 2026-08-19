@@ -378,15 +378,15 @@
   const charPng = document.getElementById('charPng');
 
   function render() {
-    charPng.className = 'char-png c-' + type;
+    const look = (typeof NPC_LOOKS !== 'undefined') && NPC_LOOKS[type];
+    charPng.className = 'char-png c-' + ((look && look.charClass) || type);
     // 영웅은 게임에서 .hero-unit 이 붙어 --hero-k(확대)와 금빛 외곽선을 받는다.
     // 훈련장에서도 붙여야 '보이는 크기 = 게임 크기'가 된다 — 안 붙이면 여기서 맞춘 크기가 게임과 다르다.
     unit.classList.toggle('hero-unit', type === 'hero');
     /* NPC 갈래는 진영 CSS 블록에 시트가 없다(개체마다 다른 것도 있어 블록으로 못 가른다).
      * 표가 진영별 그림을 들고 있으면 여기서 --{갈래}-sheet 로 박는다.
      * 표에 없으면 아무 일도 안 한다 — NPC_LOOKS 가 빈 판(부모)에서는 통째로 no-op. */
-    const look = (typeof NPC_LOOKS !== 'undefined') && NPC_LOOKS[type];
-    if (look && look.sheet) unit.style.setProperty('--' + type + '-sheet', look.sheet[nation] || '');
+    if (look && look.sheet) unit.style.setProperty('--' + (look.sheetVar || type) + '-sheet', look.sheet[nation] || '');
     unit.classList.toggle('walking', state === 'walking' || marching);
     unit.classList.toggle('flip', flip);
     for (const k of NATION_KEYS) unit.classList.toggle('f-' + k, k === nation);

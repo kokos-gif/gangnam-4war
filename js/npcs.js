@@ -36,6 +36,37 @@ function sageArtOf(k, i) {
   };
 }
 
+/* ---------- 병사 NPC · 마을사람 그림 (2026-08-19 설치 자산 배치) ---------- */
+const SUPPORT_NPC_SHEET_DIR = 'img/sheet/npc/support/';
+const SUPPORT_NPC_COLORS = { wei: 'blue', shu: 'green', wu: 'red', jin: 'yellow' };
+const SUPPORT_NPC_ROLES = [
+  { key: 'canon',   name: '벽력거', icon: '🛞' },
+  { key: 'drum',    name: '군악대', icon: '🥁' },
+  { key: 'scholar', name: '책사',   icon: '📜' },
+  { key: 'supply',  name: '보급병', icon: '📦' },
+];
+function supportNpcArtOf(k, kind) {
+  const color = SUPPORT_NPC_COLORS[k];
+  if (!color || !SUPPORT_NPC_ROLES.some(r => r.key === kind)) return null;
+  return { walk: `url('${SUPPORT_NPC_SHEET_DIR}aux_${color}_${kind}_walking_sheet_A.png')` };
+}
+
+const TOWN_NPC_SHEET_DIR = 'img/sheet/npc/town/';
+const TOWN_NPC_KINDS = [
+  { key: 'farmer',   name: '농부',      icon: '🧑‍🌾' },
+  { key: 'farmwife', name: '마을 아낙', icon: '👩' },
+  { key: 'porter',   name: '봇짐꾼',    icon: '🎒' },
+  { key: 'maiden',   name: '마을 처녀', icon: '👧' },
+  { key: 'merchant', name: '행상',      icon: '🧺' },
+  { key: 'smith',    name: '대장장이',  icon: '🔨' },
+  { key: 'fisher',   name: '어부',      icon: '🎣' },
+  { key: 'butcher',  name: '푸주한',    icon: '🔪' },
+];
+function townNpcArtOf(kind) {
+  if (!TOWN_NPC_KINDS.some(r => r.key === kind)) return null;
+  return { walk: `url('${TOWN_NPC_SHEET_DIR}npc_${kind}_walking_sheet_A.png')` };
+}
+
 /* 축복 3종 — 무작위로 하나가 걸린다. 값은 TUNE, 곱해지는 자리는 squad.js 의
  * atkMul·moveMul·defMul 이다(거기서는 TUNE 을 안 읽고 이 파일이 넣은 수만 곱한다). */
 const SAGE_BUFFS = [
@@ -47,6 +78,7 @@ const SAGE_FIELDS = SAGE_BUFFS.map(b => b.field);
 
 let sages = [];        // { kingdom, pos, name, marker, el, to, wait, metAt, talkAt, fleeing }
 let sageBuffUntil = 0; // 지금 걸린 축복의 만료 시각(gameTime). 0 = 없음
+let ambientNpcs = [];  // 2026-08-19: { scope, kingdom?, dong, kind, pos, marker, el, to, wait }
 
 /* ---------- 근접 대화/나레이션 연결점 ----------
  * 지금은 대사를 만들지 않는다. 영웅·도사 곁에 처음 들어온 순간 `gangnam:narration-request`
@@ -144,6 +176,80 @@ function spawnSage(k, i) {
   sages.push(s);
   return s;
 }
+
+/** 2026-08-19: 병사 NPC는 성·도사와 포개지지 않게 주요거점의 조금 바깥쪽에 선다. */
+function supportNpcSpot(k) {
+  if (typeof majorHubSpawnPoint === 'function') return majorHubSpawnPoint(k, 150, 420);
+  const cap = KINGDOMS[k] && KINGDOMS[k].capital;
+  const center = cap && (CAPITAL_POS[cap] || GU_OFFICE[cap]);
+  return center ? center.slice() : null;
+}
+const TOWN_OUTER_DONGS = new Set([
+  '이촌동', '서빙고동', '동빙고동', '한남동', '옥수동', '금호동', '행당동', '응봉동',
+  '성수동1가', '성수동2가', '자양동', '구의동', '광장동', '사당동', '흑석동',
+]);
+/** 2026-08-19: 마을사람은 외곽 추가 동맹성 15곳을 뺀 기존 37개 법정동에만 둔다. */
+function townDongNames() {
+  return SEOUL_GU.features.map(f => f.properties.name).filter(n => !TOWN_OUTER_DONGS.has(n));
+}
+/** 2026-08-19: 수상 배치를 막으려고 보정된 GU_OFFICE에서 24회 안에 땅을 고른다. */
+function townNpcSpot(dong) {
+  const center = GU_OFFICE[dong];
+  if (!center) return null;
+  for (let t = 0; t < 24; t++) {
+    const p = offsetPoint(center, 60 + Math.random() * TUNE.SAGE_STEP, Math.random() * 360);
+    if (!nearHanRiver(p) && typeof guAt === 'function' && guAt(p) === dong) return p;
+  }
+  return center.slice();
+}
+function spawnAmbientNpc({ scope, kingdom = null, dong, role }) {
+  const pos = scope === 'support' ? supportNpcSpot(kingdom) : townNpcSpot(dong);
+  if (!pos || !role) return null;
+  const art = scope === 'support' ? supportNpcArtOf(kingdom, role.key) : townNpcArtOf(role.key);
+  const el = document.createElement('div');
+  el.className = `ambient-npc-marker ${scope}-npc-marker` + (art ? ' npc-art' : '');
+  el.innerHTML =
+    `<div class="unit-inner">` +
+      `<div class="name-tag"></div>` +
+      `<div class="char-wrap">` +
+        (art ? `<div class="char-png c-npc"></div>` : `<div class="npc-emoji">${role.icon}</div>`) +
+      `</div>` +
+    `</div>`;
+  if (scope === 'support') {
+    const K = KINGDOMS[kingdom] || {};
+    if (K.color) el.style.setProperty('--npc-label-color', K.color);
+  }
+  // 2026-08-19: 역할마다 그림이 달라 진영 CSS가 아니라 개체에 직접 지정한다.
+  if (art) el.style.setProperty('--npc-sheet', art.walk);
+  const npc = {
+    scope, kingdom, dong, kind: role.key, name: role.name, pos: pos.slice(), el,
+    to: null, wait: Math.random() * TUNE.SAGE_PAUSE,
+  };
+  el.querySelector('.name-tag').textContent = npc.name;
+  npc.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(npc.pos).addTo(map);
+  ambientNpcs.push(npc);
+  return npc;
+}
+function spawnAllAmbientNpcs() {
+  for (const k of Object.keys(KINGDOMS)) {
+    const K = KINGDOMS[k];
+    if (k === 'neutral' || !K.capital) continue;
+    for (const role of SUPPORT_NPC_ROLES) spawnAmbientNpc({ scope: 'support', kingdom: k, dong: K.capital, role });
+  }
+  const perDongValue = typeof TUNE === 'object' ? (TUNE.TOWN_PER_DONG ?? 1) : 1;
+  const perDong = Math.max(0, Math.round(Number(perDongValue) || 0));
+  let kindIndex = 0;
+  for (const dong of townDongNames()) {
+    for (let i = 0; i < perDong; i++) {
+      const role = TOWN_NPC_KINDS[kindIndex++ % TOWN_NPC_KINDS.length];
+      spawnAmbientNpc({ scope: 'town', dong, role });
+    }
+  }
+}
+function clearAmbientNpcs() {
+  for (const npc of ambientNpcs) npc.marker.remove();
+  ambientNpcs = [];
+}
 function spawnAllSages() {
   clearSages();
   const n = Math.max(0, Math.round(TUNE.SAGE_PER_KINGDOM));
@@ -151,10 +257,12 @@ function spawnAllSages() {
     if (k === 'neutral' || !KINGDOMS[k].capital) continue;
     for (let i = 0; i < n; i++) spawnSage(k, i);
   }
+  spawnAllAmbientNpcs();
 }
 function clearSages() {
   for (const s of sages) s.marker.remove();
   sages = [];
+  clearAmbientNpcs();
   sageClearBuffs();
 }
 
@@ -225,6 +333,7 @@ function sageTalk(s) {
 
 /* ---------- 틱 ---------- */
 function tickSages(gdt) {
+  tickAmbientNpcs(gdt);
   tickSageBuff();
   if (!sages.length) return;
   const wander = BASE_SPEED * TUNE.SAGE_SPEED * gdt;
@@ -284,6 +393,46 @@ function sageMove(s, np) {
   // 2026-08-14: 투영 노이즈를 버리고 수비대·영웅과 같은 방향 잠금을 쓴다.
   applyMarchFlip(s, screenXOf(s.pos) - screenXOf(prev));
   s.marker.setLngLat(s.pos);
+}
+
+function ambientNpcLandOK(npc, p) {
+  if (nearHanRiver(p) || typeof guAt !== 'function') return false;
+  const dong = npc.scope === 'support'
+    ? (KINGDOMS[npc.kingdom] && KINGDOMS[npc.kingdom].capital)
+    : npc.dong;
+  return !!dong && guAt(p) === dong;
+}
+function tickAmbientNpcs(gdt) {
+  if (!ambientNpcs.length) return;
+  const step = BASE_SPEED * TUNE.SAGE_SPEED * gdt;
+  for (const npc of ambientNpcs) {
+    if (npc.wait > 0) { npc.wait -= gdt; npc.el.classList.remove('walking'); continue; }
+    if (!npc.to) {
+      for (let t = 0; t < 12 && !npc.to; t++) {
+        const p = offsetPoint(npc.pos, 60 + Math.random() * TUNE.SAGE_STEP, Math.random() * 360);
+        if (ambientNpcLandOK(npc, p)) npc.to = p;
+      }
+      if (!npc.to) { npc.wait = TUNE.SAGE_PAUSE; continue; }
+    }
+    if (haversine(npc.pos, npc.to) <= step) {
+      npc.pos = npc.to.slice(); npc.to = null;
+      npc.wait = TUNE.SAGE_PAUSE * (0.5 + Math.random());
+      npc.el.classList.remove('walking');
+      npc.marker.setLngLat(npc.pos);
+      continue;
+    }
+    const prev = npc.pos.slice();
+    const next = offsetPoint(npc.pos, step, bearingBetween(npc.pos, npc.to));
+    if (!ambientNpcLandOK(npc, next)) {
+      npc.to = null; npc.wait = TUNE.SAGE_PAUSE;
+      npc.el.classList.remove('walking');
+      continue;
+    }
+    npc.pos = next;
+    npc.el.classList.add('walking');
+    applyMarchFlip(npc, screenXOf(npc.pos) - screenXOf(prev));
+    npc.marker.setLngLat(npc.pos);
+  }
 }
 
 /* 소속이 바뀌면 아군/적국 판정이 통째로 뒤집힌다 — 표식과 걸려 있던 축복을 다시 맞춘다.

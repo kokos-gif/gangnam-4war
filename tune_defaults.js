@@ -204,6 +204,7 @@ const TUNE_DEFAULTS = {
    *   그래서 이 키가 없는 부모판이 NaN 이 되지 않는다. */
   HERO_ATK_MUL: 2,
   HERO_DEF_MUL: 2,
+  TOWN_PER_DONG: 1,         // 2026-08-19: 동별 마을사람 수, 0이면 전역 배치를 끈다
   /* 도사 (2026-08-07) — 진영당 2명. **싸우지 않는다**(부대가 아니라 지도 위 인물이다).
    * 아군 도사에게 다가가면 무작위 축복 하나, 말을 걸면 노잣돈. 적국 도사는 달아나 못 잡는다.
    * ⚠ 축복 배수는 squad.js 가 TUNE 을 직접 읽지 않는다 — js/npcs.js 가 계산해 넣는다(0-diff 보호). */
@@ -640,6 +641,9 @@ const TUNE_GROUPS = [
     ['HERO_CRIT_M', '영웅 치명타 피해 배수', '×'],
     ['HERO_ATK_MUL', '영웅 공격력 배수', '× 일반 병사 대비'],
     ['HERO_DEF_MUL', '영웅 방어력 배수', '× 일반 병사 대비'],
+  ]},
+  { cat: 'terr', title: '🏘 비전투 NPC', items: [
+    ['TOWN_PER_DONG', '동별 마을사람 수', '명 — 0이면 마을사람 없음'],
   ]},
   { cat: 'terr', title: '🧙 도사', items: [  // 제목에 수를 박지 않는다 — SAGE_PER_KINGDOM 이 노브다
     ['SAGE_PER_KINGDOM', '진영당 도사 수', '명 — 0이면 도사 없음'],

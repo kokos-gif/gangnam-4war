@@ -230,6 +230,19 @@ const HERO_NAME = { wei: '반포 장군', shu: '잠실 장군', wu: '압구정 �
 /* 싸우지 않는 인물의 겉모습 표 — 훈련장(test.html) 갈래 버튼이 이 표에서 생긴다.
  * ⚠ 여기 한 줄을 넣으면 훈련장에 버튼이 **저절로** 생긴다. 그림이 없는 채로 넣으면
  *   훈련장이 빈 칸을 보여 준다 — `sheet` 까지 갖춰졌을 때만 넣을 것. */
+const NPC_TRAINING_COLORS = { wei: 'blue', shu: 'green', wu: 'red', jin: 'yellow' };
+function supportNpcTrainingLook(name, icon, role) {
+  return {
+    name, icon, charClass: 'npc', sheetVar: 'npc',
+    sheet: Object.fromEntries(Object.entries(NPC_TRAINING_COLORS).map(([k, color]) =>
+      [k, `url('img/sheet/npc/support/aux_${color}_${role}_walking_sheet_A.png')`])),
+  };
+}
+function townNpcTrainingLook(name, icon, role) {
+  const url = `url('img/sheet/npc/town/npc_${role}_walking_sheet_A.png')`;
+  return { name, icon, charClass: 'npc', sheetVar: 'npc',
+    sheet: Object.fromEntries(Object.keys(NPC_TRAINING_COLORS).map(k => [k, url])) };
+}
 const NPC_LOOKS = {
   sage: {
     name: '도사', icon: '🧙',
@@ -245,6 +258,18 @@ const NPC_LOOKS = {
       jin: "url('img/sheet/npc/sage/sage_yellow_1_walking_sheet_A.png')", // 대치
     },
   },
+  'aux-canon':   supportNpcTrainingLook('벽력거', '🛞', 'canon'),
+  'aux-drum':    supportNpcTrainingLook('군악대', '🥁', 'drum'),
+  'aux-scholar': supportNpcTrainingLook('책사',   '📜', 'scholar'),
+  'aux-supply':  supportNpcTrainingLook('보급병', '📦', 'supply'),
+  'town-farmer':   townNpcTrainingLook('농부',      '🧑‍🌾', 'farmer'),
+  'town-farmwife': townNpcTrainingLook('마을 아낙', '👩', 'farmwife'),
+  'town-porter':   townNpcTrainingLook('봇짐꾼',    '🎒', 'porter'),
+  'town-maiden':   townNpcTrainingLook('마을 처녀', '👧', 'maiden'),
+  'town-merchant': townNpcTrainingLook('행상',      '🧺', 'merchant'),
+  'town-smith':    townNpcTrainingLook('대장장이',  '🔨', 'smith'),
+  'town-fisher':   townNpcTrainingLook('어부',      '🎣', 'fisher'),
+  'town-butcher':  townNpcTrainingLook('푸주한',    '🔪', 'butcher'),
 };
 /* ---------- 병종 개성 (2026-08-05) — 보병이 기준, 궁병=덱스, 창병=몸빵 ----------
  * 상성이 '승률'을 정하고 이 표는 '체감'을 정한다. 그래서 공격력·방어력은 일부러
