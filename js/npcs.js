@@ -202,6 +202,10 @@ function townNpcSpot(dong) {
   }
   return center.slice();
 }
+/** 2026-08-19: 비전투 NPC 클릭이 지도 이동 명령으로 버블링되지 않게 입력만 삼킨다. */
+function blockAmbientNpcMapClick(ev) {
+  if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+}
 function spawnAmbientNpc({ scope, kingdom = null, dong, role }) {
   const pos = scope === 'support' ? supportNpcSpot(kingdom) : townNpcSpot(dong);
   if (!pos || !role) return null;
@@ -226,6 +230,7 @@ function spawnAmbientNpc({ scope, kingdom = null, dong, role }) {
     to: null, wait: Math.random() * TUNE.SAGE_PAUSE,
   };
   el.querySelector('.name-tag').textContent = npc.name;
+  el.addEventListener('click', blockAmbientNpcMapClick);
   npc.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(npc.pos).addTo(map);
   ambientNpcs.push(npc);
   return npc;

@@ -590,7 +590,7 @@ class Squad {
     // 대상 방향으로 몸 돌리기
     if (targetPos) {
       const left = targetSquad && typeof squadFacesLeft === 'function'
-        ? squadFacesLeft(this, targetSquad)
+        ? squadFacesLeft(this, targetSquad, true)
         : facesLeft(this.pos, targetPos);
       this.el.classList.toggle('flip', left);
     }

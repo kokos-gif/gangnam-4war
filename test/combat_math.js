@@ -381,6 +381,16 @@ hysteresisFoe.pos[0] = 109;
 ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === false, '도로 오른쪽 — 원함 리셋');
 ok(hysteresisUnit._faceWant === null, '같은 방향으로 돌아오면 확인 타이머가 리셋된다');
 
+// 2026-08-19: 도주 중 실제 타격은 확인 지연·잠금을 건너뛰고 즉시 적을 향한다.
+retainedFlip = true;
+hysteresisUnit._faceWant = null;
+hysteresisUnit._flipLockAt = 1e9;
+hysteresisFoe.pos[0] = 109;
+ok(squadFacesLeft(hysteresisUnit, hysteresisFoe) === true, '대기 자세는 기존대로 지연을 탄다');
+ok(squadFacesLeft(hysteresisUnit, hysteresisFoe, true) === false, '타격은 지연 없이 적을 향한다');
+hysteresisFoe.pos[0] = 103;
+ok(squadFacesLeft(hysteresisUnit, hysteresisFoe, true) === true, '데드존 안은 강제 타격도 현재 방향 유지');
+
 // 전투 혼잡 슬롯은 카메라 픽셀이 아니라 고정 투영에서 얻은 지리 좌표로 저장한다.
 const crowdEl = () => {
   const classes = new Set();

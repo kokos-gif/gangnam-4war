@@ -7,7 +7,7 @@ const { loadGameJoined, TERRITORY_FILES, ROOT } = require('./_load');
 
 const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
   TUNE, NPC_LOOKS, KINGDOMS, guAt, nearHanRiver,
-  supportNpcArtOf, townNpcArtOf,
+  supportNpcArtOf, townNpcArtOf, blockAmbientNpcMapClick,
   supportRoles: SUPPORT_NPC_ROLES.map(r => r.key),
   townKinds: TOWN_NPC_KINDS.map(r => r.key),
   spawnAmbientSource: String(spawnAmbientNpc),
@@ -74,7 +74,13 @@ assert.deepStrictEqual(Array.from(G.auditMovement(800)), [], '배회 중 자기 
 const off = G.snapshot(0).ambient;
 assert.strictEqual(off.filter(n => n.scope === 'support').length, 16);
 assert.strictEqual(off.filter(n => n.scope === 'town').length, 0);
-assert(!G.spawnAmbientSource.includes('addEventListener'), '비전투 NPC에 클릭 상호작용이 연결됐다');
+let clickStops = 0;
+G.blockAmbientNpcMapClick({ stopPropagation() { clickStops++; } });
+assert.strictEqual(clickStops, 1, '비전투 NPC 클릭이 지도 이동으로 버블링된다');
+assert(G.spawnAmbientSource.includes("addEventListener('click', blockAmbientNpcMapClick)"),
+  '비전투 NPC 마커에 지도 클릭 차단기가 연결되지 않았다');
+assert(!G.spawnAmbientSource.includes('sageTalk') && !G.spawnAmbientSource.includes('commandMove'),
+  '비전투 NPC 클릭에 대화나 이동 기능이 연결됐다');
 assert(!G.spawnAmbientSource.includes('sage-ally'), '마을사람에 아군 표시가 연결됐다');
 
 for (const role of G.supportRoles) {

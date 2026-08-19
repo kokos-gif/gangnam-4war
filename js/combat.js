@@ -102,8 +102,8 @@ function startBattle(a, b) {
   // 이전 이동 방향으로 한 번 공격해 전원이 한쪽만 보는 것처럼 보인다(2026-08-12 실측).
   // 이미 싸우는 부대는 최초 교전 상대를 계속 본다. 협공자가 새로 붙을 때마다 방향을
   // 덮으면 공격 모션 중 가장 늦게 등록된 상대 쪽으로 전원이 돌아선다(2026-08-12 실측).
-  if (!aHadBattle) a.el.classList.toggle('flip', squadFacesLeft(a, b));
-  if (!bHadBattle) b.el.classList.toggle('flip', squadFacesLeft(b, a));
+  if (!aHadBattle) a.el.classList.toggle('flip', squadFacesLeft(a, b, true));
+  if (!bHadBattle) b.el.classList.toggle('flip', squadFacesLeft(b, a, true));
   addFrontline(mid);
   // 궁병 선제 사격 (리치 우위) — 메커니즘은 양쪽 동일, 로그는 플레이어 관련 전투만
   const archers = [a, b].filter(s => s.type === 'arc');
@@ -275,13 +275,16 @@ function syncBattleFocusVisuals(focus = pairedBattleFoes()) {
   }
 }
 function squadScreenX(s) { return screenXOf(squadVisualGeo(s)); }
-function squadFacesLeft(s, foe) {
+function squadFacesLeft(s, foe, force = false) {
   const dx = squadScreenX(foe) - squadScreenX(s);
   const deadzone = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.FACE_FLIP_DEADZONE_PX ?? 8) : 8));
   const cur = s.el.classList.contains('flip');
   if (Math.abs(dx) < deadzone) { s._faceWant = null; return cur; }
   const want = dx < 0;
   if (want === cur) { s._faceWant = null; return cur; }
+  /* 실제 타격은 방향이 곧 판정이다 — 화살·창끝이 몸과 따로 놀지 않게 지연 없이 돌린다.
+   * 대기 자세 보정만 아래 확인·잠금을 탄다. */
+  if (force) { s._faceWant = null; s._flipLockAt = performance.now(); return want; }
   /* 반대 방향이 확인 시간 내내 유지될 때만 뒤집는다. 데드존을 간헐적으로 넘는 투영
    * 노이즈는 확인 시간을 채우지 못하고, 실제로 상대가 반대편으로 넘어가면 한 번만 바뀐다. */
   const now = performance.now();
