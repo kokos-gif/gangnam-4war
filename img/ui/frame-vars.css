@@ -2,5 +2,9 @@
  * 다음 [게임에 넣기] 때 통째로 덮인다. 숫자를 바꾸려면 툴의 UI 작업대에서 맞춘다.
  * 그림 규격과 이 숫자가 따로 놀면 가운데가 사라진다(2026-08 사고). */
 :root {
-  /* 아직 넣은 그림이 없습니다 — 게임은 기본값 그대로 */
+  --wide-info-frame-image: url('/img/ui/frame.png?v=1787134892');
+  --wide-info-frame-slice: 10 9 10 10 fill;
+  --wide-info-frame-width: 10px 9px 10px 10px;
+
+  --wide-info-paper: #f4ecd8;   /* 한지색 — 액자 안쪽 바탕 */
 }
