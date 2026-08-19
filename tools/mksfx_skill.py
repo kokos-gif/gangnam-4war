@@ -197,6 +197,49 @@ def metal_edge(sec=0.11, cs=(1500, 2600, 4200), tau=0.028, amp=0.5):
     return out * amp
 
 
+def blade_ring(sec=0.16, base=1900, amp=0.6, tau=0.042):
+    """칼·창날이 부딪을 때 나는 짧은 쇳소리(챙). **이 층이 냉병기와 격투를 가른다** —
+    빼면 주먹으로 치는 소리가 되고(2026-08-19 사용자 지적), 늘리면 종소리가 된다.
+    ⚠ 감쇠(tau)를 80ms 넘게 주지 말 것. 옛 판이 300~900ms 라 '뾰롱롱' 이 됐다.
+    ⚠ 배음비는 비조화(1:1.47:2.09…)여야 한다. 정수배로 두면 악기 음정이 생긴다."""
+    # ⚠ 기음을 매번 흔든다. 고정하면 연속타에서 **같은 배음선이 겹쳐 쌓여** 종소리로 돌아간다
+    #   (2026-08-19 실측: 창병 연속찌르기 꼬리 첨도가 중앙값의 1.3만 배까지 솟았다).
+    #   실제로도 칼마다·부딪는 자리마다 울리는 높이가 다르다.
+    base = base * rng.uniform(0.87, 1.15)
+    N = n(sec)
+    t = np.arange(N) / SR
+    out = np.zeros(N)
+    for i, r in enumerate((1.0, 1.47, 2.09, 2.71, 3.53, 4.37, 5.61)):
+        out += (np.sin(2 * np.pi * base * r * t + rng.uniform(0, 6.28))
+                * np.exp(-t / (tau * (0.72 ** i))) * (0.85 ** i))
+    friction = bp(noise(N), base * 0.8, min(base * 3.2, 18000), 2) * expdec(N, 0.009) * 0.9
+    return (out * 0.5 + friction) * amp
+
+
+def edge_whistle(sec=0.26, f0=900, f1=3600, amp=0.5):
+    """날이 공기를 가르는 '쉭' — **좁은 공진**이 쓸려 올라간다.
+    광대역 노이즈만 쓰면 팔을 휘두르는 소리가 되지 칼이 되지 않는다."""
+    N = n(sec)
+    sweep = np.geomspace(f0, f1, N)
+    x = svf_bp(noise(N), sweep, 0.30)
+    x2 = svf_bp(noise(N), np.clip(sweep * 1.55, 20, SR * 0.38), 0.44) * 0.5
+    return (x + x2) * env(N, sec * 0.55, sec * 0.45, 1.8) * amp
+
+
+def wood_thock(sec=0.20, base=250, amp=0.6):
+    """나무 자루가 부딪는 소리 — 공진 몇 개가 빠르게 죽는다(창대·활대·방패).
+    ⚠ blade_ring 과 같은 이유로 기음을 흔든다. 고정했더니 창병 연속찌르기에서 250Hz 한 줄이
+      다섯 번 겹쳐 쌓여 웅 하고 울렸다(2026-08-19 실측: 중앙값의 8292배, 그 자리 그 주파수)."""
+    base = base * rng.uniform(0.85, 1.18)
+    N = n(sec)
+    t = np.arange(N) / SR
+    out = np.zeros(N)
+    for r, d, a in ((1.0, 0.055, 1.0), (2.4, 0.038, 0.55), (4.1, 0.026, 0.30), (6.3, 0.018, 0.18)):
+        out += np.sin(2 * np.pi * base * r * t + rng.uniform(0, 6.28)) * np.exp(-t / d) * a
+    exc = bp(noise(N), 300, 2600, 2) * expdec(N, 0.010) * 0.9
+    return (out * 0.45 + exc) * amp
+
+
 def dirt(sec=0.45, amp=0.5):
     """흙·잔해가 흩어지는 꼬리 — 큰 타격 뒤에 깔면 '땅에서 벌어진 일'이 된다."""
     N = n(sec)
@@ -253,38 +296,46 @@ def horn(sec=0.9, f=78, amp=0.6):
     return lp(sat((x * 0.5 + breath) * e, 1.8), 3600) * amp
 
 
-def whoosh(sec, f0, f1, q=1.4, curve=1.6, weight=0.55):
+def whoosh(sec, f0, f1, q=1.4, curve=1.6, weight=0.55, edge=0.0):
     """휘두르는 소리 — 대역이 f0 에서 f1 로 쓸려 간다.
-    ⚠ 옛 판은 대역이 너무 높아 '휙' 하고 가벼웠다. 저역 몸통(weight)을 함께 깐다."""
+    ⚠ 저역 몸통(weight)만 깔면 주먹 휘두르는 소리다. **edge 로 날의 공진을 얹어야**
+      칼·창이 된다(2026-08-19 사용자 지적: 「격투 느낌」의 절반이 여기서 나왔다)."""
     N = n(sec)
     sweep = np.geomspace(f0, f1, N)
     air = svf_bp(noise(N), sweep, q) * env(N, sec * 0.30, sec * 0.70, curve)
     # ⚠ 저역 몸통은 **아주 조금만**. 넉넉히 깔면 전 대역이 진흙이 된다(2026-08-19 실측:
     #   0.55~0.95 로 깔았더니 200Hz 이하가 전체의 95% 를 먹고 타격이 안 들렸다).
     low = hp(lp(noise(N), 300), 95) * env(N, sec * 0.42, sec * 0.58, curve) * weight * 0.22
-    return air + low
+    out = air + low
+    if edge:
+        out = out + edge_whistle(sec, f0 * 1.7, min(f1 * 1.9, 15000), edge)
+    return out
 
 
 def blade_hit(strength=1.0, bright=1.0, meat=1.0):
-    """칼이 사람을 때리는 소리 = 트랜지언트 + 살 + 서브 + 아주 짧은 쇠."""
+    """칼이 갑옷 입은 사람을 때리는 소리 = 마찰 + **쇳소리** + 살 + 서브.
+    ⚠ 층별 비중은 진폭이 아니라 **에너지(진폭²×길이)** 로 봐야 한다. 서브는 길어서
+      진폭이 같으면 트랜지언트의 수십 배가 된다 — 그래서 서브만 눈에 띄게 작게 준다.
+    ⚠ 살(body)·서브를 키우고 쇠를 줄이면 **주먹질 소리**가 된다. 그 비율이 이 함수의 전부다."""
     N = n(0.42)
     out = np.zeros(N)
-    # ⚠ 층별 비중은 진폭이 아니라 **에너지(진폭²×길이)** 로 봐야 한다. 서브는 길어서
-    #   진폭이 같으면 트랜지언트의 수십 배가 된다 — 그래서 서브만 눈에 띄게 작게 준다.
-    place(out, transient(0.018, 1600 * bright, 9000, 0.0042) * 1.95, 0)
-    place(out, metal_edge(0.11, (1450 * bright, 2550 * bright, 4100 * bright), 0.026, 1.10), 0.0005)
-    place(out, body(0.24, 160, 900, 0.048, 0.35) * 1.0 * meat, 0.0015)
-    place(out, sub(158, 52, 0.12, 0.013, 2.8) * 0.32, 0.0025)
-    return sat(out * strength, 1.5)
+    place(out, transient(0.016, 2200 * bright, 12000, 0.0034) * 1.7, 0)
+    place(out, blade_ring(0.15, 1750 * bright, 0.95, 0.040), 0.0004)
+    place(out, metal_edge(0.10, (2100 * bright, 3600 * bright, 5600 * bright), 0.020, 0.85), 0.0006)
+    place(out, body(0.20, 190, 1100, 0.038, 0.30) * 0.70 * meat, 0.0015)
+    place(out, sub(150, 54, 0.10, 0.012, 2.8) * 0.24, 0.0025)
+    return sat(out * strength, 1.45)
 
 
 def blunt_hit(strength=1.0):
-    """둔기·창대가 방패·갑옷을 치는 소리 — 쇠는 적고 나무·가죽이 많다."""
-    N = n(0.36)
+    """창대·방패가 부딪는 소리 — **나무 공진**이 주인공이고 쇠는 테두리만."""
+    N = n(0.34)
     out = np.zeros(N)
-    place(out, transient(0.014, 900, 5600, 0.0034) * 1.45, 0)
-    place(out, body(0.26, 120, 700, 0.058, 0.5) * 1.0, 0.001)
-    place(out, sub(132, 46, 0.15, 0.016, 2.4) * 0.44, 0.002)
+    place(out, transient(0.012, 1100, 7000, 0.0030) * 1.25, 0)
+    place(out, wood_thock(0.20, 250, 0.95), 0.0005)
+    place(out, blade_ring(0.07, 2400, 0.28, 0.016), 0.0008)
+    place(out, body(0.22, 150, 800, 0.045, 0.40) * 0.62, 0.001)
+    place(out, sub(128, 50, 0.10, 0.013, 2.4) * 0.26, 0.002)
     return sat(out * strength, 1.4)
 
 
@@ -292,9 +343,10 @@ def pierce_hit(strength=1.0):
     """관통 — 짧고 젖은 소리. 쇠 성분을 거의 뺀다."""
     N = n(0.30)
     out = np.zeros(N)
-    place(out, transient(0.011, 2200, 8600, 0.0028) * 1.05, 0)
-    place(out, body(0.20, 260, 1700, 0.028, 0.75) * 1.0, 0.0008)
-    place(out, sub(140, 52, 0.11, 0.012, 2.6) * 0.30, 0.002)
+    place(out, transient(0.010, 3000, 12000, 0.0024) * 1.20, 0)
+    place(out, blade_ring(0.075, 2700, 0.46, 0.015), 0.0004)   # 창날이 갑옷을 긁고 든다
+    place(out, body(0.17, 300, 2000, 0.024, 0.70) * 0.78, 0.0008)
+    place(out, sub(140, 56, 0.08, 0.011, 2.6) * 0.20, 0.002)
     return sat(out * strength, 1.5)
 
 
@@ -317,16 +369,22 @@ def string_draw(sec=0.5, amp=0.5):
 def string_release(amp=1.0):
     """시위가 튕기는 순간 — 딱 소리 + 활대에 남는 낮은 진동."""
     N = n(0.26)
-    snap = bp(noise(N), 800, 6200, 2) * expdec(N, 0.010) * 1.45
-    thwack = body(0.18, 200, 1200, 0.028, 0.3) * 0.8
-    low = sub(190, 68, 0.10, 0.011, 2.2) * 0.20
-    return sat(mix(snap, thwack, low) * amp, 1.5)
+    # ⚠ 시위는 **줄**이다 — 튕기면 음정이 있는 떨림이 남는다. 그 떨림을 빼면 활이 아니라
+    #   채찍·주먹 소리가 된다(2026-08-19 사용자 지적). 단 90ms 안에 죽여야 종소리가 안 된다.
+    snap = bp(noise(N), 900, 7500, 2) * expdec(N, 0.009) * 1.40
+    t = np.arange(N) / SR
+    twang = sum(np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28)) * a * np.exp(-t / d)
+                for f, a, d in ((132.0, 0.70, 0.048), (266.0, 0.34, 0.034), (401.0, 0.17, 0.022)))
+    creak = bp(noise(N), 400, 2200, 2) * expdec(N, 0.030) * 0.35   # 활대가 되돌아가며 삐걱
+    thwack = body(0.16, 220, 1300, 0.024, 0.3) * 0.55
+    low = sub(190, 70, 0.09, 0.011, 2.2) * 0.16
+    return sat(mix(snap, twang * 0.62, creak, thwack, low) * amp, 1.5)
 
 
 def arrow_fly(sec=0.40, p=0.0, amp=0.5):
     """화살 비행 — 좁은 대역이 위로 쓸린다(가까워지는 도플러)."""
     N = n(sec)
-    a = svf_bp(noise(N), np.geomspace(1700, 4200, N), 0.5) * env(N, 0.02, sec * 0.95, 1.6)
+    a = svf_bp(noise(N), np.geomspace(2100, 5400, N), 0.32) * env(N, 0.02, sec * 0.95, 1.6)
     return pan(a * amp, p)
 
 
@@ -335,10 +393,10 @@ def inf_skill1():
     """크게베기 — 한방. 준비 → 무거운 휘두름 → 큰 타격 → 잔해."""
     T = 1.15
     L, R = np.zeros(n(T)), np.zeros(n(T))
-    pre = whoosh(0.20, 180, 420, 1.2, 1.2, 0.7) * 0.35          # 치켜드는 소리
+    pre = whoosh(0.20, 180, 420, 1.2, 1.2, 0.7, edge=0.22) * 0.35          # 치켜드는 소리
     pl, pr = pan(pre, -0.5)
     place(L, pl, 0.0); place(R, pr, 0.0)
-    w = whoosh(0.34, 260, 1500, 1.3, 1.8, 0.85) * 0.85          # 내려치는 궤적
+    w = whoosh(0.34, 260, 1500, 1.3, 1.8, 0.85, edge=0.80) * 0.85          # 내려치는 궤적
     wl, wr = pan(w, -0.35)
     place(L, wl, 0.16); place(R, wr, 0.16)
     h = blade_hit(1.15, 1.0, 1.15)
@@ -352,7 +410,7 @@ def inf_skill2():
     T = 1.30
     L, R = np.zeros(n(T)), np.zeros(n(T))
     for st, p0, p1 in [(0.0, -0.95, 0.95), (0.34, 0.95, -0.95)]:
-        w = whoosh(0.38, 200, 1250, 1.2, 1.5, 0.8) * 0.7
+        w = whoosh(0.38, 200, 1250, 1.2, 1.5, 0.8, edge=0.72) * 0.7
         a = np.linspace(p0, p1, len(w))
         place(L, w * np.cos((a + 1) * np.pi / 4), st)
         place(R, w * np.sin((a + 1) * np.pi / 4), st)
@@ -372,7 +430,7 @@ def inf_skill3():
     L, R = np.zeros(n(T)), np.zeros(n(T))
     at, gap = 0.0, 0.195
     for i, p in enumerate([-0.55, 0.45, -0.3, 0.55]):
-        w = whoosh(max(0.09, gap * 0.7), 320, 1700 + i * 220, 1.5, 2.0, 0.5) * (0.38 + 0.04 * i)
+        w = whoosh(max(0.09, gap * 0.7), 320, 1700 + i * 220, 1.5, 2.0, 0.5, edge=0.62) * (0.38 + 0.04 * i)
         wl, wr = pan(w, p * 0.8)
         place(L, wl, at); place(R, wr, at)
         hl, hr = pan(blade_hit(0.60 + 0.10 * i, 1.0 + 0.06 * i, 0.85), p)
@@ -396,7 +454,8 @@ def inf_skill4():
     hn = horn(0.80, 116, 0.34)
     place(L, hn, 0.16); place(R, hn * 0.97, 0.168)
     place(L, rattle(0.42, 0.72), 0.02); place(R, rattle(0.42, 0.68), 0.03)
-    dr = metal_edge(0.26, (1900, 3300, 5200), 0.070, 0.70)
+    dr = mix(metal_edge(0.26, (1900, 3300, 5200), 0.070, 0.62),
+             blade_ring(0.13, 2300, 0.55, 0.036))          # 칼을 뽑아 드는 소리
     place(L, dr, 0.05); place(R, dr * 0.95, 0.056)
     sh = crowd_shout(0.80, 0.60)
     place(L, sh, 0.52); place(R, sh * 0.96, 0.527)
@@ -411,7 +470,7 @@ def spear_skill1():
     T = 0.95
     L, R = np.zeros(n(T)), np.zeros(n(T))
     place(L, shaft_creak(0.16, 0.30), 0.0); place(R, shaft_creak(0.16, 0.28), 0.004)
-    w = whoosh(0.20, 600, 2600, 0.6, 2.4, 0.45) * 0.75          # 좁고 빠른 궤적
+    w = whoosh(0.20, 600, 2600, 0.6, 2.4, 0.45, edge=0.55) * 0.75          # 좁고 빠른 궤적
     wl, wr = pan(w, -0.25)
     place(L, wl, 0.10); place(R, wr, 0.10)
     h = pierce_hit(1.2)
@@ -426,7 +485,7 @@ def spear_skill2():
     """범위 — 긴 창을 크게 휩쓴다. 궤적이 길고 낮다."""
     T = 1.25
     L, R = np.zeros(n(T)), np.zeros(n(T))
-    w = whoosh(0.60, 240, 1450, 1.1, 1.3, 0.45) * 0.9
+    w = whoosh(0.60, 240, 1450, 1.1, 1.3, 0.45, edge=0.58) * 0.9
     a = np.linspace(-1.0, 1.0, len(w))
     place(L, w * np.cos((a + 1) * np.pi / 4), 0.0)
     place(R, w * np.sin((a + 1) * np.pi / 4), 0.0)
@@ -445,7 +504,7 @@ def spear_skill3():
     L, R = np.zeros(n(T)), np.zeros(n(T))
     at, gap = 0.0, 0.175
     for i, p in enumerate([-0.4, 0.35, -0.25, 0.45, 0.0]):
-        w = whoosh(0.075, 700, 2900 + i * 200, 0.95, 2.6, 0.35) * 0.45
+        w = whoosh(0.075, 700, 2900 + i * 200, 0.95, 2.6, 0.35, edge=0.45) * 0.45
         wl, wr = pan(w, p)
         place(L, wl, at); place(R, wr, at)
         h = mix(pierce_hit(0.62 + 0.09 * i), blunt_hit(0.26 + 0.05 * i))
@@ -470,7 +529,8 @@ def spear_skill4():
     hn = horn(0.72, 104, 0.30)
     place(L, hn, 0.20); place(R, hn * 0.97, 0.208)
     place(L, rattle(0.45, 0.72), 0.04); place(R, rattle(0.45, 0.68), 0.05)
-    dr = metal_edge(0.24, (1700, 3000, 4800), 0.065, 0.62)
+    dr = mix(metal_edge(0.24, (1700, 3000, 4800), 0.065, 0.55),
+             wood_thock(0.18, 220, 0.5))                   # 창대를 고쳐 잡는 소리
     place(L, dr, 0.06); place(R, dr * 0.95, 0.066)
     sh = crowd_shout(0.75, 0.56)
     place(L, sh, 0.56); place(R, sh * 0.96, 0.566)
