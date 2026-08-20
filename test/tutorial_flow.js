@@ -694,7 +694,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260815-bgmretry1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260815-fileaudio2'));
-assert(indexSource.includes('style.css?v=20260820-farmingfix1'));
+assert(indexSource.includes('style.css?v=20260820-iconsize1'));
 assert(indexSource.includes('js/util.js?v=20260818-archerfix2'));
 assert(indexSource.includes('js/squad.js?v=20260820-deadfade1'));
 assert(indexSource.includes('js/mob.js?v=20260820-mobspread1'));
@@ -763,7 +763,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260820-farmingfix1'));
+assert(indexSource.includes('style.css?v=20260820-iconsize1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -894,6 +894,9 @@ assert(tutorialSource.includes('TUTORIAL_QUICK_KEYS.slice(0, QUICK_ITEM_KEYS.len
 assert(tutorialSource.includes("quick: 3, itemKey: 'premium_herbal_pill'"));
 assert(hudSource.includes('const pulseKey = it.itemId || it.qkey'));
 assert(styleSource.includes('max-height: min(620px, calc(100vh - 390px))'));
+assert(styleSource.includes('.inv-png { width: 92%; height: 92%;'));
+assert(styleSource.includes('.q-png { width: 88%; height: 88%;'));
+assert(styleSource.includes('.doll-png { width: 90%; height: 90%;'));
 assert(!indexSource.includes('id="panel-toggle"'));
 assert(!indexSource.includes('id="panel-body" class="collapsed"'));
 assert(!styleSource.includes('.frontline-ring'));
