@@ -61,25 +61,56 @@ function farmingSpot(dong, seed = 0) {
   return best || (farmingLandOK(dong, center) ? center.slice() : null);
 }
 
-/* 2026-08-20 — 외곽 70% 안에서 먼 점을 골라 특정 방향에 줄지어 몰리지 않게 한다. */
+const FARMING_FACTIONS = ['wei', 'wu', 'shu', 'jin'];
+function farmingPickSpread(pool, chosen) {
+  let bestIndex = 0, bestGap = -Infinity;
+  for (let i = 0; i < pool.length; i++) {
+    const gap = chosen.length
+      ? Math.min(...chosen.map(p => haversine(p.pos, pool[i].pos)))
+      : Infinity;
+    if (gap > bestGap || (gap === bestGap && pool[i].dong.localeCompare(pool[bestIndex].dong) < 0)) {
+      bestIndex = i;
+      bestGap = gap;
+    }
+  }
+  return pool.splice(bestIndex, 1)[0];
+}
+
+/* 2026-08-20 — 동 안에서는 외곽점을 쓰되, 동 선택은 4국에 균등 배분한다.
+ * 압구정 시작권에는 한 곳을 먼저 예약해 10분 데모에서도 채집물을 바로 발견할 수 있게 한다. */
 function farmingPlacementPlan() {
   const wanted = Math.max(0, Math.floor(farmingTune('FARMING_NODE_COUNT', 18)));
   if (!wanted || typeof GU_OFFICE !== 'object') return [];
   const candidates = Object.keys(GU_OFFICE).map((dong, i) => {
     const pos = farmingSpot(dong, i % 12);
-    return pos ? { dong, pos, radial: haversine(FARMING_WORLD_CENTER, pos) } : null;
-  }).filter(Boolean).sort((a, b) => b.radial - a.radial || a.dong.localeCompare(b.dong));
-  const poolSize = Math.min(candidates.length, Math.max(wanted, Math.ceil(candidates.length * 0.7)));
-  const pool = candidates.slice(0, poolSize);
+    const faction = typeof guFaction === 'function' ? guFaction(dong) : null;
+    return pos && FARMING_FACTIONS.includes(faction)
+      ? { dong, pos, faction, radial: haversine(FARMING_WORLD_CENTER, pos) } : null;
+  }).filter(Boolean);
+  const pools = Object.fromEntries(FARMING_FACTIONS.map(faction =>
+    [faction, candidates.filter(p => p.faction === faction)]));
+  const quota = Object.fromEntries(FARMING_FACTIONS.map((faction, i) =>
+    [faction, Math.floor(wanted / FARMING_FACTIONS.length) + (i < wanted % FARMING_FACTIONS.length ? 1 : 0)]));
   const chosen = [];
-  while (chosen.length < wanted && pool.length) {
-    let bestIndex = 0, bestScore = -Infinity;
-    for (let i = 0; i < pool.length; i++) {
-      const gap = chosen.length ? Math.min(...chosen.map(p => haversine(p.pos, pool[i].pos))) : pool[i].radial;
-      const score = gap + pool[i].radial * 0.15;
-      if (score > bestScore) { bestIndex = i; bestScore = score; }
+  const startPool = pools.wu;
+  const startIndex = startPool.findIndex(p => p.dong === '압구정동');
+  if (wanted > 0 && quota.wu > 0 && startIndex >= 0) {
+    chosen.push(startPool.splice(startIndex, 1)[0]);
+    quota.wu--;
+  }
+  let progressed = true;
+  while (chosen.length < wanted && progressed) {
+    progressed = false;
+    for (const faction of FARMING_FACTIONS) {
+      if (chosen.length >= wanted || quota[faction] <= 0 || !pools[faction].length) continue;
+      chosen.push(farmingPickSpread(pools[faction], chosen));
+      quota[faction]--;
+      progressed = true;
     }
-    chosen.push(pool.splice(bestIndex, 1)[0]);
+  }
+  const fallback = FARMING_FACTIONS.flatMap(faction => pools[faction]);
+  while (chosen.length < wanted && fallback.length) {
+    chosen.push(farmingPickSpread(fallback, chosen));
   }
   return chosen.map((spot, i) => ({ ...spot, type: FARMING_TYPES[i % FARMING_TYPES.length] }));
 }
@@ -194,13 +225,18 @@ function farmingTip(node) {
 function spawnFarmingNode(plan, index) {
   const el = document.createElement('div');
   el.className = 'farming-marker farming-node-marker';
+  el.dataset.depthLayer = '0';
+  const anchor = document.createElement('div');
+  anchor.className = 'farming-node-anchor';
+  anchor.style.setProperty('--farming-pad', `${plan.type.groundPadPct}%`);
   const sprite = document.createElement('div');
   sprite.className = 'farming-node-sprite';
   farmingSetCell(sprite, plan.type);
-  el.appendChild(sprite);
+  anchor.appendChild(sprite);
+  el.appendChild(anchor);
   const node = {
     key: `${plan.type.id}:${plan.dong}:${index}`, type: plan.type, dong: plan.dong,
-    pos: plan.pos.slice(), el, sprite, marker: null, hits: 0, hitGoal: 0,
+    pos: plan.pos.slice(), el, anchor, sprite, marker: null, hits: 0, hitGoal: 0,
     depleted: false, respawnIn: 0,
   };
   node.hitGoal = farmingHitGoal(node.key);

@@ -514,15 +514,15 @@ function bagTake(id, n = 1) {
 /* 2026-08-20 — 큰 광맥/작은 조각 시트의 3×3 행 우선 순서를 채집 표의 단일 출처로 둔다.
  * 제작·가격·능력치는 아직 없다. 인벤토리에는 종류별 한 칸으로 중첩해 향후 제작 연결점만 둔다. */
 const FARMING_TYPES = Object.freeze([
-  { id: 'iron_ore',        name: '철광석',   row: 0, col: 0 },
-  { id: 'hongok',          name: '홍옥',     row: 0, col: 1 },
-  { id: 'hongok_stone',    name: '홍옥석',   row: 0, col: 2 },
-  { id: 'white_crystal',   name: '백수정',   row: 1, col: 0 },
-  { id: 'jade_stone',      name: '옥석',     row: 1, col: 1 },
-  { id: 'gold_ore',        name: '금광석',   row: 1, col: 2 },
-  { id: 'high_crystal',    name: '고급수정', row: 2, col: 0 },
-  { id: 'lava_stone',      name: '용암석',   row: 2, col: 1 },
-  { id: 'soul_stone',      name: '영혼석',   row: 2, col: 2 },
+  { id: 'iron_ore',        name: '철광석',   row: 0, col: 0, groundPadPct: 11 },
+  { id: 'hongok',          name: '홍옥',     row: 0, col: 1, groundPadPct: 11 },
+  { id: 'hongok_stone',    name: '홍옥석',   row: 0, col: 2, groundPadPct: 11 },
+  { id: 'white_crystal',   name: '백수정',   row: 1, col: 0, groundPadPct: 18 },
+  { id: 'jade_stone',      name: '옥석',     row: 1, col: 1, groundPadPct: 18 },
+  { id: 'gold_ore',        name: '금광석',   row: 1, col: 2, groundPadPct: 18 },
+  { id: 'high_crystal',    name: '고급수정', row: 2, col: 0, groundPadPct: 21 },
+  { id: 'lava_stone',      name: '용암석',   row: 2, col: 1, groundPadPct: 21 },
+  { id: 'soul_stone',      name: '영혼석',   row: 2, col: 2, groundPadPct: 21 },
 ]);
 const FARMING_BY_ID = Object.fromEntries(FARMING_TYPES.map(d => [d.id, d]));
 let materialBag = {};

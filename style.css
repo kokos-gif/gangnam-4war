@@ -2135,11 +2135,15 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .doll-png { width: 40px; height: 40px; object-fit: contain; display: block; }
 
 /* ===== 2026-08-20 — 외곽 자원 채집 시트를 지도·인벤토리에서 함께 재사용한다 =====
- * 마커 루트에는 transform을 걸지 않는다. 줌 크기는 실제 폭·높이에 반영하고 타격·낙하 연출은
+ * 마커 루트에는 position·transform을 걸지 않는다. 줌 크기는 실제 폭·높이에 반영하고 타격·낙하 연출은
  * 내부 래퍼에서만 움직여 MapLibre 좌표 transform과 충돌하지 않게 한다. */
 .farming-marker {
-  position: relative; width: calc(142px * var(--bs, 1)); height: calc(142px * var(--bs, 1));
+  width: calc(142px * var(--bs, 1)); height: calc(142px * var(--bs, 1));
   cursor: crosshair; pointer-events: auto;
+}
+.farming-node-anchor {
+  width: 100%; height: 100%;
+  transform: translateY(var(--farming-pad, 0%));
 }
 .farming-node-sprite,
 .farming-drop-piece,

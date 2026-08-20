@@ -7,9 +7,10 @@ const { loadGameJoined, TERRITORY_FILES, ROOT } = require('./_load');
 
 const G = loadGameJoined(TERRITORY_FILES.concat(['js/farming.js', 'js/save.js']), `({
   types: FARMING_TYPES.map(d => ({ ...d })),
-  plan: farmingPlacementPlan().map(p => ({ dong: p.dong, pos: p.pos.slice(), radial: p.radial, type: { ...p.type } })),
+  plan: farmingPlacementPlan().map(p => ({ dong: p.dong, pos: p.pos.slice(), faction: p.faction, radial: p.radial, type: { ...p.type } })),
   medianDongRadius: Object.values(GU_OFFICE).map(p => haversine(FARMING_WORLD_CENTER, p)).sort((a, b) => a - b)[Math.floor(Object.keys(GU_OFFICE).length / 2)],
-  guAt, nearHanRiver, haversine, TUNE,
+  startPos: GU_OFFICE[KINGDOMS.wu.capital].slice(),
+  guAt, guFaction, nearHanRiver, haversine, TUNE,
   goals: farmingPlacementPlan().map((p, i) => farmingHitGoal(p.type.id + ':' + p.dong + ':' + i)),
   approachProbe() {
     const p = farmingPlacementPlan()[0];
@@ -48,6 +49,8 @@ assert.deepStrictEqual(Array.from(G.types, d => d.name),
   ['철광석', '홍옥', '홍옥석', '백수정', '옥석', '금광석', '고급수정', '용암석', '영혼석']);
 assert.deepStrictEqual(Array.from(G.types, d => `${d.row},${d.col}`),
   ['0,0', '0,1', '0,2', '1,0', '1,1', '1,2', '2,0', '2,1', '2,2']);
+assert.deepStrictEqual(Array.from(G.types, d => d.groundPadPct),
+  [11, 11, 11, 18, 18, 18, 21, 21, 21]);
 assert.strictEqual(G.plan.length, 18, '기본 자원 노드는 18개여야 한다');
 assert.strictEqual(new Set(G.plan.map(p => p.dong)).size, G.plan.length, '한 동에 자원 노드가 겹쳤다');
 for (const type of G.types) {
@@ -57,8 +60,12 @@ for (const p of G.plan) {
   assert.strictEqual(G.guAt(p.pos), p.dong, `${p.type.name}/${p.dong}가 자기 동 밖이다`);
   assert(!G.nearHanRiver(p.pos), `${p.type.name}/${p.dong}가 물 위다`);
 }
-assert(G.plan.filter(p => p.radial >= G.medianDongRadius).length >= 12,
-  '자원 노드 대부분이 외곽 절반에 있지 않다');
+const factionCounts = Object.fromEntries(['wei', 'wu', 'shu', 'jin'].map(faction =>
+  [faction, G.plan.filter(p => p.faction === faction).length]));
+assert(Math.max(...Object.values(factionCounts)) - Math.min(...Object.values(factionCounts)) <= 1,
+  `자원 노드가 4국에 균등하지 않다: ${JSON.stringify(factionCounts)}`);
+assert(G.plan.some(p => G.haversine(p.pos, G.startPos) <= 1000),
+  '압구정 시작권 1km 안에 바로 발견할 자원 노드가 없다');
 let minGap = Infinity;
 for (let i = 0; i < G.plan.length; i++) for (let j = i + 1; j < G.plan.length; j++)
   minGap = Math.min(minGap, G.haversine(G.plan[i].pos, G.plan[j].pos));
@@ -98,10 +105,18 @@ const app = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
 const loop = fs.readFileSync(path.join(ROOT, 'js', 'loop.js'), 'utf8');
 const wasd = fs.readFileSync(path.join(ROOT, 'js', 'wasd_move.js'), 'utf8');
 const save = fs.readFileSync(path.join(ROOT, 'js', 'save.js'), 'utf8');
-assert(index.includes('js/farming.js?v=20260820-farming1'));
+const farming = fs.readFileSync(path.join(ROOT, 'js', 'farming.js'), 'utf8');
+assert(index.includes('js/farming.js?v=20260820-farmingfix1'));
 assert(index.indexOf('js/territory.js') < index.indexOf('js/farming.js'));
 assert(index.indexOf('js/farming.js') < index.indexOf('js/save.js'));
 assert(css.includes("url('img/farming/metal.png')") && css.includes("url('img/farming/small_metal.png')"));
+const markerRule = /\.farming-marker\s*\{([^}]*)\}/.exec(css);
+assert(markerRule && !/\bposition\s*:/.test(markerRule[1]) && !/\btransform\s*:/.test(markerRule[1]),
+  'MapLibre 채집 마커 루트가 position 또는 transform을 덮어쓴다');
+assert(css.includes('.farming-node-anchor')
+  && css.includes('transform: translateY(var(--farming-pad, 0%));'));
+assert(farming.includes("el.dataset.depthLayer = '0'")
+  && farming.includes("anchor.className = 'farming-node-anchor'"));
 assert(app.includes('initFarming()') && app.includes('materials: typeof materialBag'));
 assert(loop.includes('tickFarming(gdt)') && loop.includes('resetFarmingRuntime(true)'));
 assert(save.includes('materials: savePlainObject(raw.materials)'));
