@@ -66,6 +66,7 @@ function normalizeGameSave(raw) {
     bag: savePlainObject(raw.bag),
     potionOn: savePlainObject(raw.potionOn),
     itemBag: savePlainObject(raw.itemBag),
+    materials: savePlainObject(raw.materials),
     quickBar: Array.isArray(raw.quickBar) ? raw.quickBar : undefined,
     recruitStack: saveFinite(raw.recruitStack),
     recruitPct: saveFinite(raw.recruitPct),

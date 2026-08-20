@@ -109,6 +109,7 @@ function tick() {
   tickAI(dt);
   tickCapture(gdt, dt);
   tickItems(gdt, dt);
+  if (typeof tickFarming === 'function') tickFarming(gdt);
   tickGarrison();
   tickPatrol(gdt); // 수비대 순찰 — 직선 이동(라우팅 0회). tryStartBattles가 교전을 붙인다
   tickHero(gdt, dt); // 영웅 국경 순찰 + 지원 — 직선 이동. dt(실시간)는 재탐색·영토검사 주기용
@@ -211,6 +212,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     ginsengUntil = 0; jerkyUntil = 0;
     POTION_ON = {}; potionBag = {};   // 툴 물약도 새 판이면 초기화(옛 판 효과가 새 판에 새면 안 된다)
     bag = {};                          // 가방도 비운다 — 새 판에 옛 전리품이 남아 있으면 안 된다
+    if (typeof resetFarmingRuntime === 'function') resetFarmingRuntime(true);
     HEAL_OVER = { until: 0, rate: 0, carry: 0 };
     playerMp = TUNE.MP_START; // 공력은 새 게임에만 초기화 — 주소 변경은 그대로 이어진다
     if (typeof resetPlayerSkills === 'function') resetPlayerSkills();

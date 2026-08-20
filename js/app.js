@@ -210,6 +210,7 @@ async function initMap() {
     });
     await loadKingdomLayers();
     initSites(); // 소굴·나룻배·상단·학당·지원 거점은 sites 계통이 한 번에 초기화
+    if (typeof initFarming === 'function') initFarming();
     // 3D 건물 반투명화 — 건물 뒤 유닛이 공중에 뜬 것처럼 보이는 착시 방지
     for (const l of map.getStyle().layers) {
       if (l.type === 'fill-extrusion') {
@@ -400,6 +401,7 @@ function initUI() {
       /* ⚠ 위 `bag` 은 **물약** 가방이다(옛 이름이라 못 바꾼다 — 바꾸면 옛 세이브의 물약이 사라진다).
        * 주운 장착 아이템 가방은 `itemBag` 으로 따로 둔다. 옛 세이브엔 이 열쇠가 없어 빈 가방이 된다. */
       itemBag: typeof bag === 'object' ? bag : undefined,
+      materials: typeof materialBag === 'object' ? materialBag : undefined,
       recruitStack: player.recruitStack || 0, recruitPct: player.recruitPct || 0, buck: player.buck || 0,
       // 빠른칸 배치 — 안 넣으면 불러올 때마다 사용자가 잡아 둔 자리가 날아간다
       quickBar: typeof quickBar !== 'undefined' ? quickBar : undefined,
@@ -447,6 +449,9 @@ function initUI() {
     bag = {};
     for (const [id, n] of Object.entries(s.itemBag || {}))
       if (ITEM_BY_ID[id] && itemInPlay(ITEM_BY_ID[id]) && n > 0) bag[id] = n;
+    materialBag = {};
+    for (const [id, n] of Object.entries(s.materials || {}))
+      if (FARMING_BY_ID[id] && Number.isFinite(Number(n)) && n > 0) materialBag[id] = Math.floor(n);
     if (typeof quickRestore === 'function') quickRestore(s.quickBar);
     player.recruitStack = s.recruitStack || 0;
     player.recruitPct = s.recruitPct || 0;

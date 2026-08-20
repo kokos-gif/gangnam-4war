@@ -135,6 +135,9 @@ const TUNE_DEFAULTS = {
    * 아이템 밸런스가 건물 연구에 딸려 움직이면 안 되므로 제 값을 따로 갖는다. */
   MED_BONUS: 0.05,          // 2026-08-08 하향(0.10→): 길에서 줍는 소모품이 중급 유니크만큼 세면 안 된다
   ITEM_SPAWN_INTERVAL: 150, ITEM_LIFETIME: 180, ITEM_PICKUP_RADIUS: 130,
+  // 2026-08-20 — 제작은 아직 열지 않고 외곽 자원 채집의 존재감만 먼저 검증한다. G-8 측정에서 확정.
+  FARMING_NODE_COUNT: 18, FARMING_HITS_MIN: 4, FARMING_HITS_MAX: 5,
+  FARMING_HIT_RANGE: 65, FARMING_DROP_COUNT: 1, FARMING_RESPAWN: 180,
   /* ── 유니크 아이템 배선 (2026-08-08) — 가방·드롭·매입·떠돌이 판매 ──
    * ⚠ 아이템의 **티어·종류는 여기 없다** — 에셋 툴이 item_defs.js 에 적어 보낸다.
    *   여기 있는 것은 "그 티어를 얼마에 사고 얼마나 자주 떨어뜨리나" 뿐이다. */
@@ -542,6 +545,14 @@ const TUNE_GROUPS = [
     ['STAMINA_MAX_SEC', '기본 스태미너', '실시간 초 — 아이템·연구 확장 전 기본 최대치'],
     ['STAMINA_DRAIN_PER_SEC', '질주 소모', '실시간 초당 스태미너'],
     ['STAMINA_REGEN_PER_SEC', '스태미너 회복', '실시간 초당 — 질주하지 않을 때'],
+  ]},
+  { cat: 'world', title: '⛏ 외곽 자원 채집', note: '제작 기능은 아직 미개방. 임시값 — G-8 측정에서 확정.', items: [
+    ['FARMING_NODE_COUNT', '자원 배치 수', '개 — 법정동 외곽 후보에 서로 떨어뜨려 배치'],
+    ['FARMING_HITS_MIN', '채집 최소 타격', '회'],
+    ['FARMING_HITS_MAX', '채집 최대 타격', '회'],
+    ['FARMING_HIT_RANGE', '채집 타격 거리', 'm — 궁병은 자기 사거리가 더 길면 그 값을 사용'],
+    ['FARMING_DROP_COUNT', '완료당 조각', '개'],
+    ['FARMING_RESPAWN', '자원 재생성', '게임초'],
   ]},
   { cat: 'combat', title: '💥 타격 피드백 4등급', note: '임시값 — G-8 측정에서 확정. 1 일반 · 2 치명타 · 3 격파 · 4 우두머리/장군/성문 격파.', items: [
     ['HIT_FX_STOP_1_MS', '1단 히트스톱', '실시간 ms'],

@@ -4,7 +4,7 @@
   "description": "강남 4국 대장전 — 반포·압구정·잠실·대치 동(洞) 점령전 RTS (서울점령전 포크, 시즌0 데모)",
   "main": "server.js",
   "scripts": {
-    "test": "node test/tune_coverage.js && node test/combat_math.js && node test/territory_math.js && node test/npc_placement.js && node test/hero_route.js && node test/lair_narration.js && node test/tutorial_flow.js && node test/route_routing.js && node test/ui_theme.js && node test/repo_hygiene.js",
+    "test": "node test/tune_coverage.js && node test/combat_math.js && node test/territory_math.js && node test/npc_placement.js && node test/hero_route.js && node test/lair_narration.js && node test/farming_flow.js && node test/tutorial_flow.js && node test/route_routing.js && node test/ui_theme.js && node test/repo_hygiene.js",
     "check:assets": "node tools/check_staged_assets.js",
     "hooks": "git config core.hooksPath .githooks && echo hooks enabled - image guard before commit, npm test before push",
     "start": "node server.js",

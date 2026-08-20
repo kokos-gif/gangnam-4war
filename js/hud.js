@@ -416,6 +416,7 @@ function inventoryItems() {
       });
     }
   }
+  if (typeof farmingInventoryItems === 'function') list.push(...farmingInventoryItems());
   return list;
 }
 let invSig = ''; // 마지막으로 그린 인벤 내용 — 안 바뀌었으면 DOM 을 다시 쓰지 않는다
@@ -455,7 +456,14 @@ function renderInventory() {
       slot.title = `${it.name} (${it.kind})\n${it.desc}`;
       /* 그림이 있으면 그림칸, 없으면 글자칸. 경로는 우리 표에서만 오므로 src 로 안전하다
        * (사용자 입력이 아니다 — 헌법 5조는 유저 입력 표시에 걸리는 규칙). */
-      if (it.png) {
+      if (it.sprite) {
+        const sp = document.createElement('span');
+        sp.className = 'inv-icon inv-material-sprite';
+        sp.style.setProperty('--farming-x', `${it.sprite.col * 50}%`);
+        sp.style.setProperty('--farming-y', `${it.sprite.row * 50}%`);
+        sp.setAttribute('role', 'img'); sp.setAttribute('aria-label', it.name);
+        slot.appendChild(sp);
+      } else if (it.png) {
         const im = document.createElement('img');
         im.className = 'inv-icon inv-png'; im.src = it.png; im.alt = it.name;
         slot.appendChild(im);

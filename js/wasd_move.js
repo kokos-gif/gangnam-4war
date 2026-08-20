@@ -109,7 +109,8 @@
        * 공격 입력으로 받는다. 전부 막으면 큰 여우·곰은 그림을 정확히 누를수록 공격이 안 된다. */
       const marker = e.target && e.target.closest ? e.target.closest('.maplibregl-marker') : null;
       const attackMarker = marker && (marker.classList.contains('mob-marker')
-        || marker.classList.contains('mob-lair-marker') || marker.classList.contains('enemy-unit'));
+        || marker.classList.contains('mob-lair-marker') || marker.classList.contains('enemy-unit')
+        || marker.classList.contains('farming-node-marker'));
       if (marker && !attackMarker) return;
       if (e.button === 0) {
         attackHeld = true; aimAt(e);
@@ -279,6 +280,14 @@
         out.push({ kind: 'mob', foe: lair, battle: null });
       }
     }
+    if (typeof farmingNodes !== 'undefined') {
+      const resourceRange = typeof farmingAttackRange === 'function' ? farmingAttackRange(player) : attackRange;
+      for (const node of farmingNodes) {
+        if (!node || node.depleted) continue;
+        if (haversine(player.pos, node.pos) > resourceRange || !inArc(node.pos)) continue;
+        out.push({ kind: 'resource', foe: node, battle: null });
+      }
+    }
     out.sort((a, b) => haversine(player.pos, a.foe.pos) - haversine(player.pos, b.foe.pos));
     return out;
   }
@@ -305,6 +314,10 @@
     // 한 발을 그리는 궁병 평타는 조준한 한 대상에게만 적중한다. 근접 휩쓸기는 기존대로 유지한다.
     const damageHits = player.type === 'arc' ? [primary] : hits;
     for (const h of damageHits) {
+      if (h.kind === 'resource') {
+        if (typeof hitFarmingNode === 'function') hitFarmingNode(h.foe);
+        continue;
+      }
       if (h.kind === 'mob') {
         // 2026-08-18 — 잡몹을 쓸어 담는 속도에는 부대용 배수·감쇠를 걸지 않는다.
         if (h.foe.dead) continue;
