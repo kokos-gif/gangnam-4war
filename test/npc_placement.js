@@ -6,7 +6,7 @@ const path = require('path');
 const { loadGameJoined, TERRITORY_FILES, ROOT } = require('./_load');
 
 const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
-  TUNE, NPC_LOOKS, KINGDOMS, guAt, nearHanRiver,
+  TUNE, NPC_LOOKS, KINGDOMS, guAt, nearHanRiver, haversine,
   supportNpcArtOf, townNpcArtOf, blockAmbientNpcMapClick,
   supportRoles: SUPPORT_NPC_ROLES.map(r => r.key),
   townKinds: TOWN_NPC_KINDS.map(r => r.key),
@@ -21,6 +21,7 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
         pos: n.pos.slice(), art: n.el.className.includes('npc-art'),
       })),
       townDongs: townDongNames(),
+      allDongCount: SEOUL_GU.features.length,
     };
   },
   auditMovement(steps) {
@@ -60,10 +61,25 @@ assert.strictEqual(one.sages, 8);
 assert.strictEqual(supports.length, 16);
 assert.strictEqual(towns.length, 37);
 assert.strictEqual(new Set(one.townDongs).size, 37);
+assert.strictEqual(one.allDongCount, 52);
+const formerOuter = new Set([
+  '이촌동', '서빙고동', '동빙고동', '한남동', '옥수동', '금호동', '행당동', '응봉동',
+  '성수동1가', '성수동2가', '자양동', '구의동', '광장동', '사당동', '흑석동',
+]);
+assert(one.townDongs.some(n => formerOuter.has(n)), '마을사람 37명이 기존 중심 37동에만 다시 몰렸다');
 assert(one.ambient.every(n => n.art), '설치된 NPC 중 그림 폴백으로 떨어진 개체가 있다');
 for (const n of supports) {
   assert.strictEqual(G.guAt(n.pos), G.KINGDOMS[n.kingdom].capital, `${n.kingdom}/${n.kind}가 수도 동 밖이다`);
   assert(!G.nearHanRiver(n.pos), `${n.kingdom}/${n.kind}가 한강 위다`);
+}
+for (const kingdom of Object.keys(colorByKingdom)) {
+  const group = supports.filter(n => n.kingdom === kingdom);
+  for (let i = 0; i < group.length; i++) {
+    for (let j = i + 1; j < group.length; j++) {
+      assert(G.haversine(group[i].pos, group[j].pos) >= G.TUNE.AMBIENT_NPC_MIN_GAP - 0.01,
+        `${kingdom} 병사 NPC ${group[i].kind}/${group[j].kind}가 너무 빽빽하다`);
+    }
+  }
 }
 for (const n of towns) {
   assert.strictEqual(G.guAt(n.pos), n.dong, `${n.dong}/${n.kind}가 자기 동 밖이다`);

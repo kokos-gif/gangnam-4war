@@ -177,37 +177,77 @@ function spawnSage(k, i) {
   return s;
 }
 
-/** 2026-08-19: 병사 NPC는 성·도사와 포개지지 않게 주요거점의 조금 바깥쪽에 선다. */
-function supportNpcSpot(k) {
-  if (typeof majorHubSpawnPoint === 'function') return majorHubSpawnPoint(k, 150, 420);
+function ambientNpcSeed(text) {
+  let n = 0;
+  for (const ch of String(text || '')) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+  return n;
+}
+function ambientNpcGapAt(p) {
+  const occupied = sages.concat(ambientNpcs).filter(n => n && Array.isArray(n.pos));
+  if (!occupied.length) return Infinity;
+  return Math.min(...occupied.map(n => haversine(p, n.pos)));
+}
+/** 2026-08-20: 같은 중심에서 나온 주민·도사가 한 덩어리로 포개지지 않게 후보를 벌려 고른다. */
+function spreadAmbientNpcSpot(dong, center, minM, maxM, seedText) {
+  if (!center || !dong) return null;
+  const lo = Math.max(0, Number(minM) || 0), hi = Math.max(lo, Number(maxM) || lo);
+  const minGapRaw = typeof TUNE === 'object' ? (TUNE.AMBIENT_NPC_MIN_GAP ?? 140) : 140;
+  const minGap = Math.max(0, Number(minGapRaw) || 0);
+  const seed = ambientNpcSeed(seedText);
+  let best = null, bestGap = -1;
+  for (let t = 0; t < 48; t++) {
+    const ring = lo + (hi - lo) * (((seed + t * 7) % 13) / 12);
+    const angle = (seed * 53 + t * 137.508) % 360;
+    const p = offsetPoint(center, ring, angle);
+    if (nearHanRiver(p) || typeof guAt !== 'function' || guAt(p) !== dong) continue;
+    const gap = ambientNpcGapAt(p);
+    if (gap >= minGap) return p;
+    if (gap > bestGap) { best = p; bestGap = gap; }
+  }
+  return best || center.slice();
+}
+/** 병사 NPC는 주요거점 바깥쪽에서 역할별로 서로 다른 자리를 고른다. */
+function supportNpcSpot(k, roleKey = '') {
   const cap = KINGDOMS[k] && KINGDOMS[k].capital;
   const center = cap && (CAPITAL_POS[cap] || GU_OFFICE[cap]);
-  return center ? center.slice() : null;
+  return spreadAmbientNpcSpot(cap, center, 150, 420, `${k}:${roleKey}`);
 }
-const TOWN_OUTER_DONGS = new Set([
-  '이촌동', '서빙고동', '동빙고동', '한남동', '옥수동', '금호동', '행당동', '응봉동',
-  '성수동1가', '성수동2가', '자양동', '구의동', '광장동', '사당동', '흑석동',
-]);
-/** 2026-08-19: 마을사람은 외곽 추가 동맹성 15곳을 뺀 기존 37개 법정동에만 둔다. */
+const TOWN_NPC_DONG_COUNT = 37; // 2026-08-20: 기존 총원은 유지하고 52동 전체에서 자리를 나눈다.
+/** 2026-08-20: 52동 중 서로 가장 먼 37동을 골라 특정 권역 밀집 없이 같은 총원을 배치한다. */
 function townDongNames() {
-  return SEOUL_GU.features.map(f => f.properties.name).filter(n => !TOWN_OUTER_DONGS.has(n));
+  const pool = [...new Set(SEOUL_GU.features.map(f => f.properties.name))]
+    .filter(n => Array.isArray(GU_OFFICE[n])).sort();
+  const wanted = Math.min(TOWN_NPC_DONG_COUNT, pool.length);
+  if (pool.length <= wanted) return pool;
+  const center = pool.reduce((sum, n) => [sum[0] + GU_OFFICE[n][0], sum[1] + GU_OFFICE[n][1]], [0, 0])
+    .map(v => v / pool.length);
+  const chosen = [];
+  while (chosen.length < wanted) {
+    let best = null, bestGap = -1;
+    for (const name of pool) {
+      if (chosen.includes(name)) continue;
+      const gap = chosen.length
+        ? Math.min(...chosen.map(other => haversine(GU_OFFICE[name], GU_OFFICE[other])))
+        : haversine(GU_OFFICE[name], center);
+      if (gap > bestGap) { best = name; bestGap = gap; }
+    }
+    if (!best) break;
+    chosen.push(best);
+  }
+  return chosen;
 }
-/** 2026-08-19: 수상 배치를 막으려고 보정된 GU_OFFICE에서 24회 안에 땅을 고른다. */
-function townNpcSpot(dong) {
+/** 마을사람도 보정된 GU_OFFICE 주변에서 기존 NPC와 간격을 두고 땅을 고른다. */
+function townNpcSpot(dong, roleKey = '') {
   const center = GU_OFFICE[dong];
   if (!center) return null;
-  for (let t = 0; t < 24; t++) {
-    const p = offsetPoint(center, 60 + Math.random() * TUNE.SAGE_STEP, Math.random() * 360);
-    if (!nearHanRiver(p) && typeof guAt === 'function' && guAt(p) === dong) return p;
-  }
-  return center.slice();
+  return spreadAmbientNpcSpot(dong, center, 60, 60 + TUNE.SAGE_STEP, `${dong}:${roleKey}`);
 }
 /** 2026-08-19: 비전투 NPC 클릭이 지도 이동 명령으로 버블링되지 않게 입력만 삼킨다. */
 function blockAmbientNpcMapClick(ev) {
   if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
 }
 function spawnAmbientNpc({ scope, kingdom = null, dong, role }) {
-  const pos = scope === 'support' ? supportNpcSpot(kingdom) : townNpcSpot(dong);
+  const pos = scope === 'support' ? supportNpcSpot(kingdom, role && role.key) : townNpcSpot(dong, role && role.key);
   if (!pos || !role) return null;
   const art = scope === 'support' ? supportNpcArtOf(kingdom, role.key) : townNpcArtOf(role.key);
   const el = document.createElement('div');

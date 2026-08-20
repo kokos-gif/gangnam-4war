@@ -208,6 +208,7 @@ const TUNE_DEFAULTS = {
   HERO_ATK_MUL: 2,
   HERO_DEF_MUL: 2,
   TOWN_PER_DONG: 1,         // 2026-08-19: 동별 마을사람 수, 0이면 전역 배치를 끈다
+  AMBIENT_NPC_MIN_GAP: 140, // 2026-08-20: 특정 권역의 주민 겹침 완화 — 임시값, G-8 측정에서 확정
   /* 도사 (2026-08-07) — 진영당 2명. **싸우지 않는다**(부대가 아니라 지도 위 인물이다).
    * 아군 도사에게 다가가면 무작위 축복 하나, 말을 걸면 노잣돈. 적국 도사는 달아나 못 잡는다.
    * ⚠ 축복 배수는 squad.js 가 TUNE 을 직접 읽지 않는다 — js/npcs.js 가 계산해 넣는다(0-diff 보호). */
@@ -656,6 +657,7 @@ const TUNE_GROUPS = [
   ]},
   { cat: 'terr', title: '🏘 비전투 NPC', items: [
     ['TOWN_PER_DONG', '동별 마을사람 수', '명 — 0이면 마을사람 없음'],
+    ['AMBIENT_NPC_MIN_GAP', '비전투 NPC 등장 최소 간격', 'm — 가능한 범위에서 도사·주민끼리 띄움'],
   ]},
   { cat: 'terr', title: '🧙 도사', items: [  // 제목에 수를 박지 않는다 — SAGE_PER_KINGDOM 이 노브다
     ['SAGE_PER_KINGDOM', '진영당 도사 수', '명 — 0이면 도사 없음'],
