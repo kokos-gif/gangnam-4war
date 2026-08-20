@@ -13,7 +13,7 @@ function count(xs, pred) { return xs.filter(pred).length; }
 
 const G = loadGameJoined(LAIR_FILES, `({
   TUNE, DONG_CENTER, MOB_TYPES, GU_OFFICE, MOB_PARK_HABITATS, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife,
-  mobIconHTML,
+  mobIconHTML, mobRegionalSpreadMul, mobSpawnRangeAt,
   bossItemTierFromRoll, normalMobItemDropRate, normalMobItemTier,
   dropRateAtStreak: (mob, count) => {
     killStreakState.count = count;
@@ -275,6 +275,7 @@ for (const name of ['반포동', '압구정동', '대치동', '잠실동']) {
     `${name} 시작점에서 신규 몹 5종을 배치하지 못했다`);
   ok(ring.generic && !ringTypes.includes(ring.generic.key),
     `${name} 기존 야수 정원에 신규 링 몹이 섞였다`);
+  const ring2 = G.mobSpawnRangeAt(G.MOB_TYPES.bee, ring.start);
   const beeD = ring.bee ? G.haversine(ring.start, ring.bee.pos) : Infinity;
   const boarD = ring.boar ? G.haversine(ring.start, ring.boar.pos) : Infinity;
   const parkDistance = mob => mob
@@ -283,9 +284,9 @@ for (const name of ['반포동', '압구정동', '대치동', '잠실동']) {
     `${name} 쥐가 공원 서식지를 벗어났다: ${parkDistance(ring.rat).toFixed(1)}m`);
   ok(parkDistance(ring.snake) <= 52.1,
     `${name} 뱀이 공원 서식지를 벗어났다: ${parkDistance(ring.snake).toFixed(1)}m`);
-  ok(beeD >= G.TUNE.MOB_HUNT_RING1_RADIUS && beeD <= G.TUNE.MOB_HUNT_RING2_RADIUS,
+  ok(beeD >= ring2[0] && beeD <= ring2[1],
     `${name} 벌이 링2를 벗어났다: ${beeD.toFixed(1)}m`);
-  ok(boarD >= G.TUNE.MOB_HUNT_RING1_RADIUS && boarD <= G.TUNE.MOB_HUNT_RING2_RADIUS,
+  ok(boarD >= ring2[0] && boarD <= ring2[1],
     `${name} 멧돼지가 링2를 벗어났다: ${boarD.toFixed(1)}m`);
   ok(ring.frogNearWater && !ring.frogInWater, `${name} 개구리가 물가 육지에 배치되지 않았다`);
   ok(ring.rat && !ring.rat.aggro && ring.frog && !ring.frog.aggro
@@ -296,6 +297,14 @@ for (const name of ['반포동', '압구정동', '대치동', '잠실동']) {
       && parkResidents.every(mob => mob.parkDistance <= 52.1),
     `${name} 쥐·뱀 정원이 공원 안에 모두 배치되지 않았다 (${parkResidents.length}마리)`);
 }
+const apgujeongRange = G.mobSpawnRangeAt(G.MOB_TYPES.bee, G.DONG_CENTER['압구정동']);
+const banpoRange = G.mobSpawnRangeAt(G.MOB_TYPES.bee, G.DONG_CENTER['반포동']);
+ok(G.mobRegionalSpreadMul(G.DONG_CENTER['압구정동']) === G.TUNE.MOB_WU_SPREAD_MUL
+    && G.mobRegionalSpreadMul(G.DONG_CENTER['반포동']) === 1,
+  '압구정 권역이 아닌 곳까지 지역 분산 배수가 적용된다');
+ok(apgujeongRange[0] === banpoRange[0] * G.TUNE.MOB_WU_SPREAD_MUL
+    && apgujeongRange[1] === banpoRange[1] * G.TUNE.MOB_WU_SPREAD_MUL,
+  '압구정 생성 링이 TUNE 배수만큼 넓어지지 않는다');
 const passive = G.passiveProbe();
 ok(passive.calmBeforeHit && passive.provokedAfterHit,
   '링1 몹이 첫 피격 전 선공하거나 첫 피격 뒤에도 반격 상태가 되지 않는다');

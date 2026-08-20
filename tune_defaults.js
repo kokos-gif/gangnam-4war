@@ -365,6 +365,7 @@ const TUNE_DEFAULTS = {
   MOB_MERIT: 0.25,          // 소굴 몹 1명당 전과 — 적 부대는 1, 몹 40명은 전과 10
   MOB_SPAWN_MIN: 200,       // 플레이어 기준 생성 최소 반경(m)
   MOB_SPAWN_MAX: 1100,      // 생성 최대 반경(m) — 700이면 좁은 링에만 몰려 주변이 텅 빈다
+  MOB_WU_SPREAD_MUL: 1.25,  // 2026-08-20: 압구정 본토의 좁은 육지 후보를 주변 동까지 분산 · G-8 측정에서 확정
   MOB_LAIR_SPAWN_MIN: 80,   // 도적·탈주병이 소굴에서 떨어져 나오는 최소 거리(m)
   MOB_LAIR_SPAWN_MAX: 260,  // 소굴 주변 생성 반경(m) — MOB_WANDER까지 더해져도 소굴권 안에 머문다
   MOB_LAIR_LIFE_MIN: 240,   // 소굴이 한 자리에 머무는 최소 시간(게임초)
@@ -960,6 +961,7 @@ const TUNE_GROUPS = [
   { cat: 'mob', title: '⚙ 몹 · 공통 규칙 (배치·교전)', items: [
     ['MOB_SPAWN_MIN', '생성 최소 반경', 'm'],
     ['MOB_SPAWN_MAX', '생성 최대 반경', 'm'],
+    ['MOB_WU_SPREAD_MUL', '압구정 몹 분산 반경', '× — 압구정 본토에서만 생성 링을 넓힘'],
     ['MOB_MIN_GAP', '몹끼리 최소 간격', 'm — 뭉침 방지'],
     ['MOB_FIXED_SPAWN_RETRY_MS', '고정 정원 재시도', '실시간 ms — 빈자리 탐색 실패 시 CPU 재시도 간격'],
     ['MOB_DESPAWN', '소멸 거리', 'm — 멀어지면 근처에 재배치'],

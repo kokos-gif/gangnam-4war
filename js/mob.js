@@ -162,6 +162,19 @@ function mobSpawnRange(t) {
   if (t.spawnRing === 2) return [r1, r2];
   return [r2, r3];
 }
+const MOB_WU_CORE_DONGS = new Set(['압구정동', '신사동', '논현동', '청담동', '삼성동']);
+function mobRegionalSpreadMul(origin) {
+  if (!Array.isArray(origin) || typeof guAt !== 'function') return 1;
+  return MOB_WU_CORE_DONGS.has(guAt(origin))
+    ? Math.max(0, mobTune('MOB_WU_SPREAD_MUL', 1.25)) : 1;
+}
+/* 2026-08-20 — 좁은 한강변인 압구정 본토는 같은 원형 반경의 육지 후보가 한쪽에 압축된다.
+ * 종별 링 구조는 유지하고 생성 반경만 넓혀 몹을 주변 동까지 조금 더 분산한다. */
+function mobSpawnRangeAt(t, origin) {
+  const range = mobSpawnRange(t);
+  const spread = mobRegionalSpreadMul(origin);
+  return [range[0] * spread, range[1] * spread];
+}
 function mobPointInWater(pos) {
   if (typeof WATER_RINGS === 'undefined' || typeof pointInRing !== 'function') return false;
   return WATER_RINGS.some(w => pos[0] >= w.x0 && pos[0] <= w.x1
@@ -224,7 +237,7 @@ function spawnMob(kind, forcedKey = null, options = null) {
     if (t.shoreOnly) pos = mobShoreSpawnPoint(center);
     // 개구리 외 몹은 해당 링의 육지에 배치한다.
     if (!t.shoreOnly) {
-      const [spawnMin, spawnMax] = mobSpawnRange(t);
+      const [spawnMin, spawnMax] = mobSpawnRangeAt(t, center);
       // zone이 지정된 개체(예: 동맹성 주변에만 사는 표범)는 그 구역 안에서만 자리를 잡는다.
       // 구역을 못 찾으면 이번 보충은 건너뛴다 — 다음 틱에 다른 개체가 뽑힐 기회가 된다.
       // ⚠ 각도를 완전 랜덤으로 뽑으면 한쪽에 뭉치고 반대편이 통째로 빈다(실제 관측된 문제).
