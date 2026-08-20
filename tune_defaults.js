@@ -401,14 +401,16 @@ const TUNE_DEFAULTS = {
   BANDIT_GINSENG: 1,        // 도적·탈주병 드롭: 인삼(개)
   BANDIT_DMG: 2,            // 도적 반격 1타 피해(병력)
   // 몬스터(요괴 — 돈깨비) 2026-08-18. 야수·도적과 **다른 갈래**라 값도 따로 둔다.
-  MOB_HP_DOKKAEBI: 70,      // 돈깨비 체력 — 곰(35)의 2배
+  MOB_HP_DOKKAEBI: 140,     // 2026-08-20 사용자 지시: 돈깨비·돈깨비왕 기본 체력 2배
   MOB_MONSTER_COUNT: 2,     // 돈깨비 순찰 편대 수 — 편대마다 왕 1 + 수행 2
   MONSTER_GOLD: 8,          // 몬스터 드롭: 금(냥) — 도적(3)의 두 배 넘게
   MONSTER_GINSENG: 0,       // 몬스터 드롭: 인삼(개) — 요괴는 약초를 안 물고 다닌다
-  MONSTER_DMG: 4,           // 몬스터 반격 1타 피해(병력) — 도적(2)의 2배
+  MONSTER_DMG: 8,           // 2026-08-20 사용자 지시: 돈깨비·돈깨비왕 공격력 2배
   /* 돈깨비 편대 순찰 — 임시값, G-8 측정에서 확정. 체력·피해는 위 기존 돈깨비 값을 쓴다. */
   DOKKAEBI_RAID_ESCORTS: 2, DOKKAEBI_RAID_PATROL_SPEED_MUL: 0.35,
-  DOKKAEBI_RAID_FORMATION_GAP_M: 24, DOKKAEBI_RAID_ARRIVAL_M: 10,
+  DOKKAEBI_RAID_FORMATION_GAP_M: 24, DOKKAEBI_RAID_COMBAT_GAP_M: 50, // 2026-08-20: 왕1+수행2 원래 근접 편대 복구
+  DOKKAEBI_RAID_ESCORT_SCALE: 0.7, DOKKAEBI_RAID_ARRIVAL_M: 10,      // 수행은 왕의 70%
+  DOKKAEBI_RAID_SIZE_MUL: 1.3,                                      // 편대 전체 표시 130%
   DOKKAEBI_RAID_PAUSE_SEC: 30, DOKKAEBI_RAID_RESPAWN_SEC: 900,
   MOB_LAIR_ITEM_DROP: 0.4,  // 소굴 일반몹 장비 드롭률 — 초반 성장 경로라 야외몹(10%)보다 높다
   // 우두머리 몹 — 같은 종류의 강화 변종 (우두머리 들개/늑대, 탈주병/도적 우두머리)
@@ -931,11 +933,14 @@ const TUNE_GROUPS = [
     ['BEAST_DMG', '야수 반격 피해', '명/1타 (0=무손실)'],
   ]},
   { cat: 'mob', title: '👺 레이드 · 돈깨비 순찰대', note: '왕 1명과 좌우 수행 2명이 한 편대다. 두 편대가 반포·압구정·잠실·대치를 무작위 순서로 모두 순회한다. 한 명을 치면 같은 편대 전원이 반격하며, 체력·피해는 아래 돈깨비 값과 몹 전역 배수를 함께 쓴다.', items: [
-    ['MOB_HP_DOKKAEBI', '돈깨비 체력', '병사 명분 — 곰(35)의 2배'],
+    ['MOB_HP_DOKKAEBI', '돈깨비 체력', '병사 명분 — 돈깨비왕은 우두머리 배수 추가'],
     ['MOB_MONSTER_COUNT', '순찰 편대 수', '팀 — 기본 2팀'],
     ['DOKKAEBI_RAID_ESCORTS', '왕의 수행 수', '명/팀 — 기본 좌우 2명'],
     ['DOKKAEBI_RAID_PATROL_SPEED_MUL', '순찰 이동 배수', '기준 이동속도 배수'],
     ['DOKKAEBI_RAID_FORMATION_GAP_M', '왕-수행 간격', 'm'],
+    ['DOKKAEBI_RAID_COMBAT_GAP_M', '전투 중 왕-수행 간격', 'm — 수행이 반격 사거리 안에서 좌우 보좌'],
+    ['DOKKAEBI_RAID_ESCORT_SCALE', '수행 표시 배율', '왕 대비 배수 — 0.7이면 70%'],
+    ['DOKKAEBI_RAID_SIZE_MUL', '편대 전체 표시 배율', '기존 크기 대비 — 1.3이면 130%'],
     ['DOKKAEBI_RAID_ARRIVAL_M', '순회지 도착 판정', 'm'],
     ['DOKKAEBI_RAID_PAUSE_SEC', '순회지 체류', '게임초'],
     ['DOKKAEBI_RAID_RESPAWN_SEC', '전멸 뒤 재등장', '게임초'],

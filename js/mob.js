@@ -642,7 +642,9 @@ function tickMobs(gdt, dt) {
       mob.target = t;
     } else if (mob.aggro) {
       step = chaseStep * typeSpeed;
-      mob.target = player.pos.slice();  // 붙어서 물어뜯는다
+      mob.target = mob.dokkaebiRaidTeamId && typeof dokkaebiRaidCombatTarget === 'function'
+        ? (dokkaebiRaidCombatTarget(mob) || player.pos.slice())
+        : player.pos.slice();  // 편대 몹은 좌우 대형, 일반 몹은 플레이어에게 붙는다
     } else if (mob.dokkaebiRaidTeamId && typeof dokkaebiRaidMemberTarget === 'function') {
       mob.target = dokkaebiRaidMemberTarget(mob) || mob.home.slice();
       step = BASE_SPEED * mobTune('DOKKAEBI_RAID_PATROL_SPEED_MUL', 0.35) * gdt;

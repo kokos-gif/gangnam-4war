@@ -115,6 +115,10 @@ assert(markerRule && !/\bposition\s*:/.test(markerRule[1]) && !/\btransform\s*:/
   'MapLibre 채집 마커 루트가 position 또는 transform을 덮어쓴다');
 assert(css.includes('.farming-node-anchor')
   && css.includes('transform: translateY(var(--farming-pad, 0%));'));
+const nodeSpriteRule = /\.farming-node-sprite\s*\{([^}]*)\}/.exec(css);
+assert(nodeSpriteRule && /width:\s*60%/.test(nodeSpriteRule[1])
+  && /height:\s*60%/.test(nodeSpriteRule[1]) && /margin:\s*20%/.test(nodeSpriteRule[1]),
+  '채굴 광석 그림은 클릭 영역 안에서 원래 크기의 60%여야 한다');
 assert(farming.includes("el.dataset.depthLayer = '0'")
   && farming.includes("anchor.className = 'farming-node-anchor'"));
 assert(app.includes('initFarming()') && app.includes('materials: typeof materialBag'));

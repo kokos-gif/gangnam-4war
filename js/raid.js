@@ -23,7 +23,20 @@ function dokkaebiRaidRoute(random = Math.random) {
   }
   return route;
 }
+function dokkaebiRaidDistinctStart(route, team) {
+  if (!Array.isArray(route) || route.length < 2) return route;
+  const occupied = new Set(Array.from(dokkaebiRaidState.teams.values())
+    .filter(other => other !== team && other.members.size && other.route.length)
+    .map(other => other.route[0]));
+  const openIndex = route.findIndex(kingdom => !occupied.has(kingdom));
+  if (openIndex <= 0) return route;
+  return route.slice(openIndex).concat(route.slice(0, openIndex));
+}
 function dokkaebiRaidAnchor(kingdom) {
+  if (kingdom === 'wu' && typeof STABLE_POS === 'object'
+    && STABLE_POS.wu && Array.isArray(STABLE_POS.wu.pos)) {
+    return STABLE_POS.wu.pos.slice();
+  }
   const capital = typeof KINGDOMS === 'object' && KINGDOMS[kingdom]
     ? KINGDOMS[kingdom].capital : null;
   const center = capital && typeof DONG_CENTER === 'object' ? DONG_CENTER[capital] : null;
@@ -43,6 +56,18 @@ function dokkaebiRaidFormationTarget(team, mob) {
   const rank = Math.max(1, Math.ceil(Math.abs(mob.dokkaebiRaidSide || 1) / 2));
   const side = (mob.dokkaebiRaidSide || -1) < 0 ? -90 : 90;
   return offsetPoint(waypoint, gap * rank, heading + side);
+}
+/* 전투 중에도 셋이 플레이어 한 점으로 합쳐지지 않게 왕은 정면, 수행은 좌우를 맡는다.
+ * 수행 목표는 반격 사거리 안에 두어 대형을 벌렸다는 이유로 공격이 빠지지 않게 한다. */
+function dokkaebiRaidCombatTarget(mob) {
+  const team = mob && dokkaebiRaidState.teams.get(mob.dokkaebiRaidTeamId);
+  if (!team || !player || mob.dokkaebiRaidRole === 'boss') return player && player.pos ? player.pos.slice() : null;
+  const boss = Array.from(team.members).find(m => m && !m.dead && m.dokkaebiRaidRole === 'boss');
+  const from = boss ? boss.pos : mob.pos;
+  const heading = bearingBetween(from, player.pos);
+  const side = (mob.dokkaebiRaidSide || -1) < 0 ? -90 : 90;
+  const gap = Math.max(4, dokkaebiRaidTune('DOKKAEBI_RAID_COMBAT_GAP_M', 50));
+  return offsetPoint(player.pos, gap, heading + side);
 }
 function dokkaebiRaidAdvanceRoute(team) {
   if (!team || !team.members.size) return;
@@ -75,7 +100,7 @@ function dokkaebiRaidMemberTarget(mob) {
 }
 function dokkaebiRaidSpawnMembers(team) {
   if (!team || !player || player.state === 'dead') return false;
-  team.route = dokkaebiRaidRoute();
+  team.route = dokkaebiRaidDistinctStart(dokkaebiRaidRoute(), team);
   team.routeIndex = 1;
   team.waitUntil = 0;
   const start = dokkaebiRaidAnchor(team.route[0]);
@@ -98,9 +123,14 @@ function dokkaebiRaidSpawnMembers(team) {
     mob.dokkaebiRaidTeamId = team.id;
     mob.dokkaebiRaidRole = spec.role;
     mob.dokkaebiRaidSide = spec.side;
+    mob.dokkaebiRaidScale = spec.role === 'escort'
+      ? Math.max(0.1, dokkaebiRaidTune('DOKKAEBI_RAID_ESCORT_SCALE', 0.7)) : 1;
+    mob.dokkaebiRaidOverallScale = Math.max(0.1, dokkaebiRaidTune('DOKKAEBI_RAID_SIZE_MUL', 1.3));
     mob.noGenericRespawn = true;
     mob.target = next.slice();
-    mob.el.classList.add('dokkaebi-raid');
+    mob.el.classList.add('dokkaebi-raid', `dokkaebi-${spec.role}`);
+    mob.el.style.setProperty('--dokkaebi-role-scale', String(mob.dokkaebiRaidScale));
+    mob.el.style.setProperty('--dokkaebi-raid-scale', String(mob.dokkaebiRaidOverallScale));
     team.members.add(mob);
     spawned.push(mob);
   }
@@ -123,7 +153,7 @@ function dokkaebiRaidEngageTeam(mob) {
     if (!member || member.dead) continue;
     member.home = member.pos.slice();
     member.aggro = true;
-    member.target = player.pos.slice();
+    member.target = dokkaebiRaidCombatTarget(member) || player.pos.slice();
     member.restWait = null;
   }
   return true;

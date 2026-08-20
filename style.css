@@ -964,13 +964,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 .mob-inner { transform: scale(var(--us, 1)); transform-origin: 50% 100%; }
 .mob-marker.face-left .mob-inner { transform: scale(var(--us, 1)) scaleX(-1); }
-/* 돈깨비 순찰대는 병사 원본 높이와 같은 72px 시트를 쓴다. 병사의 공통 표시 배율 위에서
- * 다시 1.7배를 적용하되, MapLibre가 소유한 마커 루트가 아닌 내부 래퍼만 키운다. */
+/* 돈깨비 순찰대는 일반 병사의 1.7배에서 다시 130% 키우고, 좌우 수행은 왕의 70%로 표시한다. MapLibre가 소유한
+ * 마커 루트에는 클래스와 변수만 두고 실제 배율은 내부 래퍼에만 건다. */
 .mob-marker.dokkaebi-raid .mob-inner {
-  transform: scale(calc(var(--us, 1) * var(--char-scale, 1) * 1.7));
+  transform: scale(calc(var(--us, 1) * var(--char-scale, 1) * 1.7 * var(--dokkaebi-raid-scale, 1.3) * var(--dokkaebi-role-scale, 1)));
 }
 .mob-marker.dokkaebi-raid.face-left .mob-inner {
-  transform: scale(calc(var(--us, 1) * var(--char-scale, 1) * 1.7)) scaleX(-1);
+  transform: scale(calc(var(--us, 1) * var(--char-scale, 1) * 1.7 * var(--dokkaebi-raid-scale, 1.3) * var(--dokkaebi-role-scale, 1))) scaleX(-1);
 }
 .mob-emoji {
   display: inline-block; font-size: calc(var(--mob-h, 38px) * .553); line-height: 1;
@@ -2152,7 +2152,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   background-position: var(--farming-x, 0%) var(--farming-y, 0%);
 }
 .farming-node-sprite {
-  width: 100%; height: 100%;
+  width: 60%; height: 60%; margin: 20%;
   background-image: url('img/farming/metal.png');
   filter: drop-shadow(0 4px 5px rgba(20, 8, 25, .42));
   transform-origin: 50% 78%;
