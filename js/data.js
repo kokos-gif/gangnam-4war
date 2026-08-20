@@ -956,13 +956,13 @@ let frontlines = [];     // {pos, expire(게임초)} — 전선 급행 판정 �
 let items = [];          // {type, pos, gu, expire(게임초), marker}
 let itemSpawnCd = 15;    // 첫 아이템은 15초 뒤 (게임초)
 let gameTime = 0;        // 게임 누적 시간(초)
-let timescale = 1; // 기본 배속 ×1 (×10은 테스트용)
+let timescale = 1; // 기본 배속 ×1
 /* 먹는 아이템 2종은 서로 다른 축을 올린다 — 겹쳐 먹으면 둘 다 동시에 적용된다.
  *   🌿인삼  = 이동속도  (행군만 빨라짐)           → Squad.moveBoost
  *   🥓육포  = 공격속도  (때리는 빈도만 빨라짐)     → Squad.atkSpeedMul
  * 만료 시각은 전부 실시간 ms — 배속을 바꿔도 남은 시간이 흔들리지 않게.
  * ⚠ 2026-08-06 개편: 옛 인삼의 '배속(timescale)' 축과 홍삼(🫚)이 사라졌다.
- *   인삼이 홍삼의 이동속도를 물려받았고, 배속은 ×1/×10 버튼만 바꾼다.
+ *   인삼이 홍삼의 이동속도를 물려받았고, 배속 상태는 메뉴 버튼만 관리한다.
  *   홍삼은 다른 축으로 되살릴 예정이라 이름만 비워 뒀다(redUntil 은 지웠다). */
 let ginsengUntil = 0;    // 인삼(이동속도) 만료
 let jerkyUntil = 0;      // 육포(공격속도) 만료
@@ -1069,9 +1069,9 @@ function mobZoneOk(zone, p) {
  * 효과 반영: squad.js moveMul(병법)·atkSpeedMul(진법) getter × (1 + Bonus).
  * 스프라이트는 임시로 훈련도감 것을 재사용("버프건물 중 1개 임의로") — 아트 대개편 때 교체. */
 const ACADEMY_RADIUS = TUNE.ACADEMY_RADIUS; // 이용 반경(m)
-const ACADEMY_POS = {       // 실제 학원 밀집지 — 소속 동 폴리곤 검증 완료 (2026-07-29)
+const ACADEMY_POS = {       // 2026-08-20: 시설 겹침을 피하면서 각 진영 내부에 남는 학당 좌표
   wei: { pos: [127.0000, 37.5015], gu: '반포동',   name: '반포 학원가' },
-  wu:  { pos: [127.0285, 37.5295], gu: '압구정동', name: '압구정 학원가' },
+  wu:  { pos: [127.0412, 37.5194], gu: '청담동', label: '압구정', name: '압구정 학원가' },
   shu: { pos: [127.0880, 37.5065], gu: '잠실동',   name: '잠실 학원가' },
   jin: { pos: [127.0614, 37.4956], gu: '대치동',   name: '대치 학원가' }, // ⚠ 단지명 병기 금지(2026-08-07 제거)
 };

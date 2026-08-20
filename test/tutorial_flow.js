@@ -11,7 +11,7 @@ const indexV2Source = fs.readFileSync(path.join(__dirname, '..', 'index_v2.html'
 const tuneSource = fs.readFileSync(path.join(__dirname, '..', 'tune_defaults.js'), 'utf8');
 const squadSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'squad.js'), 'utf8');
 const styleSource = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'utf8');
-const combatSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'combat.js'), 'utf8');
+const combatSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'combat.js'), 'utf8').replace(/\r\n/g, '\n');
 const hudSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'hud.js'), 'utf8');
 const dataSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'data.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
@@ -20,9 +20,9 @@ const iconSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'icons.js'),
 const audioSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'audio.js'), 'utf8');
 const hitFxSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'hit_fx.js'), 'utf8');
 const streakSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'streak.js'), 'utf8');
-const mobSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'mob.js'), 'utf8');
+const mobSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'mob.js'), 'utf8').replace(/\r\n/g, '\n');
 const utilSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'util.js'), 'utf8');
-const loopSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'loop.js'), 'utf8');
+const loopSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'loop.js'), 'utf8').replace(/\r\n/g, '\n');
 const raidSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'raid.js'), 'utf8');
 const questSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'quests.js'), 'utf8');
 const territorySource = fs.readFileSync(path.join(__dirname, '..', 'js', 'territory.js'), 'utf8');
@@ -30,12 +30,12 @@ const sitesSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'sites.js')
 const npcSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'npcs.js'), 'utf8');
 const diagSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'diag.js'), 'utf8');
 const dollSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'doll.js'), 'utf8');
-const wasdSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'wasd_move.js'), 'utf8');
+const wasdSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'wasd_move.js'), 'utf8').replace(/\r\n/g, '\n');
 const indexV2ScriptSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'index_v2.js'), 'utf8');
 assert(fs.existsSync(path.join(__dirname, '..', 'map-style.json')), '오프라인 지도 폴백 map-style.json 누락');
 assert(indexV2Source.includes('js/index_v2.js?v=20260818-wasd1'));
 assert(indexV2ScriptSource.includes("location.replace('index.html?wasd=1' + location.hash)"));
-assert(indexSource.includes('js/wasd_move.js?v=20260818-archerfix2'));
+assert(indexSource.includes('js/wasd_move.js?v=20260820-speed1'));
 assert(utilSource.includes('function wasdMode()'));
 assert(utilSource.includes('const M_PER_DEG_LAT = 111320'));
 assert(utilSource.includes('function mPerDegLng(lat)'));
@@ -50,7 +50,8 @@ assert(wasdSource.includes("btn('▲', '북쪽으로 정렬'"));
 assert(appSource.includes('window.navControl = navControl'));
 assert(appSource.includes("if (typeof wasdMode === 'function' && wasdMode() && window.__wasd)"));
 assert(styleSource.includes('.wasd-nav button {'));
-assert(appSource.includes("if (typeof wasdMode === 'function' && wasdMode()) return;\n    commandMove([ev.lngLat.lng, ev.lngLat.lat]);"));
+assert(appSource.includes("if (typeof wasdMode === 'function' && wasdMode()) return;")
+  && appSource.includes('commandMove([ev.lngLat.lng, ev.lngLat.lat]);'));
 assert(mobSource.includes('WASD 판에서는 몹 마커 클릭 자동추격을 쓰지 않는다'));
 assert(mobSource.includes("if (typeof wasdMode === 'function' && wasdMode()) return;\n    // 아직 접근 중"));
 assert(wasdSource.includes("if (typeof MOB_LAIRS !== 'undefined')"));
@@ -220,6 +221,31 @@ assert.deepStrictEqual(Array.from(researchG.build.depotDef), [0.06, 0.10, 0.15])
 assert.deepStrictEqual(Array.from(researchG.build.depotMul), [1.2, 1.35, 1.5]);
 assert.deepStrictEqual(Array.from(researchG.build.clinic), [0.06, 0.10, 0.15]);
 assert.deepStrictEqual(Array.from(researchG.build.tonic), [3, 2, 1]);
+
+const academyLayout = loadGameJoined(TERRITORY_FILES, `(() => {
+  spreadFactionSites();
+  const p = ACADEMY_POS.wu.pos.slice();
+  const occupied = Object.entries(GU_OFFICE)
+    .filter(([gu]) => guFaction(gu) === 'wu').map(([, pos]) => pos);
+  if (STATIONS.wu) occupied.push(STATIONS.wu.pos);
+  for (const [gu, site] of Object.entries(TRADE_STATIONS)) if (guFaction(gu) === 'wu') occupied.push(site.pos);
+  for (const [gu, pos] of Object.entries(DEPOT_POS)) if (guFaction(gu) === 'wu') occupied.push(pos);
+  for (const [gu, site] of Object.entries(TRAIN_POS)) if (guFaction(gu) === 'wu') occupied.push(site.pos);
+  for (const [gu, site] of Object.entries(CLINIC_POS)) if (guFaction(gu) === 'wu') occupied.push(site.pos);
+  occupied.push(STABLE_POS.wu.pos);
+  for (const site of Object.values(WORLD_POST)) if (site.k === 'wu') occupied.push(site.pos);
+  const inner = Array.from({ length: 8 }, (_, i) => offsetPoint(p, 900, i * 45)).every(q => {
+    const gu = guAt(q);
+    return gu && guFaction(gu) === 'wu' && !nearHanRiver(q);
+  });
+  return { p, gu: guAt(p), label: ACADEMY_POS.wu.label,
+    minGap: Math.min(...occupied.map(q => haversine(p, q))), minSep: SITE_MIN_SEP, inner };
+})()`);
+assert.deepStrictEqual(Array.from(academyLayout.p), [127.0412, 37.5194]);
+assert.strictEqual(academyLayout.gu, '청담동');
+assert.strictEqual(academyLayout.label, '압구정');
+assert(academyLayout.minGap >= academyLayout.minSep);
+assert(academyLayout.inner, '압구정 학당 주변 900m 안에 진영 외곽·물 경계가 있다');
 
 const reviveG = loadGameJoined(TERRITORY_FILES.concat(['js/hud.js', 'js/loop.js']), `({
   probe: () => {
@@ -670,7 +696,7 @@ assert(indexSource.includes('js/audio.js?v=20260815-bgmretry1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260815-fileaudio2'));
 assert(indexSource.includes('style.css?v=20260819-npcplacement1'));
 assert(indexSource.includes('js/util.js?v=20260818-archerfix2'));
-assert(indexSource.includes('js/squad.js?v=20260819-backshot1'));
+assert(indexSource.includes('js/squad.js?v=20260820-deadfade1'));
 assert(indexSource.includes('js/mob.js?v=20260819-target1'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
@@ -728,31 +754,37 @@ assert(combatSource.includes('function frontlineRushOn(pos)'));
 assert(combatSource.includes('전선 급행 아이템이 정해질 때 별도 조건을 연결한다'));
 assert(!combatSource.includes('ginsengUntil > Date.now() && nearFrontline(pos)'));
 assert(!combatSource.includes('(toFront ? 3 : 1) * player.moveMul'));
-assert(indexSource.includes('class="mini-btn speed-btn" data-s="10">×10</button>'));
+assert(!indexSource.includes('data-s="10"'));
 assert(!indexSource.includes('data-s="20"'));
+for (const src of [indexSource, wasdSource, hudSource, dataSource, tuneSource]) assert(!src.includes('×10'));
+assert(squadSource.includes('const SQUAD_GONE_FADE_REAL_MS = 200;'));
+assert(squadSource.includes('const SQUAD_GONE_REMOVE_REAL_MS = 250;'));
+assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`/g) || []).length, 2);
+assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
+assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
 assert(indexSource.includes('style.css?v=20260819-npcplacement1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260819-npcplacement1'));
-assert(indexSource.includes('js/data.js?v=20260819-npcplacement1'));
+assert(indexSource.includes('tune_defaults.js?v=20260820-speed1'));
+assert(indexSource.includes('js/data.js?v=20260820-academy1'));
 assert(indexSource.includes('js/loop.js?v=20260818-skills4wide1'));
 assert(indexSource.includes('js/util.js?v=20260818-archerfix2'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/squad.js?v=20260819-backshot1'));
+assert(indexSource.includes('js/squad.js?v=20260820-deadfade1'));
 assert(indexSource.includes('js/combat.js?v=20260819-backshot1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260818-doorpanel1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260818-doorpanel1'));
 assert(indexSource.includes('js/mob.js?v=20260819-target1'));
-assert(indexSource.includes('js/hud.js?v=20260818-doorpanel1'));
+assert(indexSource.includes('js/hud.js?v=20260820-speed1'));
 assert(indexSource.includes('js/tutorial.js?v=20260818-attackguard1'));
 assert(indexSource.includes('js/audio.js?v=20260815-bgmretry1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260815-fileaudio2'));
 assert(indexSource.includes('js/raid.js?v=20260818-attackguard1'));
 assert(indexSource.includes('js/quests.js?v=20260814-g6-quests1'));
-assert(indexSource.includes('js/sites.js?v=20260818-doorpanel1'));
+assert(indexSource.includes('js/sites.js?v=20260820-academy1'));
 assert(indexSource.includes('js/npcs.js?v=20260819-npcclick1'));
 assert(indexSource.includes('js/save.js?v=20260812-troops2'));
 assert(indexSource.includes('js/app.js?v=20260818-doorpanel1'));

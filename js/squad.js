@@ -62,6 +62,9 @@ function charSVG(type, faction, hidden, mounted) {
 }
 
 /* ==================== 부대(Squad) ==================== */
+// 2026-08-20: 배속 전투에서 전멸 마커가 겹쳐 보이지 않도록 실시간 기준으로 짧게 치운다.
+const SQUAD_GONE_FADE_REAL_MS = 200;
+const SQUAD_GONE_REMOVE_REAL_MS = 250;
 let combatFloatWindowAt = 0, combatFloatCount = 0;
 function resetCombatFeedbackState() {
   combatFloatWindowAt = 0; combatFloatCount = 0;
@@ -975,14 +978,14 @@ class Squad {
   }
   vanish(reason) {
     this.state = 'dead';
-    this.el.style.transition = 'opacity 1.2s';
+    this.el.style.transition = `opacity ${SQUAD_GONE_FADE_REAL_MS}ms`;
     this.el.style.opacity = '0';
     if (this.faction === 'player') {
       log(`💨 [${this.name}] ${reason} — 가까운 성에서 재정비합니다`, 't-battle');
       gameOver('부대가 퇴각했습니다', '병력이 30% 이하로 떨어져 전장에서 이탈했습니다.');
       return;
     }
-    setTimeout(() => { this.marker.remove(); this.shadowMarker.remove(); }, 1300);
+    setTimeout(() => { this.marker.remove(); this.shadowMarker.remove(); }, SQUAD_GONE_REMOVE_REAL_MS);
     log(`💨 [${this.name}] ${reason} — 부대 소멸`, 't-battle');
     onEnemyGone(this, { defeated: false, playerJoined: false });
   }
@@ -990,14 +993,14 @@ class Squad {
     const playerJoined = typeof playerJoinedEnemyBattle === 'function' && playerJoinedEnemyBattle(this);
     endBattlesOf(this);
     this.state = 'dead';
-    this.el.style.transition = 'opacity 1s';
+    this.el.style.transition = `opacity ${SQUAD_GONE_FADE_REAL_MS}ms`;
     this.el.style.opacity = '0';
     log(`☠ [${this.name}] 전멸!`, 't-battle');
     if (this.faction === 'player') {
       gameOver('부대가 전멸했습니다', '남은 병력이 없어 전장에서 이탈했습니다.');
       return;
     }
-    setTimeout(() => { this.marker.remove(); this.shadowMarker.remove(); }, 1100);
+    setTimeout(() => { this.marker.remove(); this.shadowMarker.remove(); }, SQUAD_GONE_REMOVE_REAL_MS);
     onEnemyGone(this, { defeated: true, playerJoined });
   }
 }

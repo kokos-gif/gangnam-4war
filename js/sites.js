@@ -876,7 +876,7 @@ function initAcademy() {
   for (const [k, a] of Object.entries(ACADEMY_POS)) {
     const el = document.createElement('div');
     el.className = 'train-marker academy-marker'; // 훈련도감 스프라이트 임시 재사용 (추후 전용 아트)
-    el.innerHTML = `<div class="bldg-sprite train-sprite"></div><span class="train-label" style="border-color:${KINGDOMS[k].color}">📚 ${guShort(a.gu)} 학당</span>`;
+    el.innerHTML = `<div class="bldg-sprite train-sprite"></div><span class="train-label" style="border-color:${KINGDOMS[k].color}">📚 ${a.label || guShort(a.gu)} 학당</span>`;
     setSprite(el.querySelector('.train-sprite'), 'academy', 0, k);
     el.addEventListener('click', ev => {
       ev.stopPropagation();

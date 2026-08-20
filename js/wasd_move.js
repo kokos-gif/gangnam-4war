@@ -396,7 +396,7 @@
 
   addEventListener('load', () => {
     const help = document.getElementById('control-help');
-    if (help) help.innerHTML = 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격 · 드래그 시야 회전 · 휠 줌<br>×10 배속은 테스트용';
+    if (help) help.innerHTML = 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격 · 드래그 시야 회전 · 휠 줌';
     /* 2026-08-18 — 스태미너 바는 WASD 판 전용이다. 원판에는 질주가 없으므로 숨겨 둔다.
      * 부모판 공유 파일인 hud.js에는 wasdMode 분기를 넣지 않는다. */
     const staminaFill = document.getElementById('hud-stamina-fill');
