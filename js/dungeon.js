@@ -461,8 +461,9 @@ function requestDungeonEntry(gateKey) {
   }
   const radius = Math.max(0, dungeonTune('DUNGEON_GATE_RADIUS_M', 180));
   if (haversine(player.pos, entrance.pos) > radius) {
-    if (typeof commandMove === 'function') commandMove(entrance.pos.slice(), '🕳');
-    log(`🕳 ${entrance.name}으로 이동 — ${radius}m 이내에서 다시 클릭하세요`, 't-info');
+    const icon = entrance.icon || '🕳';
+    if (typeof commandMove === 'function') commandMove(entrance.pos.slice(), icon);
+    log(`${icon} ${entrance.name}으로 이동 — ${radius}m 이내에서 다시 클릭하세요`, 't-info');
     return;
   }
   const floor = DUNGEON_FLOORS[entrance.floorKey || 'B1'];
@@ -498,6 +499,17 @@ function requestDungeonExit(gateKey) {
   exitDungeon('walk', gateKey);
 }
 
+/* 2026-08-21 — 초기화 뒤 선택된 국가가 정해지므로 이미 만든 탑 마커의 좌표만 옮긴다. */
+function dungeonPlaceTowerGate() {
+  if (typeof TOWER_SPOTS !== 'object' || typeof TOWER_GATE !== 'object') return;
+  const spot = TOWER_SPOTS[playerKingdom];
+  if (!spot) return;
+  TOWER_GATE.pos = spot.pos.slice();
+  TOWER_GATE.gu = spot.gu;
+  const item = DUNGEON_RUNTIME.surfaceMarkers.find(m => m && m.__gateKey === 'tower');
+  if (item) item.setLngLat(TOWER_GATE.pos);
+}
+
 function initDungeon() {
   if (DUNGEON_RUNTIME.initialized || !map) return;
   DUNGEON_RUNTIME.initialized = true;
@@ -507,15 +519,17 @@ function initDungeon() {
   }
   for (const [key, gate] of Object.entries(DUNGEON_ENTRANCES)) {
     const el = document.createElement('div');
-    el.className = `dungeon-gate dungeon-surface-gate f-${gate.kingdom || 'neutral'}`;
+    el.className = `dungeon-gate dungeon-surface-gate f-${gate.kingdom || 'neutral'}`
+      + (gate.landmark ? ' landmark-gate' : '');
     el.innerHTML = `<div class="dungeon-gate-art"><img src="${gate.art || 'img/dungeon/entry.png'}" alt=""></div><span>${gate.name}</span>`;
     el.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); requestDungeonEntry(key); });
     const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(gate.pos).addTo(map);
+    marker.__gateKey = key;
     DUNGEON_RUNTIME.surfaceMarkers.push(marker);
     addTip(el, () => {
       const owner = gate.kingdom && KINGDOMS[gate.kingdom]
         ? `${KINGDOMS[gate.kingdom].label.split(' ')[0]}군 ` : '';
-      return `🕳 ${gate.name}\n${owner}던전 입구 · ${dungeonTune('DUNGEON_GATE_RADIUS_M', 180)}m 이내에서 이용`;
+      return `${gate.icon || '🕳'} ${gate.name}\n${owner}던전 입구 · ${dungeonTune('DUNGEON_GATE_RADIUS_M', 180)}m 이내에서 이용`;
     });
   }
   for (const key of Object.keys(DUNGEON_ENTRANCES)) {

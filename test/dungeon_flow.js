@@ -10,10 +10,11 @@ function ok(cond, msg) { if (cond) pass++; else fails.push(msg); }
 function near(a, b, eps = 1e-9) { return Math.abs(a - b) <= eps; }
 
 const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
-  DUNGEON_GATES, DUNGEON_ENTRANCES, TOWER_GATE, DUNGEON_FLOORS,
+  DUNGEON_GATES, DUNGEON_ENTRANCES, TOWER_GATE, TOWER_SPOTS, DUNGEON_FLOORS,
   DUNGEON_B1_CENTER, DUNGEON_WALL_RINGS, DUNGEON_RUNTIME, MOB_TYPES, TUNE,
-  dungeonFloorPoint, dungeonFloorAt, pointInDungeonWall, clampMoveBeforeHan,
-  dungeonPlayerMoveMul, haversine, guAt, guFaction, CAPITAL_OFFICE, STABLE_POS, TRADE_STATIONS, WORLD_POST,
+  dungeonFloorPoint, dungeonFloorAt, pointInDungeonWall, pointInHanRiver, clampMoveBeforeHan,
+  dungeonPlayerMoveMul, haversine, guAt, guFaction, CAPITAL_OFFICE, CAPITAL_POS, GU_OFFICE,
+  STATIONS, STABLE_POS, ACADEMY_POS, TRADE_STATIONS, WORLD_POST,
   dungeonMobSheetHtml: key => {
     const type = MOB_TYPES[key];
     const variants = type && type.sheet && Array.isArray(type.sheet.vars) ? type.sheet.vars : [];
@@ -171,6 +172,27 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
         upStairs: !!DUNGEON_RUNTIME.upStairMarker };
     } finally { map = beforeMap; }
   },
+  towerPlacementProbe: kingdom => {
+    const beforeKingdom = playerKingdom;
+    const beforePos = TOWER_GATE.pos;
+    const beforeGu = TOWER_GATE.gu;
+    const beforeMarkers = DUNGEON_RUNTIME.surfaceMarkers;
+    let markerPos = null;
+    try {
+      playerKingdom = kingdom;
+      DUNGEON_RUNTIME.surfaceMarkers = [{
+        __gateKey: 'tower',
+        setLngLat(pos) { markerPos = pos.slice(); },
+      }];
+      dungeonPlaceTowerGate();
+      return { gu: TOWER_GATE.gu, pos: TOWER_GATE.pos.slice(), markerPos };
+    } finally {
+      playerKingdom = beforeKingdom;
+      TOWER_GATE.pos = beforePos;
+      TOWER_GATE.gu = beforeGu;
+      DUNGEON_RUNTIME.surfaceMarkers = beforeMarkers;
+    }
+  },
   mobPowerProbe: floorKey => {
     const beforeSpawn = spawnMob;
     const beforeMobs = DUNGEON_RUNTIME.mobs;
@@ -297,20 +319,35 @@ ok(initialized.initialized && initialized.surface === 5 && initialized.inside ==
   `지상 입구 5개·내부 출구 5개·아래·위 계단이 초기화돼야 한다 (${JSON.stringify(initialized)})`);
 
 const occupied = [
+  ...Object.values(G.GU_OFFICE),
+  ...Object.values(G.CAPITAL_OFFICE),
+  ...Object.values(G.STATIONS).map(x => x.pos),
   ...Object.values(G.STABLE_POS).map(x => x.pos),
+  ...Object.values(G.ACADEMY_POS).map(x => x.pos),
   ...Object.values(G.TRADE_STATIONS).map(x => x.pos),
   ...Object.values(G.WORLD_POST).map(x => x.pos),
 ];
+const towerOccupied = occupied.concat(Object.values(G.DUNGEON_GATES).map(x => x.pos));
 // 지침06 ① — 탑 입구는 DUNGEON_GATES 밖에 있어야 한다(B1 중심이 밀리면 지하가 통째로 옮겨진다)
 ok(!G.DUNGEON_GATES.tower && G.DUNGEON_ENTRANCES.tower === G.TOWER_GATE,
   '탑 입구는 지하문 표 밖의 합집합 입구 표에만 있어야 한다');
 ok(Object.keys(G.DUNGEON_GATES).length === 4 && Object.keys(G.DUNGEON_ENTRANCES).length === 5,
   '지하문 4개와 전체 던전 입구 5개 계약이 바뀌면 안 된다');
-// 지침06 ② — 탑 입구 좌표는 역삼동 폴리곤 안이고 주요지에서 500m 이상 떨어져야 한다
-ok(G.guAt(G.TOWER_GATE.pos) === '역삼동' && G.TOWER_GATE.gu === '역삼동',
-  '탑 입구가 역삼동 폴리곤 안에 있어야 한다');
-ok(occupied.every(p => G.haversine(p, G.TOWER_GATE.pos) > 500),
-  '탑 입구는 기존 상점·훈련소·국제상인에서 500m 이상 떨어져야 한다');
+// 지침08 ① — 네 국의 탑 자리는 자기 수도 동의 육지이며 기존 주요지에서 320m 밖이어야 한다
+ok(Object.keys(G.TOWER_SPOTS).sort().join(',') === 'jin,shu,wei,wu',
+  '탑 입구 국가별 좌표가 네 곳이어야 한다');
+for (const [key, spot] of Object.entries(G.TOWER_SPOTS)) {
+  ok(G.guAt(spot.pos) === spot.gu, `${key} 탑 좌표가 ${spot.gu} 폴리곤 안이 아니다`);
+  ok(G.guFaction(spot.gu) === key, `${key} 탑이 자기 진영 영토에 있지 않다`);
+  ok(!G.pointInHanRiver(spot.pos), `${key} 탑이 한강 위에 있다`);
+  ok(towerOccupied.every(p => G.haversine(p, spot.pos) > 320), `${key} 탑이 기존 주요지와 겹친다`);
+  ok(G.haversine(G.CAPITAL_POS[spot.gu], spot.pos) <= 1200,
+    `${key} 탑이 수도에서 1.2km보다 멀어 시작 화면에 들어오기 어렵다`);
+  const placed = G.towerPlacementProbe(key);
+  ok(placed.gu === spot.gu && near(placed.pos[0], spot.pos[0]) && near(placed.pos[1], spot.pos[1])
+      && near(placed.markerPos[0], spot.pos[0]) && near(placed.markerPos[1], spot.pos[1]),
+    `${key} 선택 뒤 탑 표와 단일 마커가 해당 국가 자리로 옮겨져야 한다`);
+}
 for (const [key, gate] of Object.entries(G.DUNGEON_GATES)) {
   ok(gate.kingdom === key && G.guFaction(gate.gu) === key, `${key} 입구의 국가·소속 동이 맞아야 한다`);
   ok(G.guAt(gate.pos) === gate.gu, `${gate.name} 좌표가 ${gate.gu} 폴리곤 안이어야 한다`);
@@ -468,14 +505,17 @@ const sitesLairsSource = fs.readFileSync(path.join(ROOT, 'js/sites_lairs.js'), '
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('js/dungeon.js?v=20260821-tower1'), 'dungeon.js 탑던전 캐시버스터 배선이 있어야 한다');
+ok(html.includes('style.css?v=20260821-towercountry1')
+    && html.includes('js/dungeon.js?v=20260821-towercountry1'),
+  '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
   && html.includes('tune_defaults.js?v=20260821-tower1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260821-tower1')
+ok(html.includes('js/data.js?v=20260821-towercountry1')
   && html.includes('js/mob.js?v=20260821-b2floor1')
   && html.includes('js/territory.js?v=20260821-tower1')
-  && html.includes('js/quests.js?v=20260821-tower1'),
+  && html.includes('js/loop.js?v=20260821-towercountry1')
+  && html.includes('js/quests.js?v=20260821-towercountry1'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
 ok(serverSource.includes("'.webp': 'image/webp'"), '던전 WebP 지도를 정적 서버가 올바른 MIME으로 서빙해야 한다');
 ok(wasdSource.includes("typeof dungeonPlayerMoveMul === 'function'")
@@ -500,6 +540,21 @@ ok(dungeonSource.includes("typeof siegeTravelActive === 'function' && siegeTrave
   '공성 중 던전 입장을 막는 가드가 없다');
 ok(questsSource.includes("typeof dungeonActive === 'function' && dungeonActive()"),
   '던전 안에서 공성 시작을 막는 가드가 없다');
+// 지침08 ② — 국가 선택 뒤 투어 안내보다 먼저 단일 탑 마커를 그 나라로 옮겨야 한다
+ok(dungeonSource.includes('function dungeonPlaceTowerGate')
+    && dungeonSource.includes("marker.__gateKey = key")
+    && loopSource.includes("typeof dungeonPlaceTowerGate === 'function'")
+    && loopSource.indexOf('dungeonPlaceTowerGate()') < loopSource.indexOf('startQuestTour()'),
+  '국가별 탑 입구 이동 함수·마커 표식·투어 전 호출 연결이 없다');
+// 지침08 ③ — 시작·엔딩 안내는 선택 국가의 동 이름을 표에서 파생해야 한다
+ok((questsSource.match(/TOWER_GATE\.gu/g) || []).length >= 2
+    && !questsSource.includes('역삼동') && !questsSource.includes('잠실동'),
+  '탑 안내 두 줄이 TOWER_GATE.gu를 쓰지 않거나 특정 동을 하드코딩했다');
+// 지침08 ④ — 탑만 랜드마크 아트 크기와 아이콘을 적용해야 한다
+ok(G.TOWER_GATE.landmark === true && G.TOWER_GATE.icon === '🗼'
+    && dungeonSource.includes("gate.landmark ? ' landmark-gate' : ''")
+    && css.includes('.dungeon-gate.landmark-gate .dungeon-gate-art'),
+  '탑 입구 랜드마크 표식·아이콘·내부 아트 스타일 연결이 없다');
 ok(css.includes('body.in-dungeon .maplibregl-marker:not(.dungeon-player)')
   && css.includes(':not(.dungeon-mob)') && css.includes(':not(.dungeon-expedition)'),
   '던전 안에서는 같은 좌표의 지상 마커를 숨겨야 한다');

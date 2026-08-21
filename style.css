@@ -918,6 +918,13 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 .dungeon-gate-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .dungeon-gate span { margin-top: -5px; padding: 2px 6px; border: 1px solid #5ac8e8; border-radius: 7px; background: rgba(7,19,31,.9); }
 .dungeon-gate.f-neutral span { border-color: #c8a354; color: #ffe8a4; }
+/* 2026-08-21 — 탑 입구는 줌아웃해도 일반 지하 문보다 크게 보이는 랜드마크로 표시한다. */
+.dungeon-gate.landmark-gate .dungeon-gate-art {
+  width: 150px; height: 184px;
+  transform: scale(clamp(.9, var(--bs, 1), 1.6));
+  filter: drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 16px rgba(130,200,255,.4));
+}
+.dungeon-gate.landmark-gate { font-size: 12px; }
 body.in-dungeon .dungeon-surface-gate { display: none; }
 .dungeon-inside-exit, .dungeon-stairs { display: none; }
 body.in-dungeon .dungeon-inside-exit, body.in-dungeon .dungeon-stairs {

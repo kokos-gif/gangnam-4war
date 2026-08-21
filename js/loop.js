@@ -304,6 +304,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
   }
   const pk = KINGDOMS[playerKingdom];
   player.setKingdom(playerKingdom);  // kingdom 대입 + f-{나라} 진영 아트 클래스 + 이름표 색을 함께 갱신
+  if (typeof dungeonPlaceTowerGate === 'function') dungeonPlaceTowerGate(); // 2026-08-21 — 선택 국가 안으로 탑 입구를 옮긴다.
 
   if (!keepStats) {
     wins = 0;

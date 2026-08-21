@@ -976,11 +976,21 @@ const DUNGEON_B2_WALL_RECTS = [
 ];
 /* ---------- 탑던전 — 지하던전과 별개의 1국 던전 (2026-08-21) ----------
  * 이름은 임시다. 바꾸려면 TOWER_GATE.name 과 T1.label 두 줄만 고친다.
- * ⚠ 이 입구는 DUNGEON_GATES 에 넣지 않는다 — 그 표는 B1 중심 좌표의 출처다. */
+ * ⚠ 이 입구는 DUNGEON_GATES 에 넣지 않는다 — 그 표는 B1 중심 좌표의 출처다.
+ * 2026-08-21 — 남의 나라에 있던 입구가 시작 화면 밖으로 밀려 국가별 수도 약 1km 안에 둔다.
+ * pos·gu 는 게임 시작 때 dungeonPlaceTowerGate() 가 아래 표에서 덮어쓴다. */
+const TOWER_SPOTS = {
+  wei: { gu: '반포동',   pos: [126.98740, 37.50650] },
+  wu:  { gu: '압구정동', pos: [127.01980, 37.52900] },
+  shu: { gu: '잠실동',   pos: [127.07260, 37.51550] },
+  jin: { gu: '대치동',   pos: [127.07500, 37.50050] },
+};
 const TOWER_GATE = {
   key: 'tower', kingdom: null, floorKey: 'T1',
-  name: '탑던전 입구', gu: '역삼동', pos: [127.03500, 37.49240], exitBearing: 270,
+  name: '탑던전 입구', exitBearing: 270,
   art: 'img/dungeon/top_entry.webp',
+  icon: '🗼', landmark: true,
+  ...TOWER_SPOTS.shu,
 };
 /* 지상 입구 — 지하문 넷 + 탑 하나. DUNGEON_GATES 는 B1 중심의 출처라 건드리지 않는다. */
 const DUNGEON_ENTRANCES = { ...DUNGEON_GATES, tower: TOWER_GATE };
