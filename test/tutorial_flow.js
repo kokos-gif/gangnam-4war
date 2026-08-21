@@ -1116,7 +1116,7 @@ assert(indexSource.includes('style.css?v=20260821-towercountry1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260821-arrowanchor1'));
+assert(indexSource.includes('tune_defaults.js?v=20260821-castlezoom1'));
 assert(indexSource.includes('js/data.js?v=20260821-dokkaebi-king2'));
 assert(indexSource.includes('js/loop.js?v=20260821-towercountry1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
@@ -1147,7 +1147,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
 }
 assert(indexSource.includes('js/npcs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
-assert(indexSource.includes('js/app.js?v=20260821-slotdrop1'));
+assert(indexSource.includes('js/app.js?v=20260821-castlezoom1'));
 assert(indexSource.includes('id="cavalry-advance-btn"'));
 assert(hudSource.includes('function updateCavalryAdvanceBtn()'));
 assert(appSource.includes("player.cavalryAdvance()"));
@@ -1167,6 +1167,17 @@ assert(appSource.includes("sourceLayer === 'poi'"));
 assert(appSource.includes("sourceLayer === 'housenumber'"));
 assert(appSource.includes("map.setLayoutProperty(layer.id, 'visibility', 'none')"));
 assert(indexSource.includes('js/doll.js?v=20260821-slotdrop1'));
+// 지침11 ① — 성 줌 곡선은 TUNE 값을 읽어야 한다(하드코딩 금지).
+assert(appSource.includes('TUNE.CASTLE_ZOOM_EXP'));
+// 지침11 ② — 기준 줌 15.3의 성 크기는 지수와 무관하게 B0로 고정돼야 한다.
+assert(appSource.includes('Math.pow(2, (z - Z0) * castleExp)'));
+// 지침11 ③ — 옛 지수 1.0 하드코딩이 남아 있으면 안 된다.
+assert(!appSource.includes('B0 * Math.pow(2, z - Z0)'));
+// 지침11 ④ — 무릎과 안전 상한은 그대로 유지한다.
+assert(appSource.includes('Math.min(6.0, Math.sqrt(castleZoomInBs * Math.min(2.56, castleZoomInBs)))'));
+// 지침11 ⑤ — 다른 건물·캐릭터 곡선은 이번 변경과 무관하다.
+assert(appSource.includes('B0 * Math.pow(2, (z - Z0) * 0.35)'));
+assert(appSource.includes('const Z0 = 15.3;'));
 assert(indexSource.includes('js/power.js?v=20260815-equipslot1'));
 assert(indexSource.includes('js/quick.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260818-singleframe1'));
@@ -1176,7 +1187,7 @@ assert(territorySource.includes('`점령 중 ${Math.min(100, Math.floor(st.progr
 assert(styleSource.includes('.gu-capture-status.contested { display: flex; }'));
 assert(mobSource.includes('`${name} · ${Math.max(0, Math.ceil(mob.hp))}명`'));
 assert(!mobSource.includes('클릭 → 공격 (${TUNE.MOB_HUNT_RADIUS}m'));
-assert(appSource.includes('const castleZoomInBs = B0 * Math.pow(2, z - Z0)'));
+assert(appSource.includes('const castleZoomInBs = B0 * Math.pow(2, (z - Z0) * castleExp)'));
 assert(appSource.includes('Math.min(2.56, castleZoomInBs)'));
 assert(appSource.includes("setProperty('--castle-bs', castleBs.toFixed(3))"));
 assert(styleSource.includes('scale(var(--castle-bs, var(--bs, 1)))'));

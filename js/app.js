@@ -171,9 +171,12 @@ async function initMap() {
       ? Math.min(3.2, zoomInBs <= 1.8 ? zoomInBs : 1.8 * Math.sqrt(zoomInBs / 1.8))
       : Math.max(0.30, B0 * Math.pow(2, (z - Z0) * 0.95));
     /* 2026-08-15: 2.56은 상한이 아니라 증가율이 완만해지는 무릎이다. 그 위로는 sqrt로
-     * 계속 커지고 안전 상한만 6.0이다. 실측 배율 z17≈2.99 · z18≈4.23 · z19≈5.98.
-     * 다른 건물은 기존의 완만한 --bs 곡선을 그대로 쓴다. */
-    const castleZoomInBs = B0 * Math.pow(2, z - Z0);
+     * 계속 커지고 안전 상한만 6.0이다. 다른 건물은 완만한 --bs 곡선을 그대로 쓴다.
+     * 2026-08-21: 지수 1.0이라 줌 한 단계에 성만 2배가 되던 민감도를 TUNE으로 뺐다.
+     * (z - Z0)에 곱하므로 기준 줌 15.3의 크기는 지수와 무관하게 B0로 고정된다. */
+    const castleExp = Math.max(0.2, Math.min(1.0,
+      (typeof TUNE === 'object' ? (TUNE.CASTLE_ZOOM_EXP ?? 0.5) : 0.5)));
+    const castleZoomInBs = B0 * Math.pow(2, (z - Z0) * castleExp);
     const castleBs = z >= Z0
       ? Math.min(6.0, Math.sqrt(castleZoomInBs * Math.min(2.56, castleZoomInBs)))
       : bs;
