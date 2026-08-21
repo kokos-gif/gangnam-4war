@@ -1,0 +1,524 @@
+'use strict';
+/* ===================================================================
+ * 던전 — 지상 입구와 층별 래스터 지도를 이어 준다.
+ * 전투·몹·부대는 본편 객체를 그대로 쓰고, 이 파일은 입퇴장과 층 상태만 가진다.
+ * =================================================================== */
+
+const DUNGEON_RUNTIME = {
+  initialized: false, floorKey: null, enteredGateKey: null, pendingGateKey: null,
+  pendingAction: null,
+  transitioning: false, cleared: false, returnCamera: null,
+  surfaceMarkers: [], insideMarkers: [], stairMarker: null, upStairMarker: null,
+  expeditions: [], mobs: [], checkTimer: null,
+};
+
+function dungeonActive() { return !!DUNGEON_RUNTIME.floorKey; }
+function dungeonFloor() { return DUNGEON_FLOORS[DUNGEON_RUNTIME.floorKey] || null; }
+function dungeonTune(key, fallback) {
+  return typeof TUNE === 'object' ? (TUNE[key] ?? fallback) : fallback;
+}
+function dungeonPlayerMoveMul() {
+  if (!dungeonActive()) return 1;
+  // 2026-08-20 — 지상 주인공 기본 배수 2.925가 지하 WASD에도 중복돼 기준속도의 약 3배로 움직였다.
+  const surfaceBaseMul = Math.max(0, dungeonTune('PLAYER_BASE_MOVE_MUL', 2.925));
+  const dungeonBaseMul = Math.max(0, dungeonTune('DUNGEON_WASD_SPEED_MUL', 1));
+  return surfaceBaseMul > 0 ? dungeonBaseMul / surfaceBaseMul : 1;
+}
+function dungeonLayerId(key) { return `dungeon-${String(key).toLowerCase()}-raster`; }
+function ensureDungeonRasterLayer(key) {
+  if (!map || typeof map.getLayer !== 'function') return false;
+  const layerId = dungeonLayerId(key);
+  if (!map.getLayer(layerId) && typeof addDungeonRasterLayer === 'function') {
+    try { addDungeonRasterLayer(); }
+    catch (error) { console.error(`[dungeon] ${key} 지도 레이어 생성 실패`, error); }
+  }
+  if (map.getLayer(layerId)) {
+    const style = typeof map.getStyle === 'function' ? map.getStyle() : null;
+    const layers = (style && style.layers) || [];
+    if (typeof map.moveLayer === 'function' && layers.length && layers[layers.length - 1].id !== layerId) {
+      try { map.moveLayer(layerId); }
+      catch (error) { console.error(`[dungeon] ${key} 지도 레이어 순서 복구 실패`, error); }
+    }
+    return true;
+  }
+  console.error(`[dungeon] ${key} 지도 레이어가 없습니다`);
+  return false;
+}
+function setDungeonLayerVisible(key, visible) {
+  if (!ensureDungeonRasterLayer(key)) return false;
+  map.setLayoutProperty(dungeonLayerId(key), 'visibility', visible ? 'visible' : 'none');
+  return true;
+}
+function restoreDungeonRasterLayers() {
+  if (!map || typeof map.getLayer !== 'function') return;
+  for (const key of Object.keys(DUNGEON_FLOORS)) {
+    if (map.getLayer(dungeonLayerId(key))) continue;
+    if (dungeonActive() && DUNGEON_RUNTIME.floorKey === key) setDungeonLayerVisible(key, true);
+    else ensureDungeonRasterLayer(key);
+  }
+}
+function dungeonGateExitTarget(gateKey) {
+  const gate = DUNGEON_GATES[gateKey];
+  if (!gate) return null;
+  return offsetPoint(gate.pos, Math.max(0, dungeonTune('DUNGEON_FAIL_EXIT_OFFSET_M', 90)), gate.exitBearing);
+}
+function dungeonRevivalTarget() {
+  if (!dungeonActive()) return null;
+  const gateKey = playerKingdom && DUNGEON_GATES[playerKingdom]
+    ? playerKingdom : DUNGEON_RUNTIME.enteredGateKey;
+  const gate = DUNGEON_GATES[gateKey];
+  const pos = dungeonGateExitTarget(gateKey);
+  return gate && pos ? { gu: gate.gu, pos, distance: 0, dungeon: true, gateKey } : null;
+}
+
+function dungeonSetPlayerPos(pos, guName = null) {
+  if (!player || !Array.isArray(pos)) return;
+  endBattlesOf(player);
+  player.moveSeq = (player.moveSeq || 0) + 1;
+  player.path = null; player.vel = null; player.progress = 0; player.speedMul = 1;
+  if (player.state !== 'dead' && player.state !== 'retreat') player.state = 'idle';
+  player.attackTarget = null;
+  player.pos = pos.slice(); player.guName = guName;
+  player.el.classList.remove('walking');
+  player.marker.setLngLat(player.pos);
+  player.shadowMarker.setLngLat(player.pos);
+  if (typeof destMarker !== 'undefined' && destMarker) { destMarker.remove(); destMarker = null; }
+  if (typeof drawPlayerRoute === 'function') drawPlayerRoute(null);
+  if (typeof clearTargetRing === 'function') clearTargetRing();
+  if (typeof setFrontBadge === 'function') setFrontBadge(false);
+}
+
+function dungeonRemoveExpeditions() {
+  const doomed = new Set(DUNGEON_RUNTIME.expeditions);
+  for (const e of doomed) {
+    if (!e) continue;
+    if (typeof endBattlesOf === 'function') endBattlesOf(e);
+    e.state = 'dead';
+    if (e.marker) e.marker.remove();
+    if (e.shadowMarker) e.shadowMarker.remove();
+  }
+  if (typeof enemies !== 'undefined') enemies = enemies.filter(e => !doomed.has(e));
+  DUNGEON_RUNTIME.expeditions = [];
+}
+
+function dungeonRemoveFloorMobs() {
+  if (typeof mobs !== 'undefined' && typeof removeMob === 'function') {
+    for (const mob of mobs.slice()) if (mob.dungeonMob) removeMob(mob);
+  }
+  DUNGEON_RUNTIME.mobs = [];
+}
+
+function tickDungeonMobsOnly(gdt, dt) {
+  if (typeof mobs === 'undefined' || typeof tickMobs !== 'function') return;
+  // 2026-08-19 — 기존 tickMobs의 거리 정리가 판 밖의 지상 몹까지 지우지 않게 지하 개체만 넘긴다.
+  const surfaceMobs = mobs.filter(mob => !mob.dungeonMob);
+  const surfaceRespawns = typeof mobRespawn !== 'undefined' ? mobRespawn : null;
+  const surfaceRetryAt = typeof mobFixedSpawnRetryAt !== 'undefined' ? mobFixedSpawnRetryAt : null;
+  mobs = mobs.filter(mob => mob.dungeonMob);
+  if (surfaceRespawns) mobRespawn = [];
+  if (surfaceRetryAt) mobFixedSpawnRetryAt = Object.create(null);
+  try { tickMobs(gdt, dt); }
+  finally {
+    if (surfaceRespawns) mobRespawn = surfaceRespawns.concat(mobRespawn);
+    if (surfaceRetryAt) mobFixedSpawnRetryAt = surfaceRetryAt;
+    mobs = surfaceMobs.concat(mobs);
+  }
+}
+
+function dungeonStopCheck() {
+  if (DUNGEON_RUNTIME.checkTimer) clearInterval(DUNGEON_RUNTIME.checkTimer);
+  DUNGEON_RUNTIME.checkTimer = null;
+}
+
+function resetDungeonRuntimeState() {
+  const wasActive = dungeonActive();
+  dungeonStopCheck();
+  dungeonRemoveExpeditions();
+  if (wasActive && typeof clearMobs === 'function') clearMobs();
+  if (wasActive && typeof mobSpawnOrigin !== 'undefined') mobSpawnOrigin = null;
+  if (DUNGEON_RUNTIME.floorKey) setDungeonLayerVisible(DUNGEON_RUNTIME.floorKey, false);
+  document.body.classList.remove('in-dungeon');
+  if (player && player.el) player.el.classList.remove('dungeon-player');
+  DUNGEON_RUNTIME.floorKey = null;
+  DUNGEON_RUNTIME.enteredGateKey = null;
+  DUNGEON_RUNTIME.pendingGateKey = null;
+  DUNGEON_RUNTIME.pendingAction = null;
+  DUNGEON_RUNTIME.transitioning = false;
+  DUNGEON_RUNTIME.cleared = false;
+  DUNGEON_RUNTIME.returnCamera = null;
+  DUNGEON_RUNTIME.mobs = [];
+  const confirmEl = document.getElementById('dungeon-confirm');
+  const fadeEl = document.getElementById('dungeon-blackout');
+  if (confirmEl) confirmEl.classList.add('hidden');
+  if (fadeEl) fadeEl.classList.add('hidden');
+  if (window.__wasd && typeof window.__wasd.refreshMode === 'function') window.__wasd.refreshMode(true);
+}
+
+function dungeonStoreClear(floorKey) {
+  const progress = { ...dungeonProgressRead() };
+  progress[floorKey] = true;
+  try { localStorage.setItem('gangnamDungeon_v1', JSON.stringify(progress)); }
+  catch (_) {}
+  finally { dungeonProgressInvalidate(); }
+}
+
+function dungeonCheckClear() {
+  if (!dungeonActive()) return;
+  if (typeof gamePaused !== 'undefined' && gamePaused) return;
+  // 2026-08-19 — 던전 몹 이동은 부대의 tickVel을 안 지나므로 여기서 벽 안 진입만 되돌린다.
+  if (typeof mobs !== 'undefined' && typeof removeMob === 'function') {
+    for (const mob of mobs.slice()) {
+      if (!mob.dungeonMob) continue;
+      const from = mob.dungeonSafePos || mob.home;
+      const safe = clampMoveBeforeHan(from, mob.pos);
+      if (haversine(safe, mob.pos) > 0.05) {
+        mob.pos = safe.slice();
+        mob.marker.setLngLat(mob.pos);
+      }
+      mob.dungeonSafePos = mob.pos.slice();
+    }
+  }
+  if (DUNGEON_RUNTIME.cleared || !DUNGEON_RUNTIME.expeditions.length) return;
+  if (DUNGEON_RUNTIME.expeditions.some(e => e && e.state !== 'dead')) return;
+  DUNGEON_RUNTIME.cleared = true;
+  dungeonStoreClear(DUNGEON_RUNTIME.floorKey);
+  const floor = dungeonFloor();
+  if (player && typeof floatText === 'function') floatText(player.pos, `${floor.rewardTier}등급 무기 개방!`, true);
+  log(`🏆 ${floor.label} 원정대 격파 — ${floor.rewardTier}등급 무기가 개방됐습니다`, 't-win');
+}
+
+function dungeonSpawnMobs(floor) {
+  DUNGEON_RUNTIME.mobs = [];
+  const density = Math.max(0, dungeonTune('DUNGEON_MOB_DENSITY', 1));
+  for (const row of floor.mobs || []) {
+    const count = Math.min(row.spots.length, Math.max(0, Math.round(row.spots.length * density)));
+    for (let i = 0; i < count; i++) {
+      const mob = spawnMob('monster', row.key, { pos: dungeonFloorPoint(floor, row.spots[i]), boss: false });
+      if (!mob) continue;
+      mob.dungeonMob = true;
+      if (mob.el) mob.el.classList.add('dungeon-mob');
+      mob.noGenericRespawn = true;
+      /* 층 배수 — 표가 없으면 1이라 B1은 그대로다. */
+      const power = Math.max(0.1, Number(floor.mobPowerMul) || 1);
+      if (power !== 1) {
+        mob.dungeonPowerMul = power;
+        mob.maxHp = Math.max(1, Math.round(mob.maxHp * power));
+        mob.hp = mob.maxHp;
+      }
+      mob.dungeonSafePos = mob.pos.slice();
+      DUNGEON_RUNTIME.mobs.push(mob);
+    }
+  }
+}
+
+function dungeonSpawnExpeditions(floor) {
+  dungeonRemoveExpeditions();
+  const rivals = Object.keys(KINGDOMS).filter(k => !['neutral', playerKingdom].includes(k));
+  const count = Math.min(rivals.length, floor.expeditionPx.length,
+    Math.max(0, Math.floor(dungeonTune('DUNGEON_EXPEDITION_COUNT', 3))));
+  const base = Math.max(1, Number(typeof TUNE === 'object' ? (TUNE.ROAM_ENEMY_TROOPS ?? 100) : 100));
+  const troops = Math.max(1, Math.round(base * dungeonTune('DUNGEON_EXPEDITION_STRENGTH_MUL', 1.6)));
+  const types = ['inf', 'spear', 'arc'];
+  for (let i = 0; i < count; i++) {
+    const k = rivals[i];
+    const shortName = KINGDOMS[k].label.split(' ')[0];
+    const e = new Squad('enemy', types[i % types.length], dungeonFloorPoint(floor, floor.expeditionPx[i]),
+      `${shortName} B1 원정대`, troops, k);
+    e.garrison = `dungeon-${DUNGEON_RUNTIME.floorKey}`; // 지상 AI가 성으로 복귀시키지 않는 고정 보스 표식
+    e.dungeonExpedition = true;
+    e.el.classList.add('dungeon-expedition');
+    enemies.push(e);
+    DUNGEON_RUNTIME.expeditions.push(e);
+  }
+}
+
+function dungeonStartCheck() {
+  dungeonStopCheck();
+  DUNGEON_RUNTIME.checkTimer = setInterval(dungeonCheckClear,
+    Math.max(50, dungeonTune('DUNGEON_CHECK_MS', 250)));
+}
+
+function dungeonShowFloorMarkers(floor) {
+  /* 지상 출구는 entryPx가 있는 층에서만 보인다. */
+  for (const item of DUNGEON_RUNTIME.insideMarkers) {
+    const px = (floor.entryPx || {})[item.key];
+    item.marker.getElement().style.display = px ? '' : 'none';
+    if (px) item.marker.setLngLat(dungeonFloorPoint(floor, px));
+  }
+  if (DUNGEON_RUNTIME.stairMarker) {
+    const el = DUNGEON_RUNTIME.stairMarker.getElement();
+    el.style.display = floor.stairsPx ? '' : 'none';
+    if (floor.stairsPx) {
+      DUNGEON_RUNTIME.stairMarker.setLngLat(dungeonFloorPoint(floor, floor.stairsPx));
+      const to = floor.downTo ? DUNGEON_FLOORS[floor.downTo] : null;
+      el.querySelector('small').textContent = to ? to.label : '준비 중';
+    }
+  }
+  if (DUNGEON_RUNTIME.upStairMarker) {
+    const el = DUNGEON_RUNTIME.upStairMarker.getElement();
+    el.style.display = floor.upStairsPx && floor.upTo ? '' : 'none';
+    if (floor.upStairsPx) {
+      DUNGEON_RUNTIME.upStairMarker.setLngLat(dungeonFloorPoint(floor, floor.upStairsPx));
+    }
+  }
+}
+
+function dungeonCameraSnapshot() {
+  if (!map) return null;
+  const c = map.getCenter();
+  return { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+}
+
+function dungeonApplyWorldExit(gateKey) {
+  const gate = DUNGEON_GATES[gateKey] || DUNGEON_GATES[DUNGEON_RUNTIME.enteredGateKey];
+  const target = dungeonGateExitTarget(gateKey) || dungeonGateExitTarget(DUNGEON_RUNTIME.enteredGateKey);
+  if (!gate || !target) {
+    console.error('[dungeon] 지상 복귀 지점을 찾지 못했습니다', { gateKey, enteredGateKey: DUNGEON_RUNTIME.enteredGateKey });
+    return false;
+  }
+  dungeonRemoveExpeditions();
+  dungeonSetPlayerPos(target, gate.gu);
+  dungeonRemoveFloorMobs();
+  setDungeonLayerVisible(DUNGEON_RUNTIME.floorKey, false);
+  document.body.classList.remove('in-dungeon');
+  if (player && player.el) player.el.classList.remove('dungeon-player');
+  DUNGEON_RUNTIME.floorKey = null;
+  DUNGEON_RUNTIME.enteredGateKey = null;
+  DUNGEON_RUNTIME.cleared = false;
+  DUNGEON_RUNTIME.mobs = [];
+  dungeonStopCheck();
+  const cam = DUNGEON_RUNTIME.returnCamera;
+  DUNGEON_RUNTIME.returnCamera = null;
+  map.jumpTo({ center: target, zoom: cam ? cam.zoom : 15, bearing: cam ? cam.bearing : -10, pitch: cam ? cam.pitch : 45 });
+  if (window.__wasd && typeof window.__wasd.refreshMode === 'function') window.__wasd.refreshMode(true);
+  return true;
+}
+
+function finishDungeonFailureRevival(target) {
+  if (!dungeonActive()) return false;
+  const gateKey = target && target.gateKey ? target.gateKey : DUNGEON_RUNTIME.enteredGateKey;
+  dungeonRemoveExpeditions();
+  dungeonRemoveFloorMobs();
+  setDungeonLayerVisible(DUNGEON_RUNTIME.floorKey, false);
+  document.body.classList.remove('in-dungeon');
+  if (player && player.el) player.el.classList.remove('dungeon-player');
+  DUNGEON_RUNTIME.floorKey = null;
+  DUNGEON_RUNTIME.enteredGateKey = null;
+  DUNGEON_RUNTIME.cleared = false;
+  DUNGEON_RUNTIME.mobs = [];
+  DUNGEON_RUNTIME.returnCamera = null;
+  dungeonStopCheck();
+  if (map && target && target.pos) map.jumpTo({ center: target.pos, zoom: 15, bearing: -10, pitch: 45 });
+  if (window.__wasd && typeof window.__wasd.refreshMode === 'function') window.__wasd.refreshMode(true);
+  const gateName = (DUNGEON_GATES[gateKey] || {}).name || '입구';
+  log(`🏳 던전 원정 실패 — ${gateName} 밖에서 재정비합니다`, 't-info');
+  return true;
+}
+
+function dungeonWait(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+async function dungeonBlackout(action) {
+  if (DUNGEON_RUNTIME.transitioning) return false;
+  DUNGEON_RUNTIME.transitioning = true;
+  const el = document.getElementById('dungeon-blackout');
+  const ms = Math.max(0, dungeonTune('DUNGEON_FADE_MS', 500));
+  try {
+    if (!el) throw new Error('#dungeon-blackout 누락');
+    document.documentElement.style.setProperty('--dungeon-fade-ms', `${ms}ms`);
+    el.classList.remove('hidden');
+    requestAnimationFrame(() => el.classList.add('active'));
+    await dungeonWait(ms);
+    return (await action()) !== false;
+  } catch (error) {
+    console.error('[dungeon] 전환 실패', error);
+    if (typeof log === 'function') log('던전 전환에 실패했습니다. 다시 시도해 주세요.', 't-battle');
+    return false;
+  } finally {
+    if (el) {
+      el.classList.remove('active');
+      await dungeonWait(ms);
+      el.classList.add('hidden');
+    }
+    DUNGEON_RUNTIME.transitioning = false;
+  }
+}
+
+async function enterDungeon(gateKey) {
+  if (dungeonActive() || !player || !DUNGEON_GATES[gateKey]) return false;
+  const floorKey = 'B1';
+  const floor = DUNGEON_FLOORS[floorKey];
+  DUNGEON_RUNTIME.returnCamera = dungeonCameraSnapshot();
+  document.getElementById('dungeon-confirm').classList.add('hidden');
+  return dungeonBlackout(() => {
+    DUNGEON_RUNTIME.floorKey = floorKey;
+    DUNGEON_RUNTIME.enteredGateKey = gateKey;
+    DUNGEON_RUNTIME.cleared = false;
+    if (player.el) player.el.classList.add('dungeon-player');
+    document.body.classList.add('in-dungeon');
+    setDungeonLayerVisible(floorKey, true);
+    dungeonShowFloorMarkers(floor);
+    dungeonSetPlayerPos(dungeonFloorPoint(floor, floor.entryPx[gateKey]));
+    if (typeof mobTarget !== 'undefined') mobTarget = null;
+    dungeonSpawnMobs(floor);
+    dungeonSpawnExpeditions(floor);
+    const zoom = typeof floor.fixedZoom === 'function' ? floor.fixedZoom() : dungeonTune('DUNGEON_FIXED_ZOOM', 18);
+    map.jumpTo({ center: player.pos, zoom, bearing: 0, pitch: 0 });
+    if (window.__wasd && typeof window.__wasd.refreshMode === 'function') window.__wasd.refreshMode(true);
+    dungeonStartCheck();
+    log(`🕳 ${floor.label} 입장 — WASD로 중앙 광장까지 진입하세요`, 't-info');
+  });
+}
+
+/* 층만 갈아타고 지상 복귀 정보는 유지한다. */
+async function changeDungeonFloor(toKey) {
+  if (!dungeonActive() || !player) return false;
+  const to = DUNGEON_FLOORS[toKey];
+  const from = dungeonFloor();
+  if (!to || !from || toKey === DUNGEON_RUNTIME.floorKey) return false;
+  const descending = to.no > from.no;
+  return dungeonBlackout(() => {
+    dungeonRemoveExpeditions();
+    dungeonRemoveFloorMobs();
+    setDungeonLayerVisible(DUNGEON_RUNTIME.floorKey, false);
+    DUNGEON_RUNTIME.floorKey = toKey;
+    DUNGEON_RUNTIME.cleared = false;
+    setDungeonLayerVisible(toKey, true);
+    dungeonShowFloorMarkers(to);
+    const px = descending ? (to.arrivalPx || to.upStairsPx || to.stairsPx) : to.stairsPx;
+    dungeonSetPlayerPos(dungeonFloorPoint(to, px));
+    if (typeof mobTarget !== 'undefined') mobTarget = null;
+    dungeonSpawnMobs(to);
+    dungeonSpawnExpeditions(to);
+    const zoom = typeof to.fixedZoom === 'function' ? to.fixedZoom() : dungeonTune('DUNGEON_FIXED_ZOOM', 18);
+    map.jumpTo({ center: player.pos, zoom, bearing: 0, pitch: 0 });
+    if (window.__wasd && typeof window.__wasd.refreshMode === 'function') window.__wasd.refreshMode(true);
+    dungeonStartCheck();
+    log(descending
+      ? `🕳 ${to.label} 진입 — 이곳의 적은 더 강합니다`
+      : `🕳 ${to.label} 복귀`, 't-info');
+  });
+}
+
+async function exitDungeon(reason = 'walk', gateKey = null) {
+  if (!dungeonActive() || reason === 'fail') return false;
+  return dungeonBlackout(() => dungeonApplyWorldExit(gateKey || DUNGEON_RUNTIME.enteredGateKey));
+}
+
+function requestDungeonEntry(gateKey) {
+  const gate = DUNGEON_GATES[gateKey];
+  if (!player || !gate || dungeonActive()) return;
+  if (['dead', 'retreat', 'ferry'].includes(player.state)) return;
+  if (playerKingdom !== gate.kingdom) {
+    log(`🔒 ${gate.name}은 ${KINGDOMS[gate.kingdom].label.split(' ')[0]}군 원정대의 문입니다`, 't-info');
+    return;
+  }
+  const radius = Math.max(0, dungeonTune('DUNGEON_GATE_RADIUS_M', 180));
+  if (haversine(player.pos, gate.pos) > radius) {
+    if (typeof commandMove === 'function') commandMove(gate.pos.slice(), '🕳');
+    log(`🕳 ${gate.name}으로 이동 — ${radius}m 이내에서 다시 클릭하세요`, 't-info');
+    return;
+  }
+  showDungeonConfirm({
+    title: gate.name,
+    body: '지하 1층으로 들어가시겠습니까?',
+    note: '입장하면 WASD 조작과 고정 줌으로 전환됩니다.',
+    okLabel: '지하 1층 입장',
+    action: { kind: 'enter', gateKey },
+  });
+}
+
+function showDungeonConfirm({ title, body, note, okLabel, action }) {
+  DUNGEON_RUNTIME.pendingAction = action;
+  DUNGEON_RUNTIME.pendingGateKey = action.kind === 'enter' ? action.gateKey : null;
+  document.getElementById('dungeon-confirm-name').textContent = title;
+  document.getElementById('dungeon-confirm-body').textContent = body;
+  document.getElementById('dungeon-confirm-note').textContent = note;
+  document.getElementById('dungeon-enter').textContent = okLabel;
+  document.getElementById('dungeon-confirm').classList.remove('hidden');
+}
+
+function requestDungeonExit(gateKey) {
+  const floor = dungeonFloor();
+  if (!floor || !player || !floor.entryPx[gateKey]) return;
+  const doorPos = dungeonFloorPoint(floor, floor.entryPx[gateKey]);
+  const radius = Math.max(0, dungeonTune('DUNGEON_GATE_RADIUS_M', 180));
+  if (haversine(player.pos, doorPos) > radius) {
+    log(`🚪 출구에 ${Math.round(haversine(player.pos, doorPos))}m 더 가까이 가야 합니다`, 't-info');
+    return;
+  }
+  exitDungeon('walk', gateKey);
+}
+
+function initDungeon() {
+  if (DUNGEON_RUNTIME.initialized || !map) return;
+  DUNGEON_RUNTIME.initialized = true;
+  // 2026-08-19 — 지상 레이어 초기화가 앞에서 중단돼도 던전 지도는 독립적으로 준비한다.
+  if (typeof map.getLayer === 'function') {
+    for (const key of Object.keys(DUNGEON_FLOORS)) ensureDungeonRasterLayer(key);
+  }
+  for (const [key, gate] of Object.entries(DUNGEON_GATES)) {
+    const el = document.createElement('div');
+    el.className = `dungeon-gate dungeon-surface-gate f-${gate.kingdom}`;
+    el.innerHTML = `<div class="dungeon-gate-art"><img src="img/dungeon/entry.png" alt=""></div><span>${gate.name}</span>`;
+    el.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); requestDungeonEntry(key); });
+    const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(gate.pos).addTo(map);
+    DUNGEON_RUNTIME.surfaceMarkers.push(marker);
+    addTip(el, () => `🕳 ${gate.name}\n${KINGDOMS[gate.kingdom].label.split(' ')[0]}군 던전 입구 · ${dungeonTune('DUNGEON_GATE_RADIUS_M', 180)}m 이내에서 이용`);
+  }
+  for (const key of Object.keys(DUNGEON_GATES)) {
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'dungeon-inside-exit';
+    el.innerHTML = '<span>문</span><small>지상으로</small>';
+    el.addEventListener('click', ev => { ev.stopPropagation(); requestDungeonExit(key); });
+    const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([0, 0]).addTo(map);
+    DUNGEON_RUNTIME.insideMarkers.push({ key, marker });
+  }
+  const stair = document.createElement('button');
+  stair.type = 'button'; stair.className = 'dungeon-stairs';
+  stair.innerHTML = '<span>⇩</span><small>계단</small>';
+  stair.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const floor = dungeonFloor();
+    if (!floor) return;
+    if (!floor.downTo) {
+      log(`🔒 ${floor.stairsLocked || '아래층은 아직 열려 있지 않습니다'}`, 't-info');
+      return;
+    }
+    const to = DUNGEON_FLOORS[floor.downTo];
+    if (!to) return;
+    showDungeonConfirm({
+      title: `${floor.label} 계단`, body: `${to.label}으로 내려가시겠습니까?`,
+      note: '아래층의 적은 더 강합니다.', okLabel: `${to.label} 진입`,
+      action: { kind: 'descend', toFloor: floor.downTo },
+    });
+  });
+  DUNGEON_RUNTIME.stairMarker = new maplibregl.Marker({ element: stair, anchor: 'center' }).setLngLat([0, 0]).addTo(map);
+
+  const up = document.createElement('button');
+  up.type = 'button'; up.className = 'dungeon-stairs dungeon-stairs-up';
+  up.innerHTML = '<span>⇧</span><small>위층</small>';
+  up.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const floor = dungeonFloor();
+    if (!floor || !floor.upTo) return;
+    changeDungeonFloor(floor.upTo);
+  });
+  DUNGEON_RUNTIME.upStairMarker = new maplibregl.Marker({ element: up, anchor: 'center' })
+    .setLngLat([0, 0]).addTo(map);
+
+  const close = () => {
+    DUNGEON_RUNTIME.pendingGateKey = null;
+    DUNGEON_RUNTIME.pendingAction = null;
+    document.getElementById('dungeon-confirm').classList.add('hidden');
+  };
+  document.getElementById('dungeon-confirm-close').addEventListener('click', close);
+  document.getElementById('dungeon-cancel').addEventListener('click', close);
+  document.getElementById('dungeon-enter').addEventListener('click', () => {
+    const act = DUNGEON_RUNTIME.pendingAction;
+    DUNGEON_RUNTIME.pendingAction = null;
+    DUNGEON_RUNTIME.pendingGateKey = null;
+    document.getElementById('dungeon-confirm').classList.add('hidden');
+    if (!act) return;
+    if (act.kind === 'enter') enterDungeon(act.gateKey);
+    else if (act.kind === 'descend') changeDungeonFloor(act.toFloor);
+  });
+}

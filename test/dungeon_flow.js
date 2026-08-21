@@ -1,0 +1,448 @@
+#!/usr/bin/env node
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { loadGameJoined, LAIR_FILES, ROOT } = require('./_load.js');
+
+let pass = 0;
+const fails = [];
+function ok(cond, msg) { if (cond) pass++; else fails.push(msg); }
+function near(a, b, eps = 1e-9) { return Math.abs(a - b) <= eps; }
+
+const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
+  DUNGEON_GATES, DUNGEON_FLOORS, DUNGEON_B1_CENTER, DUNGEON_WALL_RINGS, DUNGEON_RUNTIME, MOB_TYPES, TUNE,
+  dungeonFloorPoint, dungeonFloorAt, pointInDungeonWall, clampMoveBeforeHan,
+  dungeonPlayerMoveMul, haversine, guAt, guFaction, CAPITAL_OFFICE, STABLE_POS, TRADE_STATIONS, WORLD_POST,
+  dungeonMobSheetHtml: key => {
+    const type = MOB_TYPES[key];
+    const variants = type && type.sheet && Array.isArray(type.sheet.vars) ? type.sheet.vars : [];
+    const oldRandom = Math.random;
+    try {
+      return variants.map((variant, index) => {
+        Math.random = () => (index + 0.1) / variants.length;
+        return mobIconHTML(type, false);
+      });
+    } finally { Math.random = oldRandom; }
+  },
+  progressCacheProbe: () => {
+    const beforeGet = localStorage.getItem;
+    let reads = 0;
+    try {
+      dungeonProgressInvalidate();
+      localStorage.getItem = () => { reads++; return '{"B1":true}'; };
+      return { first: dungeonRewardOpen(5), second: dungeonRewardOpen(5), reads };
+    } finally {
+      localStorage.getItem = beforeGet;
+      dungeonProgressInvalidate();
+    }
+  },
+  mobIsolationProbe: () => {
+    const beforeMobs = mobs;
+    const beforeFloor = DUNGEON_RUNTIME.floorKey;
+    const beforeExpeditions = DUNGEON_RUNTIME.expeditions;
+    const beforeCleared = DUNGEON_RUNTIME.cleared;
+    try {
+      const floor = DUNGEON_FLOORS.B1;
+      const surface = { dungeonMob: false, pos: [127.03, 37.50] };
+      const dungeon = {
+        dungeonMob: true,
+        home: dungeonFloorPoint(floor, [500, 200]),
+        dungeonSafePos: dungeonFloorPoint(floor, [500, 200]),
+        pos: dungeonFloorPoint(floor, [600, 200]),
+        marker: { setLngLat() {} },
+      };
+      mobs = [surface, dungeon];
+      DUNGEON_RUNTIME.floorKey = 'B1';
+      DUNGEON_RUNTIME.expeditions = [];
+      DUNGEON_RUNTIME.cleared = false;
+      dungeonCheckClear();
+      return { count: mobs.length, surfaceKept: mobs.includes(surface), dungeonOutside: !pointInDungeonWall(dungeon.pos, 'B1') };
+    } finally {
+      mobs = beforeMobs;
+      DUNGEON_RUNTIME.floorKey = beforeFloor;
+      DUNGEON_RUNTIME.expeditions = beforeExpeditions;
+      DUNGEON_RUNTIME.cleared = beforeCleared;
+    }
+  },
+  selectiveRemovalProbe: () => {
+    const beforeMobs = mobs;
+    const beforeOrigin = mobSpawnOrigin;
+    const beforeRemove = removeMob;
+    try {
+      const origin = [127.02, 37.49];
+      const surface = { dungeonMob: false };
+      const dungeon = { dungeonMob: true };
+      mobs = [surface, dungeon];
+      mobSpawnOrigin = origin.slice();
+      removeMob = mob => { mobs = mobs.filter(m => m !== mob); };
+      dungeonRemoveFloorMobs();
+      return { surfaceOnly: mobs.length === 1 && mobs[0] === surface,
+        originSame: mobSpawnOrigin[0] === origin[0] && mobSpawnOrigin[1] === origin[1] };
+    } finally {
+      mobs = beforeMobs;
+      mobSpawnOrigin = beforeOrigin;
+      removeMob = beforeRemove;
+    }
+  },
+  dungeonMobTickProbe: () => {
+    const beforeMobs = mobs;
+    const beforeTick = tickMobs;
+    const beforeRespawn = mobRespawn;
+    const beforeRetryAt = mobFixedSpawnRetryAt;
+    try {
+      const surface = { dungeonMob: false };
+      const dungeon = { dungeonMob: true };
+      const ticket = { kind: 'beast', at: 10 };
+      const retryAt = { deserter: 20 };
+      let seen = null;
+      mobs = [surface, dungeon];
+      mobRespawn = [ticket];
+      mobFixedSpawnRetryAt = retryAt;
+      tickMobs = () => { seen = mobs.slice(); mobs = []; };
+      tickDungeonMobsOnly(1, 1);
+      return { sawDungeonOnly: seen && seen.length === 1 && seen[0] === dungeon,
+        surfaceKept: mobs.length === 1 && mobs[0] === surface,
+        spawnStateKept: mobRespawn.length === 1 && mobRespawn[0] === ticket && mobFixedSpawnRetryAt === retryAt };
+    } finally {
+      mobs = beforeMobs;
+      tickMobs = beforeTick;
+      mobRespawn = beforeRespawn;
+      mobFixedSpawnRetryAt = beforeRetryAt;
+    }
+  },
+  blackoutFailureProbe: async () => {
+    const beforeMs = TUNE.DUNGEON_FADE_MS;
+    const beforeGet = document.getElementById;
+    const beforeRoot = document.documentElement;
+    const beforeFrame = requestAnimationFrame;
+    const beforeLog = log;
+    const beforeError = console.error;
+    const classes = new Set(['hidden']);
+    const fade = { classList: {
+      add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name),
+    } };
+    try {
+      TUNE.DUNGEON_FADE_MS = 0;
+      document.documentElement = { style: { setProperty() {} } };
+      document.getElementById = id => id === 'dungeon-blackout' ? fade : beforeGet(id);
+      requestAnimationFrame = fn => { fn(); return 1; };
+      log = () => {};
+      console.error = () => {};
+      DUNGEON_RUNTIME.transitioning = false;
+      const result = await dungeonBlackout(() => { throw new Error('probe'); });
+      return { result, transitioning: DUNGEON_RUNTIME.transitioning,
+        active: classes.has('active'), hidden: classes.has('hidden') };
+    } finally {
+      TUNE.DUNGEON_FADE_MS = beforeMs;
+      document.getElementById = beforeGet;
+      document.documentElement = beforeRoot;
+      requestAnimationFrame = beforeFrame;
+      log = beforeLog;
+      console.error = beforeError;
+      DUNGEON_RUNTIME.transitioning = false;
+    }
+  },
+  rasterProbe: () => {
+    const beforeMap = map;
+    try {
+      map = {
+        sources: {}, layers: {}, visibility: null,
+        getSource(id) { return this.sources[id]; },
+        addSource(id, value) { this.sources[id] = value; },
+        getLayer(id) { return this.layers[id]; },
+        addLayer(value) { this.layers[value.id] = value; },
+        setLayoutProperty(id, name, value) { this.layers[id].layout[name] = value; this.visibility = value; },
+      };
+      const visible = setDungeonLayerVisible('B1', true);
+      return { visible, source: !!map.sources['dungeon-b1'], layer: !!map.layers['dungeon-b1-raster'],
+        visibility: map.visibility };
+    } finally { map = beforeMap; }
+  },
+  initProbe: () => {
+    const beforeMap = map;
+    try {
+      map = {};
+      initDungeon();
+      return { initialized: DUNGEON_RUNTIME.initialized,
+        surface: DUNGEON_RUNTIME.surfaceMarkers.length,
+        inside: DUNGEON_RUNTIME.insideMarkers.length,
+        stairs: !!DUNGEON_RUNTIME.stairMarker,
+        upStairs: !!DUNGEON_RUNTIME.upStairMarker };
+    } finally { map = beforeMap; }
+  },
+  mobPowerProbe: floorKey => {
+    const beforeSpawn = spawnMob;
+    const beforeMobs = DUNGEON_RUNTIME.mobs;
+    try {
+      spawnMob = (_kind, key, options) => ({
+        key, pos: options.pos.slice(), maxHp: 100, hp: 100,
+        el: { classList: { add() {} } },
+      });
+      dungeonSpawnMobs(DUNGEON_FLOORS[floorKey]);
+      return DUNGEON_RUNTIME.mobs.map(mob => ({
+        key: mob.key, maxHp: mob.maxHp, hp: mob.hp, power: mob.dungeonPowerMul,
+      }));
+    } finally {
+      spawnMob = beforeSpawn;
+      DUNGEON_RUNTIME.mobs = beforeMobs;
+    }
+  },
+  failureProbe: key => {
+    const beforeKingdom = playerKingdom;
+    const beforeFloor = DUNGEON_RUNTIME.floorKey;
+    const beforeGate = DUNGEON_RUNTIME.enteredGateKey;
+    try {
+      playerKingdom = key;
+      DUNGEON_RUNTIME.floorKey = 'B1';
+      DUNGEON_RUNTIME.enteredGateKey = key;
+      return dungeonRevivalTarget();
+    } finally {
+      playerKingdom = beforeKingdom;
+      DUNGEON_RUNTIME.floorKey = beforeFloor;
+      DUNGEON_RUNTIME.enteredGateKey = beforeGate;
+    }
+  },
+})`);
+
+const floor = G.DUNGEON_FLOORS.B1;
+const b2 = G.DUNGEON_FLOORS.B2;
+const legacyWeiGate = [127.00600, 37.47000];
+const weiGateDistanceRatio = G.haversine(G.CAPITAL_OFFICE['반포동'], G.DUNGEON_GATES.wei.pos)
+  / G.haversine(G.CAPITAL_OFFICE['반포동'], legacyWeiGate);
+ok(near(weiGateDistanceRatio, 0.6, 0.01)
+    && G.DUNGEON_GATES.wei.gu === '서초동'
+    && G.DUNGEON_GATES.wei.name === '서리풀공원 지하문',
+  `반포 던전 입구가 공원권의 기존 거리 60% 지점이 아니다 (${(weiGateDistanceRatio * 100).toFixed(1)}%)`);
+const gateCenter = Object.values(G.DUNGEON_GATES).reduce((sum, gate) =>
+  [sum[0] + gate.pos[0], sum[1] + gate.pos[1]], [0, 0]).map(v => v / Object.keys(G.DUNGEON_GATES).length);
+ok(G.haversine(G.DUNGEON_B1_CENTER, gateCenter) < 0.1,
+  'B1 중심은 네 지상 입구의 지리 중심과 일치해야 한다');
+ok(Math.max(...Object.values(G.DUNGEON_GATES).map(gate => G.haversine(gate.pos, G.DUNGEON_B1_CENTER))) < 7000,
+  'B1이 지상 입구에서 7km 이상 떨어진 판 밖 좌표면 안 된다');
+ok(Object.keys(G.DUNGEON_FLOORS).length === 2 && floor.no === 1 && b2.no === 2,
+  'B1·B2 두 층이 순서대로 정의돼야 한다');
+ok(floor.rewardTier === 5, 'B1 보상 등급은 5여야 한다');
+ok(floor.fixedZoom() === G.TUNE.DUNGEON_FIXED_ZOOM, 'B1 고정 줌은 TUNE에서 읽어야 한다');
+ok(floor.fixedZoom() === 18 && near(Math.pow(2, floor.fixedZoom() - 19), 0.5),
+  'B1은 z19 대비 화면 표시 크기가 50%인 z18이어야 한다');
+const beforeFloorKey = G.DUNGEON_RUNTIME.floorKey;
+G.DUNGEON_RUNTIME.floorKey = null;
+ok(G.dungeonPlayerMoveMul() === 1, '지상 WASD 이동에는 던전 보정이 섞이면 안 된다');
+G.DUNGEON_RUNTIME.floorKey = 'B1';
+ok(near(G.TUNE.PLAYER_BASE_MOVE_MUL * G.dungeonPlayerMoveMul(), G.TUNE.DUNGEON_WASD_SPEED_MUL),
+  '던전 WASD 보정은 지상 주인공 기본 이동 배수를 상쇄해야 한다');
+G.DUNGEON_RUNTIME.floorKey = beforeFloorKey;
+ok(G.DUNGEON_WALL_RINGS.length === floor.walls.length + b2.walls.length && floor.walls.length >= 20,
+  '두 층 석벽 링이 층 표에서 만들어져야 한다');
+for (const [key, px] of Object.entries(floor.entryPx)) {
+  ok(!G.pointInDungeonWall(G.dungeonFloorPoint(floor, px), 'B1'), `${key} 내부 시작점이 벽 안이면 안 된다`);
+}
+for (const px of floor.expeditionPx) {
+  ok(!G.pointInDungeonWall(G.dungeonFloorPoint(floor, px), 'B1'), '원정대 배치점이 벽 안이면 안 된다');
+}
+for (const row of floor.mobs) for (const px of row.spots) {
+  ok(!G.pointInDungeonWall(G.dungeonFloorPoint(floor, px), 'B1'), `${row.key} 배치점이 벽 안이면 안 된다`);
+}
+ok(!G.pointInDungeonWall(G.dungeonFloorPoint(floor, floor.stairsPx), 'B1'), '중앙 계단이 벽 안이면 안 된다');
+ok(G.MOB_TYPES.gangsi && G.MOB_TYPES.skeleton && G.MOB_TYPES.dokkaebi,
+  'B1 몹 키 강시·해골·돈깨비가 모두 있어야 한다');
+const cachedProgress = G.progressCacheProbe();
+ok(cachedProgress.first && cachedProgress.second && cachedProgress.reads === 1,
+  `던전 진행도는 반복 조회해도 localStorage를 한 번만 읽어야 한다 (${JSON.stringify(cachedProgress)})`);
+const isolatedMobs = G.mobIsolationProbe();
+ok(isolatedMobs.count === 2 && isolatedMobs.surfaceKept && isolatedMobs.dungeonOutside,
+  `던전 check는 지상 몹을 지우지 않고 던전 몹만 벽 밖으로 되돌려야 한다 (${JSON.stringify(isolatedMobs)})`);
+const selectiveRemoval = G.selectiveRemovalProbe();
+ok(selectiveRemoval.surfaceOnly && selectiveRemoval.originSame,
+  `던전 몹 선택 삭제는 지상 몹·사냥 링 원점을 보존해야 한다 (${JSON.stringify(selectiveRemoval)})`);
+const isolatedTick = G.dungeonMobTickProbe();
+ok(isolatedTick.sawDungeonOnly && isolatedTick.surfaceKept && isolatedTick.spawnStateKept,
+  `던전 tickMobs는 지하 개체만 움직이고 지상 몹을 보존해야 한다 (${JSON.stringify(isolatedTick)})`);
+const raster = G.rasterProbe();
+ok(raster.visible && raster.source && raster.layer && raster.visibility === 'visible',
+  `B1 지도 레이어가 없으면 입장 시 다시 만들고 표시해야 한다 (${JSON.stringify(raster)})`);
+const initialized = G.initProbe();
+ok(initialized.initialized && initialized.surface === 4 && initialized.inside === 4
+    && initialized.stairs && initialized.upStairs,
+  `지상 입구 4개·내부 출구 4개·아래·위 계단이 초기화돼야 한다 (${JSON.stringify(initialized)})`);
+
+const occupied = [
+  ...Object.values(G.STABLE_POS).map(x => x.pos),
+  ...Object.values(G.TRADE_STATIONS).map(x => x.pos),
+  ...Object.values(G.WORLD_POST).map(x => x.pos),
+];
+for (const [key, gate] of Object.entries(G.DUNGEON_GATES)) {
+  ok(gate.kingdom === key && G.guFaction(gate.gu) === key, `${key} 입구의 국가·소속 동이 맞아야 한다`);
+  ok(G.guAt(gate.pos) === gate.gu, `${gate.name} 좌표가 ${gate.gu} 폴리곤 안이어야 한다`);
+  ok(occupied.every(p => G.haversine(p, gate.pos) > 100), `${gate.name}이 기존 상점·훈련소와 겹치지 않아야 한다`);
+
+  const target = G.failureProbe(key);
+  ok(target && target.dungeon && target.gu === gate.gu && target.gateKey === key,
+    `${key} 실패 복귀가 자기 국 입구를 가리켜야 한다`);
+  ok(near(G.haversine(gate.pos, target.pos), G.TUNE.DUNGEON_FAIL_EXIT_OFFSET_M, 0.05),
+    `${key} 실패 복귀 거리가 TUNE 값이어야 한다`);
+  ok(G.guAt(target.pos) === gate.gu, `${key} 실패 배출 좌표도 ${gate.gu} 안에 남아야 한다`);
+}
+
+const wallFrom = G.dungeonFloorPoint(floor, [500, 200]);
+const wallDest = G.dungeonFloorPoint(floor, [600, 200]);
+ok(G.dungeonFloorAt(wallFrom) === null, '지상에서는 같은 좌표를 던전 벽으로 해석하면 안 된다');
+G.DUNGEON_RUNTIME.floorKey = 'B1';
+ok(G.dungeonFloorAt(wallFrom) === 'B1', '던전 활성 중에는 B1 좌표를 층 내부로 해석해야 한다');
+const stopped = G.clampMoveBeforeHan(wallFrom, wallDest);
+ok(G.haversine(stopped, wallDest) > 1, '석벽을 가로지르는 이동은 목적지 전에 멈춰야 한다');
+ok(!G.pointInDungeonWall(stopped, 'B1'), '석벽 clamp 결과가 벽 안이면 안 된다');
+ok(G.dungeonFloorAt(stopped) === 'B1', '석벽 clamp 뒤에도 B1 좌표여야 한다');
+
+const openFrom = G.dungeonFloorPoint(floor, [1000, 600]);
+const openDest = G.dungeonFloorPoint(floor, [1300, 600]);
+const reached = G.clampMoveBeforeHan(openFrom, openDest);
+ok(G.haversine(reached, openDest) < 0.01, '중앙 광장의 열린 경로는 막지 않아야 한다');
+G.DUNGEON_RUNTIME.floorKey = 'B2';
+const b2Room = G.dungeonFloorPoint(b2, [255, 220]);
+ok(G.dungeonFloorAt(b2Room) === 'B2', '겹친 층에서는 현재 활성 B2만 판정해야 한다');
+const b2WallDest = G.dungeonFloorPoint(b2, [100, 220]);
+const b2Stopped = G.clampMoveBeforeHan(b2Room, b2WallDest);
+ok(G.haversine(b2Stopped, b2WallDest) > 1 && !G.pointInDungeonWall(b2Stopped, 'B2'),
+  'B2 방에서 어두운 바깥으로 나가는 이동은 실제 석벽 앞에서 멈춰야 한다');
+G.DUNGEON_RUNTIME.floorKey = beforeFloorKey;
+
+function pngSize(file) {
+  const b = fs.readFileSync(file);
+  if (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP'
+      && b.toString('ascii', 12, 16) === 'VP8X') {
+    return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
+  }
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+}
+const mapFile = path.join(ROOT, floor.image);
+const entryFile = path.join(ROOT, 'img/dungeon/entry.png');
+ok(fs.existsSync(mapFile) && pngSize(mapFile).join('x') === '2400x1254', 'B1 지도 규격이 2400×1254여야 한다');
+ok(fs.existsSync(entryFile) && pngSize(entryFile).join('x') === '635x669', '던전 입구 PNG 규격이 635×669여야 한다');
+
+// ── 지하 2층 ──
+ok(!!b2, '지하 2층 표가 있어야 한다');
+ok(fs.existsSync(path.join(ROOT, b2.image)), `2층 지도 파일이 없다: ${b2.image}`);
+ok(pngSize(path.join(ROOT, b2.image)).join('x') === `${b2.imageSize.w}x${b2.imageSize.h}`,
+  '2층 지도 규격이 표(imageSize)와 다르다');
+const pxOf = f => [(f.bbox.east - f.bbox.west) / f.imageSize.w,
+  (f.bbox.north - f.bbox.south) / f.imageSize.h];
+const [b1x, b1y] = pxOf(floor), [b2x, b2y] = pxOf(b2);
+ok(near(b1x, b2x, 1e-12) && near(b1y, b2y, 1e-12),
+  '두 층의 픽셀당 경위도가 달라 스케일이 어긋난다');
+ok(floor.downTo === 'B2', 'B1 계단이 B2를 가리켜야 한다');
+ok(b2.upTo === 'B1', 'B2 위 계단이 B1을 가리켜야 한다');
+ok(!b2.downTo && !!b2.stairsLocked, 'B2 아래 계단은 잠금 문구와 함께 막혀 있어야 한다');
+for (const [name, px] of [['upStairsPx', b2.upStairsPx], ['arrivalPx', b2.arrivalPx],
+  ['stairsPx', b2.stairsPx],
+  ...b2.mobs.flatMap(row => row.spots.map((spot, i) => [`${row.key}[${i}]`, spot]))]) {
+  ok(px[0] >= 0 && px[0] <= b2.imageSize.w && px[1] >= 0 && px[1] <= b2.imageSize.h,
+    `B2 ${name} 좌표가 그림 밖이다: ${px}`);
+  ok(!G.pointInDungeonWall(G.dungeonFloorPoint(b2, px), 'B2'),
+    `B2 ${name} 좌표가 석벽 안이다: ${px}`);
+}
+ok(b2.walls.length >= 20, 'B2 실제 석벽 좌표가 비어 있으면 안 된다');
+ok(b2.mobPowerMul === 1.3, '2층 몹 배수는 1.3이어야 한다');
+ok(b2.mobs.map(row => row.key).sort().join(',') === 'gangsi,skeleton', '2층 몹은 강시·해골이어야 한다');
+const poweredMobs = G.mobPowerProbe('B2');
+ok(poweredMobs.length === 4 && poweredMobs.every(mob => mob.maxHp === 130 && mob.hp === 130 && mob.power === 1.3),
+  `B2 몹 스폰 체력이 maxHp·hp 모두 1.3배여야 한다 (${JSON.stringify(poweredMobs)})`);
+const dungeonMobSheets = {
+  gangsi: ['', 'fat', 'red'],
+  skeleton: ['', 'axe', 'bow'],
+};
+for (const [key, variants] of Object.entries(dungeonMobSheets)) {
+  const type = G.MOB_TYPES[key];
+  ok(type && type.sheet && JSON.stringify(Array.from(type.sheet.vars)) === JSON.stringify(variants)
+      && JSON.stringify(Array.from(type.sheet.atk)) === JSON.stringify(variants),
+    `${key} 기본형·변형 2종의 걷기·공격 목록이 맞아야 한다`);
+  const htmlRows = G.dungeonMobSheetHtml(key);
+  variants.forEach((variant, index) => {
+    const stem = [variant, key].filter(Boolean).join('_');
+    const walkRel = `img/sheet/mob/${key}/${stem}_walking_sheet_A.png`;
+    const atkRel = `img/sheet/mob/${key}/${stem}_atk_sheet_A.png`;
+    ok(htmlRows[index] && htmlRows[index].includes(walkRel) && htmlRows[index].includes(atkRel),
+      `${stem} 걷기·공격 시트가 런타임 URL에 배선돼야 한다`);
+    const walkFile = path.join(ROOT, ...walkRel.split('/'));
+    const atkFile = path.join(ROOT, ...atkRel.split('/'));
+    ok(fs.existsSync(walkFile) && pngSize(walkFile).join('x') === '2720x270'
+        && fs.existsSync(atkFile) && pngSize(atkFile).join('x') === '1360x270',
+      `${stem} 시트가 걷기 8칸·공격 4칸 규격이어야 한다`);
+  });
+}
+
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+const loopSource = fs.readFileSync(path.join(ROOT, 'js/loop.js'), 'utf8');
+const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
+const dungeonSource = fs.readFileSync(path.join(ROOT, 'js/dungeon.js'), 'utf8');
+const mobSource = fs.readFileSync(path.join(ROOT, 'js/mob.js'), 'utf8');
+const serverSource = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+const wasdSource = fs.readFileSync(path.join(ROOT, 'js/wasd_move.js'), 'utf8');
+const sitesLairsSource = fs.readFileSync(path.join(ROOT, 'js/sites_lairs.js'), 'utf8');
+ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
+    && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
+  '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
+ok(html.includes('js/dungeon.js?v=20260821-b2floor1'), 'dungeon.js 캐시버스터 배선이 있어야 한다');
+ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
+  && html.includes('tune_defaults.js?v=20260821-merchant1'),
+  '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
+ok(html.includes('js/data.js?v=20260821-b2floor1')
+  && html.includes('js/mob.js?v=20260821-b2floor1')
+  && html.includes('js/territory.js?v=20260820-reviewfix1'),
+  '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
+ok(serverSource.includes("'.webp': 'image/webp'"), '던전 WebP 지도를 정적 서버가 올바른 MIME으로 서빙해야 한다');
+ok(wasdSource.includes("typeof dungeonPlayerMoveMul === 'function'")
+  && wasdSource.includes('player.tickVel(dt * timescale * dungeonMul)'),
+  '던전 이동 보정이 WASD 위치 적분에 실제로 연결돼야 한다');
+ok(dungeonSource.includes("classList.add('dungeon-player')")
+  && dungeonSource.includes("classList.add('dungeon-mob')"),
+  '지상과 같은 좌표에서 던전 플레이어·몹을 구분하는 클래스가 필요하다');
+ok(dungeonSource.includes('function changeDungeonFloor(toKey)')
+    && dungeonSource.includes("action: { kind: 'descend'")
+    && dungeonSource.includes('DUNGEON_RUNTIME.upStairMarker'),
+  'B1·B2 아래·위 계단 전환이 확인창과 마커에 연결돼야 한다');
+ok(mobSource.includes("mobDmg(mob.type, mob.kind) * (mob.dungeonPowerMul || 1)"),
+  'B2 몹 물기 피해가 층 배수를 적용하고 B1 기본값 1을 보존해야 한다');
+ok(dungeonSource.includes("['dead', 'retreat', 'ferry'].includes(player.state)"),
+  '사망·퇴각·도하 중 던전 입장을 차단하지 않는다');
+ok(dungeonSource.includes("typeof gamePaused !== 'undefined' && gamePaused")
+  && dungeonSource.includes("(DUNGEON_GATES[gateKey] || {}).name || '입구'"),
+  '일시정지 중 던전 검사 중단 또는 잘못된 게이트 키 방어가 없다');
+ok(css.includes('body.in-dungeon .maplibregl-marker:not(.dungeon-player)')
+  && css.includes(':not(.dungeon-mob)') && css.includes(':not(.dungeon-expedition)'),
+  '던전 안에서는 같은 좌표의 지상 마커를 숨겨야 한다');
+ok(loopSource.includes("typeof dungeonRevivalTarget === 'function'")
+  && loopSource.includes("typeof finishDungeonFailureRevival === 'function'"),
+  '게임오버와 던전 실패 배출이 양방향으로 연결돼야 한다');
+const surfaceBlock = /if \(!dungeon\) \{([\s\S]*?)\n  \}\n  \/\/ 2026-08-19/.exec(loopSource);
+ok(surfaceBlock && ['tickAI(', 'tickCapture(', 'tickItems(', 'tickGarrison(', 'tickPatrol(', 'tickHero(',
+  'tickSages(', 'tickSites('].every(call => surfaceBlock[1].includes(call))
+  && loopSource.includes("if (dungeon && typeof tickDungeonMobsOnly === 'function') tickDungeonMobsOnly(gdt, dt);")
+  && loopSource.indexOf('tickMobs(gdt, dt)') > loopSource.indexOf(surfaceBlock[0]),
+  '던전 중에는 지상 시스템만 멈추고 몹 이동·전투 틱은 계속 돌아야 한다');
+ok(sitesLairsSource.includes("if (typeof dungeonActive === 'function' && dungeonActive()) return null;"),
+  '던전 중 지상 몹 보충 훅이 null로 보류해야 한다');
+ok(appSource.indexOf("runInitStep('⑥ initDungeon'") < appSource.indexOf("runInitStepAsync('④ loadKingdomLayers'")
+  && appSource.indexOf("runInitStep('⑥ initDungeon'") < appSource.indexOf("runInitStep('⑤ initSites'"),
+  '던전 초기화가 지상 레이어·사이트보다 먼저 독립 실행돼야 한다');
+ok(appSource.includes("map.on('styledata'") && appSource.includes('restoreDungeonRasterLayers()'),
+  '스타일 교체 뒤 던전 래스터 복구 훅이 있어야 한다');
+ok((dungeonSource.match(/clearMobs\(\)/g) || []).length === 1
+  && !dungeonSource.includes('player.weaponTier = floor.rewardTier'),
+  '전체 몹 삭제는 리셋 한 곳에만 남고 B1 보상은 지급이 아닌 개방이어야 한다');
+ok(!dungeonSource.includes("name: '먽촌토성 지하문'") && fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8').includes("name: '몽촌토성 지하문'"),
+  '몽촌토성 입구 문구가 정확해야 한다');
+
+G.blackoutFailureProbe().then(result => {
+  ok(result.result === false && !result.transitioning && !result.active && result.hidden,
+    `전환 예외 뒤 암전과 잠금이 반드시 풀려야 한다 (${JSON.stringify(result)})`);
+  console.log(`\n던전 B1·B2 — 입구 4곳 · 벽 ${floor.walls.length + b2.walls.length}개 · 검사 ${pass + fails.length}건`);
+  if (fails.length) {
+    console.log(`\n❌ ${fails.length}건 실패\n`);
+    for (const f of fails) console.log('  · ' + f);
+    process.exitCode = 1;
+    return;
+  }
+  console.log('🎉 통과 — 입구·층 이동·벽·몹 배수·전환 복구·자산 계약 정상\n');
+}).catch(error => { console.error(error); process.exitCode = 1; });
