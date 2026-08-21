@@ -505,7 +505,7 @@ const sitesLairsSource = fs.readFileSync(path.join(ROOT, 'js/sites_lairs.js'), '
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260821-towercountry1')
+ok(html.includes('style.css?v=20260821-castlezoom1')
     && html.includes('js/dungeon.js?v=20260821-towercountry1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
@@ -555,6 +555,15 @@ ok(G.TOWER_GATE.landmark === true && G.TOWER_GATE.icon === '🗼'
     && dungeonSource.includes("gate.landmark ? ' landmark-gate' : ''")
     && css.includes('.dungeon-gate.landmark-gate .dungeon-gate-art'),
   '탑 입구 랜드마크 표식·아이콘·내부 아트 스타일 연결이 없다');
+// 지침11 ⑥ — 탑 입구는 줌 상한 없이 건물 곡선을 따르고, 최대 줌아웃에서만 하한 0.5를 둔다.
+ok(css.includes('transform: scale(max(var(--bs, 1), .5));'),
+  '탑 입구 스케일이 상한 없는 하한 0.5 형태가 아니다');
+ok(!/landmark-gate[\s\S]{0,300}clamp\(/.test(css),
+  '탑 입구에 clamp 상한이 남아 있다');
+// 지침11 ⑦·⑧ — 지하던전 문 기본 곡선과 탑 기준 크기는 유지한다.
+ok(css.includes('transform: scale(clamp(.75, var(--bs, 1), 1.5));'),
+  '지하던전 문 기본 스케일까지 바뀌었다');
+ok(css.includes('width: 150px; height: 184px;'), '탑 입구 기준 크기가 바뀌었다');
 ok(css.includes('body.in-dungeon .maplibregl-marker:not(.dungeon-player)')
   && css.includes(':not(.dungeon-mob)') && css.includes(':not(.dungeon-expedition)'),
   '던전 안에서는 같은 좌표의 지상 마커를 숨겨야 한다');
