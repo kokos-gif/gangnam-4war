@@ -127,9 +127,25 @@ function combatProjectileAnchor(pos, actor = null, source = false) {
   if (!(rect.width > 0) || !(rect.height > 0)) return fallback;
   const flipped = !!(actor.el.classList
     && (actor.el.classList.contains('flip') || actor.el.classList.contains('face-left')));
-  const xRatio = source ? (flipped ? 0.4 : 0.6) : 0.5;
+
+  /* 2026-08-21 — 기병 공격 시트는 빈 여백 때문에 .char-png 폭이 걷기의 3배로 늘어난다.
+   * 가로 발사점은 폭이 고정된 .char-wrap 중심과 걷기 칸 폭을 기준으로 잡는다.
+   * 세로 좌표와 표적 중심은 기존 계산을 유지한다. */
+  let x;
+  if (source) {
+    const wrap = actor.el.querySelector('.char-wrap');
+    const wrapRect = wrap && typeof wrap.getBoundingClientRect === 'function'
+      ? wrap.getBoundingClientRect() : null;
+    const baseW = wrapRect && wrapRect.width > 0 ? wrapRect.width : rect.width;
+    const cx = wrapRect && wrapRect.width > 0 ? wrapRect.left + wrapRect.width / 2 : projected.x;
+    const forward = Math.max(0, Math.min(0.5,
+      (typeof TUNE === 'object' ? (TUNE.ARROW_BOW_FORWARD ?? 0.28) : 0.28)));
+    x = cx + (flipped ? -forward : forward) * baseW;
+  } else {
+    x = rect.left + rect.width * 0.5;
+  }
   return {
-    x: rect.left - layerRect.left + rect.width * xRatio,
+    x: x - layerRect.left,
     y: rect.top - layerRect.top + rect.height * (source ? 0.46 : 0.45) + (source ? 10 : 0),
   };
 }

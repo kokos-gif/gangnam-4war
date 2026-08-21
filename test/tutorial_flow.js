@@ -680,6 +680,20 @@ assert(/sheetAtkCav[\s\S]{0,900}background-position-x: calc\(var\(--cav-atk-fram
   }
   assert.strictEqual(bad.length, 0, '기병 공격 시트 규격이 안 맞는다. 다시 뽑을 것:' + `\n  ` + bad.join(`\n  `));
 }
+// 지침10 ① — 기병 공격 칸 규격이 CSS 변수와 맞아야 한다.
+// 시트를 다시 뽑아 칸 폭이 바뀌면 발사점이 다시 어긋난다.
+{
+  const png = fs.readFileSync(path.join(__dirname, '..', 'img', 'sheet', 'army', 'ban',
+    'ban_archer_cav_atk_sheet_A.png'));
+  assert.strictEqual(png.readUInt32BE(16), 5440,
+    '반포 마궁수 공격 시트는 4칸 × 1360 = 5440px 계약이어야 한다');
+}
+// 지침10 ② — 발사점은 상자 폭 비율이 아니라 .char-wrap 중심에서 잡아야 한다.
+assert(utilSource.includes(".querySelector('.char-wrap')") && utilSource.includes('ARROW_BOW_FORWARD'));
+// 지침10 ③ — 표적 경로는 옛 중심 식 그대로여야 한다.
+assert(utilSource.includes('rect.left + rect.width * 0.5'));
+// 지침10 ④ — 기병 스킬도 같은 넓은 칸을 쓰므로 동작 이름으로 분기하지 않는다.
+assert(!/combatProjectileAnchor[\s\S]{0,900}'strike'/.test(utilSource));
 assert(styleSource.includes('.char-wrap.skill1 .char-png.c-inf'));
 assert(styleSource.includes('.char-wrap.skill1 .char-png.c-spear'));
 assert(styleSource.includes('.char-wrap.skill1 .char-png.c-arc'));
@@ -1017,7 +1031,7 @@ assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260821-siegeend1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
 assert(indexSource.includes('style.css?v=20260821-towercountry1'));
-assert(indexSource.includes('js/util.js?v=20260820-reviewfix1'));
+assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260821-motionfix1'));
 assert(indexSource.includes('js/mob.js?v=20260821-dokkaebi-king2'));
 assert(audioSource.includes('fetch(path)'));
@@ -1102,10 +1116,10 @@ assert(indexSource.includes('style.css?v=20260821-towercountry1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260821-tower1'));
+assert(indexSource.includes('tune_defaults.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/data.js?v=20260821-dokkaebi-king2'));
 assert(indexSource.includes('js/loop.js?v=20260821-towercountry1'));
-assert(indexSource.includes('js/util.js?v=20260820-reviewfix1'));
+assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260821-motionfix1'));
 assert(indexSource.includes('js/combat.js?v=20260821-enemyskill1'));

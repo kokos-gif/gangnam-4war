@@ -9,6 +9,7 @@ const TUNE_DEFAULTS = {
   BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 2.925, ENGAGE_RANGE: 50, ARCHER_RANGE: 150,
   /* ⌨ WASD 조작 — 임시값, 원판과 비교해 G-8 측정에서 확정. */
   WASD_SPRINT_MUL: 3, WASD_ATK_RANGE: 50, WASD_ATK_ARC: 300, WASD_ATK_CD: 0.45,
+  ARROW_BOW_FORWARD: 0.28,   // 화살 발사점 — 걷기 칸 폭 대비 활 위치(0=몸 중심 · 0.5=칸 끝)
   /* 2026-08-18 — 0.45초 좌클릭은 원판 결투보다 3.4배 잦으므로 부대에만 피해 배수와
    * 거리순 감쇠를 건다. 몹 피해는 그대로 유지한다. */
   WASD_ATK_SQUAD_MUL: 0.5,
@@ -574,6 +575,7 @@ const TUNE_GROUPS = [
   { cat: 'combat', title: '⌨ WASD 조작', note: '임시값 — 원판과 나란히 비교해 G-8 측정에서 확정.', items: [
     ['WASD_SPRINT_MUL', 'Shift 질주 배수', '×'],
     ['WASD_ATK_RANGE', '좌클릭 근접 거리', 'm — 보병·창병. 궁병은 ARCHER_RANGE 사용'],
+    ['ARROW_BOW_FORWARD', '화살 발사점', '× 걷기 칸 폭 — 0=몸 중심 · 기병 실측 0.276'],
     ['WASD_ATK_ARC', '좌클릭 공격 각도', '도 — 360이면 전방위'],
     ['WASD_ATK_CD', '좌클릭 공격 간격', '실시간 초'],
     ['WASD_ATK_SQUAD_MUL', '좌클릭 부대 피해 배수', '× — 부대에만 적용(몹은 그대로). 0.5 = 1타 2명 → 1명'],
