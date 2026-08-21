@@ -22,6 +22,9 @@ const TUNE_DEFAULTS = {
   DUNGEON_FADE_MS: 500, DUNGEON_MOB_DENSITY: 1,
   DUNGEON_FAIL_EXIT_OFFSET_M: 90, DUNGEON_GATE_RADIUS_M: 180,
   DUNGEON_WALL_CLEARANCE_M: 3, DUNGEON_CHECK_MS: 250,
+  TOWER_MOB_POWER_MUL: 1.5,           // 탑 도깨비 체력 배수 — 지하 B2보다 세다
+  TOWER_EXPEDITION_STRENGTH_MUL: 2.4, // 세뇌군 병력 — 지상 야전부대 기준
+  TOWER_EXPEDITION_COUNT: 3,          // 세뇌군 부대 수
   MOB_HP_GANGSI: 50, MOB_HP_SKELETON: 55,
   STAMINA_MAX_SEC: 3, STAMINA_DRAIN_PER_SEC: 1, STAMINA_REGEN_PER_SEC: 1,
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500, PLAYER_TARGET_LEASH: 300,
@@ -600,6 +603,11 @@ const TUNE_GROUPS = [
     ['DUNGEON_CHECK_MS', '층 클리어 확인', '실시간 ms'],
     ['MOB_HP_GANGSI', '강시 체력', '병사 명분'],
     ['MOB_HP_SKELETON', '해골 체력', '병사 명분'],
+  ]},
+  { cat: 'world', title: '🗼 던전 · 탑던전', note: '임시값 — 실제 플레이 측정 후 확정.', items: [
+    ['TOWER_MOB_POWER_MUL', '탑 도깨비 체력 배수', '× — 층 표 기본 체력에 곱함'],
+    ['TOWER_EXPEDITION_STRENGTH_MUL', '세뇌군 강도', '× — 지상 야전부대 병력 기준'],
+    ['TOWER_EXPEDITION_COUNT', '세뇌군 부대 수', '부대 — 한 국에서만 나온다'],
   ]},
   { cat: 'world', title: '⛏ 외곽 자원 채집', note: '제작 기능은 아직 미개방. 임시값 — G-8 측정에서 확정.', items: [
     ['FARMING_NODE_COUNT', '자원 배치 수', '개 — 52동의 외곽 후보에 서로 떨어뜨려 배치'],

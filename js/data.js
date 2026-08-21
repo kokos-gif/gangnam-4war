@@ -974,6 +974,35 @@ const DUNGEON_B2_WALL_RECTS = [
   [1042, 605, 1077, 710], [1042, 675, 1107, 710], [1072, 675, 1107, 865],
   [565, 850, 1107, 885],
 ];
+/* ---------- 탑던전 — 지하던전과 별개의 1국 던전 (2026-08-21) ----------
+ * 이름은 임시다. 바꾸려면 TOWER_GATE.name 과 T1.label 두 줄만 고친다.
+ * ⚠ 이 입구는 DUNGEON_GATES 에 넣지 않는다 — 그 표는 B1 중심 좌표의 출처다. */
+const TOWER_GATE = {
+  key: 'tower', kingdom: null, floorKey: 'T1',
+  name: '탑던전 입구', gu: '역삼동', pos: [127.03500, 37.49240], exitBearing: 270,
+  art: 'img/dungeon/top_entry.webp',
+};
+/* 지상 입구 — 지하문 넷 + 탑 하나. DUNGEON_GATES 는 B1 중심의 출처라 건드리지 않는다. */
+const DUNGEON_ENTRANCES = { ...DUNGEON_GATES, tower: TOWER_GATE };
+const TOWER_T1_IMAGE_SIZE = { w: 1124, h: 1110 };
+/* B1 의 픽셀당 경위도를 물려 물리 스케일을 맞춘다(B2 와 같은 방식).
+ * 중심은 지하와 달리 자기 입구 바로 아래다 — 들어가고 나오는 위치 관계가 맞는다. */
+const TOWER_T1_BBOX = (() => {
+  const pxLng = (DUNGEON_B1_BBOX.east - DUNGEON_B1_BBOX.west) / DUNGEON_B1_IMAGE_SIZE.w;
+  const pxLat = (DUNGEON_B1_BBOX.north - DUNGEON_B1_BBOX.south) / DUNGEON_B1_IMAGE_SIZE.h;
+  const halfW = pxLng * TOWER_T1_IMAGE_SIZE.w / 2;
+  const halfH = pxLat * TOWER_T1_IMAGE_SIZE.h / 2;
+  return {
+    west: TOWER_GATE.pos[0] - halfW, east: TOWER_GATE.pos[0] + halfW,
+    north: TOWER_GATE.pos[1] + halfH, south: TOWER_GATE.pos[1] - halfH,
+  };
+})();
+/* 원형 광장을 사각형으로 팔각 근사한 것이다. 바깥 네 띠 + 모서리 네 덩이.
+ * 걸을 수 있는 곳은 대략 x 190~960 · y 400~1000 px = 231m x 180m. */
+const TOWER_T1_WALL_RECTS = [
+  [0, 0, 1124, 400], [0, 1000, 1124, 1110], [0, 0, 190, 1110], [960, 0, 1124, 1110],
+  [190, 400, 320, 530], [830, 400, 960, 530], [190, 870, 320, 1000], [830, 870, 960, 1000],
+];
 const DUNGEON_FLOORS = {
   B1: {
     no: 1, label: '지하 1층', image: 'img/dungeon/d_map.webp', imageSize: DUNGEON_B1_IMAGE_SIZE,
@@ -1002,6 +1031,29 @@ const DUNGEON_FLOORS = {
     ],
     mobPowerMul: 1.3,
     expeditionPx: [],
+  },
+  T1: {
+    no: 1, label: '탑던전 1층', image: 'img/dungeon/t_map.webp',
+    imageSize: TOWER_T1_IMAGE_SIZE, bbox: TOWER_T1_BBOX,
+    walls: TOWER_T1_WALL_RECTS.map(r => dungeonWallRect(TOWER_T1_BBOX, r, TOWER_T1_IMAGE_SIZE)),
+    fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
+    /* 성문 앞 계단 아래에서 시작한다. 지하와 달리 입구가 하나라 키도 하나다. */
+    entryPx: { tower: [660, 430] },
+    /* 오른쪽 위로 오르는 계단 — 2층은 아직 없다. upward:true 면 화살표를 위쪽으로 그린다. */
+    stairsPx: [900, 540], upward: true,
+    stairsLocked: '탑 2층은 다음 업데이트에서 열립니다',
+    mobs: [
+      { key: 'dokkaebi', spots: [[300, 600], [320, 820], [560, 930], [820, 820], [860, 600], [430, 500]] },
+      { key: 'dokkaebi', spots: [[580, 690]], boss: true },
+    ],
+    mobPowerMul: TUNE.TOWER_MOB_POWER_MUL,
+    clearNeedsMobs: true,
+    /* 도깨비에게 납치돼 세뇌된 병사들. 한 국만 나온다. */
+    expeditionKingdom: 'jin', expeditionNameFmt: k => `세뇌된 ${k}군`,
+    expeditionStrengthMul: TUNE.TOWER_EXPEDITION_STRENGTH_MUL,
+    expeditionCount: TUNE.TOWER_EXPEDITION_COUNT,
+    expeditionPx: [[350, 700], [790, 700], [570, 880]],
+    topDrop: true,
   },
 };
 let dungeonProgressCache = null;

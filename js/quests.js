@@ -52,6 +52,7 @@ function questTourRankReady() {
 function questTourCanSiege() {
   return !!(questTourState.active && questTourState.step === 5 && !questTourState.siegeStarted
     && questTourRankReady() && player && player.mounted
+    && !(typeof dungeonActive === 'function' && dungeonActive())
     && !['dead', 'retreat', 'ferry'].includes(player.state));
 }
 function siegeTravelActive() {
@@ -321,6 +322,9 @@ function questTourShowEnding() {
   if (title) title.textContent = `${castle} 함락 — 강남 4국 대장전`;
   if (card) card.textContent = '정규대에서 시작해 특임대로 올라서고, 장비를 갖추고, 기병으로 전직해 적의 주요거점을 함락했습니다. 이 땅은 이제 아군 영토입니다. 남은 세 나라가 아직 지도 위에 있습니다.';
   if (root) root.classList.remove('hidden');
+  if (typeof log === 'function' && typeof TOWER_GATE === 'object') {
+    log(`🗼 ${TOWER_GATE.name}이 열려 있습니다 — 도깨비 소굴에서 최상급 장비를 노려 보세요`, 't-info');
+  }
   questTourRender(true);
   return true;
 }

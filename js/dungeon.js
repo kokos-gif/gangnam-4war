@@ -58,15 +58,18 @@ function restoreDungeonRasterLayers() {
   }
 }
 function dungeonGateExitTarget(gateKey) {
-  const gate = DUNGEON_GATES[gateKey];
+  const gate = DUNGEON_ENTRANCES[gateKey];
   if (!gate) return null;
   return offsetPoint(gate.pos, Math.max(0, dungeonTune('DUNGEON_FAIL_EXIT_OFFSET_M', 90)), gate.exitBearing);
 }
 function dungeonRevivalTarget() {
   if (!dungeonActive()) return null;
-  const gateKey = playerKingdom && DUNGEON_GATES[playerKingdom]
-    ? playerKingdom : DUNGEON_RUNTIME.enteredGateKey;
-  const gate = DUNGEON_GATES[gateKey];
+  /* 2026-08-21 — 탑에서는 들어온 문을 먼저 보고, 없을 때만 자기 국 지하문으로 떨어진다. */
+  const entered = DUNGEON_RUNTIME.enteredGateKey;
+  const gateKey = entered && DUNGEON_ENTRANCES[entered]
+    ? entered
+    : (playerKingdom && DUNGEON_ENTRANCES[playerKingdom] ? playerKingdom : null);
+  const gate = DUNGEON_ENTRANCES[gateKey];
   const pos = dungeonGateExitTarget(gateKey);
   return gate && pos ? { gu: gate.gu, pos, distance: 0, dungeon: true, gateKey } : null;
 }
@@ -162,6 +165,22 @@ function dungeonStoreClear(floorKey) {
   finally { dungeonProgressInvalidate(); }
 }
 
+/* 최상급(6등급) 장비 1개를 가방에 넣는다. 내 병종이 쓸 수 있는 것만 고른다. */
+function dungeonGrantTopItem(floor) {
+  if (typeof itemsOfTier !== 'function' || typeof bagAdd !== 'function') return;
+  const pool = itemsOfTier(6).filter(d =>
+    typeof itemUsable !== 'function' || itemUsable(d, player.type));
+  const pick = pool.length ? rand(pool) : null;
+  if (!pick) { log(`🏆 ${floor.label} 돌파 — 줄 수 있는 최상급 장비가 없습니다`, 't-info'); return; }
+  if (!bagAdd(pick.id)) {
+    log(`🎒 가방이 가득 차 [${pick.name}]을(를) 못 받았습니다 — 쓰지 않는 것을 상점에 파세요`, 't-info');
+    return;
+  }
+  floatText(player.pos, `✨ ${pick.name}!`, true);
+  log(`🏆 ${floor.label} 돌파 — 확정 전리품 [${pick.name}] 획득 · 가방에서 눌러 장착`, 't-win');
+  if (typeof renderInventory === 'function') renderInventory();
+}
+
 function dungeonCheckClear() {
   if (!dungeonActive()) return;
   if (typeof gamePaused !== 'undefined' && gamePaused) return;
@@ -178,13 +197,20 @@ function dungeonCheckClear() {
       mob.dungeonSafePos = mob.pos.slice();
     }
   }
-  if (DUNGEON_RUNTIME.cleared || !DUNGEON_RUNTIME.expeditions.length) return;
-  if (DUNGEON_RUNTIME.expeditions.some(e => e && e.state !== 'dead')) return;
-  DUNGEON_RUNTIME.cleared = true;
-  dungeonStoreClear(DUNGEON_RUNTIME.floorKey);
+  if (DUNGEON_RUNTIME.cleared) return;
   const floor = dungeonFloor();
-  if (player && typeof floatText === 'function') floatText(player.pos, `${floor.rewardTier}등급 무기 개방!`, true);
-  log(`🏆 ${floor.label} 원정대 격파 — ${floor.rewardTier}등급 무기가 개방됐습니다`, 't-win');
+  const expDone = DUNGEON_RUNTIME.expeditions.length
+    && DUNGEON_RUNTIME.expeditions.every(e => !e || e.state === 'dead');
+  const mobDone = !floor.clearNeedsMobs
+    || DUNGEON_RUNTIME.mobs.every(m => !m || !mobs.includes(m));
+  if (!expDone || !mobDone) return;
+  DUNGEON_RUNTIME.cleared = true;
+  if (floor.topDrop) dungeonGrantTopItem(floor);
+  else {
+    dungeonStoreClear(DUNGEON_RUNTIME.floorKey);
+    if (player && typeof floatText === 'function') floatText(player.pos, `${floor.rewardTier}등급 무기 개방!`, true);
+    log(`🏆 ${floor.label} 원정대 격파 — ${floor.rewardTier}등급 무기가 개방됐습니다`, 't-win');
+  }
 }
 
 function dungeonSpawnMobs(floor) {
@@ -193,7 +219,7 @@ function dungeonSpawnMobs(floor) {
   for (const row of floor.mobs || []) {
     const count = Math.min(row.spots.length, Math.max(0, Math.round(row.spots.length * density)));
     for (let i = 0; i < count; i++) {
-      const mob = spawnMob('monster', row.key, { pos: dungeonFloorPoint(floor, row.spots[i]), boss: false });
+      const mob = spawnMob('monster', row.key, { pos: dungeonFloorPoint(floor, row.spots[i]), boss: !!row.boss });
       if (!mob) continue;
       mob.dungeonMob = true;
       if (mob.el) mob.el.classList.add('dungeon-mob');
@@ -213,17 +239,31 @@ function dungeonSpawnMobs(floor) {
 
 function dungeonSpawnExpeditions(floor) {
   dungeonRemoveExpeditions();
-  const rivals = Object.keys(KINGDOMS).filter(k => !['neutral', playerKingdom].includes(k));
-  const count = Math.min(rivals.length, floor.expeditionPx.length,
-    Math.max(0, Math.floor(dungeonTune('DUNGEON_EXPEDITION_COUNT', 3))));
+  /* 2026-08-21 — 탑은 한 국의 세뇌군만 내되 플레이어와 같은 국이면 다른 국으로 돌린다. */
+  const others = Object.keys(KINGDOMS).filter(k => !['neutral', playerKingdom].includes(k));
+  let roster;
+  if (floor.expeditionKingdom) {
+    const k = floor.expeditionKingdom === playerKingdom ? others[0] : floor.expeditionKingdom;
+    roster = k ? new Array(floor.expeditionPx.length).fill(k) : [];
+  } else {
+    roster = others;
+  }
+  const requested = floor.expeditionCount ?? dungeonTune('DUNGEON_EXPEDITION_COUNT', 3);
+  const count = Math.min(roster.length, floor.expeditionPx.length,
+    Math.max(0, Math.floor(requested)));
   const base = Math.max(1, Number(typeof TUNE === 'object' ? (TUNE.ROAM_ENEMY_TROOPS ?? 100) : 100));
-  const troops = Math.max(1, Math.round(base * dungeonTune('DUNGEON_EXPEDITION_STRENGTH_MUL', 1.6)));
+  const strengthMul = floor.expeditionStrengthMul
+    ?? dungeonTune('DUNGEON_EXPEDITION_STRENGTH_MUL', 1.6);
+  const troops = Math.max(1, Math.round(base * strengthMul));
   const types = ['inf', 'spear', 'arc'];
   for (let i = 0; i < count; i++) {
-    const k = rivals[i];
+    const k = roster[i];
     const shortName = KINGDOMS[k].label.split(' ')[0];
+    const name = typeof floor.expeditionNameFmt === 'function'
+      ? floor.expeditionNameFmt(shortName, k, floor)
+      : `${shortName} ${floor.label} 원정대`;
     const e = new Squad('enemy', types[i % types.length], dungeonFloorPoint(floor, floor.expeditionPx[i]),
-      `${shortName} B1 원정대`, troops, k);
+      name, troops, k);
     e.garrison = `dungeon-${DUNGEON_RUNTIME.floorKey}`; // 지상 AI가 성으로 복귀시키지 않는 고정 보스 표식
     e.dungeonExpedition = true;
     e.el.classList.add('dungeon-expedition');
@@ -250,6 +290,7 @@ function dungeonShowFloorMarkers(floor) {
     el.style.display = floor.stairsPx ? '' : 'none';
     if (floor.stairsPx) {
       DUNGEON_RUNTIME.stairMarker.setLngLat(dungeonFloorPoint(floor, floor.stairsPx));
+      el.querySelector('span').textContent = floor.upward ? '⇧' : '⇩';
       const to = floor.downTo ? DUNGEON_FLOORS[floor.downTo] : null;
       el.querySelector('small').textContent = to ? to.label : '준비 중';
     }
@@ -270,7 +311,7 @@ function dungeonCameraSnapshot() {
 }
 
 function dungeonApplyWorldExit(gateKey) {
-  const gate = DUNGEON_GATES[gateKey] || DUNGEON_GATES[DUNGEON_RUNTIME.enteredGateKey];
+  const gate = DUNGEON_ENTRANCES[gateKey] || DUNGEON_ENTRANCES[DUNGEON_RUNTIME.enteredGateKey];
   const target = dungeonGateExitTarget(gateKey) || dungeonGateExitTarget(DUNGEON_RUNTIME.enteredGateKey);
   if (!gate || !target) {
     console.error('[dungeon] 지상 복귀 지점을 찾지 못했습니다', { gateKey, enteredGateKey: DUNGEON_RUNTIME.enteredGateKey });
@@ -310,7 +351,7 @@ function finishDungeonFailureRevival(target) {
   dungeonStopCheck();
   if (map && target && target.pos) map.jumpTo({ center: target.pos, zoom: 15, bearing: -10, pitch: 45 });
   if (window.__wasd && typeof window.__wasd.refreshMode === 'function') window.__wasd.refreshMode(true);
-  const gateName = (DUNGEON_GATES[gateKey] || {}).name || '입구';
+  const gateName = (DUNGEON_ENTRANCES[gateKey] || {}).name || '입구';
   log(`🏳 던전 원정 실패 — ${gateName} 밖에서 재정비합니다`, 't-info');
   return true;
 }
@@ -343,9 +384,11 @@ async function dungeonBlackout(action) {
 }
 
 async function enterDungeon(gateKey) {
-  if (dungeonActive() || !player || !DUNGEON_GATES[gateKey]) return false;
-  const floorKey = 'B1';
+  const entrance = DUNGEON_ENTRANCES[gateKey];
+  if (dungeonActive() || !player || !entrance) return false;
+  const floorKey = entrance.floorKey || 'B1';
   const floor = DUNGEON_FLOORS[floorKey];
+  if (!floor || !(floor.entryPx || {})[gateKey]) return false;
   DUNGEON_RUNTIME.returnCamera = dungeonCameraSnapshot();
   document.getElementById('dungeon-confirm').classList.add('hidden');
   return dungeonBlackout(() => {
@@ -404,24 +447,31 @@ async function exitDungeon(reason = 'walk', gateKey = null) {
 }
 
 function requestDungeonEntry(gateKey) {
-  const gate = DUNGEON_GATES[gateKey];
-  if (!player || !gate || dungeonActive()) return;
+  /* 2026-08-21 — 지상 공성이 남은 채 판이 갈리지 않도록 진군·교전·점령 중 입장을 막는다. */
+  if (typeof siegeTravelActive === 'function' && siegeTravelActive()) {
+    log('🏯 공성 중에는 던전에 들어갈 수 없습니다 — 성을 먼저 함락하세요', 't-info');
+    return;
+  }
+  const entrance = DUNGEON_ENTRANCES[gateKey];
+  if (!player || !entrance || dungeonActive()) return;
   if (['dead', 'retreat', 'ferry'].includes(player.state)) return;
-  if (playerKingdom !== gate.kingdom) {
-    log(`🔒 ${gate.name}은 ${KINGDOMS[gate.kingdom].label.split(' ')[0]}군 원정대의 문입니다`, 't-info');
+  if (entrance.kingdom && playerKingdom !== entrance.kingdom) {
+    log(`🔒 ${entrance.name}은 ${KINGDOMS[entrance.kingdom].label.split(' ')[0]}군 원정대의 문입니다`, 't-info');
     return;
   }
   const radius = Math.max(0, dungeonTune('DUNGEON_GATE_RADIUS_M', 180));
-  if (haversine(player.pos, gate.pos) > radius) {
-    if (typeof commandMove === 'function') commandMove(gate.pos.slice(), '🕳');
-    log(`🕳 ${gate.name}으로 이동 — ${radius}m 이내에서 다시 클릭하세요`, 't-info');
+  if (haversine(player.pos, entrance.pos) > radius) {
+    if (typeof commandMove === 'function') commandMove(entrance.pos.slice(), '🕳');
+    log(`🕳 ${entrance.name}으로 이동 — ${radius}m 이내에서 다시 클릭하세요`, 't-info');
     return;
   }
+  const floor = DUNGEON_FLOORS[entrance.floorKey || 'B1'];
+  if (!floor) return;
   showDungeonConfirm({
-    title: gate.name,
-    body: '지하 1층으로 들어가시겠습니까?',
+    title: entrance.name,
+    body: `${floor.label}으로 들어가시겠습니까?`,
     note: '입장하면 WASD 조작과 고정 줌으로 전환됩니다.',
-    okLabel: '지하 1층 입장',
+    okLabel: `${floor.label} 입장`,
     action: { kind: 'enter', gateKey },
   });
 }
@@ -455,16 +505,20 @@ function initDungeon() {
   if (typeof map.getLayer === 'function') {
     for (const key of Object.keys(DUNGEON_FLOORS)) ensureDungeonRasterLayer(key);
   }
-  for (const [key, gate] of Object.entries(DUNGEON_GATES)) {
+  for (const [key, gate] of Object.entries(DUNGEON_ENTRANCES)) {
     const el = document.createElement('div');
-    el.className = `dungeon-gate dungeon-surface-gate f-${gate.kingdom}`;
-    el.innerHTML = `<div class="dungeon-gate-art"><img src="img/dungeon/entry.png" alt=""></div><span>${gate.name}</span>`;
+    el.className = `dungeon-gate dungeon-surface-gate f-${gate.kingdom || 'neutral'}`;
+    el.innerHTML = `<div class="dungeon-gate-art"><img src="${gate.art || 'img/dungeon/entry.png'}" alt=""></div><span>${gate.name}</span>`;
     el.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); requestDungeonEntry(key); });
     const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(gate.pos).addTo(map);
     DUNGEON_RUNTIME.surfaceMarkers.push(marker);
-    addTip(el, () => `🕳 ${gate.name}\n${KINGDOMS[gate.kingdom].label.split(' ')[0]}군 던전 입구 · ${dungeonTune('DUNGEON_GATE_RADIUS_M', 180)}m 이내에서 이용`);
+    addTip(el, () => {
+      const owner = gate.kingdom && KINGDOMS[gate.kingdom]
+        ? `${KINGDOMS[gate.kingdom].label.split(' ')[0]}군 ` : '';
+      return `🕳 ${gate.name}\n${owner}던전 입구 · ${dungeonTune('DUNGEON_GATE_RADIUS_M', 180)}m 이내에서 이용`;
+    });
   }
-  for (const key of Object.keys(DUNGEON_GATES)) {
+  for (const key of Object.keys(DUNGEON_ENTRANCES)) {
     const el = document.createElement('button');
     el.type = 'button'; el.className = 'dungeon-inside-exit';
     el.innerHTML = '<span>문</span><small>지상으로</small>';

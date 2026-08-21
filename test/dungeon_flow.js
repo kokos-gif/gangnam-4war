@@ -10,7 +10,8 @@ function ok(cond, msg) { if (cond) pass++; else fails.push(msg); }
 function near(a, b, eps = 1e-9) { return Math.abs(a - b) <= eps; }
 
 const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
-  DUNGEON_GATES, DUNGEON_FLOORS, DUNGEON_B1_CENTER, DUNGEON_WALL_RINGS, DUNGEON_RUNTIME, MOB_TYPES, TUNE,
+  DUNGEON_GATES, DUNGEON_ENTRANCES, TOWER_GATE, DUNGEON_FLOORS,
+  DUNGEON_B1_CENTER, DUNGEON_WALL_RINGS, DUNGEON_RUNTIME, MOB_TYPES, TUNE,
   dungeonFloorPoint, dungeonFloorAt, pointInDungeonWall, clampMoveBeforeHan,
   dungeonPlayerMoveMul, haversine, guAt, guFaction, CAPITAL_OFFICE, STABLE_POS, TRADE_STATIONS, WORLD_POST,
   dungeonMobSheetHtml: key => {
@@ -175,12 +176,12 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
     const beforeMobs = DUNGEON_RUNTIME.mobs;
     try {
       spawnMob = (_kind, key, options) => ({
-        key, pos: options.pos.slice(), maxHp: 100, hp: 100,
+        key, pos: options.pos.slice(), boss: options.boss, maxHp: 100, hp: 100,
         el: { classList: { add() {} } },
       });
       dungeonSpawnMobs(DUNGEON_FLOORS[floorKey]);
       return DUNGEON_RUNTIME.mobs.map(mob => ({
-        key: mob.key, maxHp: mob.maxHp, hp: mob.hp, power: mob.dungeonPowerMul,
+        key: mob.key, boss: mob.boss, maxHp: mob.maxHp, hp: mob.hp, power: mob.dungeonPowerMul,
       }));
     } finally {
       spawnMob = beforeSpawn;
@@ -202,10 +203,38 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
       DUNGEON_RUNTIME.enteredGateKey = beforeGate;
     }
   },
+  towerExpeditionProbe: kingdom => {
+    const beforePlayerKingdom = playerKingdom;
+    const beforeEnemies = enemies;
+    const beforeExpeditions = DUNGEON_RUNTIME.expeditions;
+    const beforeFloor = DUNGEON_RUNTIME.floorKey;
+    const BeforeSquad = Squad;
+    try {
+      playerKingdom = kingdom;
+      enemies = [];
+      DUNGEON_RUNTIME.expeditions = [];
+      DUNGEON_RUNTIME.floorKey = 'T1';
+      Squad = function(_side, _type, _pos, name, troops, unitKingdom) {
+        this.name = name; this.troops = troops; this.kingdom = unitKingdom; this.state = 'idle';
+        this.el = { classList: { add() {} } };
+      };
+      dungeonSpawnExpeditions(DUNGEON_FLOORS.T1);
+      return DUNGEON_RUNTIME.expeditions.map(e => ({
+        name: e.name, troops: e.troops, kingdom: e.kingdom,
+      }));
+    } finally {
+      Squad = BeforeSquad;
+      playerKingdom = beforePlayerKingdom;
+      enemies = beforeEnemies;
+      DUNGEON_RUNTIME.expeditions = beforeExpeditions;
+      DUNGEON_RUNTIME.floorKey = beforeFloor;
+    }
+  },
 })`);
 
 const floor = G.DUNGEON_FLOORS.B1;
 const b2 = G.DUNGEON_FLOORS.B2;
+const t1 = G.DUNGEON_FLOORS.T1;
 const legacyWeiGate = [127.00600, 37.47000];
 const weiGateDistanceRatio = G.haversine(G.CAPITAL_OFFICE['반포동'], G.DUNGEON_GATES.wei.pos)
   / G.haversine(G.CAPITAL_OFFICE['반포동'], legacyWeiGate);
@@ -219,8 +248,8 @@ ok(G.haversine(G.DUNGEON_B1_CENTER, gateCenter) < 0.1,
   'B1 중심은 네 지상 입구의 지리 중심과 일치해야 한다');
 ok(Math.max(...Object.values(G.DUNGEON_GATES).map(gate => G.haversine(gate.pos, G.DUNGEON_B1_CENTER))) < 7000,
   'B1이 지상 입구에서 7km 이상 떨어진 판 밖 좌표면 안 된다');
-ok(Object.keys(G.DUNGEON_FLOORS).length === 2 && floor.no === 1 && b2.no === 2,
-  'B1·B2 두 층이 순서대로 정의돼야 한다');
+ok(Object.keys(G.DUNGEON_FLOORS).length === 3 && floor.no === 1 && b2.no === 2 && t1.no === 1,
+  'B1·B2·T1 세 층이 정의돼야 한다');
 ok(floor.rewardTier === 5, 'B1 보상 등급은 5여야 한다');
 ok(floor.fixedZoom() === G.TUNE.DUNGEON_FIXED_ZOOM, 'B1 고정 줌은 TUNE에서 읽어야 한다');
 ok(floor.fixedZoom() === 18 && near(Math.pow(2, floor.fixedZoom() - 19), 0.5),
@@ -232,8 +261,9 @@ G.DUNGEON_RUNTIME.floorKey = 'B1';
 ok(near(G.TUNE.PLAYER_BASE_MOVE_MUL * G.dungeonPlayerMoveMul(), G.TUNE.DUNGEON_WASD_SPEED_MUL),
   '던전 WASD 보정은 지상 주인공 기본 이동 배수를 상쇄해야 한다');
 G.DUNGEON_RUNTIME.floorKey = beforeFloorKey;
-ok(G.DUNGEON_WALL_RINGS.length === floor.walls.length + b2.walls.length && floor.walls.length >= 20,
-  '두 층 석벽 링이 층 표에서 만들어져야 한다');
+ok(G.DUNGEON_WALL_RINGS.length === floor.walls.length + b2.walls.length + t1.walls.length
+    && floor.walls.length >= 20,
+  '세 층 석벽 링이 층 표에서 만들어져야 한다');
 for (const [key, px] of Object.entries(floor.entryPx)) {
   ok(!G.pointInDungeonWall(G.dungeonFloorPoint(floor, px), 'B1'), `${key} 내부 시작점이 벽 안이면 안 된다`);
 }
@@ -262,15 +292,25 @@ const raster = G.rasterProbe();
 ok(raster.visible && raster.source && raster.layer && raster.visibility === 'visible',
   `B1 지도 레이어가 없으면 입장 시 다시 만들고 표시해야 한다 (${JSON.stringify(raster)})`);
 const initialized = G.initProbe();
-ok(initialized.initialized && initialized.surface === 4 && initialized.inside === 4
+ok(initialized.initialized && initialized.surface === 5 && initialized.inside === 5
     && initialized.stairs && initialized.upStairs,
-  `지상 입구 4개·내부 출구 4개·아래·위 계단이 초기화돼야 한다 (${JSON.stringify(initialized)})`);
+  `지상 입구 5개·내부 출구 5개·아래·위 계단이 초기화돼야 한다 (${JSON.stringify(initialized)})`);
 
 const occupied = [
   ...Object.values(G.STABLE_POS).map(x => x.pos),
   ...Object.values(G.TRADE_STATIONS).map(x => x.pos),
   ...Object.values(G.WORLD_POST).map(x => x.pos),
 ];
+// 지침06 ① — 탑 입구는 DUNGEON_GATES 밖에 있어야 한다(B1 중심이 밀리면 지하가 통째로 옮겨진다)
+ok(!G.DUNGEON_GATES.tower && G.DUNGEON_ENTRANCES.tower === G.TOWER_GATE,
+  '탑 입구는 지하문 표 밖의 합집합 입구 표에만 있어야 한다');
+ok(Object.keys(G.DUNGEON_GATES).length === 4 && Object.keys(G.DUNGEON_ENTRANCES).length === 5,
+  '지하문 4개와 전체 던전 입구 5개 계약이 바뀌면 안 된다');
+// 지침06 ② — 탑 입구 좌표는 역삼동 폴리곤 안이고 주요지에서 500m 이상 떨어져야 한다
+ok(G.guAt(G.TOWER_GATE.pos) === '역삼동' && G.TOWER_GATE.gu === '역삼동',
+  '탑 입구가 역삼동 폴리곤 안에 있어야 한다');
+ok(occupied.every(p => G.haversine(p, G.TOWER_GATE.pos) > 500),
+  '탑 입구는 기존 상점·훈련소·국제상인에서 500m 이상 떨어져야 한다');
 for (const [key, gate] of Object.entries(G.DUNGEON_GATES)) {
   ok(gate.kingdom === key && G.guFaction(gate.gu) === key, `${key} 입구의 국가·소속 동이 맞아야 한다`);
   ok(G.guAt(gate.pos) === gate.gu, `${gate.name} 좌표가 ${gate.gu} 폴리곤 안이어야 한다`);
@@ -347,6 +387,50 @@ ok(b2.mobs.map(row => row.key).sort().join(',') === 'gangsi,skeleton', '2층 몹
 const poweredMobs = G.mobPowerProbe('B2');
 ok(poweredMobs.length === 4 && poweredMobs.every(mob => mob.maxHp === 130 && mob.hp === 130 && mob.power === 1.3),
   `B2 몹 스폰 체력이 maxHp·hp 모두 1.3배여야 한다 (${JSON.stringify(poweredMobs)})`);
+
+// 지침06 ③ — 탑 지도와 입구 그림 규격이 표와 같아야 한다
+const towerMapFile = path.join(ROOT, t1.image);
+const towerEntryFile = path.join(ROOT, G.TOWER_GATE.art);
+ok(fs.existsSync(towerMapFile) && pngSize(towerMapFile).join('x') === '1124x1110',
+  '탑던전 지도 규격이 1124×1110이어야 한다');
+ok(fs.existsSync(towerEntryFile) && pngSize(towerEntryFile).join('x') === '518x635',
+  '탑던전 입구 그림 규격이 518×635여야 한다');
+// 지침06 ④ — 픽셀당 경위도가 B1과 같아야 한다(물리 스케일 일치)
+const [t1x, t1y] = pxOf(t1);
+ok(near(b1x, t1x, 1e-12) && near(b1y, t1y, 1e-12),
+  '탑던전과 B1의 픽셀당 경위도가 달라 물리 스케일이 어긋난다');
+// 지침06 ⑤ — 입구·계단·몹·세뇌군 배치점은 그림 안이고 석벽 밖이어야 한다
+const towerPoints = [
+  ...Object.entries(t1.entryPx).map(([name, px]) => [`entry:${name}`, px]),
+  ['stairsPx', t1.stairsPx],
+  ...t1.mobs.flatMap(row => row.spots.map((spot, i) => [`${row.key}[${i}]`, spot])),
+  ...t1.expeditionPx.map((px, i) => [`expedition[${i}]`, px]),
+];
+for (const [name, px] of towerPoints) {
+  ok(px[0] >= 0 && px[0] <= t1.imageSize.w && px[1] >= 0 && px[1] <= t1.imageSize.h,
+    `T1 ${name} 좌표가 그림 밖이다: ${px}`);
+  ok(!G.pointInDungeonWall(G.dungeonFloorPoint(t1, px), 'T1'),
+    `T1 ${name} 좌표가 석벽 안이다: ${px}`);
+}
+// 지침06 ⑥ — 보상은 최상급 드롭이지 무기 등급 개방이 아니다
+ok(t1.topDrop === true && t1.rewardTier === undefined,
+  '탑던전 보상은 최상급 드롭이어야 하고 rewardTier를 쓰면 안 된다');
+ok(t1.clearNeedsMobs === true && t1.mobs.some(row => row.boss === true),
+  '탑던전은 도깨비 전멸과 도깨비왕 스폰을 요구해야 한다');
+const towerMobs = G.mobPowerProbe('T1');
+ok(towerMobs.length === 7 && towerMobs.filter(mob => mob.boss).length === 1
+    && towerMobs.every(mob => mob.maxHp === 150 && mob.hp === 150),
+  `탑던전은 1.5배 돈깨비 6마리·돈깨비왕 1마리를 스폰해야 한다 (${JSON.stringify(towerMobs)})`);
+// 지침06 ⑦ — 세뇌군은 한 국이고, 그 국이 내 국이면 다른 국으로 돌아가야 한다
+const towerForWei = G.towerExpeditionProbe('wei');
+const towerForJin = G.towerExpeditionProbe('jin');
+ok(towerForWei.length === G.TUNE.TOWER_EXPEDITION_COUNT
+    && towerForWei.every(e => e.kingdom === 'jin' && e.name === '세뇌된 대치군'
+      && e.troops === Math.round(G.TUNE.ROAM_ENEMY_TROOPS * G.TUNE.TOWER_EXPEDITION_STRENGTH_MUL)),
+  `반포 플레이어에게는 대치 세뇌군만 나와야 한다 (${JSON.stringify(towerForWei)})`);
+ok(towerForJin.length === G.TUNE.TOWER_EXPEDITION_COUNT
+    && towerForJin.every(e => e.kingdom !== 'jin'),
+  `대치 플레이어에게 자기 국 세뇌군이 나오면 안 된다 (${JSON.stringify(towerForJin)})`);
 const dungeonMobSheets = {
   gangsi: ['', 'fat', 'red'],
   skeleton: ['', 'axe', 'bow'],
@@ -376,6 +460,7 @@ const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
 const loopSource = fs.readFileSync(path.join(ROOT, 'js/loop.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 const dungeonSource = fs.readFileSync(path.join(ROOT, 'js/dungeon.js'), 'utf8');
+const questsSource = fs.readFileSync(path.join(ROOT, 'js/quests.js'), 'utf8');
 const mobSource = fs.readFileSync(path.join(ROOT, 'js/mob.js'), 'utf8');
 const serverSource = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
 const wasdSource = fs.readFileSync(path.join(ROOT, 'js/wasd_move.js'), 'utf8');
@@ -383,13 +468,14 @@ const sitesLairsSource = fs.readFileSync(path.join(ROOT, 'js/sites_lairs.js'), '
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('js/dungeon.js?v=20260821-b2floor1'), 'dungeon.js 캐시버스터 배선이 있어야 한다');
+ok(html.includes('js/dungeon.js?v=20260821-tower1'), 'dungeon.js 탑던전 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
-  && html.includes('tune_defaults.js?v=20260821-merchant1'),
+  && html.includes('tune_defaults.js?v=20260821-tower1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260821-b2floor1')
+ok(html.includes('js/data.js?v=20260821-tower1')
   && html.includes('js/mob.js?v=20260821-b2floor1')
-  && html.includes('js/territory.js?v=20260820-reviewfix1'),
+  && html.includes('js/territory.js?v=20260821-tower1')
+  && html.includes('js/quests.js?v=20260821-tower1'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
 ok(serverSource.includes("'.webp': 'image/webp'"), '던전 WebP 지도를 정적 서버가 올바른 MIME으로 서빙해야 한다');
 ok(wasdSource.includes("typeof dungeonPlayerMoveMul === 'function'")
@@ -407,8 +493,13 @@ ok(mobSource.includes("mobDmg(mob.type, mob.kind) * (mob.dungeonPowerMul || 1)")
 ok(dungeonSource.includes("['dead', 'retreat', 'ferry'].includes(player.state)"),
   '사망·퇴각·도하 중 던전 입장을 차단하지 않는다');
 ok(dungeonSource.includes("typeof gamePaused !== 'undefined' && gamePaused")
-  && dungeonSource.includes("(DUNGEON_GATES[gateKey] || {}).name || '입구'"),
+  && dungeonSource.includes("(DUNGEON_ENTRANCES[gateKey] || {}).name || '입구'"),
   '일시정지 중 던전 검사 중단 또는 잘못된 게이트 키 방어가 없다');
+// 지침06 ⑧ — 공성과 던전은 서로를 막아야 한다
+ok(dungeonSource.includes("typeof siegeTravelActive === 'function' && siegeTravelActive()"),
+  '공성 중 던전 입장을 막는 가드가 없다');
+ok(questsSource.includes("typeof dungeonActive === 'function' && dungeonActive()"),
+  '던전 안에서 공성 시작을 막는 가드가 없다');
 ok(css.includes('body.in-dungeon .maplibregl-marker:not(.dungeon-player)')
   && css.includes(':not(.dungeon-mob)') && css.includes(':not(.dungeon-expedition)'),
   '던전 안에서는 같은 좌표의 지상 마커를 숨겨야 한다');
@@ -437,12 +528,12 @@ ok(!dungeonSource.includes("name: '먽촌토성 지하문'") && fs.readFileSync(
 G.blackoutFailureProbe().then(result => {
   ok(result.result === false && !result.transitioning && !result.active && result.hidden,
     `전환 예외 뒤 암전과 잠금이 반드시 풀려야 한다 (${JSON.stringify(result)})`);
-  console.log(`\n던전 B1·B2 — 입구 4곳 · 벽 ${floor.walls.length + b2.walls.length}개 · 검사 ${pass + fails.length}건`);
+  console.log(`\n던전 B1·B2·T1 — 입구 5곳 · 벽 ${floor.walls.length + b2.walls.length + t1.walls.length}개 · 검사 ${pass + fails.length}건`);
   if (fails.length) {
     console.log(`\n❌ ${fails.length}건 실패\n`);
     for (const f of fails) console.log('  · ' + f);
     process.exitCode = 1;
     return;
   }
-  console.log('🎉 통과 — 입구·층 이동·벽·몹 배수·전환 복구·자산 계약 정상\n');
+  console.log('🎉 통과 — 입구·층 이동·벽·몹 배수·세뇌군·전환 복구·자산 계약 정상\n');
 }).catch(error => { console.error(error); process.exitCode = 1; });
