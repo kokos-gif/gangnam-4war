@@ -119,8 +119,7 @@ function mobIconHTML(t, boss) {
   if (t.sheet) {
     const s = t.sheet;
     /* 목록은 전부 **실제로 있는 파일**의 변종 이름이다(에셋 툴 pipeline/wire.py 가 적는다).
-     *   vars    걷기 시트가 있는 변종 — 여기서 하나를 고른다
-     *   atk     일반 공격 시트가 있는 변종 · boss/bossAtk 우두머리 쪽
+     *   vars/atk 일반 걷기·공격 변종 · boss/bossAtk 우두머리 걷기·공격 변종
      * 이름 규칙은 툴의 config.game_sheet_rel 과 같은 계약이다:
      *   img/sheet/mob/{종}/[boss_]{변종}_{종}_{walking|atk}_sheet_A.png
      * ⚠ 종 단위 참/거짓이 아니라 **변종 단위 목록**인 이유: 한 종의 변종끼리 가진 것이
@@ -128,7 +127,10 @@ function mobIconHTML(t, boss) {
      *   검 탈주병이 반격하는 순간 404 로 빈 칸이 됐다(2026-08-05 실측).
      *   없는 파일을 가리키면 이모지 폴백도 못 하고 그냥 사라진다 — 목록이 유일한 안전장치다. */
     const has = (k, v) => Array.isArray(s[k]) && s[k].includes(v);
-    const pool = Array.isArray(s.vars) ? s.vars : [];
+    const regularPool = Array.isArray(s.vars) ? s.vars : [];
+    const bossPool = Array.isArray(s.boss) ? s.boss : [];
+    // 2026-08-21 — 왕 전용 변형이 있으면 일반 목록과 섞지 않아 수행원이 왕 외형을 쓰지 않게 한다.
+    const pool = boss && bossPool.length ? bossPool : regularPool;
     if (!pool.length) return `<span class="mob-emoji">${t.icon}</span>`;
     // 변종(흑곰·불곰…)은 **한 번만** 뽑아 걷기·공격에 같이 쓴다. 두 번 뽑으면 때릴 때 색이 바뀐다
     const v = pool[Math.floor(Math.random() * pool.length)];

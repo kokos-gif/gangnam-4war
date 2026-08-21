@@ -317,6 +317,18 @@ for (const key of ['rat', 'frog', 'snake', 'bee']) {
       && html.includes(`img/sheet/mob/${key}/${key}_atk_sheet_A.png`),
     `${key} 걷기·공격 시트가 런타임 URL에 배선되지 않았다`);
 }
+const dokkaebiSheet = G.MOB_TYPES.dokkaebi.sheet;
+ok(JSON.stringify(Array.from(dokkaebiSheet.vars)) === JSON.stringify(['', 'fat', 'red'])
+    && JSON.stringify(Array.from(dokkaebiSheet.atk)) === JSON.stringify(['', 'fat', 'red'])
+    && JSON.stringify(Array.from(dokkaebiSheet.boss)) === JSON.stringify(['big'])
+    && JSON.stringify(Array.from(dokkaebiSheet.bossAtk)) === JSON.stringify(['big']),
+  '돈깨비 일반 3종과 돈깨비왕 전용 시트가 분리되지 않았다');
+const dokkaebiRegularHtml = G.mobIconHTML(G.MOB_TYPES.dokkaebi, false);
+const dokkaebiBossHtml = G.mobIconHTML(G.MOB_TYPES.dokkaebi, true);
+ok(!dokkaebiRegularHtml.includes('boss_big_dokkaebi')
+    && dokkaebiBossHtml.includes('boss_big_dokkaebi_walking_sheet_A.png')
+    && dokkaebiBossHtml.includes('boss_big_dokkaebi_atk_sheet_A.png'),
+  '돈깨비왕이 왕 전용 걷기·공격 시트를 고르지 않았다');
 ok(!G.MOB_TYPES.boar.sheet, '시트가 아직 없는 멧돼지가 존재하지 않는 파일을 가리킨다');
 for (const name of ['반포동', '압구정동', '대치동', '잠실동']) {
   const ring = G.ringProbe(name);

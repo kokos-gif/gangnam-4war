@@ -1271,7 +1271,7 @@ const MOB_TYPES = {
   dokkaebi: { name: '돈깨비', boss: '돈깨비왕', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI', png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
-            sheet: { fam: 'dokkaebi', vars: ['big'], atk: ['big'], boss: ['big'], bossAtk: ['big'] } },
+            sheet: { fam: 'dokkaebi', vars: ['', 'fat', 'red'], atk: ['', 'fat', 'red'], boss: ['big'], bossAtk: ['big'] } },
   // 2026-08-20 — 강시·해골 기본형과 변형 2종씩, 걷기·공격 시트 12개를 배선했다.
   gangsi:   { name: '강시', icon: '🧟', kind: 'monster', hp: 'MOB_HP_GANGSI', noBoss: true, png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
