@@ -1,4 +1,5 @@
 node_modules/
+__pycache__/
 bak/
 # gen_dong.js 원본 캐시 (540KB) — 스크립트가 자동 다운로드하므로 버전관리 불필요
 # (gitignore는 줄 끝 인라인 주석을 지원하지 않는다 — 주석은 반드시 별도 줄에)
@@ -11,3 +12,7 @@ tools/seoul_dong.json
 
 # 압축 묶음 — 저장소에 넣을 물건이 아니다 (2026-08-05: img/png/ko.zip 9.3MB)
 *.zip
+
+# 외부 서비스 키 — 커밋되면 히스토리에서 못 지운다. private 저장소라도 넣지 말 것.
+tools/.eleven_key
+.env
