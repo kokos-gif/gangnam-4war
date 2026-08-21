@@ -137,9 +137,10 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
   attackArc: TUTORIAL_ATTACK_ARC,
   defendArc: TUTORIAL_DEFEND_ARC,
   siegeMessages: TUTORIAL_SIEGE_MESSAGES.map(message => ({ ...message })),
-  siegeReady: (index, engaged, troops, maxTroops, pending = false) => tutorialSiegeMessageReady(index, {
+  siegeReady: (index, engaged, troops, maxTroops, pending = false, elapsed = 0) => tutorialSiegeMessageReady(index, {
     enemyHero: { tutorialObjectiveEngaged: engaged, troops, maxTroops },
     pendingRetreatReason: pending ? 'enemy-hero' : null,
+    elapsed,
   }),
   quick: tutorialQuickKeys(),
   weapons: Object.fromEntries(['inf','arc','spear'].map(t => [t, tutorialWeaponIds(t)])),
@@ -516,7 +517,10 @@ assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.text),
   ['공포에 물러나지 마라!', '내 수급을 받으시오!', '전군 돌격!']);
 assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.trigger),
   ['start', 'engaged', 'half-hp']);
-assert.strictEqual(g.siegeReady(0, false, 150, 150), true);
+assert.strictEqual(g.siegeReady(0, false, 150, 150, false, 4.999), false);
+assert.strictEqual(g.siegeReady(0, false, 150, 150, false, 5), true);
+assert.strictEqual(g.siegeReady(0, false, 0, 150, true, 4.999), false,
+  '적 영웅이 일찍 쓰러져도 첫 공성 대사가 5초 전에 열리면 안 된다');
 assert.strictEqual(g.siegeReady(1, false, 150, 150), false);
 assert.strictEqual(g.siegeReady(1, true, 150, 150), true);
 assert.strictEqual(g.siegeReady(2, true, 76, 150), false);
@@ -1110,7 +1114,7 @@ assert(indexSource.includes('js/territory.js?v=20260821-tower1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260821-b2floor1'));
 assert(indexSource.includes('js/hud.js?v=20260821-slotdrop1'));
-assert(indexSource.includes('js/tutorial.js?v=20260821-siegequeue1'));
+assert(indexSource.includes('js/tutorial.js?v=20260821-siegemsg5s1'));
 assert(indexSource.includes('js/audio.js?v=20260821-siegeend1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
 assert(indexSource.includes('js/raid.js?v=20260820-retreatraid1'));

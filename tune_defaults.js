@@ -207,6 +207,7 @@ const TUNE_DEFAULTS = {
   TUTORIAL_MAX_REAL_SEC: 90,              // 실시간 초 — 메시지 확인으로 멈춘 시간은 제외
   TUTORIAL_RETREAT_REAL_SEC: 5,           // 실시간 초
   TUTORIAL_CAPTURE_REAL_SEC: 5,           // 실시간 초
+  TUTORIAL_SIEGE_MESSAGE_DELAY_REAL_SEC: 5, // 실시간 초 — 전투 시작 뒤 첫 대사까지
   TUTORIAL_START_ZOOM: 17.2,              // 임시값 — 시작 주인공이 식별되는 줌, G-8 측정에서 확정
   TUTORIAL_START_LOOK_AHEAD_M: 60,        // 카메라를 주인공에서 성 쪽으로 미는 거리(m)
   /* 영웅 (2026-08-07) — 진영당 1부대. 수비대도 야전부대도 아닌 제3의 갈래다.
@@ -733,6 +734,7 @@ const TUNE_GROUPS = [
     ['TUTORIAL_MAX_REAL_SEC', '첫 공성 최대 시간', '실시간 초'],
     ['TUTORIAL_RETREAT_REAL_SEC', '첫 공성 퇴각 시간', '실시간 초'],
     ['TUTORIAL_CAPTURE_REAL_SEC', '첫 공성 점령 연출', '실시간 초'],
+    ['TUTORIAL_SIEGE_MESSAGE_DELAY_REAL_SEC', '첫 공성 첫 대사 지연', '실시간 초'],
     ['TUTORIAL_START_ZOOM', '첫 공성 시작 줌', '지도 줌 — 주인공 식별 크기'],
     ['TUTORIAL_START_LOOK_AHEAD_M', '첫 공성 카메라 앞보기', 'm — 주인공에서 성 방향'],
   ]},

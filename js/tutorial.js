@@ -16,6 +16,8 @@ const TUTORIAL_MAX_SEC = typeof TUNE === 'object' ? (TUNE.TUTORIAL_MAX_REAL_SEC 
 const TUTORIAL_FORCE_RETREAT_SEC = typeof TUNE === 'object' ? (TUNE.TUTORIAL_FORCE_RETREAT_REAL_SEC ?? 80) : 80;
 const TUTORIAL_RETREAT_SEC = typeof TUNE === 'object' ? (TUNE.TUTORIAL_RETREAT_REAL_SEC ?? 5) : 5;
 const TUTORIAL_CAPTURE_SEC = typeof TUNE === 'object' ? (TUNE.TUTORIAL_CAPTURE_REAL_SEC ?? 5) : 5;
+const TUTORIAL_SIEGE_MESSAGE_DELAY_REAL_SEC = typeof TUNE === 'object'
+  ? (TUNE.TUTORIAL_SIEGE_MESSAGE_DELAY_REAL_SEC ?? 5) : 5;
 const TUTORIAL_START_ZOOM = typeof TUNE === 'object' ? (TUNE.TUTORIAL_START_ZOOM ?? 17.2) : 17.2;
 const TUTORIAL_START_LOOK_AHEAD_M = typeof TUNE === 'object'
   ? (TUNE.TUTORIAL_START_LOOK_AHEAD_M ?? 60) : 60;
@@ -117,8 +119,8 @@ function tutorialShowSiegeMessage(message) {
 }
 function tutorialSiegeMessageReady(index, state = tutorialState) {
   if (!state) return false;
+  if (index === 0) return (Number(state.elapsed) || 0) >= TUTORIAL_SIEGE_MESSAGE_DELAY_REAL_SEC;
   if (state.pendingRetreatReason) return true;
-  if (index === 0) return true;
   const hero = state.enemyHero;
   if (index === 1) return !!(hero && hero.tutorialObjectiveEngaged);
   if (index === 2) {
