@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>강남 4국 대장전 — 시즌0 데모</title>
 <link href="vendor/maplibre-gl/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=20260821-motionfix1" rel="stylesheet">
+<link href="style.css?v=20260821-siegeend1" rel="stylesheet">
 <link href="img/ui/wide_frames/frame-themes.css?v=20260818-singleframe1" rel="stylesheet">
 <!-- 에셋 툴(char_make_tool)이 통째로 쓰는 파일. 손으로 고치지 말 것 —
      UI 작업대의 [게임에 넣기] 가 그림 경로와 9분할 숫자를 여기 적는다. -->
@@ -228,6 +228,18 @@
   </div>
 </div>
 
+<div id="siege-ending" class="tutorial-overlay hidden" role="dialog" aria-modal="true"
+  aria-labelledby="siege-ending-title" aria-describedby="siege-ending-card">
+  <div class="tutorial-box siege-ending-box">
+    <p class="tutorial-kicker">주요거점 함락</p>
+    <h1 id="siege-ending-title">주요거점 함락 — 강남 4국 대장전</h1>
+    <div id="siege-ending-card"></div>
+    <div class="tutorial-actions">
+      <button id="siege-ending-close" type="button">계속 플레이</button>
+    </div>
+  </div>
+</div>
+
 <!-- 무역상점 (디아블로풍) -->
 <div id="castle-shop-confirm" class="hidden" role="dialog" aria-labelledby="castle-shop-confirm-name">
   <div id="castle-shop-confirm-head"><span id="castle-shop-confirm-name">성 상점</span><button id="castle-shop-confirm-close" type="button" aria-label="닫기">✕</button></div>
@@ -311,7 +323,7 @@
 <!-- 舊 game.js 분할 (원본 순서 그대로 — 로드 순서 변경 금지, 각 파일 배너 참조) -->
 <script src="item_defs.js?v=20260820-abc1"></script><!-- 🎁 사람이 관리하는 A/B/C 장비·소모품 표. char_make_tool의 [아이템 넣기]는 사용하지 않는다. data.js 앞 -->
 <script src="js/data.js?v=20260821-b2floor1"></script>
-<script src="js/audio.js?v=20260821-dungeonbgm1"></script><!-- 첫 입력 뒤 전투음, 게임 시작 뒤 BGM을 지연 로드 -->
+<script src="js/audio.js?v=20260821-siegeend1"></script><!-- 첫 입력 뒤 전투음, 게임 시작 뒤 BGM을 지연 로드 -->
 <script src="js/hit_fx.js?v=20260820-skillshake1"></script>
 <script src="js/util.js?v=20260820-reviewfix1"></script>
 <script src="js/streak.js?v=20260814-g3-streak1"></script>
@@ -326,7 +338,7 @@
 <script src="js/sites_lairs.js?v=20260820-reviewfix1"></script><!-- 초반 사냥 소굴·소굴 몹 배치·전과 — territory 뒤, mob 앞 -->
 <script src="js/mob.js?v=20260821-b2floor1"></script>
 <script src="js/raid.js?v=20260820-retreatraid1"></script>
-<script src="js/quests.js?v=20260814-g6-quests1"></script>
+<script src="js/quests.js?v=20260821-siegeend1"></script>
 <script src="js/sites.js?v=20260821-merchant1"></script>
 <script src="js/dungeon.js?v=20260821-b2floor1"></script>
 <script src="js/farming.js?v=20260820-reviewfix1"></script><!-- 2026-08-20: 외곽 자원·타격 채집·재료 가방 — territory 뒤, app 앞 -->

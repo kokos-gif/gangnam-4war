@@ -338,7 +338,8 @@ assert.strictEqual(revived.running, true);
 
 const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
   probe: () => {
-    player = { gold: 0, rankIdx: 0, state: 'idle', pos: CAPITAL_POS[KINGDOMS.wei.capital].slice() };
+    player = { gold: 0, rankIdx: 0, state: 'idle', mounted: false,
+      pos: CAPITAL_POS[KINGDOMS.wei.capital].slice() };
     playerKingdom = 'wei';
     resetQuestTour();
     startQuestTour();
@@ -347,6 +348,8 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     const beforeRank = questTourCanSiege();
     player.rankIdx = RANKS.length - 1;
     const afterRank = questTourCanSiege();
+    player.mounted = true;
+    const afterMounted = questTourCanSiege();
     const target = questTourNearestEnemyCapital(player.pos);
     const goldBeforeSiege = player.gold;
     const stepBeforeSiege = questTourState.step;
@@ -355,9 +358,34 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     commandMove = (dest, icon) => { moved = { dest, icon }; };
     const siegeBegan = questTourBeginSiege();
     commandMove = originalCommandMove;
-    return { outOfOrder, ordered, beforeRank, afterRank, stepBeforeSiege, step: questTourState.step,
+    const siegeActive = siegeTravelActive();
+    const beginPhase = questTourState.siegePhase;
+    const goldAfterBegin = player.gold;
+    const stepAfterBegin = questTourState.step;
+    const completedAfterBegin = questTourState.completed.slice();
+    globalThis.cityDefenders = {};
+    globalThis.heroes = {};
+    map = { project: p => ({ x: p[0], y: p[1] }) };
+    const originalCommandAttack = commandAttack;
+    commandAttack = () => {};
+    player.pos = target.pos.slice();
+    tickQuestTour();
+    const assaultPhase = questTourState.siegePhase;
+    const defender = questTourState.siegeDefender;
+    defender.state = 'dead'; defender.troops = 0;
+    tickQuestTour();
+    const capturePhase = questTourState.siegePhase;
+    let captured = null;
+    globalThis.captureGu = (name, kingdom) => { captured = { name, kingdom }; };
+    gameTime = questTourState.siegeCaptureAt;
+    tickQuestTour();
+    commandAttack = originalCommandAttack;
+    return { outOfOrder, ordered, beforeRank, afterRank, afterMounted,
+      stepBeforeSiege, step: questTourState.step, siegePhase: questTourState.siegePhase,
       completed: questTourState.completed.slice(), goldBeforeSiege, gold: player.gold, target,
-      siegeBegan, siegeActive: siegeTravelActive(), moved };
+      siegeBegan, siegeActive, beginPhase, goldAfterBegin, stepAfterBegin, completedAfterBegin,
+      assaultPhase, capturePhase, defenderCity: defender.cityDefender,
+      captured, moved };
   },
 })`);
 
@@ -448,14 +476,23 @@ assert(questProbe.ordered.every(Boolean) && questProbe.stepBeforeSiege === 5,
   '점령→무기→학당→표시 무리→거사 진행이 순서대로 이어지지 않았다');
 assert.strictEqual(questProbe.goldBeforeSiege, 57, '앞 5단계 임시 TUNE 보상 합계가 실제 금에 반영되지 않았다');
 assert.strictEqual(questProbe.beforeRank, false, '특임대 전인데 공성 이동이 열렸다');
-assert.strictEqual(questProbe.afterRank, true, '특임대 달성 뒤 공성 이동이 열리지 않았다');
+assert.strictEqual(questProbe.afterRank, false, '특임대여도 기병 전직 전에는 공성 이동이 열리면 안 된다');
+assert.strictEqual(questProbe.afterMounted, true, '특임대·기병 조건을 갖춘 뒤 공성 이동이 열리지 않았다');
 assert(questProbe.target && questProbe.target.kingdom !== 'wei', '가장 가까운 적 주요거점을 고르지 못했다');
-assert(questProbe.siegeBegan && questProbe.siegeActive && questProbe.step === 6
-    && questProbe.completed.every(Boolean), '공성 이동 버튼이 마지막 단계·습격 차단 상태를 함께 완료하지 않았다');
+assert(questProbe.siegeBegan && questProbe.siegeActive && questProbe.beginPhase === 'march'
+    && questProbe.assaultPhase === 'siege' && questProbe.capturePhase === 'capture',
+  '공성 이동이 진군→교전→점령 대기 단계로 이어지지 않았다');
+assert(questProbe.goldAfterBegin === 57 && questProbe.stepAfterBegin === 5
+    && !questProbe.completedAfterBegin[5], '공성 진군을 누른 순간 6단계 완료·보상을 미리 주면 안 된다');
 assert(questProbe.moved && questProbe.moved.icon === '🏯'
     && questProbe.moved.dest.join(',') === questProbe.target.pos.join(','),
   '공성 이동이 선택한 적 주요거점을 기존 이동 명령에 넘기지 않았다');
-assert.strictEqual(questProbe.gold, 77, '6단계 임시 TUNE 보상 합계가 실제 금에 반영되지 않았다');
+assert(questProbe.defenderCity === questProbe.target.capital
+    && questProbe.captured && questProbe.captured.name === questProbe.target.capital
+    && questProbe.captured.kingdom === 'wei', '성 수비군 표식 또는 5초 뒤 주요거점 소유권 이전이 끊겼다');
+assert(questProbe.step === 6 && questProbe.completed.every(Boolean) && questProbe.siegePhase === 'ending',
+  '주요거점 함락 뒤에만 6단계 완료와 엔딩이 열려야 한다');
+assert.strictEqual(questProbe.gold, 77, '주요거점 함락 뒤 6단계 보상이 실제 금에 반영되지 않았다');
 const contractProbe = contractG.probe();
 assert.strictEqual(contractProbe.marked, 3, '링1·2 계약 물량을 TUNE 수만큼 표시하지 않았다');
 assert.strictEqual(contractProbe.raidCanStealMarked, false, '계약 물량이 연속 습격 대상으로 중복 배정됐다');
@@ -898,8 +935,13 @@ assert(mobSource.includes('if (alive + pending < target && fixedMobSpawnReady(ke
 assert(diagSource.includes("u.querySelector('.unit-inner') || u"));
 assert(questSource.includes("const QUEST_TOUR_EVENTS = ['capture', 'weapon', 'academy', 'contract', 'sage', 'siege']"));
 assert(questSource.includes("player.rankIdx >= RANKS.length - 1"));
+assert(questSource.includes('player.mounted'));
+assert(!/questTourBeginSiege[\s\S]{0,400}questTourEvent\('siege'\)/.test(questSource));
+assert(questSource.includes('cityDefender'));
+assert(!questSource.includes('gameOver('));
 assert(questSource.includes("commandMove(target.pos.slice(), '🏯')"));
 assert(questSource.includes('function siegeTravelActive()'));
+assert(questSource.includes('function siegeBgmActive()'));
 assert(questSource.includes("el.className = 'quest-contract-marker'"));
 assert(questSource.includes("el.innerHTML = '<div class=\"quest-contract-inner\""));
 assert(territorySource.includes("typeof questTourEvent === 'function') questTourEvent('capture')"));
@@ -917,6 +959,8 @@ assert(indexSource.includes('id="menu-btn" class="view-btn" title="메뉴">메�
 assert(!indexSource.includes('id="buff-slots"'));
 assert(indexSource.includes('id="doll-wrap"'));
 assert(indexSource.includes('id="quest-siege-btn"'));
+assert(indexSource.includes('id="siege-ending"'));
+assert(indexSource.includes('id="siege-ending-close"'));
 assert(styleSource.includes('.quest-contract-inner'));
 assert(styleSource.includes('animation: questContractPulse var(--quest-contract-pulse, 900ms)'));
 assert(!styleSource.includes('.quest-contract-marker { animation:'));
@@ -966,9 +1010,9 @@ assert(styleSource.includes('.unit.battle-paired .battle-pair-ring'));
 assert(styleSource.includes('brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1))'));
 assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
-assert(indexSource.includes('js/audio.js?v=20260821-dungeonbgm1'));
+assert(indexSource.includes('js/audio.js?v=20260821-siegeend1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260821-motionfix1'));
+assert(indexSource.includes('style.css?v=20260821-siegeend1'));
 assert(indexSource.includes('js/util.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/squad.js?v=20260821-motionfix1'));
 assert(indexSource.includes('js/mob.js?v=20260821-b2floor1'));
@@ -988,7 +1032,8 @@ assert(audioSource.includes("const BGM_SIEGE = 'audio/bgm/bgm_battle_clash.mp3'"
 assert(audioSource.includes('const DUNGEON_BGM_FILES = Object.freeze(['));
 assert(audioSource.includes("typeof dungeonActive === 'function' && dungeonActive()"));
 assert(audioSource.includes('function syncGameBgmPool()'));
-assert(audioSource.includes("tutorialState.phase === 'battle') ? BGM_SIEGE : null"));
+assert(audioSource.includes("tutorialState.phase === 'battle') return BGM_SIEGE"));
+assert(audioSource.includes("typeof siegeBgmActive === 'function' && siegeBgmActive()"));
 assert(audioSource.includes('const forced = forcedBgmPath();'));
 assert(audioSource.includes('if (forced) return forced;'));
 assert(audioSource.includes("return synthGameSound('hit')"));
@@ -1049,7 +1094,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260821-motionfix1'));
+assert(indexSource.includes('style.css?v=20260821-siegeend1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -1069,7 +1114,7 @@ assert(indexSource.includes('js/tutorial.js?v=20260821-siegequeue1'));
 assert(indexSource.includes('js/audio.js?v=20260821-dungeonbgm1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
 assert(indexSource.includes('js/raid.js?v=20260820-retreatraid1'));
-assert(indexSource.includes('js/quests.js?v=20260814-g6-quests1'));
+assert(indexSource.includes('js/quests.js?v=20260821-siegeend1'));
 assert(indexSource.includes('js/sites.js?v=20260821-merchant1'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
 assert(!sitesSource.includes('<span class="caravan-label">떠돌이 상단</span>'));

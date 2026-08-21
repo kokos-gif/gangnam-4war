@@ -287,6 +287,9 @@ ok(emptySkillRun.noMp.ok.every(v => v === false) && emptySkillRun.noMp.costs ===
     && emptySkillRun.noMp.readyAt.every(n => n === 0) && emptySkillRun.noMp.until === 0,
   '공력이 부족하면 모션·차감·쿨다운을 모두 시작하지 않는다');
 near(TUNE.MP_REGEN, 1, '공력은 게임초당 1 회복');
+ok(TUNE.SIEGE_FINAL_HP > 0 && TUNE.SIEGE_FINAL_HP < TUNE.CITY_HP,
+  `SIEGE_FINAL_HP(${TUNE.SIEGE_FINAL_HP})는 지방성 CITY_HP(${TUNE.CITY_HP})보다 작아야 한다 — 데모 분량 기준`);
+ok(TUNE.SIEGE_CAPTURE_SEC === 5, '함락 후 점령 지연 5초');
 near(playerTargetLeash(), TUNE.PLAYER_TARGET_LEASH, '적 부대·몹 타겟 추격 해제 거리는 TUNE 값을 따른다');
 ok(playerTargetBeyondLeash({ pos: [127.01, 37] }, [127, 37]), '300m 밖 목표는 추격 범위를 벗어난다');
 ok(!playerTargetBeyondLeash({ pos: [127.001, 37] }, [127, 37]), '300m 안 목표는 유지한다');

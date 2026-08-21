@@ -12,7 +12,7 @@ const QUEST_TOUR_OBJECTIVES = [
   '학당 연구 상장',
   '표시 물량 전량 정리',
   '거사에게 회복·호재 받기',
-  '공성으로 이동',
+  '적 주요거점 함락',
 ];
 const QUEST_TOUR_EVENTS = ['capture', 'weapon', 'academy', 'contract', 'sage', 'siege'];
 const QUEST_TOUR_REWARD_KEYS = [
@@ -32,6 +32,9 @@ const questTourState = {
   serial: 0,
   siegeStarted: false,
   siegeTarget: null,
+  siegePhase: 'none',
+  siegeDefender: null,
+  siegeCaptureAt: 0,
   renderSig: '',
 };
 
@@ -48,17 +51,25 @@ function questTourRankReady() {
 }
 function questTourCanSiege() {
   return !!(questTourState.active && questTourState.step === 5 && !questTourState.siegeStarted
-    && questTourRankReady() && player && !['dead', 'retreat', 'ferry'].includes(player.state));
+    && questTourRankReady() && player && player.mounted
+    && !['dead', 'retreat', 'ferry'].includes(player.state));
 }
 function siegeTravelActive() {
-  return !!questTourState.siegeStarted;
+  return ['march', 'siege', 'capture'].includes(questTourState.siegePhase);
 }
+function siegeBgmActive() { return questTourState.siegePhase === 'siege'; }
 
 function questTourBindUI() {
   const btn = document.getElementById('quest-siege-btn');
-  if (!btn || btn.dataset.questBound) return;
-  btn.dataset.questBound = '1';
-  btn.addEventListener('click', questTourBeginSiege);
+  if (btn && !btn.dataset.questBound) {
+    btn.dataset.questBound = '1';
+    btn.addEventListener('click', questTourBeginSiege);
+  }
+  const close = document.getElementById('siege-ending-close');
+  if (close && !close.dataset.questBound) {
+    close.dataset.questBound = '1';
+    close.addEventListener('click', questTourHideEnding);
+  }
 }
 function questTourRender(force = false) {
   const root = document.getElementById('quest-tour');
@@ -71,8 +82,9 @@ function questTourRender(force = false) {
   root.classList.toggle('hidden', !visible);
   if (!visible) return;
   const rankReady = questTourRankReady();
-  const sig = [questTourState.step, questTourState.completed.join(''), rankReady,
-    questTourState.siegeStarted, questTourState.contractDefeated,
+  const mounted = !!(player && player.mounted);
+  const sig = [questTourState.step, questTourState.completed.join(''), rankReady, mounted,
+    questTourState.siegeStarted, questTourState.siegePhase, questTourState.contractDefeated,
     questTourState.contractMembers.size].join('|');
   if (!force && sig === questTourState.renderSig) return;
   questTourState.renderSig = sig;
@@ -88,9 +100,13 @@ function questTourRender(force = false) {
   }).join('');
   btn.classList.toggle('hidden', !rankReady);
   btn.disabled = !questTourCanSiege();
-  btn.textContent = questTourState.siegeStarted ? '공성 진군 중' : '[공성으로 이동]';
-  btn.title = questTourState.step < 5 ? '앞선 호재부터 순서대로 완료하세요'
-    : rankReady ? '가장 가까운 적 주요거점을 목표로 진군합니다' : '특임대 달성 뒤 열립니다';
+  const phaseLabels = { march: '공성 진군 중', siege: '주요거점 교전 중', capture: '점령 확정 중' };
+  btn.textContent = phaseLabels[questTourState.siegePhase]
+    || (questTourState.siegeStarted ? '주요거점 함락 완료' : '[공성으로 이동]');
+  if (questTourState.step < 5) btn.title = '앞선 호재부터 순서대로 완료하세요';
+  else if (!rankReady) btn.title = '특임대 달성 뒤 열립니다';
+  else if (!mounted) btn.title = '기마훈련소에서 [기마대전진]으로 기병 전직해야 열립니다';
+  else btn.title = '가장 가까운 적 주요거점으로 진군해 성을 칩니다';
 }
 
 function questTourAward(index) {
@@ -233,19 +249,92 @@ function questTourBeginSiege() {
   }
   questTourState.siegeStarted = true;
   questTourState.siegeTarget = target;
-  player.siegeTarget = target.capital;
-  questTourEvent('siege');
+  questTourState.siegePhase = 'march';
   if (typeof commandMove === 'function') commandMove(target.pos.slice(), '🏯');
   if (typeof log === 'function') {
-    log(`🏯 공성으로 이동 — ${target.capital.replace(/동$/, '')}성 목표 지정! 기존 공성 전투로 진군합니다`, 't-siege');
+    log(`🏯 공성 진군 — ${target.capital.replace(/동$/, '')}성 목표 지정! 성 가까이 가면 공격을 시작합니다`, 't-siege');
   }
   questTourRender(true);
   return true;
 }
 
+function questTourBeginAssault() {
+  const t = questTourState.siegeTarget;
+  if (!t || questTourState.siegePhase !== 'march') return false;
+  questTourState.siegePhase = 'siege';
+  const hp = Math.max(1, Math.round(questTourTune('SIEGE_FINAL_HP', 320)));
+  const d = new Squad('enemy', 'inf', t.pos.slice(),
+    `${t.capital.replace(/동$/, '')}성 수비군`, hp, t.kingdom);
+  d.garrison = t.capital;
+  d.cityDefender = t.capital;
+  d.revealed = true;
+  d.renderChar();
+  enemies.push(d);
+  cityDefenders[t.capital] = d;
+  questTourState.siegeDefender = d;
+  const hero = typeof heroes === 'object' ? heroes[t.kingdom] : null;
+  if (hero && hero.state !== 'dead' && typeof hero.moveTo === 'function') hero.moveTo(t.pos.slice(), 1);
+  const castle = `${t.capital.replace(/동$/, '')}성`;
+  if (typeof floatText === 'function') floatText(t.pos, `⚔️ ${castle} 공성 개시!`, false);
+  if (typeof log === 'function') log(`⚔️ ${castle} 공성 개시! 수비군 ${hp}명이 성문을 지킵니다`, 't-siege');
+  if (typeof commandAttack === 'function') commandAttack(d);
+  questTourRender(true);
+  return true;
+}
+
+function questTourSiegeVictoryReady() {
+  const d = questTourState.siegeDefender;
+  if (d && d.state !== 'dead' && d.troops > 0) return false;
+  if (questTourTune('SIEGE_REQUIRE_HERO', 0) < 1) return true;
+  const t = questTourState.siegeTarget;
+  const hero = t && typeof heroes === 'object' ? heroes[t.kingdom] : null;
+  return !hero || hero.state === 'dead' || hero.troops <= 0;
+}
+
+function questTourBeginCapture() {
+  const t = questTourState.siegeTarget;
+  if (!t || questTourState.siegePhase !== 'siege') return false;
+  questTourState.siegePhase = 'capture';
+  questTourState.siegeCaptureAt = gameTime + Math.max(0, questTourTune('SIEGE_CAPTURE_SEC', 5));
+  const radius = Math.max(50, questTourTune('SIEGE_ARRIVE_M', 260));
+  const nearby = typeof enemies !== 'undefined' && Array.isArray(enemies) ? enemies : [];
+  for (const enemy of nearby) {
+    if (enemy && enemy.state !== 'dead' && enemy.state !== 'retreat'
+        && Array.isArray(enemy.pos) && haversine(enemy.pos, t.pos) <= radius
+        && typeof enemy.startRetreat === 'function') enemy.startRetreat();
+  }
+  const castle = `${t.capital.replace(/동$/, '')}성`;
+  if (typeof floatText === 'function') floatText(t.pos, `🏯 ${castle} 함락!`, true);
+  if (typeof log === 'function') log(`🏯 ${castle} 함락! 적군이 물러납니다`, 't-win');
+  questTourRender(true);
+  return true;
+}
+
+function questTourShowEnding() {
+  const t = questTourState.siegeTarget;
+  if (!t) return false;
+  questTourState.siegePhase = 'ending';
+  const castle = `${t.capital.replace(/동$/, '')}성`;
+  const root = document.getElementById('siege-ending');
+  const title = document.getElementById('siege-ending-title');
+  const card = document.getElementById('siege-ending-card');
+  if (title) title.textContent = `${castle} 함락 — 강남 4국 대장전`;
+  if (card) card.textContent = '정규대에서 시작해 특임대로 올라서고, 장비를 갖추고, 기병으로 전직해 적의 주요거점을 함락했습니다. 이 땅은 이제 아군 영토입니다. 남은 세 나라가 아직 지도 위에 있습니다.';
+  if (root) root.classList.remove('hidden');
+  questTourRender(true);
+  return true;
+}
+
+function questTourHideEnding() {
+  const root = document.getElementById('siege-ending');
+  if (root) root.classList.add('hidden');
+  if (questTourState.siegePhase === 'ending') questTourState.siegePhase = 'none';
+  questTourRender(true);
+}
+
 function resetQuestTour() {
   questTourClearContract();
-  if (player && player.siegeTarget) delete player.siegeTarget;
+  questTourHideEnding();
   questTourState.active = false;
   questTourState.step = 0;
   questTourState.completed = Array(QUEST_TOUR_OBJECTIVES.length).fill(false);
@@ -254,6 +343,9 @@ function resetQuestTour() {
   questTourState.serial = 0;
   questTourState.siegeStarted = false;
   questTourState.siegeTarget = null;
+  questTourState.siegePhase = 'none';
+  questTourState.siegeDefender = null;
+  questTourState.siegeCaptureAt = 0;
   questTourState.renderSig = '';
   questTourRender(true);
 }
@@ -268,6 +360,19 @@ function tickQuestTour() {
   if (questTourState.step === 3) {
     questTourEnsureContract();
     questTourRefreshContractMarker();
+  }
+  if (questTourState.siegePhase === 'march') {
+    const t = questTourState.siegeTarget;
+    const arrive = Math.max(50, questTourTune('SIEGE_ARRIVE_M', 260));
+    if (t && player && haversine(player.pos, t.pos) <= arrive) questTourBeginAssault();
+  } else if (questTourState.siegePhase === 'siege' && questTourSiegeVictoryReady()) {
+    questTourBeginCapture();
+  } else if (questTourState.siegePhase === 'capture'
+      && gameTime >= questTourState.siegeCaptureAt) {
+    const t = questTourState.siegeTarget;
+    if (t && typeof captureGu === 'function') captureGu(t.capital, playerKingdom);
+    questTourEvent('siege');
+    questTourShowEnding();
   }
   questTourRender();
 }

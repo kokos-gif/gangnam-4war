@@ -391,6 +391,11 @@ const TUNE_DEFAULTS = {
   QUEST_TOUR_CONTRACT_RETRY_SEC: 2,
   QUEST_TOUR_MARKER_SIZE_PX: 52,
   QUEST_TOUR_MARKER_PULSE_MS: 900,
+  /* 2026-08-21 — 만렙 공성이 데모 3~4분 안에 끝나도록 지방성 수치와 분리한다. */
+  SIEGE_ARRIVE_M: 260,        // 성에서 이 거리 안에 들면 공성 개시
+  SIEGE_FINAL_HP: 320,        // 최종 성 수비군 병력 — 임시값, 실기 측정으로 확정
+  SIEGE_CAPTURE_SEC: 5,       // 함락 후 땅이 바뀌기까지(게임초)
+  SIEGE_REQUIRE_HERO: 0,      // 1이면 적 대장군까지 처치해야 함락
   MOB_BEAST_COUNT: 12,      // 유지할 야수 수 — 기존 9 대비 약 33% 증가
   MOB_BANDIT_COUNT: 5,      // 유지할 도적·탈주병 수 — 기존 4 대비 약 25%, 전체 몹은 약 31% 증가
   MOB_MERIT: 0.25,          // 소굴 몹 1명당 전과 — 적 부대는 1, 몹 40명은 전과 10
@@ -983,13 +988,17 @@ const TUNE_GROUPS = [
     ['QUEST_TOUR_REWARD_ACADEMY', '학당 연구 보상', '냥'],
     ['QUEST_TOUR_REWARD_CONTRACT', '표시 무리 소탕 보상', '냥'],
     ['QUEST_TOUR_REWARD_SAGE', '거사 호재 보상', '냥'],
-    ['QUEST_TOUR_REWARD_SIEGE', '공성 이동 보상', '냥'],
+    ['QUEST_TOUR_REWARD_SIEGE', '주요거점 함락 보상', '냥'],
     ['QUEST_TOUR_CONTRACT_COUNT', '계약 물량 규모', '마리'],
     ['QUEST_TOUR_CONTRACT_RING_MAX', '계약 허용 바깥 링', '2=링1·2까지만'],
     ['QUEST_TOUR_CONTRACT_RADIUS_M', '계약 물량 검색 반경', 'm — 시작 사냥 링1·2'],
     ['QUEST_TOUR_CONTRACT_RETRY_SEC', '계약 재탐색 간격', '게임초'],
     ['QUEST_TOUR_MARKER_SIZE_PX', '계약 마커 크기', 'px'],
     ['QUEST_TOUR_MARKER_PULSE_MS', '계약 마커 맥박', '실시간 ms'],
+    ['SIEGE_ARRIVE_M', '공성 개시 거리', 'm — 성에 이만큼 다가가면 수비군이 선다'],
+    ['SIEGE_FINAL_HP', '최종 성 수비군 병력', '명 — 데모 3~4분 기준 임시값'],
+    ['SIEGE_CAPTURE_SEC', '함락 후 점령 지연', '게임초'],
+    ['SIEGE_REQUIRE_HERO', '대장군까지 처치 요구', '0=수비군만 · 1=대장군도'],
   ]},
   { cat: 'mob', title: '🐺 몹 · 동물 (기존 야수)', note: '⚠ 여우·곰·표범의 체력·드롭·출현빈도는 data.js의 MOB_TYPES에 직접 박혀 있어 여기서 조절되지 않는다(개체별 편차를 표 한 줄로 두려는 설계 — mobStat 참조). 신규 4종은 위 시작 사냥 링에서 별도 조절한다. 아래 값은 늑대와 기존 야수 공통 기본값이다. ⚠ 들개는 2026-08-08에 표에서 뺐다 — 아래 들개 체력은 지금 아무 데도 안 쓰인다(되살릴 때를 위해 남겨 둔 값).', items: [
     ['MOB_BEAST_COUNT', '기존 야수 수', '마리 — 늑대·여우·곰·표범'],

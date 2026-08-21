@@ -72,6 +72,7 @@ const DUNGEON_BGM_FILES = Object.freeze([
 ]);
 const gameBgm = {
   active: false, generation: 0, bag: [], lastPath: null,
+  forcedPath: null,
   currentNode: null, nextPath: null, sources: new Set(),
   preloadTimer: null, transitionTimer: null,
 };
@@ -250,8 +251,10 @@ function refillGameBgmBag() {
 
 function forcedBgmPath() {
   if (typeof dungeonActive === 'function' && dungeonActive()) return null;
-  return (typeof tutorialModeActive === 'function' && tutorialModeActive()
-    && tutorialState && tutorialState.phase === 'battle') ? BGM_SIEGE : null;
+  if (typeof tutorialModeActive === 'function' && tutorialModeActive()
+    && tutorialState && tutorialState.phase === 'battle') return BGM_SIEGE;
+  if (typeof siegeBgmActive === 'function' && siegeBgmActive()) return BGM_SIEGE;
+  return null;
 }
 
 function takeGameBgmPath() {
@@ -340,6 +343,7 @@ function loadAndPlayGameBgm(path, generation, failedCount) {
 function startGameBgm() {
   if (gameBgm.active || gameAudioMuted || !gameAudioContext
       || gameAudioContext.state !== 'running') return false;
+  gameBgm.forcedPath = forcedBgmPath();
   const path = takeGameBgmPath();
   if (!path) return false;
   gameBgm.active = true;
@@ -359,8 +363,12 @@ function syncGameBgmPool() {
   if (!gameBgm.active) return false;
   const path = gameBgm.lastPath;
   if (!path) return false;
-  if (bgmPoolNow().includes(path)) return false;
+  const forced = forcedBgmPath();
+  const forcedEnded = !!gameBgm.forcedPath && !forced;
+  gameBgm.forcedPath = forced;
+  if (forced ? path === forced : !forcedEnded && bgmPoolNow().includes(path)) return false;
   stopGameBgm(true);
+  if (forcedEnded) gameBgm.lastPath = path;
   return startGameBgmIfReady();
 }
 

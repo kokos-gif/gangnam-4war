@@ -2112,7 +2112,7 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 .tutorial-choice-grid { display: grid; gap: 10px; margin: 20px 0; }
 .kingdom-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .type-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.tutorial-choice, #tutorial-begin-btn, #tutorial-summary-next {
+.tutorial-choice, #tutorial-begin-btn, #tutorial-summary-next, #siege-ending-close {
   min-height: 54px; border: 1px solid rgba(201,164,92,.6); border-radius: 11px;
   color: #fff; background: rgba(255,255,255,.08); font-weight: 800; cursor: pointer;
 }
@@ -2121,7 +2121,7 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 .tutorial-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
 .tutorial-actions button { padding: 10px 16px; border-radius: 9px; cursor: pointer; }
 .tutorial-sub-btn { border: 1px solid #778195; color: #eef2f7; background: #303849; }
-#tutorial-begin-btn, #tutorial-summary-next { min-height: 42px; padding: 9px 18px; background: #9a7229; }
+#tutorial-begin-btn, #tutorial-summary-next, #siege-ending-close { min-height: 42px; padding: 9px 18px; background: #9a7229; }
 #tutorial-begin-btn:disabled { opacity: .45; cursor: default; }
 .tutorial-skip { position: absolute; top: 12px; right: 14px; border: 0; color: #c8ced8; background: none; cursor: pointer; }
 .tutorial-guide {
@@ -2205,6 +2205,8 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 #inv-detail { min-height: 30px; margin: 5px 0; color: #5f513d; line-height: 1.35; }
 .tutorial-summary-box { min-height: 300px; }
 #tutorial-summary-card { margin: 18px 0; padding: 18px; border-radius: 11px; background: rgba(255,255,255,.07); line-height: 1.65; }
+.siege-ending-box { min-height: 280px; }
+#siege-ending-card { margin: 18px 0; padding: 18px; border-radius: 11px; background: rgba(255,255,255,.07); line-height: 1.75; }
 .tutorial-capture-marker { font-size: 52px; filter: drop-shadow(0 0 12px #f5cf63); }
 .tutorial-mode .unit .name-tag { padding: 2px 5px; font-size: 10px; }
 .tutorial-mode .unit .troops-label { font-size: 11px; }
