@@ -975,36 +975,43 @@ const DUNGEON_B2_WALL_RECTS = [
   [565, 850, 1107, 885],
 ];
 /* ---------- 탑던전 — 지하던전과 별개의 1국 던전 (2026-08-21) ----------
- * 이름은 임시다. 바꾸려면 TOWER_GATE.name 과 T1.label 두 줄만 고친다.
+ * 이름을 바꾸려면 TOWER_NAME 한 줄과 T1.label 두 곳만 고친다.
  * ⚠ 이 입구는 DUNGEON_GATES 에 넣지 않는다 — 그 표는 B1 중심 좌표의 출처다.
- * 2026-08-21 — 남의 나라에 있던 입구가 시작 화면 밖으로 밀려 국가별 수도 약 1km 안에 둔다.
- * pos·gu 는 게임 시작 때 dungeonPlaceTowerGate() 가 아래 표에서 덮어쓴다. */
+ * 2026-08-21 — 왼쪽 HUD에 가리지 않도록 국가별 수도 동쪽 약 1km 안에 둔다. */
 const TOWER_SPOTS = {
   wei: { gu: '반포동',   pos: [126.98740, 37.50650] },
   wu:  { gu: '압구정동', pos: [127.01980, 37.52900] },
   shu: { gu: '잠실동',   pos: [127.07260, 37.51550] },
   jin: { gu: '대치동',   pos: [127.07500, 37.50050] },
 };
-const TOWER_GATE = {
-  key: 'tower', kingdom: null, floorKey: 'T1',
-  name: '탑던전 입구', exitBearing: 270,
+const TOWER_NAME = '탑던전';
+/* 2026-08-21 — 네 국에 하나씩 세우되 같은 T1으로 들어간다. 탑은 나라 시설이
+ * 아니므로 kingdom은 null로 두어 금색 중립 테두리를 유지한다. */
+const TOWER_GATES = Object.fromEntries(Object.entries(TOWER_SPOTS).map(([k, spot]) => [k, {
+  key: `tower_${k}`, kingdom: null, floorKey: 'T1',
+  name: `${TOWER_NAME} 입구`, exitBearing: 270,
   art: 'img/dungeon/top_entry.webp',
   icon: '🗼', landmark: true,
-  ...TOWER_SPOTS.shu,
+  gu: spot.gu, pos: spot.pos.slice(),
+}]));
+/** 내 국의 탑 — 시작·엔딩 안내가 어느 동을 말할지 고를 때 쓴다. */
+function towerGateOf(k) { return TOWER_GATES[k] || TOWER_GATES.shu; }
+const DUNGEON_ENTRANCES = {
+  ...DUNGEON_GATES,
+  ...Object.fromEntries(Object.keys(TOWER_GATES).map(k => [`tower_${k}`, TOWER_GATES[k]])),
 };
-/* 지상 입구 — 지하문 넷 + 탑 하나. DUNGEON_GATES 는 B1 중심의 출처라 건드리지 않는다. */
-const DUNGEON_ENTRANCES = { ...DUNGEON_GATES, tower: TOWER_GATE };
 const TOWER_T1_IMAGE_SIZE = { w: 1124, h: 1110 };
-/* B1 의 픽셀당 경위도를 물려 물리 스케일을 맞춘다(B2 와 같은 방식).
- * 중심은 지하와 달리 자기 입구 바로 아래다 — 들어가고 나오는 위치 관계가 맞는다. */
+/* 던전 내부 지도는 입구와 무관하게 잠실 좌표에 고정한다. 옛 단일 입구 코드가 쓰던
+ * 값과 같아 층 이미지·벽·몹·시작 좌표가 한 픽셀도 움직이지 않는다. */
+const TOWER_T1_ANCHOR = TOWER_SPOTS.shu.pos;
 const TOWER_T1_BBOX = (() => {
   const pxLng = (DUNGEON_B1_BBOX.east - DUNGEON_B1_BBOX.west) / DUNGEON_B1_IMAGE_SIZE.w;
   const pxLat = (DUNGEON_B1_BBOX.north - DUNGEON_B1_BBOX.south) / DUNGEON_B1_IMAGE_SIZE.h;
   const halfW = pxLng * TOWER_T1_IMAGE_SIZE.w / 2;
   const halfH = pxLat * TOWER_T1_IMAGE_SIZE.h / 2;
   return {
-    west: TOWER_GATE.pos[0] - halfW, east: TOWER_GATE.pos[0] + halfW,
-    north: TOWER_GATE.pos[1] + halfH, south: TOWER_GATE.pos[1] - halfH,
+    west: TOWER_T1_ANCHOR[0] - halfW, east: TOWER_T1_ANCHOR[0] + halfW,
+    north: TOWER_T1_ANCHOR[1] + halfH, south: TOWER_T1_ANCHOR[1] - halfH,
   };
 })();
 /* 원형 광장을 사각형으로 팔각 근사한 것이다. 바깥 네 띠 + 모서리 네 덩이.
@@ -1047,8 +1054,8 @@ const DUNGEON_FLOORS = {
     imageSize: TOWER_T1_IMAGE_SIZE, bbox: TOWER_T1_BBOX,
     walls: TOWER_T1_WALL_RECTS.map(r => dungeonWallRect(TOWER_T1_BBOX, r, TOWER_T1_IMAGE_SIZE)),
     fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
-    /* 성문 앞 계단 아래에서 시작한다. 지하와 달리 입구가 하나라 키도 하나다. */
-    entryPx: { tower: [660, 430] },
+    /* 어느 국 입구로 들어와도 성문 앞 같은 계단 아래에서 시작한다. */
+    entryPx: { tower_wei: [660, 430], tower_wu: [660, 430], tower_shu: [660, 430], tower_jin: [660, 430] },
     /* 오른쪽 위로 오르는 계단 — 2층은 아직 없다. upward:true 면 화살표를 위쪽으로 그린다. */
     stairsPx: [900, 540], upward: true,
     stairsLocked: '탑 2층은 다음 업데이트에서 열립니다',

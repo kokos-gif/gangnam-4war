@@ -10,7 +10,7 @@ function ok(cond, msg) { if (cond) pass++; else fails.push(msg); }
 function near(a, b, eps = 1e-9) { return Math.abs(a - b) <= eps; }
 
 const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
-  DUNGEON_GATES, DUNGEON_ENTRANCES, TOWER_GATE, TOWER_SPOTS, DUNGEON_FLOORS,
+  DUNGEON_GATES, DUNGEON_ENTRANCES, TOWER_GATES, TOWER_SPOTS, TOWER_T1_BBOX, DUNGEON_FLOORS,
   DUNGEON_B1_CENTER, DUNGEON_WALL_RINGS, DUNGEON_RUNTIME, MOB_TYPES, TUNE,
   dungeonFloorPoint, dungeonFloorAt, pointInDungeonWall, pointInHanRiver, clampMoveBeforeHan,
   dungeonPlayerMoveMul, haversine, guAt, guFaction, CAPITAL_OFFICE, CAPITAL_POS, GU_OFFICE,
@@ -172,27 +172,6 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
         upStairs: !!DUNGEON_RUNTIME.upStairMarker };
     } finally { map = beforeMap; }
   },
-  towerPlacementProbe: kingdom => {
-    const beforeKingdom = playerKingdom;
-    const beforePos = TOWER_GATE.pos;
-    const beforeGu = TOWER_GATE.gu;
-    const beforeMarkers = DUNGEON_RUNTIME.surfaceMarkers;
-    let markerPos = null;
-    try {
-      playerKingdom = kingdom;
-      DUNGEON_RUNTIME.surfaceMarkers = [{
-        __gateKey: 'tower',
-        setLngLat(pos) { markerPos = pos.slice(); },
-      }];
-      dungeonPlaceTowerGate();
-      return { gu: TOWER_GATE.gu, pos: TOWER_GATE.pos.slice(), markerPos };
-    } finally {
-      playerKingdom = beforeKingdom;
-      TOWER_GATE.pos = beforePos;
-      TOWER_GATE.gu = beforeGu;
-      DUNGEON_RUNTIME.surfaceMarkers = beforeMarkers;
-    }
-  },
   mobPowerProbe: floorKey => {
     const beforeSpawn = spawnMob;
     const beforeMobs = DUNGEON_RUNTIME.mobs;
@@ -314,9 +293,9 @@ const raster = G.rasterProbe();
 ok(raster.visible && raster.source && raster.layer && raster.visibility === 'visible',
   `B1 지도 레이어가 없으면 입장 시 다시 만들고 표시해야 한다 (${JSON.stringify(raster)})`);
 const initialized = G.initProbe();
-ok(initialized.initialized && initialized.surface === 5 && initialized.inside === 5
+ok(initialized.initialized && initialized.surface === 8 && initialized.inside === 8
     && initialized.stairs && initialized.upStairs,
-  `지상 입구 5개·내부 출구 5개·아래·위 계단이 초기화돼야 한다 (${JSON.stringify(initialized)})`);
+  `지상 입구 8개·내부 출구 8개·아래·위 계단이 초기화돼야 한다 (${JSON.stringify(initialized)})`);
 
 const occupied = [
   ...Object.values(G.GU_OFFICE),
@@ -328,11 +307,13 @@ const occupied = [
   ...Object.values(G.WORLD_POST).map(x => x.pos),
 ];
 const towerOccupied = occupied.concat(Object.values(G.DUNGEON_GATES).map(x => x.pos));
-// 지침06 ① — 탑 입구는 DUNGEON_GATES 밖에 있어야 한다(B1 중심이 밀리면 지하가 통째로 옮겨진다)
-ok(!G.DUNGEON_GATES.tower && G.DUNGEON_ENTRANCES.tower === G.TOWER_GATE,
-  '탑 입구는 지하문 표 밖의 합집합 입구 표에만 있어야 한다');
-ok(Object.keys(G.DUNGEON_GATES).length === 4 && Object.keys(G.DUNGEON_ENTRANCES).length === 5,
-  '지하문 4개와 전체 던전 입구 5개 계약이 바뀌면 안 된다');
+// 지침12 ① — 탑 입구는 네 국에 하나씩이고 DUNGEON_GATES에는 들어가면 안 된다.
+ok(Object.keys(G.DUNGEON_GATES).length === 4
+    && !G.DUNGEON_GATES.tower && !G.DUNGEON_GATES.tower_shu,
+  '탑 입구가 DUNGEON_GATES를 오염시켰다');
+ok(Object.keys(G.TOWER_GATES).sort().join(',') === 'jin,shu,wei,wu'
+    && Object.keys(G.DUNGEON_ENTRANCES).length === 8,
+  '탑 입구 네 개가 DUNGEON_ENTRANCES에 붙어야 한다');
 // 지침08 ① — 네 국의 탑 자리는 자기 수도 동의 육지이며 기존 주요지에서 320m 밖이어야 한다
 ok(Object.keys(G.TOWER_SPOTS).sort().join(',') === 'jin,shu,wei,wu',
   '탑 입구 국가별 좌표가 네 곳이어야 한다');
@@ -343,10 +324,14 @@ for (const [key, spot] of Object.entries(G.TOWER_SPOTS)) {
   ok(towerOccupied.every(p => G.haversine(p, spot.pos) > 320), `${key} 탑이 기존 주요지와 겹친다`);
   ok(G.haversine(G.CAPITAL_POS[spot.gu], spot.pos) <= 1200,
     `${key} 탑이 수도에서 1.2km보다 멀어 시작 화면에 들어오기 어렵다`);
-  const placed = G.towerPlacementProbe(key);
-  ok(placed.gu === spot.gu && near(placed.pos[0], spot.pos[0]) && near(placed.pos[1], spot.pos[1])
-      && near(placed.markerPos[0], spot.pos[0]) && near(placed.markerPos[1], spot.pos[1]),
-    `${key} 선택 뒤 탑 표와 단일 마커가 해당 국가 자리로 옮겨져야 한다`);
+  const gate = G.TOWER_GATES[key];
+  ok(gate.floorKey === 'T1' && gate.landmark === true && gate.icon === '🗼'
+      && gate.kingdom === null && gate.key === `tower_${key}`,
+    `${key} 탑 입구 규격이 다르다`);
+  ok(gate.pos[0] === spot.pos[0] && gate.gu === spot.gu,
+    `${key} 탑 입구가 TOWER_SPOTS 좌표와 어긋난다`);
+  ok(Array.isArray(t1.entryPx[`tower_${key}`]),
+    `${key} 입구로 들어가면 T1 시작 좌표를 못 찾는다`);
 }
 for (const [key, gate] of Object.entries(G.DUNGEON_GATES)) {
   ok(gate.kingdom === key && G.guFaction(gate.gu) === key, `${key} 입구의 국가·소속 동이 맞아야 한다`);
@@ -427,7 +412,7 @@ ok(poweredMobs.length === 4 && poweredMobs.every(mob => mob.maxHp === 130 && mob
 
 // 지침06 ③ — 탑 지도와 입구 그림 규격이 표와 같아야 한다
 const towerMapFile = path.join(ROOT, t1.image);
-const towerEntryFile = path.join(ROOT, G.TOWER_GATE.art);
+const towerEntryFile = path.join(ROOT, G.TOWER_GATES.shu.art);
 ok(fs.existsSync(towerMapFile) && pngSize(towerMapFile).join('x') === '1124x1110',
   '탑던전 지도 규격이 1124×1110이어야 한다');
 ok(fs.existsSync(towerEntryFile) && pngSize(towerEntryFile).join('x') === '518x635',
@@ -494,6 +479,7 @@ for (const [key, variants] of Object.entries(dungeonMobSheets)) {
 
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+const dataSource = fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8');
 const loopSource = fs.readFileSync(path.join(ROOT, 'js/loop.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 const dungeonSource = fs.readFileSync(path.join(ROOT, 'js/dungeon.js'), 'utf8');
@@ -506,16 +492,16 @@ ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-b
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
 ok(html.includes('style.css?v=20260821-castlezoom1')
-    && html.includes('js/dungeon.js?v=20260821-towercountry1'),
+    && html.includes('js/dungeon.js?v=20260821-tower4gate1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
   && html.includes('tune_defaults.js?v=20260821-castlezoom1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260821-dokkaebi-king2')
+ok(html.includes('js/data.js?v=20260821-tower4gate1')
   && html.includes('js/mob.js?v=20260821-dokkaebi-king2')
   && html.includes('js/territory.js?v=20260821-tower1')
-  && html.includes('js/loop.js?v=20260821-towercountry1')
-  && html.includes('js/quests.js?v=20260821-towercountry1'),
+  && html.includes('js/loop.js?v=20260821-tower4gate1')
+  && html.includes('js/quests.js?v=20260821-tower4gate1'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
 ok(serverSource.includes("'.webp': 'image/webp'"), '던전 WebP 지도를 정적 서버가 올바른 MIME으로 서빙해야 한다');
 ok(wasdSource.includes("typeof dungeonPlayerMoveMul === 'function'")
@@ -540,21 +526,31 @@ ok(dungeonSource.includes("typeof siegeTravelActive === 'function' && siegeTrave
   '공성 중 던전 입장을 막는 가드가 없다');
 ok(questsSource.includes("typeof dungeonActive === 'function' && dungeonActive()"),
   '던전 안에서 공성 시작을 막는 가드가 없다');
-// 지침08 ② — 국가 선택 뒤 투어 안내보다 먼저 단일 탑 마커를 그 나라로 옮겨야 한다
-ok(dungeonSource.includes('function dungeonPlaceTowerGate')
-    && dungeonSource.includes("marker.__gateKey = key")
-    && loopSource.includes("typeof dungeonPlaceTowerGate === 'function'")
-    && loopSource.indexOf('dungeonPlaceTowerGate()') < loopSource.indexOf('startQuestTour()'),
-  '국가별 탑 입구 이동 함수·마커 표식·투어 전 호출 연결이 없다');
-// 지침08 ③ — 시작·엔딩 안내는 선택 국가의 동 이름을 표에서 파생해야 한다
-ok((questsSource.match(/TOWER_GATE\.gu/g) || []).length >= 2
-    && !questsSource.includes('역삼동') && !questsSource.includes('잠실동'),
-  '탑 안내 두 줄이 TOWER_GATE.gu를 쓰지 않거나 특정 동을 하드코딩했다');
-// 지침08 ④ — 탑만 랜드마크 아트 크기와 아이콘을 적용해야 한다
-ok(G.TOWER_GATE.landmark === true && G.TOWER_GATE.icon === '🗼'
+// 지침12 ③ — 고정 입구 네 개이므로 옮기는 함수와 호출은 없어야 한다.
+ok(!dungeonSource.includes('dungeonPlaceTowerGate')
+    && !loopSource.includes('dungeonPlaceTowerGate'),
+  '탑 입구를 옮기던 옛 코드가 남아 있다');
+// 지침12 ④ — 시작·엔딩 안내는 내 국 탑을 표에서 골라야 한다.
+ok(questsSource.includes('towerGateOf(playerKingdom)')
+    && !questsSource.includes('TOWER_GATE')
+    && !/반포동|압구정동|잠실동|대치동/.test(questsSource),
+  '탑 안내가 내 국 탑을 안 가리키거나 동 이름을 하드코딩했다');
+// 지침12 ⑤ — 이름은 한 줄에서 바꾸고, 네 탑만 랜드마크 규격을 공유한다.
+ok(dataSource.includes("const TOWER_NAME = '탑던전';")
+    && dataSource.includes('name: `${TOWER_NAME} 입구`'),
+  '탑 이름이 한 곳에 모여 있지 않다');
+ok(Object.values(G.TOWER_GATES).every(gate => gate.landmark === true && gate.icon === '🗼')
     && dungeonSource.includes("gate.landmark ? ' landmark-gate' : ''")
     && css.includes('.dungeon-gate.landmark-gate .dungeon-gate-art'),
   '탑 입구 랜드마크 표식·아이콘·내부 아트 스타일 연결이 없다');
+// 지침12 ⑥ — T1 내부 상자는 입구가 아니라 잠실 고정 앵커에서 계산해야 한다.
+ok(dataSource.includes('const TOWER_T1_ANCHOR = TOWER_SPOTS.shu.pos;')
+    && dataSource.includes('TOWER_T1_ANCHOR[0] - halfW')
+    && !/TOWER_T1_BBOX[\s\S]{0,400}TOWER_GATE/.test(dataSource),
+  '탑 내부 지도 상자가 아직 게이트 좌표를 물고 있다');
+ok(Math.abs(G.TOWER_T1_BBOX.west - (G.TOWER_SPOTS.shu.pos[0]
+    - (G.TOWER_T1_BBOX.east - G.TOWER_T1_BBOX.west) / 2)) < 1e-9,
+  '탑 내부 상자가 잠실 앵커 중심이 아니다');
 // 지침11 ⑥ — 탑 입구는 줌 상한 없이 건물 곡선을 따르고, 최대 줌아웃에서만 하한 0.5를 둔다.
 ok(css.includes('transform: scale(max(var(--bs, 1), .5));'),
   '탑 입구 스케일이 상한 없는 하한 0.5 형태가 아니다');
@@ -570,7 +566,7 @@ ok(css.includes('body.in-dungeon .maplibregl-marker:not(.dungeon-player)')
 ok(loopSource.includes("typeof dungeonRevivalTarget === 'function'")
   && loopSource.includes("typeof finishDungeonFailureRevival === 'function'"),
   '게임오버와 던전 실패 배출이 양방향으로 연결돼야 한다');
-const surfaceBlock = /if \(!dungeon\) \{([\s\S]*?)\n  \}\n  \/\/ 2026-08-19/.exec(loopSource);
+const surfaceBlock = /if \(!dungeon\) \{([\s\S]*?)\r?\n  \}\r?\n  \/\/ 2026-08-19/.exec(loopSource);
 ok(surfaceBlock && ['tickAI(', 'tickCapture(', 'tickItems(', 'tickGarrison(', 'tickPatrol(', 'tickHero(',
   'tickSages(', 'tickSites('].every(call => surfaceBlock[1].includes(call))
   && loopSource.includes("if (dungeon && typeof tickDungeonMobsOnly === 'function') tickDungeonMobsOnly(gdt, dt);")
@@ -592,7 +588,7 @@ ok(!dungeonSource.includes("name: '먽촌토성 지하문'") && fs.readFileSync(
 G.blackoutFailureProbe().then(result => {
   ok(result.result === false && !result.transitioning && !result.active && result.hidden,
     `전환 예외 뒤 암전과 잠금이 반드시 풀려야 한다 (${JSON.stringify(result)})`);
-  console.log(`\n던전 B1·B2·T1 — 입구 5곳 · 벽 ${floor.walls.length + b2.walls.length + t1.walls.length}개 · 검사 ${pass + fails.length}건`);
+  console.log(`\n던전 B1·B2·T1 — 입구 8곳 · 벽 ${floor.walls.length + b2.walls.length + t1.walls.length}개 · 검사 ${pass + fails.length}건`);
   if (fails.length) {
     console.log(`\n❌ ${fails.length}건 실패\n`);
     for (const f of fails) console.log('  · ' + f);

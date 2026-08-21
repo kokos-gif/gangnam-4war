@@ -499,17 +499,6 @@ function requestDungeonExit(gateKey) {
   exitDungeon('walk', gateKey);
 }
 
-/* 2026-08-21 — 초기화 뒤 선택된 국가가 정해지므로 이미 만든 탑 마커의 좌표만 옮긴다. */
-function dungeonPlaceTowerGate() {
-  if (typeof TOWER_SPOTS !== 'object' || typeof TOWER_GATE !== 'object') return;
-  const spot = TOWER_SPOTS[playerKingdom];
-  if (!spot) return;
-  TOWER_GATE.pos = spot.pos.slice();
-  TOWER_GATE.gu = spot.gu;
-  const item = DUNGEON_RUNTIME.surfaceMarkers.find(m => m && m.__gateKey === 'tower');
-  if (item) item.setLngLat(TOWER_GATE.pos);
-}
-
 function initDungeon() {
   if (DUNGEON_RUNTIME.initialized || !map) return;
   DUNGEON_RUNTIME.initialized = true;
