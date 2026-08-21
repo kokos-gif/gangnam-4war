@@ -7,18 +7,18 @@
  *
  * ⚠ 사람 그림은 아직 없다. `style.css` 의 `--doll-img` 한 줄에 url 을 넣으면 들어온다
  *   (규격은 그 주석에 적혀 있다). 그림이 없으면 실루엣 자리표시가 뜬다 — 고장이 아니다.
- * ⚠ 지금 **실제로 차는 칸은 둘뿐이다**(무기·장신구). 나머지는 잠긴 칸으로 남는다.
+ * ⚠ 지금 **실제로 차는 칸은 셋이다**(무기·방패·장신구). 나머지는 잠긴 칸으로 남는다.
  *   숨기지 않는 이유: 앞으로 뭐가 생기는지 보이는 편이 "빈 칸이 고장인가"보다 낫다.
  * =================================================================== */
 'use strict';
 
 /* 표 — 부위를 늘리려면 여기 한 줄. `live` 가 false 면 잠긴 칸(자물쇠)이다.
- * ⚠ 이번 시즌 제외된 계통(쌍검·도끼·방패)은 `live: false` 로 자리만 잡아 둔다. */
+ * ⚠ 이번 시즌 제외된 계통(쌍검·도끼)은 `live: false` 로 자리만 잡아 둔다. */
 const DOLL_SLOTS = [
   { key: 'weapon',  name: '무기',   live: true },
   { key: 'helm',    name: '투구',   live: false },
   { key: 'armor',   name: '갑옷',   live: false },
-  { key: 'shield',  name: '방패',   live: false },
+  { key: 'shield',  name: '방패',   live: true },
   { key: 'boots',   name: '신발',   live: false },
   { key: 'trinket', name: '장신구', live: true },
 ];
@@ -45,6 +45,17 @@ function dollContent(key) {
       name: weaponNameOf(player.weaponTier, player.type),
       desc: `${player.weaponTier}등급 · 공격 ${typeof pctUp === 'function' ? pctUp(player.weapon.atk) : ''}`,
       use: typeof unequipToBag === 'function' ? (() => unequipToBag('weapon')) : null,
+    };
+  }
+  if (key === 'shield' && player.shieldItem) {
+    const s = player.shieldItem;
+    return {
+      icon: s.icon || '🛡',
+      png: (typeof itemPngPath === 'function' ? itemPngPath(s) : s.png) || '',
+      name: s.name,
+      desc: ((typeof itemStatText === 'function' && itemStatText(s.stats)) || s.desc || '')
+        + (typeof unequipToBag === 'function' ? '\n클릭하면 벗어서 가방으로' : ''),
+      use: typeof unequipToBag === 'function' ? (() => unequipToBag('shield')) : null,
     };
   }
   if (key === 'trinket' && player.unique) {

@@ -6,7 +6,7 @@
  * =================================================================== */
 'use strict';
 
-/* 돈깨비 순찰대 — 왕 1명과 좌우 수행 2명이 한 편대이며, 두 편대가 4국을 한 번씩
+/* 돈깨비 순찰대 — 왕 1명과 좌우 수행 2명이 한 편대이며, 기본 네 편대가 4국을 한 번씩
  * 모두 지난 뒤 순서를 다시 섞는다. 좌표·목표만 여기서 관리하고 공격·드롭은 mob.js를 쓴다. */
 const DOKKAEBI_RAID_KINGDOMS = Object.freeze(['wei', 'wu', 'shu', 'jin']);
 const dokkaebiRaidState = { serial: 0, teams: new Map() };
@@ -33,10 +33,6 @@ function dokkaebiRaidDistinctStart(route, team) {
   return route.slice(openIndex).concat(route.slice(0, openIndex));
 }
 function dokkaebiRaidAnchor(kingdom) {
-  if (kingdom === 'wu' && typeof STABLE_POS === 'object'
-    && STABLE_POS.wu && Array.isArray(STABLE_POS.wu.pos)) {
-    return STABLE_POS.wu.pos.slice();
-  }
   const capital = typeof KINGDOMS === 'object' && KINGDOMS[kingdom]
     ? KINGDOMS[kingdom].capital : null;
   const center = capital && typeof DONG_CENTER === 'object' ? DONG_CENTER[capital] : null;

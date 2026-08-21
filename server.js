@@ -26,7 +26,7 @@ const MIME = {
   '.woff2': 'font/woff2',   // 프리텐드 글꼴 — 미등록 확장자는 404라 반드시 필요
   '.mp3': 'audio/mpeg',
   '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
 };
 const INTERNAL_ROOTS = ['bak', 'node_modules', 'test', 'tools'];
 const INTERNAL_FILES = ['server.js', 'package.json', 'package-lock.json'];

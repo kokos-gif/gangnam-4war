@@ -23,7 +23,11 @@ function playerBattleCount() {
 function playerBattleCapReached() {
   return !!(player && player.tutorialEnemyCap && playerBattleCount() >= player.tutorialEnemyCap);
 }
+function combatParticipantAllowed(s) {
+  return typeof tutorialBattleParticipant !== 'function' || tutorialBattleParticipant(s);
+}
 function canStartAiPair(a, b) {
+  if (typeof tutorialAiPairAllowed === 'function' && !tutorialAiPairAllowed(a, b)) return false;
   const aBusy = a.state === 'battle', bBusy = b.state === 'battle';
   if (pairInBattle(a, b) || (aBusy && bBusy)) return false;
   if (!aBusy && !bBusy) return true;
@@ -43,6 +47,7 @@ function tryStartBattles() {
   if (player && !['dead', 'retreat', 'ferry'].includes(player.state) && !(player.retreatGrace > 0)) {
     for (const e of enemies) {
       if (playerBattleCapReached()) break; // 첫 출정은 최대 3부대만 주인공에게 붙는다(없는 판은 항상 false)
+      if (!combatParticipantAllowed(e)) continue;
       if (e.state === 'dead' || e.state === 'retreat') continue;
       if (e.kingdom === playerKingdom) continue; // 아군 수비대와는 싸우지 않는다 (아군 동에도 수비대가 선다)
       /* ⚠ 2026-08-08: '이미 전투 중인 적은 건너뛴다'를 뺐다 — 그게 **적끼리 싸우는 데
@@ -65,7 +70,8 @@ function tryStartBattles() {
   const now = performance.now();
   if (now - lastAiWarScan < 700) return;
   lastAiWarScan = now;
-  const alive = enemies.filter(e => e.state !== 'dead' && e.state !== 'retreat');
+  const alive = enemies.filter(e => combatParticipantAllowed(e)
+    && e.state !== 'dead' && e.state !== 'retreat');
   for (let i = 0; i < alive.length; i++) {
     const a = alive[i];
     for (let j = i + 1; j < alive.length; j++) {
@@ -83,7 +89,8 @@ function battleStartTimer() {
   return (Math.random() - 0.5) * DUEL_INTERVAL;
 }
 function startBattle(a, b) {
-  if (!a || !b || a === b || pairInBattle(a, b)) return null;
+  if (!a || !b || a === b || pairInBattle(a, b)
+      || !combatParticipantAllowed(a) || !combatParticipantAllowed(b)) return null;
   const aHadBattle = inAnyBattle(a), bHadBattle = inAnyBattle(b);
   a.stop(); b.stop();
   a.patrolTo = b.patrolTo = null; // 순찰 중이었다면 목표 해제 — 전투가 끝나면 새로 뽑는다
@@ -517,7 +524,8 @@ function faceCurrentBattleFoes(focus = pairedBattleFoes()) {
     // 여기서 매 틱 가장 가까운 적 방향으로 덮으면 다중 교전 때 뒤돌아 공격해 보인다.
     const charWrap = s.el && s.el.querySelector('.char-wrap');
     if (s.el && !(charWrap && (charWrap.classList.contains('strike')
-      || charWrap.classList.contains('skill1') || charWrap.classList.contains('skill2')))) {
+      || charWrap.classList.contains('skill1') || charWrap.classList.contains('skill2')
+      || charWrap.classList.contains('skill3') || charWrap.classList.contains('skill4')))) {
       s.el.classList.toggle('flip', squadFacesLeft(s, hit.foe));
     }
   }
@@ -580,8 +588,8 @@ function tickBattles(gdt) {
     if (extra <= 0) continue;
     s.extraTimer = (s.extraTimer || 0) + gdt * extra;
     if (s.extraTimer < DUEL_INTERVAL || !canReach(s, hit.foe)) continue;
+    if (s.strike(hit.foe.pos, hit.foe) === false) continue;
     s.extraTimer = 0;
-    s.strike(hit.foe.pos, hit.foe);
     if (Math.random() < winProb(s, hit.foe)) {
       const c = s.critRoll(duelHitDamage(s, hit.foe));
       hit.foe.loseTroop(gangDmg(c.dmg, hit.foe, hit.battle), c.crit, s);
@@ -638,6 +646,9 @@ function duel(a, b, battle, focus = null) {
   // 맨 앞 병사 1명끼리 1:1 결투, 상성·공격력·방어력이 승률 결정
   const aHit = canReach(a, b), bHit = canReach(b, a);
   if (!aHit && !bHit) return;          // 둘 다 못 닿는다 — 서로 노려보는 상태(추격이 붙이면 다시 시작)
+  /* 판정 근거는 '닿는가 + 지금 이 상대를 보고 있는가'까지다.
+   * strike()의 false(모션 재생 중)는 그림 사정이라 승패에 섞지 않는다 —
+   * 섞으면 스킬 시전 직후 결투가 자동 패배가 된다(2026-08-18 리뷰). */
   const aActs = aHit && (!focus || (focus.get(a) && focus.get(a).foe === b));
   const bActs = bHit && (!focus || (focus.get(b) && focus.get(b).foe === a));
   if (!aActs && !bActs) return;
@@ -645,7 +656,8 @@ function duel(a, b, battle, focus = null) {
   if (bActs) b.strike(a.pos, a);
   /* 한쪽만 닿으면 그쪽이 **무조건** 이긴다(일방적 사격). 승률을 굴리지 않는 이유:
    * 못 닿는 쪽이 이긴다는 것은 '닿지 않는데 피해를 준다'는 뜻이라 규칙과 모순이다. */
-  const pa = !bHit ? 1 : !aHit ? 0 : winProb(a, b);
+  /* focus 밖 상대에겐 반격하지 않는다 — 포위가 유리한 것은 설계다 */
+  const pa = !bActs ? 1 : !aActs ? 0 : winProb(a, b);
   const loser = Math.random() < pa ? b : a;
   // 치명타는 **이긴 쪽**이 굴린다. 아이템 보정은 공격자의 것이라 맞는 쪽에서 굴리면
   // 내 아이템으로 적의 피해가 커지는 거꾸로 된 일이 벌어진다.
@@ -671,6 +683,25 @@ function playerSkill1MobDamage(attacker) {
 }
 function playerSkill1Cooldown() { return TUNE.SKILL1_COOLDOWN || 5; }
 function playerSkill1Allowed(sq = player) { return !!sq && (sq.type === 'inf' || sq.type === 'spear' || sq.type === 'arc'); }
+function playerSkillCastAllowed(sq = player) {
+  return playerSkill1Allowed(sq) && !sq.combatMotionTimer
+    && !['dead', 'retreat', 'ferry'].includes(sq.state);
+}
+function playerSkillBlockedLog(skillNo) {
+  log(player && player.combatMotionTimer
+    ? `스킬 ${skillNo}: 이전 공격이 끝난 뒤 사용할 수 있습니다`
+    : `스킬 ${skillNo}을 사용할 수 없는 상태입니다`, 't-info');
+}
+function playerSkillMpEnough(cost) {
+  return typeof canSpendMp === 'function'
+    ? canSpendMp(cost)
+    : (typeof playerMp === 'number' && playerMp >= cost);
+}
+function playerSkillCastFeedback(skillNo) {
+  const mul = Number(TUNE[`SKILL${skillNo}_CAST_SHAKE_MUL`] ?? 1);
+  if (!(mul > 0)) return;
+  if (typeof triggerSkillScreenShake === 'function') triggerSkillScreenShake(mul);
+}
 function playerSkill1CooldownRemain() {
   return player ? Math.max(0, (player.skill1ReadyAt || 0) - gameTime) : 0;
 }
@@ -688,26 +719,31 @@ function playerSkill1Battle() {
    * 클릭해 추격 중인 몹이 실제 사거리 안에 들어온 경우만 현재 일대일 대상으로 인정한다. */
   if (typeof mobTarget !== 'undefined' && mobTarget && !mobTarget.dead && !mobTarget.isLair) {
     const engageRange = typeof mobEngageRange === 'function' ? mobEngageRange() : (TUNE.MOB_HUNT_RADIUS || 150);
-    if (haversine(player.pos, mobTarget.pos) <= engageRange) {
+    if (haversine(player.pos, mobTarget.pos) <= engageRange
+        && (typeof playerCanAttackMob !== 'function' || playerCanAttackMob(mobTarget))) {
       hits.push({ kind: 'mob', foe: mobTarget, battle: null });
     }
   }
   hits.sort((a, b) => haversine(player.pos, a.foe.pos) - haversine(player.pos, b.foe.pos));
   return hits[0] || null;
 }
-/* 스킬1 — 지금 일대일로 맞붙은 적 부대나 몹 하나를 실제 평타의 2.5배로 타격한다. */
+/* 스킬1 강타 — 대상이 없어도 시트와 비용·쿨다운은 실행한다. 피해만 현재 교전 대상이 있을 때 준다. */
 function usePlayerSkill1() {
-  if (!playerSkill1Allowed()) { log('스킬 1을 사용할 수 없는 병종입니다', 't-info'); return false; }
+  if (!playerSkillCastAllowed()) { playerSkillBlockedLog(1); return false; }
   const remain = playerSkill1CooldownRemain();
   if (remain > 0) { log(`스킬 1 재사용 대기 ${remain.toFixed(1)}초`, 't-info'); return false; }
   const hit = playerSkill1Battle();
-  if (!hit) { log('스킬 1은 적과 직접 교전 중일 때 사용할 수 있습니다', 't-info'); return false; }
   const cost = playerSkill1Cost();
+  if (!playerSkillMpEnough(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
+  if (player.skill1(hit ? hit.foe.pos : null, hit && hit.kind === 'squad' ? hit.foe : null) === false) return false;
+  if (typeof playSkillSound === 'function') playSkillSound(player.type, 1);
   if (!spendMp(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
   player.skill1ReadyAt = gameTime + playerSkill1Cooldown();
-  player.skill1(hit.foe.pos, hit.kind === 'squad' ? hit.foe : null);
+  playerSkillCastFeedback(1);
   const shownDamage = Math.round(player.attackTotal * (TUNE.SKILL1_DMG_MUL ?? 2.5));
-  if (hit.kind === 'mob') {
+  if (!hit) {
+    log('⚔️ 스킬 1 강타 발동! 대상 없음', 't-battle');
+  } else if (hit.kind === 'mob') {
     const c = player.critRoll(playerSkill1MobDamage(player));
     const killed = damageMob(hit.foe, c.dmg, c.crit, shownDamage);
     if (!killed) hit.foe.aggro = true;
@@ -715,7 +751,7 @@ function usePlayerSkill1() {
     const c = player.critRoll(playerSkill1Damage(player, hit.foe));
     hit.foe.loseTroop(gangDmg(c.dmg, hit.foe, hit.battle), c.crit, player, shownDamage);
   }
-  log(`⚔️ 스킬 1 일격! 공격력 ×${TUNE.SKILL1_DMG_MUL ?? 2.5}`, 't-battle');
+  if (hit) log(`⚔️ 스킬 1 강타! 공격력 ×${TUNE.SKILL1_DMG_MUL ?? 2.5}`, 't-battle');
   updateHUD();
   return true;
 }
@@ -773,8 +809,9 @@ function tickEnemySkills(focus = pairedBattleFoes()) {
     const targets = skillNo === 1 ? [one] : area;
     const primary = targets[0];
     if (!primary) continue;
+    const cast = skillNo === 2 ? caster.skill2 : caster.skill1;
+    if (typeof cast !== 'function' || cast.call(caster, primary.pos, primary) === false) continue;
     caster.enemySkillReadyAt = gameTime + enemySkillCooldown();
-    caster.skill1(primary.pos, primary);
     for (const target of targets) {
       if (target && target.state !== 'dead') enemySkillHit(caster, target, skillNo);
     }
@@ -793,25 +830,29 @@ function playerSkill2Targets() {
       battle: battles.find(b => (b.a === player && b.b === foe) || (b.b === player && b.a === foe)) || null }));
   if (typeof mobs !== 'undefined') {
     for (const mob of mobs) {
-      if (!mob || mob.dead || mob.isLair || haversine(player.pos, mob.pos) > radius) continue;
+      if (!mob || mob.dead || mob.isLair || haversine(player.pos, mob.pos) > radius
+          || (typeof playerCanAttackMob === 'function' && !playerCanAttackMob(mob))) continue;
       targets.push({ kind: 'mob', foe: mob, battle: null });
     }
   }
   targets.sort((a, b) => haversine(player.pos, a.foe.pos) - haversine(player.pos, b.foe.pos));
   return targets;
 }
-/* 스킬2 — 주변 적 부대와 몹 전체를 즉시 타격. 유효 대상이 없으면 공력을 차감하지 않는다. */
+/* 스킬2 범위공격 — 주변 적 전체를 타격한다. 대상이 없어도 시트와 비용·쿨다운은 실행한다. */
 function usePlayerSkill2() {
-  if (!playerSkill1Allowed()) { log('스킬 2를 사용할 수 없는 병종입니다', 't-info'); return false; }
+  if (!playerSkillCastAllowed()) { playerSkillBlockedLog(2); return false; }
   const remain = playerSkill2CooldownRemain();
   if (remain > 0) { log(`스킬 2 재사용 대기 ${remain.toFixed(1)}초`, 't-info'); return false; }
   const hits = playerSkill2Targets();
-  if (!hits.length) { log(`스킬 2 반경 ${playerSkill2Radius()}m 안에 적이 없습니다`, 't-info'); return false; }
   const cost = playerSkill2Cost();
+  if (!playerSkillMpEnough(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
+  const primary = hits[0] || null;
+  if (player.skill2(primary ? primary.foe.pos : null,
+      primary && primary.kind === 'squad' ? primary.foe : null) === false) return false;
+  if (typeof playSkillSound === 'function') playSkillSound(player.type, 2);
   if (!spendMp(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
   player.skill2ReadyAt = gameTime + playerSkill2Cooldown();
-  const primary = hits[0];
-  player.skill2(primary.foe.pos, primary.kind === 'squad' ? primary.foe : null);
+  playerSkillCastFeedback(2);
   const shownDamage = Math.round(player.attackTotal * (TUNE.SKILL2_DMG_MUL ?? 2.5));
   for (const hit of hits) {
     if (hit.kind === 'mob') {
@@ -826,35 +867,93 @@ function usePlayerSkill2() {
     const c = player.critRoll(playerSkill2Damage(player, hit.foe));
     hit.foe.loseTroop(gangDmg(c.dmg, hit.foe, hit.battle), c.crit, player, shownDamage);
   }
-  log(`⚔️ 스킬 2 광역 발동! ${hits.length}개 대상 · 반경 ${playerSkill2Radius()}m`, 't-battle');
+  log(`⚔️ 스킬 2 범위공격! ${hits.length}개 대상 · 반경 ${playerSkill2Radius()}m`, 't-battle');
   updateHUD();
   return true;
 }
 
-let playerSkill3Until = 0;
 function playerSkill3Cost() { return TUNE.MP_MAX * (TUNE.SKILL3_MP_COST ?? 0.1); }
+function playerSkill3HitCount() { return Math.max(2, Math.round(TUNE.SKILL3_HITS || 2)); }
+function playerSkill3SplitDamage(total) {
+  const count = playerSkill3HitCount();
+  const whole = Math.max(count, Math.round(total));
+  const base = Math.floor(whole / count), extra = whole - base * count;
+  return Array.from({ length: count }, (_, i) => base + (i < extra ? 1 : 0));
+}
+function playerSkill3Damage(attacker, defender) {
+  return playerSkill3SplitDamage(duelHitDamage(attacker, defender, TUNE.SKILL3_DMG_MUL ?? 2.5));
+}
+function playerSkill3MobDamage(attacker) {
+  const total = (TUNE.MOB_PLAYER_DMG || 1) * attacker.atkMul * (TUNE.SKILL3_DMG_MUL ?? 2.5);
+  return playerSkill3SplitDamage(total);
+}
 function playerSkill3Cooldown() { return TUNE.SKILL3_COOLDOWN || 5; }
-function playerSkill3DurationMs() { return Math.max(1000, TUNE.SKILL3_DURATION_MS || 60000); }
 function playerSkill3CooldownRemain() {
   return player ? Math.max(0, (player.skill3ReadyAt || 0) - gameTime) : 0;
 }
-function playerSkill3RemainMs(now = Date.now()) { return Math.max(0, playerSkill3Until - now); }
-function playerSkill3Multiplier(now = Date.now()) {
-  return playerSkill3RemainMs(now) > 0 ? (TUNE.SKILL3_MUL ?? 1.5) : 1;
-}
-function resetPlayerSkills() { playerSkill3Until = 0; }
+/* 스킬3 연속기 — 한 시트 안에서 빠르게 두 번 타격한다. 총 기본 피해는 평타의 2.5배다. */
 function usePlayerSkill3() {
-  if (!playerSkill1Allowed() || ['dead', 'retreat', 'ferry'].includes(player.state)) {
-    log('스킬 3을 사용할 수 없는 상태입니다', 't-info'); return false;
+  if (!playerSkillCastAllowed()) {
+    playerSkillBlockedLog(3); return false;
   }
   const remain = playerSkill3CooldownRemain();
   if (remain > 0) { log(`스킬 3 재사용 대기 ${remain.toFixed(1)}초`, 't-info'); return false; }
+  const hit = playerSkill1Battle();
   const cost = playerSkill3Cost();
+  if (!playerSkillMpEnough(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
+  if (player.skill3(hit ? hit.foe.pos : null, hit && hit.kind === 'squad' ? hit.foe : null) === false) return false;
+  if (typeof playSkillSound === 'function') playSkillSound(player.type, 3);
   if (!spendMp(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
   player.skill3ReadyAt = gameTime + playerSkill3Cooldown();
-  playerSkill3Until = Date.now() + playerSkill3DurationMs();
-  const mul = TUNE.SKILL3_MUL ?? 1.5;
-  log(`🔥 스킬 3 강화! 1분간 공격·방어·치명타 계열 ×${mul}`, 't-battle');
+  playerSkillCastFeedback(3);
+  if (hit) {
+    const shownHits = playerSkill3SplitDamage(player.attackTotal * (TUNE.SKILL3_DMG_MUL ?? 2.5));
+    const damages = hit.kind === 'mob' ? playerSkill3MobDamage(player) : playerSkill3Damage(player, hit.foe);
+    for (let i = 0; i < damages.length; i++) {
+      if ((hit.kind === 'mob' && hit.foe.dead) || (hit.kind === 'squad' && hit.foe.state === 'dead')) break;
+      const c = player.critRoll(damages[i]);
+      if (hit.kind === 'mob') {
+        const killed = damageMob(hit.foe, c.dmg, c.crit, shownHits[i]);
+        if (!killed) hit.foe.aggro = true;
+      } else {
+        hit.foe.loseTroop(gangDmg(c.dmg, hit.foe, hit.battle), c.crit, player, shownHits[i]);
+      }
+    }
+  }
+  log(`⚔️ 스킬 3 연속기! ${playerSkill3HitCount()}연속 · 총 피해 ×${TUNE.SKILL3_DMG_MUL ?? 2.5}`
+    + (hit ? '' : ' · 대상 없음'), 't-battle');
+  updateHUD();
+  return true;
+}
+
+let playerSkill4Until = 0;
+function playerSkill4Cost() { return TUNE.MP_MAX * (TUNE.SKILL4_MP_COST ?? 0.1); }
+function playerSkill4Cooldown() { return TUNE.SKILL4_COOLDOWN || 5; }
+function playerSkill4DurationMs() { return Math.max(1000, TUNE.SKILL4_DURATION_MS || 60000); }
+function playerSkill4CooldownRemain() {
+  return player ? Math.max(0, (player.skill4ReadyAt || 0) - gameTime) : 0;
+}
+function playerSkill4RemainMs(now = Date.now()) { return Math.max(0, playerSkill4Until - now); }
+function playerSkill4Multiplier(now = Date.now()) {
+  return playerSkill4RemainMs(now) > 0 ? (TUNE.SKILL4_MUL ?? 1.5) : 1;
+}
+function resetPlayerSkills() { playerSkill4Until = 0; }
+function usePlayerSkill4() {
+  if (!playerSkillCastAllowed()) {
+    playerSkillBlockedLog(4); return false;
+  }
+  const remain = playerSkill4CooldownRemain();
+  if (remain > 0) { log(`스킬 4 재사용 대기 ${remain.toFixed(1)}초`, 't-info'); return false; }
+  const cost = playerSkill4Cost();
+  if (!playerSkillMpEnough(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
+  if (player.skill4(null, null) === false) return false;
+  if (typeof playSkillSound === 'function') playSkillSound(player.type, 4);
+  if (!spendMp(cost)) { log(`공력이 부족합니다 (필요 ${cost})`, 't-info'); return false; }
+  player.skill4ReadyAt = gameTime + playerSkill4Cooldown();
+  playerSkill4Until = Date.now() + playerSkill4DurationMs();
+  playerSkillCastFeedback(4);
+  const mul = TUNE.SKILL4_MUL ?? 1.5;
+  log(`🔥 스킬 4 강화! 1분간 공격·방어·치명타 계열 ×${mul}`, 't-battle');
   updateHUD();
   return true;
 }
@@ -895,6 +994,8 @@ function playerCreditedEnemyDefeat(e, playerJoined = false) {
   return !!(player && e && (playerJoined || !e.lastFoe || e.lastFoe === player));
 }
 function onEnemyGone(e, outcome = null) {
+  // 2026-08-20: 연습 전장 부대는 본편 증원·전과·격파 로그에 반영하지 않는다.
+  if (e && e.tutorialUnit) return;
   const defeated = !!(outcome && outcome.defeated);
   const playerJoined = !!(outcome && outcome.playerJoined);
   const playerCredit = defeated && playerCreditedEnemyDefeat(e, playerJoined);
@@ -1123,11 +1224,14 @@ function fleeFromBattle() {
 function drawPlayerRoute(coords) {
   const src = map.getSource('player-route');
   if (!src) return;
+  /* 2026-08-18 — WASD 판은 직접 이동이라 상점·거점의 자동 접근이 내부 경로를 쓰더라도
+   * 옛 클릭 이동 점선을 노출하지 않는다. 클래식 판은 wasdMode()가 false라 그대로 보인다. */
+  if (typeof wasdMode === 'function' && wasdMode()) coords = null;
   src.setData(coords
     ? { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } }
     : { type: 'FeatureCollection', features: [] });
 }
-async function commandMove(dest, flagIcon = '🚩') { // flagIcon: 목적지 깃발 (상점 이동은 💰)
+async function commandMove(dest, flagIcon = '🚩', markerKind = 'move') { // flagIcon: 목적지 깃발 (상점 이동은 💰)
   if (!player) return;
   // 교전 중 이동 = 도망(2026-08-08). 막지 않고 전투만 끊고 나서 평소처럼 이동한다.
   if (player.state === 'battle') fleeFromBattle();
@@ -1157,7 +1261,19 @@ async function commandMove(dest, flagIcon = '🚩') { // flagIcon: 목적지 깃
   if (destMarker) destMarker.remove();
   const el = document.createElement('div');
   el.className = 'dest-flag';
-  el.innerHTML = `<span class="flag-inner">${flagIcon}</span>`; // bob은 내부에만 (헌법 1조)
+  const inner = document.createElement('span');
+  inner.className = 'flag-inner'; // bob은 내부에만 (헌법 1조)
+  if (markerKind === 'attack') {
+    el.classList.add('attack-target');
+    const img = document.createElement('img');
+    img.className = 'attack-target-img';
+    img.src = 'img/ui/icons/target_a.png';
+    img.alt = '공격 목표';
+    inner.appendChild(img);
+  } else {
+    inner.textContent = flagIcon || '';
+  }
+  el.appendChild(inner);
   destMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(dest).addTo(map);
   // 인삼 효과 중 전선 부근으로 이동할 때만 급행. 실제 ×4.55는 moveBoost가 한 번만 적용한다.
   const toFront = frontlineRushOn(dest);

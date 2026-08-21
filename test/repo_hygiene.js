@@ -134,7 +134,7 @@ checks++;
   const { ITEM_FILES } = require('./_load.js');
   const I = loadGameJoined(ITEM_FILES, `({ UNIQUE_ITEMS, ITEM_POOL, ITEM_TIERS_ON, itemsOfTier, itemUsable,
     itemBuyPrice, itemSellPrice, itemTierLabel, snapItemTier,
-    ITEM_CAT_TYPE, ITEM_CAT_OFF, itemTier, itemCat, TYPES, TUNE })`);
+    ITEM_CAT_TYPE, ITEM_CAT_SLOT, ITEM_CAT_OFF, itemTier, itemCat, itemEquipSlot, TYPES, TUNE })`);
   if (!I.UNIQUE_ITEMS.length) {
     fail('아이템 표가 비었다', 'item_defs.js 에 ITEM_DEFS 가 없다',
       '에셋 툴에서 [게임에 넣기]를 누르면 표가 다시 적힌다');
@@ -148,6 +148,17 @@ checks++;
     if (noCat.length) {
       fail('아이템에 종류가 없다', `${noCat.length}종 (예: ${noCat.slice(0, 3).map(d => d.id).join(' ')})`,
         '툴의 CATS 에 그 이름을 받는 낱말이 없다 — 낱말을 추가하고 다시 내보낼 것');
+    }
+    const shield = I.UNIQUE_ITEMS.find(d => I.itemCat(d) === 'shield');
+    if (!shield || I.itemEquipSlot(shield) !== 'shield') {
+      fail('방패가 독립 장착 칸으로 분류되지 않는다', shield ? `실제 ${I.itemEquipSlot(shield)}` : '방패 표본 없음',
+        'ITEM_CAT_SLOT에서 shield를 shield 칸으로 연결할 것');
+    }
+    const dollSlots = loadGameJoined(ITEM_FILES.concat(['js/doll.js']), 'DOLL_SLOTS');
+    const liveDollSlots = dollSlots.filter(s => s.live).map(s => s.key);
+    if (JSON.stringify(liveDollSlots) !== JSON.stringify(['weapon', 'shield', 'trinket'])) {
+      fail('장착창의 실사용 칸이 무기·방패·장신구 셋이 아니다', liveDollSlots.join(' · '),
+        'js/doll.js DOLL_SLOTS에서 weapon·shield·trinket만 live:true로 유지할 것');
     }
     // 병종마다 낄 수 있는 물건이 있어야 한다 — 병종은 랜덤 배정이라 '못 쓰는 병종'이 생기면 안 된다
     for (const t of Object.keys(I.TYPES).filter(k => !I.TYPES[k].npc)) {
@@ -181,7 +192,7 @@ checks++;
     // 떠돌이 재고(무기 계열만) — 비면 상점이 텅 빈다
     const stock = I.ITEM_POOL.filter(d => I.itemTier(d) === I.TUNE.CARAVAN_ITEM_TIER && I.ITEM_CAT_TYPE[I.itemCat(d)]);
     if (!stock.length) {
-      fail('떠돌이 상단 재고가 비었다', `${I.TUNE.CARAVAN_ITEM_TIER}티어 무기 계열 0종`,
+      fail('국제상인 재고가 비었다', `${I.TUNE.CARAVAN_ITEM_TIER}티어 무기 계열 0종`,
         'CARAVAN_ITEM_TIER 를 실재하는 티어로 바꾸거나 무기 계열을 되살릴 것');
     }
     // 매입가가 붙은 티어는 실제로 팔 수 있어야 한다(값만 있고 물건이 없으면 죽은 규칙이다)
@@ -227,11 +238,13 @@ checks++;
     fail('주소 변경 전에 기존 플레이어 전투를 끝내지 않는다', '옛 Squad가 battles에 남아 새 판에 gameOver를 띄울 수 있다',
       '새 Squad를 만들기 전에 endBattlesOf(player)를 호출할 것');
   }
-  if (!loop.includes('armor: player.armor, weaponItem: player.weaponItem, unique: player.unique')
+  if (!loop.includes('armor: player.armor, weaponItem: player.weaponItem,')
+      || !loop.includes('shieldItem: player.shieldItem, unique: player.unique')
       || !loop.includes('if (keep && keep.weaponItem) player.equipItem(keep.weaponItem)')
+      || !loop.includes('if (keep && keep.shieldItem) player.equipItem(keep.shieldItem)')
       || !loop.includes('if (keep && keep.unique) player.equipItem(keep.unique)')) {
-    fail('주소 변경이 장착품을 이관하지 않는다', '장착 유니크가 가방에도 돌아가지 않고 사라진다',
-      'keep에 armor·unique를 담고 새 Squad에 equipItem으로 복원할 것');
+    fail('주소 변경이 장착품을 이관하지 않는다', '무기·방패·장신구가 가방에도 돌아가지 않고 사라진다',
+      'keep에 armor·weaponItem·shieldItem·unique를 담고 새 Squad에 equipItem으로 복원할 것');
   }
   if (!loop.includes("if (!keepStats && typeof quickDefaults === 'function')")) {
     fail('주소 변경이 빠른칸을 초기화한다', '사용자가 배치한 빠른칸이 기본값으로 덮인다',
@@ -326,6 +339,22 @@ checks++;
       || !guard.includes('MAX_BATCH_FILES = 100')) {
     fail('이미지 대량 커밋 방지선이 빠졌다', 'package 스크립트·pre-commit·용량/개수 상한 불일치',
       'check_staged_assets.js와 .githooks/pre-commit 배선을 함께 유지할 것');
+  }
+}
+
+/* ---------- 11. audio.js가 부르는 BGM 파일이 실제로 있는가 ---------- */
+checks++;
+{
+  const src = read('js/audio.js');
+  const paths = (src.match(/'audio\/bgm\/[^']+\.mp3'/g) || []).map(s => s.slice(1, -1));
+  if (!paths.length) {
+    fail('BGM 목록을 못 찾음', 'js/audio.js에서 audio/bgm/*.mp3 경로가 하나도 안 잡힌다',
+      '목록 상수를 지웠거나 따옴표를 바꿨다면 이 검사의 정규식도 같이 고칠 것');
+  }
+  const missing = paths.filter(p => !fs.existsSync(path.join(ROOT, p)));
+  if (missing.length) {
+    fail('BGM 파일 없음', missing.join(', '),
+      '던전 곡은 tools/mkbgm_dungeon.py로 만든다. 파일 없이 배선만 있으면 404를 삼키고 무음이 된다');
   }
 }
 

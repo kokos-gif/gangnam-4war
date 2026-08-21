@@ -204,6 +204,28 @@ function spreadFactionSites() {
   return moved;
 }
 
+function addDungeonRasterLayer() {
+  if (typeof DUNGEON_FLOORS !== 'object') return;
+  for (const [key, floor] of Object.entries(DUNGEON_FLOORS)) {
+    const sourceId = `dungeon-${key.toLowerCase()}`;
+    const layerId = `${sourceId}-raster`;
+    if (!map.getSource(sourceId)) {
+      const b = floor.bbox;
+      map.addSource(sourceId, {
+        type: 'image', url: floor.image,
+        coordinates: [[b.west, b.north], [b.east, b.north], [b.east, b.south], [b.west, b.south]],
+      });
+    }
+    if (!map.getLayer(layerId)) {
+      map.addLayer({
+        id: layerId, type: 'raster', source: sourceId,
+        layout: { visibility: 'none' },
+        paint: { 'raster-opacity': 1, 'raster-fade-duration': 0 },
+      });
+    }
+  }
+}
+
 async function loadKingdomLayers() {
   try {
     if (map.getSource('gu')) return; // 중복 초기화 가드 (재호출 시 마커·소스 이중 생성 방지)
@@ -247,13 +269,14 @@ async function loadKingdomLayers() {
       el.className = 'gu-office' + (name === '용산구' ? ' neutral-gu' : '');
       el.dataset.depthLayer = '0'; // 2026-08-15 — 확대된 성이 주변 캐릭터를 가리지 않는 배경 레이어
       // 성곽은 전 구 공통 큰 PNG 스프라이트. 용산(중립)은 진영 칸이 없어 0열 사용 + CSS 회색 처리(neutral-gu)
-      const fortHTML = `<div class="bldg-sprite fort-sprite"></div>`;
+      const fortHTML = `<div class="bldg-sprite fort-sprite"><button type="button" class="castle-door-hit" aria-label="${dongShort(name)}성 성문"></button></div>`;
       el.innerHTML = `
         <div class="gu-capture-status"><div class="gu-cap-label">점령 중 0%</div><div class="gu-cap-bar"><div class="gu-cap-fill"></div></div></div>
         ${fortHTML}
         <span class="gu-office-label">${name === '용산구' ? '용산 중립' : dongShort(name) + (isAlly(name) ? ' 동맹성' : '성' + '★'.repeat(GU_POINTS[name] || 0))}</span>`;
       // 용산(중립)은 Boat_Bcasl-900.png의 성 부분을 CSS(.neutral-gu .fort-sprite)에서 크롭 → 시트 지정 생략
       const fortEl = el.querySelector('.fort-sprite');
+      const doorEl = el.querySelector('.castle-door-hit');
       if (fortEl && name !== '용산구') setSprite(fortEl, 'bldg', 0, owner);
       if (isAlly(name)) el.classList.add('ally-gu'); // 동맹성: 성 스프라이트를 70%로 축소(CSS) — 투명도는 쓰지 않는다
       const officePos = GU_OFFICE[name] || CAPITAL_POS[name] || [126.98, 37.55];
@@ -261,30 +284,31 @@ async function loadKingdomLayers() {
         .setLngLat(officePos).addTo(map);
       guState[name] = {
         owner, attacker: null, progress: 0, frontlineAdded: false,
-        marker, el, fortEl, fillEl: el.querySelector('.gu-cap-fill'), barEl: el.querySelector('.gu-cap-bar'),
+        marker, el, fortEl, doorEl, fillEl: el.querySelector('.gu-cap-fill'), barEl: el.querySelector('.gu-cap-bar'),
         capLabelEl: el.querySelector('.gu-cap-label'), captureEl: el.querySelector('.gu-capture-status'),
       };
-      el.addEventListener('click', ev => {
+      doorEl.addEventListener('click', ev => {
+        ev.preventDefault();
         ev.stopPropagation();
         if (!player) return;
         if (haversine(player.pos, officePos) <= TRADE_RADIUS) {
-          if (typeof openCastleShop === 'function'
-              && confirm('성내 상점을 이용하시겠습니까?')) openCastleShop(name);
+          if (typeof requestCastleShop === 'function') requestCastleShop(name);
           return;
         }
         commandMove(officePos.slice(), '🏰');
         log(`🏰 ${dongShort(name)}성으로 이동 — 도착(${TRADE_RADIUS}m 이내) 후 다시 클릭하면 상점`, 't-info');
       });
-      addTip(el, () => {
+      addTip(doorEl, () => {
         const K = KINGDOMS[guFaction(name)];
         const cap = isCapitalGu(name) ? ' · 주요거점' : '';
+        const shop = guFaction(name) === playerKingdom ? '성문 클릭 → 가까우면 상점' : '적 성 상점 이용 불가';
         if (isAlly(name)) {
           const real = DONG_ALIAS[name] ? ` (${name})` : ''; // 별칭 쓰는 곳은 실제 법정동명 병기
-          return `🏰 ${dongShort(name)} 동맹성${real} (${K.label}${cap}) · ${dongPoints(name)}★ · 내구도 ${castleHP(name)}\n동맹성 — 모든 수치가 일반 성의 절반. 점령 거점(반경 ${OFFICE_RADIUS}m) · 수비대 ${TUNE.GARRISON_SQ_ALLY}부대(소병력)\n클릭 → 가까우면 상점`;
+          return `🏰 ${dongShort(name)} 동맹성${real} (${K.label}${cap}) · ${dongPoints(name)}★ · 내구도 ${castleHP(name)}\n동맹성 — 모든 수치가 일반 성의 절반. 점령 거점(반경 ${OFFICE_RADIUS}m) · 수비대 ${TUNE.GARRISON_SQ_ALLY}부대(소병력)\n${shop}`;
         }
         // ⚠ 부대 수를 여기 박지 말 것 — admin 에서 편성을 돌리면 툴팁이 거짓말을 한다(헌법: 하드코딩 금지)
-        return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★ · 내구도 ${castleHP(name)}\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n수비대 — ★3+ ${TUNE.GARRISON_SQ_S3}부대 · ★2 ${TUNE.GARRISON_SQ_S2}부대 · ★1 ${TUNE.GARRISON_SQ_S1}부대(소병력)\n클릭 → 가까우면 상점`;
-      }, officePos);
+        return `🏰 ${guShort(name)}성 (${K.label}${cap}) · ${GU_POINTS[name] || 0}★ · 내구도 ${castleHP(name)}\n점령 거점 — 반경 ${OFFICE_RADIUS}m 주둔 시 영향력 ×3\n수비대 — ★3+ ${TUNE.GARRISON_SQ_S3}부대 · ★2 ${TUNE.GARRISON_SQ_S2}부대 · ★1 ${TUNE.GARRISON_SQ_S1}부대(소병력)\n${shop}`;
+      });
       // 병참기지 마커 (백화점/몰) — 실좌표 있는 동에만 (동 37개 전부 깔면 도배)
       if (DEPOT_POS[name]) {
         const dep = document.createElement('div');
@@ -370,7 +394,7 @@ async function loadKingdomLayers() {
       el.innerHTML = `<div class="bldg-sprite stable-sprite"></div><span class="stable-label" style="border-color:${KINGDOMS[k].color}">${guShort(s.gu)}성 기마훈련소</span>`;
       setSprite(el.querySelector('.stable-sprite'), 'item', 2, k);
       new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(s.pos).addTo(map);
-      addTip(el, `🐎 ${guShort(s.gu)}성 기마훈련소 (${s.name})\n특임대(200명)가 10초 주둔 → 기병 전직\n기병: 이동 5배속 · 공격력 +30% (보병→기병/창병→마창병/궁병→마궁수)`, s.pos);
+      addTip(el, `🐎 ${guShort(s.gu)}성 기마훈련소 (${s.name})\n특임대(200명)가 가까이에서 [기마대전진] 버튼 → 기병 전직\n기병: 이동 ×${MOUNT_SPEED_MUL.toFixed(2)} · 공격력 +${Math.round(MOUNT_ATK_BONUS * 100)}% (보병→기병/창병→마창병/궁병→마궁수)`, s.pos);
     }
     // (시즌0: 중립지대 없음 — 남산 마커 제거)
 
@@ -383,6 +407,7 @@ async function loadKingdomLayers() {
       new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(st.pos).addTo(map);
       addTip(el, `🐎 ${st.name} 역참 (${KINGDOMS[k].label})\n강남 3구 밖 객장(용병)이 이곳에서 집결·출정`, st.pos);
     }
+    addDungeonRasterLayer();
 
     // 서열판은 통합 패널 [전황] 탭 안이다 — 따로 켤 상자가 없다 (2026-08-06 통합)
   } catch (e) {
@@ -603,6 +628,21 @@ const WATER_RINGS = (typeof WATER_POLYS !== 'undefined' ? WATER_POLYS : []).map(
   return { name, r, x0, y0, x1, y1 };
 });
 const HAN_WATER_RINGS = WATER_RINGS.filter(w => w.name === '한강');
+const DUNGEON_WALL_RINGS = typeof DUNGEON_FLOORS === 'object'
+  ? Object.entries(DUNGEON_FLOORS).flatMap(([floorKey, floor]) =>
+      (floor.walls || []).map(w => ({ ...w, floorKey })))
+  : [];
+function dungeonFloorAt(pos) {
+  /* 2026-08-21 — 같은 중심에 겹친 층 중 현재 보이는 층만 판정해 다른 층 벽과 섞이지 않게 한다. */
+  if (typeof dungeonActive !== 'function' || !dungeonActive()
+      || typeof DUNGEON_FLOORS !== 'object' || !Array.isArray(pos)) return null;
+  const key = typeof DUNGEON_RUNTIME === 'object' ? DUNGEON_RUNTIME.floorKey : null;
+  const floor = key && DUNGEON_FLOORS[key];
+  if (!floor) return null;
+  const b = floor.bbox;
+  return pos[0] >= b.west && pos[0] <= b.east && pos[1] >= b.south && pos[1] <= b.north
+    ? key : null;
+}
 function pointInRing(pos, r) { // 사출선(ray casting) — 링은 닫힌 것으로 본다
   let inside = false;
   for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
@@ -647,25 +687,38 @@ function segmentRingEntryT(from, to, ring) {
   }
   return first;
 }
+function pointInDungeonWall(pos, floorKey = dungeonFloorAt(pos)) {
+  return !!floorKey && DUNGEON_WALL_RINGS.some(w => w.floorKey === floorKey
+    && pos[0] >= w.x0 && pos[0] <= w.x1 && pos[1] >= w.y0 && pos[1] <= w.y1
+    && pointInRing(pos, w.r));
+}
 /* 도로 경로를 확보하기 전과 라우팅 실패 때 쓰는 직선 폴백의 지형 장벽.
  * 한강 본류만 막고 탄천·호수·지천은 허용한다. 시작점이 수면 안이면 뭍으로 빠져나가게 둔다. */
 function clampMoveBeforeHan(from, requested) {
   const dest = requested.slice();
-  if (!HAN_WATER_RINGS.length || pointInHanRiver(from)) return dest;
+  const floorKey = dungeonFloorAt(from);
+  const rings = floorKey
+    ? DUNGEON_WALL_RINGS.filter(w => w.floorKey === floorKey)
+    : HAN_WATER_RINGS;
+  if (!rings.length || (floorKey ? pointInDungeonWall(from, floorKey) : pointInHanRiver(from))) return dest;
   let hitT = Infinity;
-  for (const w of HAN_WATER_RINGS) hitT = Math.min(hitT, segmentRingEntryT(from, dest, w.r));
+  for (const w of rings) hitT = Math.min(hitT, segmentRingEntryT(from, dest, w.r));
   if (!Number.isFinite(hitT)) return dest;
   const total = haversine(from, dest);
   if (total <= 0) return dest;
-  let safeT = Math.max(0, hitT - SHORE_M / total);
+  const clearanceM = floorKey
+    ? Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.DUNGEON_WALL_CLEARANCE_M ?? 3) : 3))
+    : SHORE_M;
+  let safeT = Math.max(0, hitT - clearanceM / total);
   let safe = [
     from[0] + (dest[0] - from[0]) * safeT,
     from[1] + (dest[1] - from[1]) * safeT,
   ];
-  /* 해안 25m 판정은 사방 표본이라 사선 경계에서 몇 m 더 필요할 수 있다. 5m씩 뒤로
-   * 보정해 실제 한강 해안 판정 밖에 놓는다(최대 100m, 고정 과잉 여유 방지). */
-  for (let extra = 5; nearHanMain(safe) && extra <= 100; extra += 5) {
-    safeT = Math.max(0, hitT - (SHORE_M + extra) / total);
+  /* 2026-08-19 — 해안·미로 모서리 판정이 경계에서 몇 m 모자라면 5m씩 뒤로 보정한다.
+   * 실제 장벽 판정 밖에 놓이는 즉시 멈춰 고정 과잉 여유를 피한다. */
+  const stillBlocked = p => floorKey ? pointInDungeonWall(p, floorKey) : nearHanMain(p);
+  for (let extra = 5; stillBlocked(safe) && extra <= 100; extra += 5) {
+    safeT = Math.max(0, hitT - (clearanceM + extra) / total);
     safe = [from[0] + (dest[0] - from[0]) * safeT, from[1] + (dest[1] - from[1]) * safeT];
   }
   return safe;
@@ -1085,7 +1138,7 @@ function spawnCapitalHero(k) {
   if (capitalHeroes[k]) return capitalHeroes[k];
   const pos = majorHubSpawnPoint(k, 150, 260);
   if (!pos) return null;
-  const h = new Squad('enemy', 'hero', pos, `${HERO_NAME[k] || '장군'} · 퀘스트`, TUNE.HERO_TROOPS, k);
+  const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '장군', TUNE.HERO_TROOPS, k);
   h.questHero = true;
   h.el.classList.add('hero-unit', 'quest-hero');
   h.el.classList.remove('enemy-unit');
@@ -1093,7 +1146,7 @@ function spawnCapitalHero(k) {
   if (gauge) gauge.classList.add('hidden');
   if (troops) troops.classList.add('hidden');
   const tag = h.el.querySelector('.name-tag');
-  if (tag) tag.textContent = `[${KINGDOMS[k].label.split(' ')[0]}-퀘스트 영웅]`;
+  if (tag) tag.textContent = `[${KINGDOMS[k].label.split(' ')[0]}-영웅]`;
   h.el.addEventListener('click', ev => {
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (typeof requestNpcNarration === 'function') requestNpcNarration(h, 'hero', 'quest');

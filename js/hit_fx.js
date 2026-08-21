@@ -57,6 +57,22 @@ function hitFxGradeForMob(mob, damage, crit = false) {
 function hitFxDamageScale(grade) {
   return grade > 0 ? hitFxProfile(grade).damageScale : 1;
 }
+function startHitFxFrame() {
+  if (hitFxState.raf) return;
+  hitFxState.lastTs = performance.now();
+  hitFxState.raf = requestAnimationFrame(hitFxFrame);
+}
+/* 2026-08-20: 스킬 발동도 기존 타격 흔들림의 상태·감쇠·rAF를 쓰되 섬광과 히트스톱은 더하지 않는다. */
+function triggerScreenShake(px) {
+  const amount = Math.max(0, Number(px) || 0);
+  if (!(amount > 0)) return false;
+  hitFxState.shakePx = Math.max(hitFxState.shakePx, amount);
+  startHitFxFrame();
+  return true;
+}
+function triggerSkillScreenShake(mul = 1) {
+  return triggerScreenShake(hitFxTune('SKILL_CAST_SHAKE_PX', 5.5) * mul);
+}
 function hitFxFrame(ts) {
   hitFxState.raf = 0;
   const elapsed = hitFxState.lastTs ? Math.max(0, (ts - hitFxState.lastTs) / 1000) : 0;
@@ -93,10 +109,7 @@ function triggerHitFx(grade) {
   // 중첩 합산 금지: 진행 중인 값과 새 값 중 더 큰 쪽만 남긴다.
   hitFxState.shakePx = Math.max(hitFxState.shakePx, fx.shakePx);
   hitFxState.flashAlpha = Math.max(hitFxState.flashAlpha, fx.flashAlpha);
-  if (!hitFxState.raf) {
-    hitFxState.lastTs = performance.now();
-    hitFxState.raf = requestAnimationFrame(hitFxFrame);
-  }
+  startHitFxFrame();
   return true;
 }
 function playPlayerHitFeedback(attacker, defender, grade = HIT_FX_GRADE.NORMAL) {

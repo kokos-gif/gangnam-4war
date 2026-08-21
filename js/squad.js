@@ -119,6 +119,7 @@ class Squad {
     this.skill1ReadyAt = 0;          // 전 병종 스킬1 재사용 가능 gameTime
     this.skill2ReadyAt = 0;          // 전 병종 스킬2 재사용 가능 gameTime
     this.skill3ReadyAt = 0;          // 전 병종 스킬3 재사용 가능 gameTime
+    this.skill4ReadyAt = 0;          // 전 병종 스킬4 재사용 가능 gameTime
     this.enemySkillReadyAt = 0;      // 적군 스킬1·2 공용 재사용 가능 gameTime
     /* 스태미너는 실시간 초 단위다. bonus·mul은 이후 아이템/연구가 붙을 자리이며,
      * 지금은 주인공만 기본 3초로 시작한다. */
@@ -131,9 +132,9 @@ class Squad {
     this.healTimer = 0;
     this.elite = false;              // 특임대(전직) 여부
     this.mounted = false;            // 기병 전직 여부 (기마훈련소)
-    this.stableDwell = 0;            // 기마훈련소 주둔 누적(게임초)
     this.attackTarget = null;        // 좌클릭 타겟팅 대상
     this.retreatGrace = 0;           // 임의 후퇴 직후 재교전 유예(게임초)
+    this.retreatGoneAt = 0;          // 적 퇴각 소멸 시각(gameTime)
     this.depotDwell = 0;             // 병참기지 주둔 누적(게임초)
     this.depotGu = null;             // 현재 주둔 중인 병참기지 구
     this.buffUntil = 0;              // 병력 배수 버프 만료 시각(gameTime)
@@ -143,6 +144,7 @@ class Squad {
     this.weaponTier = 1;             // 무기 등급 1~8 (1=연습용). 이름은 병종에 따라 자동
     this.weaponTierEquipped = true;  // 기본 등급 무기도 무기 칸에서 벗어 가방으로 내릴 수 있다
     this.weaponItem = null;          // ITEM_DEFS의 검·활·창 — 장신구와 분리된 무기 칸
+    this.shieldItem = null;          // ITEM_DEFS의 방패 — 무기·장신구와 분리된 방패 칸
     this.trainUntil = 0;             // 훈련도감 방어 버프 만료(gameTime)
     this.trainDwell = 0;             // 훈련도감 주둔 누적(게임초)
     this.clinicUntil = 0;            // 치료소 공/방 버프 만료(gameTime)
@@ -258,7 +260,7 @@ class Squad {
       * (typeMod(this.type).atk || 1)                               // 병종 공격 배수 (없는 판은 undefined→1)
       * this.itemMul(this.atkBonus)                                // 장착 아이템
       * this.potionMul('atk')                                      // 복용 중인 물약
-      * (this.faction === 'player' && typeof playerSkill3Multiplier === 'function' ? playerSkill3Multiplier() : 1)
+      * (this.faction === 'player' && typeof playerSkill4Multiplier === 'function' ? playerSkill4Multiplier() : 1)
       * this.villageMul;
   }
   // 기병 이동 배수 (경로 지시 시점에 고정) × 학당 병법 영구 보너스(tacticsBonus — 학당 없는 판은 0)
@@ -326,15 +328,15 @@ class Squad {
      *   상한 안에 넣으면 아이템으로 이미 20% 인 사람에게 진법훈련 180냥이 아무 일도 안 하고,
      *   조용히 버려진다. 버프라 15분이면 꺼지므로 영구 인플레도 아니다. */
     const total = base + (this.buffOn('train') ? bVal('train', 'tactics') : 0);
-    const skillMul = this.faction === 'player' && typeof playerSkill3Multiplier === 'function'
-      ? playerSkill3Multiplier() : 1;
+    const skillMul = this.faction === 'player' && typeof playerSkill4Multiplier === 'function'
+      ? playerSkill4Multiplier() : 1;
     return Math.min(1, total * skillMul);
   }
   get critMul() {
     const base = Math.min(TUNE.CRIT_MUL_MAX,
       TUNE.CRIT_MUL * typeMod(this.type).critM + (this.critMulBonus || 0) + this.potionAdd('critm'));
-    const skillMul = this.faction === 'player' && typeof playerSkill3Multiplier === 'function'
-      ? playerSkill3Multiplier() : 1;
+    const skillMul = this.faction === 'player' && typeof playerSkill4Multiplier === 'function'
+      ? playerSkill4Multiplier() : 1;
     return Math.min(TUNE.CRIT_MUL_MAX, base * skillMul);
   }
   /** 이 부대가 n 만큼 때릴 때 — 치명타를 굴려 {dmg, crit} 을 돌려준다.
@@ -369,24 +371,25 @@ class Squad {
   equipItem(def) {
     if (!def) {
       this.weaponItem = null;
+      this.shieldItem = null;
       this.unique = null;
-    } else if (typeof itemEquipSlot === 'function' && itemEquipSlot(def) === 'weapon') {
-      this.weaponItem = def;
-      this.weaponTierEquipped = false;
     } else {
-      this.unique = def;
+      const slot = typeof itemEquipSlot === 'function' ? itemEquipSlot(def) : 'trinket';
+      if (slot === 'weapon') { this.weaponItem = def; this.weaponTierEquipped = false; }
+      else if (slot === 'shield') this.shieldItem = def;
+      else this.unique = def;
     }
     Squad.prototype.refreshItemBonuses.call(this);
   }
   unequipItem(slot) {
-    const had = slot === 'weapon' ? this.weaponItem : this.unique;
-    if (slot === 'weapon') this.weaponItem = null;
-    else this.unique = null;
+    const key = slot === 'weapon' ? 'weaponItem' : slot === 'shield' ? 'shieldItem' : 'unique';
+    const had = this[key];
+    this[key] = null;
     Squad.prototype.refreshItemBonuses.call(this);
     return had;
   }
   refreshItemBonuses() {
-    const defs = [this.weaponItem, this.unique].filter(Boolean);
+    const defs = [this.weaponItem, this.shieldItem, this.unique].filter(Boolean);
     const sum = key => defs.reduce((n, d) => n + (((d.stats || {})[key]) || 0), 0);
     this.moveBonus = sum('move');
     this.atkSpeedBonus = sum('atkspd');
@@ -406,7 +409,7 @@ class Squad {
       * (this.heroDef || 1)                                         // 대장군 (territory.js spawnHero — 없는 판은 undefined→1)
       * this.itemMul(this.defBonus)                                 // 장착 아이템
       * this.potionMul('def')                                       // 복용 중인 물약
-      * (this.faction === 'player' && typeof playerSkill3Multiplier === 'function' ? playerSkill3Multiplier() : 1)
+      * (this.faction === 'player' && typeof playerSkill4Multiplier === 'function' ? playerSkill4Multiplier() : 1)
       * this.villageMul;
   }
   /* 화면 전투 숫자용 공격력 총합 — 실제 병력 차감 공식과 분리한다.
@@ -556,33 +559,27 @@ class Squad {
     }
     return true;
   }
-  /* 전 병종 스킬1의 시각 연결점. 피해·공력 판정은 combat.js 한 곳에서 처리한다. */
-  skill1(targetPos, targetSquad = null) {
+  /* 스킬 시트의 공통 시각 연결점. 피해·공력 판정은 combat.js 한 곳에서 처리한다. */
+  castSkill(n, targetPos, targetSquad = null) {
+    if (this.combatMotionTimer) return false;
     if (this.type !== 'inf' && this.type !== 'spear' && this.type !== 'arc') {
-      this.playCombatMotion('strike', targetPos, 380, targetSquad); return false;
+      if (n === 1) this.playCombatMotion('strike', targetPos, 380, targetSquad);
+      return false;
     }
-    this.playCombatMotion('skill1', targetPos, this.skill1MotionMs(), targetSquad);
+    this.playCombatMotion(`skill${n}`, targetPos, this.skillMotionMs(n), targetSquad);
     return true;
   }
-  /* 스킬2는 전용 8칸 시트를 쓴다. 피해 판정은 combat.js 한 곳에 둔다. */
-  skill2(targetPos, targetSquad = null) {
-    if (this.type !== 'inf' && this.type !== 'spear' && this.type !== 'arc') return false;
-    this.playCombatMotion('skill2', targetPos, this.skill2MotionMs(), targetSquad);
-    return true;
-  }
-  /* 스킬1 모션 클래스가 붙어 있는 시간(ms) — style.css 의 --char-sk1 **하나만** 따라간다.
+  skill1(targetPos, targetSquad = null) { return this.castSkill(1, targetPos, targetSquad); }
+  skill2(targetPos, targetSquad = null) { return this.castSkill(2, targetPos, targetSquad); }
+  skill3(targetPos, targetSquad = null) { return this.castSkill(3, targetPos, targetSquad); }
+  skill4(targetPos = null, targetSquad = null) { return this.castSkill(4, targetPos, targetSquad); }
+  /* 스킬 모션 클래스가 붙어 있는 시간(ms) — style.css 의 --char-sk{n} **하나만** 따라간다.
    * 숫자를 여기 박으면 훈련장에서 속도를 바꿨을 때 그림만 빨라지고 클래스는 옛 길이로 남아,
    * 재생이 끝난 뒤 걷기 그림으로 돌아갔다가 클래스가 늦게 떨어진다(그 사이가 눈에 띈다).
-   * +30ms 는 원래 있던 여유다(.55s ↔ 580ms). 부모판에는 이 변수가 없으므로(스킬 CSS 미이전)
-   * 그때는 폴백 .55s 를 쓴다 — 이 파일은 양판 공유라 부모에서도 그대로 돌아야 한다. */
-  skill1MotionMs() {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue('--char-sk1').trim();
-    const n = parseFloat(raw);
-    const ms = isFinite(n) && n > 0 ? (raw.endsWith('ms') ? n : n * 1000) : 550;
-    return ms + 30;
-  }
-  skill2MotionMs() {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue('--char-sk2').trim();
+   * +30ms 는 원래 있던 여유다(.56s ↔ 590ms). 부모판에는 이 변수가 없으므로(스킬 CSS 미이전)
+   * 그때는 폴백 .56s 를 쓴다 — 이 파일은 양판 공유라 부모에서도 그대로 돌아야 한다. */
+  skillMotionMs(skillNo) {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue(`--char-sk${skillNo}`).trim();
     const n = parseFloat(raw);
     const ms = isFinite(n) && n > 0 ? (raw.endsWith('ms') ? n : n * 1000) : 560;
     return ms + 30;
@@ -592,19 +589,35 @@ class Squad {
     if (!w) return;
     // 대상 방향으로 몸 돌리기
     if (targetPos) {
-      const left = targetSquad && typeof squadFacesLeft === 'function'
-        ? squadFacesLeft(this, targetSquad, true)
-        : facesLeft(this.pos, targetPos);
+      let left;
+      if (targetSquad && typeof squadFacesLeft === 'function') {
+        left = squadFacesLeft(this, targetSquad, true);
+      } else {
+        /* 2026-08-21 — 빈 공간을 바로 위아래로 겨누면 화면 X 차이가 1px 안팎이라
+         * 매 공격마다 방향이 뒤집혔다. 데드존 안에서는 지금 방향을 유지한다. */
+        const dx = screenXOf(targetPos) - screenXOf(this.pos);
+        const dead = Math.max(0, Number(typeof TUNE === 'object'
+          ? (TUNE.FACE_FLIP_DEADZONE_PX ?? 8) : 8));
+        left = Math.abs(dx) < dead ? this.el.classList.contains('flip') : dx < 0;
+      }
       this.el.classList.toggle('flip', left);
     }
-    w.classList.remove('strike', 'skill1', 'skill2');
+    w.classList.remove('strike', 'skill1', 'skill2', 'skill3', 'skill4');
     void w.offsetWidth; // 리플로우로 애니메이션 재시작
     w.classList.add(kind);
     if (this.combatMotionTimer) clearTimeout(this.combatMotionTimer);
-    this.combatMotionTimer = setTimeout(() => {
+    /* 2026-08-21 — hit-stop은 CSS 애니메이션 시계를 멈추지만 setTimeout은 계속 간다.
+     * 멈춘 만큼 기다리지 않으면 강한 타격일수록 공격 시트가 일찍 잘려 걷기 첫 칸으로 튄다. */
+    const finish = () => {
+      const wait = (this.hitStopUntil || 0) - performance.now();
+      if (wait > 0) {
+        this.combatMotionTimer = setTimeout(finish, wait + 16);
+        return;
+      }
       if (w) w.classList.remove(kind);
       this.combatMotionTimer = null;
-    }, duration);
+    };
+    this.combatMotionTimer = setTimeout(finish, duration);
   }
   reveal(quiet) { // quiet: AI끼리의 교전 — 플레이어 정보전 로그를 남기지 않는다
     if (!this.revealed) {
@@ -664,6 +677,13 @@ class Squad {
   }
   tick(gdt) { // gdt: 게임시간 dt(초)
     if (this.state === 'dead') return;
+    /* 2026-08-21 — 퇴각 경로가 외부 입력이나 늦은 응답으로 사라지면 즉시 정리한다.
+     * 튜토리얼 퇴각은 path 없이 전용 틱이 좌표를 옮기므로 제외한다. */
+    if (this.state === 'retreat' && !this.path && !this.tutorialRetreatTo) {
+      this.vanish('퇴로 상실'); return;
+    }
+    if (this.state === 'retreat' && this.retreatGoneAt && !this.tutorialRetreatTo
+        && gameTime >= this.retreatGoneAt) { this.vanish('도주 완료'); return; }
     if (this.path && (this.state === 'moving' || this.state === 'retreat')) {
       const prev = this.pos.slice();
       // 주인공 기본 이동·인삼은 moveBoost에서 매 틱 선택한다 — 복용·만료 중에도 경로를 다시 찍을 필요가 없다.
@@ -925,30 +945,31 @@ class Squad {
       log(`🏥 [${clinicName(atClinic)}] ${Math.round(CLINIC_BUFF / 60)}분간 공격력·방어력 +${b}%`, 't-win');
     }
   }
-  tickStable(gdt) { // 기마훈련소: 특임대가 10초 주둔 → 기병 전직 (이동 5배·공격 +30%, 플레이어 전용)
-    if (this.faction !== 'player' || this.mounted) return;
-    if (['dead', 'retreat'].includes(this.state)) { this.stableDwell = 0; return; }
-    let atStable = null;
+  stableAt() {
     for (const s of Object.values(STABLE_POS)) {
-      if (haversine(this.pos, s.pos) < STABLE_RADIUS) { atStable = s; break; }
+      if (haversine(this.pos, s.pos) < STABLE_RADIUS) return s;
     }
-    if (!atStable) { this.stableDwell = 0; return; }
-    if (!this.elite) { // 특임대 전에는 전직 불가 — 안내만 (도배 방지 쿨다운)
-      if (!this._stableWarn || gameTime > this._stableWarn) {
-        this._stableWarn = gameTime + 20;
-        log(`🐎 [${atStable.name} 기마훈련소] 기병 전직은 특임대(200명)부터 가능합니다`, 't-info');
-      }
-      this.stableDwell = 0; return;
+    return null;
+  }
+  cavalryAdvance() { // 2026-08-20: 주둔 타이머 대신 훈련소 반경의 명시적 버튼으로 전직한다.
+    if (this.faction !== 'player' || this.mounted) return false;
+    const atStable = this.stableAt();
+    if (!atStable) { log('🐎 기마대전진은 기마훈련소 가까이에서 사용할 수 있습니다', 't-info'); return false; }
+    if (['battle', 'dead', 'retreat', 'ferry'].includes(this.state)) {
+      log('🐎 지금 상태에서는 기마대전진을 할 수 없습니다', 't-info'); return false;
     }
-    this.stableDwell += gdt;
-    if (this.stableDwell >= STABLE_DWELL) {
-      this.stableDwell = 0;
-      this.mounted = true;
-      this.renderChar();
-      floatText(this.pos, `🐎 ${TYPES[this.type].mountName} 전직!`, true);
-      log(`🐎 [${atStable.name} 기마훈련소] 기병 전직 완료! ${TYPES[this.type].mountName} — 이동 5배속 · 공격력 +30%`, 't-win');
-      updateHUD();
+    if (!this.elite) {
+      log(`🐎 [${atStable.name} 기마훈련소] 기마대전진은 특임대(200명)부터 가능합니다`, 't-info');
+      return false;
     }
+    this.mounted = true;
+    this.renderChar();
+    const speed = MOUNT_SPEED_MUL.toFixed(2).replace(/0$/, '').replace(/\.$/, '');
+    const attack = Math.round(MOUNT_ATK_BONUS * 100);
+    floatText(this.pos, `🐎 ${TYPES[this.type].mountName} 전직!`, true);
+    log(`🐎 [${atStable.name} 기마훈련소] 기마대전진! ${TYPES[this.type].mountName} — 이동 ×${speed} · 공격력 +${attack}%`, 't-win');
+    updateHUD();
+    return true;
   }
   startRetreat() {
     endBattlesOf(this);
@@ -971,6 +992,9 @@ class Squad {
       if (!guAt(dest)) dest = CAPITAL_POS[KINGDOMS[this.kingdom].capital].slice();
     }
     this.moveTo(dest, 1);
+    this.retreatGoneAt = this.faction === 'enemy'
+      ? gameTime + (typeof TUNE === 'object' ? (TUNE.ENEMY_RETREAT_GONE_SEC ?? 5) : 5)
+      : 0;
     if (this.faction === 'player') {
       drawPlayerRoute(null);
       log('💨 아군 부대가 전장에서 이탈 중...', 't-battle');

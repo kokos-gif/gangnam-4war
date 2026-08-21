@@ -142,7 +142,18 @@ function mobIconHTML(t, boss) {
     //   '정의됨'이 되어 style.css 의 폴백 var(--mob-sheet-atk, var(--mob-sheet-walk)) 가
     //   원리상 발동하지 못하고, 반격하는 순간 404 로 몹이 통째로 사라진다.
     const atk = has(useBoss ? 'bossAtk' : 'atk', v) ? `--mob-sheet-atk:url('${p('atk')}')` : '';
-    return `<div class="mob-png sheet8" style="--mob-sheet-walk:url('${p('walking')}');${atk}"></div>`;
+    /* 에셋 툴(char_make_tool)의 캐릭터 보정 — 종마다 크기·걷기 주기가 다를 수 있다.
+     * 왜 여기서 꽂나: 이 요소의 클래스는 `mob-{부류}`(beast/human)라 **CSS 로는 종을 못 가른다**
+     *   (늑대와 곰이 같은 클래스다). 그림을 이미 인라인으로 꽂고 있으니 같은 자리에 얹는다.
+     * 값은 완성된 px·s 다(배수가 아니다) — 여기서는 곱할 상대(:root 숫자)를 읽을 수 없다.
+     * 없으면 아무것도 안 꽂는다 → :root 의 전역값 그대로다. */
+    const lk = t.look || {};
+    const sz = useBoss ? lk.bossH : lk.h, wk = useBoss ? (lk.bossWalk ?? lk.walk) : lk.walk;
+    const look = [sz ? `--mob-${useBoss ? 'boss-' : ''}h:${sz}px` : '',
+                  wk ? `--mob-walk:${wk}s` : '',
+                  lk.atkK ? `--mob-atk-k:${lk.atkK}` : ''].filter(Boolean).join(';');
+    const style = [`--mob-sheet-walk:url('${p('walking')}')`, atk, look].filter(Boolean).join(';');
+    return `<div class="mob-png sheet8" style="${style}"></div>`;
   }
   return t.png
     ? `<div class="mob-png" style="background-image:url('${t.png}')"></div>`
@@ -418,6 +429,29 @@ function normalMobItemTier(mob, roll = Math.random()) {
   if (Number.isInteger(fixed) && fixed > 0) return snapItemTier(fixed);
   return roll < mobTune('MOB_ITEM_T2_SHARE', 0) ? snapItemTier(2) : 1;
 }
+function dokkaebiRaidTopItemDrop(mob, roll = Math.random()) {
+  const rate = Math.max(0, Math.min(1, mobTune('DOKKAEBI_RAID_TOP_ITEM_RATE', 0.1)));
+  return !!(mob && mob.dokkaebiRaidTeamId && roll < rate);
+}
+function dokkaebiRaidBossWeapon(type) {
+  if (typeof itemsOfTier !== 'function') return null;
+  const pool = itemsOfTier(6).filter(d =>
+    (typeof itemEquipSlot !== 'function' || itemEquipSlot(d) === 'weapon')
+    && (typeof itemUsable !== 'function' || itemUsable(d, type)));
+  return pool.length ? rand(pool) : null;
+}
+/** 장비와 별도 굴림인 현지 모병책. 등급만 같은 몹의 장비 출처를 따른다. */
+function mobRecruitBookDrop(mob, tier, roll = Math.random()) {
+  const rate = Math.max(0, Math.min(1, mobTune('RECRUIT_BOOK_DROP', 0.08)));
+  if (!mob || roll >= rate || typeof addPotion !== 'function') return false;
+  const id = { 1: 'recruit_book_c', 3: 'recruit_book_b', 6: 'recruit_book_a' }[snapItemTier(tier)];
+  const d = id && typeof POTION_BY_ID === 'object' ? POTION_BY_ID[id] : null;
+  if (!d || addPotion(id, 1) < 1) return false;
+  floatText(mob.pos, `📜 ${d.name}!`, true);
+  log(`📜 [${mob.type.name}] ${d.name} 획득`, 't-win');
+  if (typeof renderInventory === 'function') renderInventory();
+  return true;
+}
 /* [아이템 확장 지점] 좀도둑·우두머리 전리품 — UNIQUE_ITEMS에 등록만 하면 여기서 지급된다.
  * 군영 '소환창' 계통(tryUniqueDrop)과는 일부러 분리 — 서로의 기회를 잡아먹지 않게. */
 function mobLootDrop(mob, flees) {
@@ -440,21 +474,43 @@ function mobLootDrop(mob, flees) {
     renderInventory();
     return;
   }
-  // 등급 뽑기 — 우두머리는 중급 이상 확정, 일반 몹은 표 등급을 유통 티어로 스냅
-  let tier;
-  if (mob.boss) {
+  // 등급 뽑기 — 돈깨비는 낱개마다 10% 최상급, 우두머리는 중급 이상 확정,
+  // 일반 몹은 표 등급을 유통 티어로 스냅한다.
+  let tier, equipmentDrop = true, guaranteedDropAdded = false;
+  if (mob.dokkaebiRaidTeamId) {
+    tier = 6;
+    if (mob.dokkaebiRaidRole === 'boss') {
+      const guaranteed = dokkaebiRaidBossWeapon(player.type);
+      if (guaranteed) {
+        if (bagAdd(guaranteed.id)) {
+          guaranteedDropAdded = true;
+          floatText(player.pos, `✨ ${guaranteed.name}!`, true);
+          log(`✨ ${mob.name} 확정 전리품 [${guaranteed.name}] 획득 (${itemTierLabel(guaranteed)}) — 가방에서 눌러 장착`, 't-win');
+        } else {
+          log(`🎒 가방이 가득 차 [${guaranteed.name}]을(를) 못 주웠습니다 — 쓰지 않는 것을 상점에 파세요`, 't-info');
+        }
+      }
+    }
+    equipmentDrop = dokkaebiRaidTopItemDrop(mob);
+  } else if (mob.boss) {
     /* 2026-08-18 — 3단 체계의 우두머리는 중급 확정 + 저확률 상급이다.
      * 옛 T4 굴림(0.5%)만 상급 당첨선으로 남겨 데모 중 환호 지점을 만든다. */
     tier = bossItemTierFromRoll() >= 4 ? 6 : 3;
   } else {
-    if (Math.random() >= normalMobItemDropRate(mob)) return;
+    equipmentDrop = Math.random() < normalMobItemDropRate(mob);
     tier = normalMobItemTier(mob);
   }
+  mobRecruitBookDrop(mob, tier);                     // 장비 가방·드롭 성공과 무관한 별도 굴림
+  const renderGuaranteedDrop = () => {
+    if (guaranteedDropAdded && typeof renderInventory === 'function') renderInventory();
+  };
+  if (!equipmentDrop) { renderGuaranteedDrop(); return; }
   const pool = itemsOfTier(tier);
-  if (!pool.length) return;                        // 그 티어에 도는 물건이 없으면 조용히 넘어간다
+  if (!pool.length) { renderGuaranteedDrop(); return; } // 그 티어에 도는 물건이 없으면 조용히 넘어간다
   const d = rand(pool);
   if (!bagAdd(d.id)) {
     log(`🎒 가방이 가득 차 [${d.name}]을(를) 못 주웠습니다 — 쓰지 않는 것을 상점에 파세요`, 't-info');
+    renderGuaranteedDrop();
     return;
   }
   const usable = typeof itemUsable !== 'function' || itemUsable(d, player.type);
@@ -484,7 +540,7 @@ function huntMob(mob) {
   mobChaseTries = 0;
   if (haversine(player.pos, mob.pos) > mobEngageRange()) {
     mobChaseCd = 2.5;
-    commandMove(mob.pos.slice(), mob.type.icon); // 내부에서 mobTarget을 비운다 → 아래에서 다시 지정
+    commandMove(mob.pos.slice(), null, 'attack'); // 내부에서 mobTarget을 비운다 → 아래에서 다시 지정
     log(`${mob.type.icon} ${mob.name}에게 진군 — 사거리에 들면 자동 교전`, 't-info');
   } else {
     log(`${mob.type.icon} ${mob.name}${josa(mob.name, '과', '와')} 교전!`, 't-battle');
@@ -527,7 +583,7 @@ function tickMobFight(gdt, dt) {
         mobTarget = null; return;
       }
       mobChaseCd = 2.5;
-      commandMove(mob.pos.slice(), mob.type.icon);
+      commandMove(mob.pos.slice(), null, 'attack');
       mobTarget = mob;
     }
     return;
@@ -556,7 +612,7 @@ function tickMobFight(gdt, dt) {
  * (예전엔 mobTarget일 때만 반격 → 얻어맞고 쫓아온 늑대가 붙어서 구경만 하던 논리 공백)
  * 좀도둑처럼 피해 0인 종류는 아예 안 때린다 (관리자 패널 '0=반격 없음') */
 function mobBite(mob, gdt) {
-  const raw = mobDmg(mob.type, mob.kind);
+  const raw = mobDmg(mob.type, mob.kind) * (mob.dungeonPowerMul || 1);
   if (raw <= 0 || ['dead', 'ferry', 'retreat', 'battle'].includes(player.state)) return;
   if (haversine(player.pos, mob.pos) > TUNE.MOB_HUNT_RADIUS) return;
   mob.hisTimer += gdt;
@@ -676,8 +732,10 @@ function tickMobs(gdt, dt) {
     const travel = Math.min(step, Math.max(0, d - stopGap));
     if (travel > 0) mob.pos = offsetPoint(mob.pos, travel, brg);
     mob.marker.setLngLat(mob.pos);
-    // 바라보는 방향 — 교전 중엔 플레이어 쪽, 그 외엔 진행 방향 (도망꾼은 등을 보이며 달아난다)
-    const look = (mob.aggro && !flees) ? player.pos : mob.target;
+    // 2026-08-20: 이동 중에는 진행 방향을 봐 편대 수행원이 플레이어 옆 대형으로 갈 때 뒷걸음질하지 않는다.
+    const look = travel > 0.05
+      ? offsetPoint(mob.pos, 10, brg)
+      : ((mob.aggro && !flees) ? player.pos : mob.target);
     if (mob.aggro || d > 1) mob.el.classList.toggle('face-left', facesLeft(mob.pos, look));
     mob.el.classList.toggle('aggro', mob.aggro);
     // 쉬는 중엔 걷기 시트를 멈춘다 — 안 멈추면 제자리에서 다리만 젓는다(옛 코드엔 '멈춤'이 없어 필요 없던 상태)

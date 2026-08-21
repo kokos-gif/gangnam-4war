@@ -41,7 +41,9 @@ const G = loadGameJoined(COMBAT_FILES, `({
   playerSkill2Cost, playerSkill2Damage, playerSkill2MobDamage, playerSkill2Radius, playerSkill2Cooldown,
   enemySkillCooldown, enemySkillDamageMul,
   playerTargetLeash, playerTargetBeyondLeash, safeEnemyDest,
-  playerSkill3Cost, playerSkill3Cooldown, playerSkill3DurationMs, playerSkill3Multiplier,
+  playerSkill3Cost, playerSkill3HitCount, playerSkill3SplitDamage, playerSkill3Damage, playerSkill3MobDamage,
+  playerSkill3Cooldown,
+  playerSkill4Cost, playerSkill4Cooldown, playerSkill4DurationMs, playerSkill4Multiplier,
   meritText, addWarMerit,
   killStreakStage, killStreakRewardProfile, killStreakGoldAmount, killStreakDropRate,
   bestKillStreak, playerCreditedEnemyDefeat,
@@ -54,6 +56,37 @@ const G = loadGameJoined(COMBAT_FILES, `({
     const afterNormal = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha };
     resetHitFx();
     return { major, afterNormal };
+  },
+  skillShakeProbe: () => {
+    hitFxState.shakePx = 0; hitFxState.flashAlpha = 0;
+    triggerSkillScreenShake();
+    const result = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha };
+    resetHitFx();
+    return result;
+  },
+  skillFeedbackProbe: skillNo => {
+    hitFxState.shakePx = 0; hitFxState.flashAlpha = 0;
+    playerSkillCastFeedback(skillNo);
+    const result = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha };
+    resetHitFx();
+    return result;
+  },
+  cavalryAdvanceProbe: () => {
+    const oldUpdate = globalThis.updateHUD;
+    let rendered = 0;
+    const unit = {
+      faction: 'player', type: 'inf', state: 'idle', elite: true, mounted: false,
+      pos: STABLE_POS.wei.pos.slice(), stableAt: Squad.prototype.stableAt,
+      renderChar() { rendered++; },
+    };
+    try {
+      globalThis.updateHUD = () => {};
+      const ok = Squad.prototype.cavalryAdvance.call(unit);
+      return { ok, mounted: unit.mounted, rendered };
+    } finally {
+      if (typeof oldUpdate === 'undefined') delete globalThis.updateHUD;
+      else globalThis.updateHUD = oldUpdate;
+    }
   },
   streakProbe: () => {
     resetKillStreak(); gameTime = 100;
@@ -85,25 +118,71 @@ const G = loadGameJoined(COMBAT_FILES, `({
   setFireArrow: (v) => { fireArrow = v; },
   setGinsengUntil: (v) => { ginsengUntil = v; },
   setPotionOn: (v) => { POTION_ON = v; },
-  setPlayerSkill3Until: (v) => { playerSkill3Until = v; },
+  setPlayerSkill4Until: (v) => { playerSkill4Until = v; },
+  emptySkillCastProbe: () => {
+    const oldPlayer = player, oldEnemies = enemies, oldBattles = battles, oldTime = gameTime;
+    const oldCanSpend = globalThis.canSpendMp, oldSpend = globalThis.spendMp, oldUpdate = globalThis.updateHUD;
+    const run = (canPay, motionResult) => {
+      const result = { costs: 0, motions: [0, 0, 0, 0], ok: [], readyAt: [], until: 0 };
+      globalThis.canSpendMp = () => canPay;
+      globalThis.spendMp = () => { result.costs++; return true; };
+      playerSkill4Until = 0;
+      player = {
+        faction: 'player', kingdom: 'wei', type: 'inf', state: 'idle', pos: [127, 37],
+        skill1ReadyAt: 0, skill2ReadyAt: 0, skill3ReadyAt: 0, skill4ReadyAt: 0,
+        attackTotal: 100, atkMul: 1, critRoll: n => ({ dmg: n, crit: false }),
+        skill1() { result.motions[0]++; return motionResult; },
+        skill2() { result.motions[1]++; return motionResult; },
+        skill3() { result.motions[2]++; return motionResult; },
+        skill4() { result.motions[3]++; return motionResult; },
+      };
+      result.ok = [usePlayerSkill1(), usePlayerSkill2(), usePlayerSkill3(), usePlayerSkill4()];
+      result.readyAt = [player.skill1ReadyAt, player.skill2ReadyAt, player.skill3ReadyAt, player.skill4ReadyAt];
+      result.until = playerSkill4Until;
+      return result;
+    };
+    try {
+      globalThis.updateHUD = () => {};
+      enemies = []; battles = []; gameTime = 10;
+      return {
+        cast: run(true, true),
+        motionRejected: run(true, false),
+        noMp: run(false, true),
+      };
+    } finally {
+      player = oldPlayer; enemies = oldEnemies; battles = oldBattles; gameTime = oldTime;
+      playerSkill4Until = 0;
+      if (typeof oldCanSpend === 'undefined') delete globalThis.canSpendMp; else globalThis.canSpendMp = oldCanSpend;
+      if (typeof oldSpend === 'undefined') delete globalThis.spendMp; else globalThis.spendMp = oldSpend;
+      if (typeof oldUpdate === 'undefined') delete globalThis.updateHUD; else globalThis.updateHUD = oldUpdate;
+    }
+  },
   enemySkillProbe: () => {
     const oldPlayer = player, oldEnemies = enemies, oldBattles = battles, oldTime = gameTime, oldKingdom = playerKingdom;
-    const result = { damage: 0, motions: 0, readyAt: 0 };
+    const oldRandom = Math.random;
+    const result = { damage: 0, skill1Motions: 0, skill2Motions: 0, readyAt: 0 };
     const target = {
-      faction: 'player', kingdom: 'wei', state: 'idle', pos: [127, 37], defMul: 1,
+      faction: 'player', kingdom: 'wei', state: 'battle', pos: [127, 37], defMul: 1,
       loseTroop(n) { result.damage += n; },
     };
     const caster = {
       faction: 'enemy', kingdom: 'shu', type: 'inf', state: 'battle', pos: [127.0001, 37],
       engageRange: 30, enemySkillReadyAt: 0, atkMul: 1, attackTotal: 100,
-      critRoll: n => ({ dmg: n, crit: false }), skill1() { result.motions++; },
+      critRoll: n => ({ dmg: n, crit: false }),
+      skill1() { result.skill1Motions++; },
+      skill2() { result.skill2Motions++; },
     };
     try {
       player = target; playerKingdom = 'wei'; enemies = [caster]; battles = []; gameTime = 10;
-      tickEnemySkills(new Map([[caster, null]]));
+      Math.random = () => 0;
+      tickEnemySkills(new Map([[caster, { foe: target }]]));
+      caster.enemySkillReadyAt = 0;
+      Math.random = () => 0.99;
+      tickEnemySkills(new Map([[caster, { foe: target }]]));
       result.readyAt = caster.enemySkillReadyAt;
       return result;
     } finally {
+      Math.random = oldRandom;
       player = oldPlayer; playerKingdom = oldKingdom; enemies = oldEnemies; battles = oldBattles; gameTime = oldTime;
     }
   },
@@ -130,8 +209,11 @@ const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, c
   playerSkill2Cost, playerSkill2Damage, playerSkill2MobDamage, playerSkill2Radius, playerSkill2Cooldown,
   enemySkillCooldown, enemySkillDamageMul,
   playerTargetLeash, playerTargetBeyondLeash, safeEnemyDest,
-  playerSkill3Cost, playerSkill3Cooldown, playerSkill3DurationMs, playerSkill3Multiplier, setPlayerSkill3Until,
-  Squad, rollCombatShownDamage, setBattles, setFireArrow, enemySkillProbe, targetLeashProbe } = G;
+  playerSkill3Cost, playerSkill3HitCount, playerSkill3SplitDamage, playerSkill3Damage, playerSkill3MobDamage,
+  playerSkill3Cooldown,
+  playerSkill4Cost, playerSkill4Cooldown, playerSkill4DurationMs, playerSkill4Multiplier, setPlayerSkill4Until,
+  Squad, rollCombatShownDamage, setBattles, setFireArrow, enemySkillProbe, targetLeashProbe,
+  emptySkillCastProbe, cavalryAdvanceProbe } = G;
 const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은 상성 밖(beats: null)
 near(Object.getOwnPropertyDescriptor(Squad.prototype, 'attackTotal').get.call({ troops: 90, atkMul: 1.22 }),
   110, '화면 공격력 총합은 병력 × atkMul');
@@ -168,18 +250,42 @@ near(enemySkillDamageMul(2), TUNE.SKILL2_DMG_MUL * TUNE.ENEMY_SKILL_DAMAGE_MUL,
   '적군 스킬2 피해는 플레이어 공식의 70%다');
 const enemySkillRun = enemySkillProbe();
 ok(enemySkillRun.damage > 0, '적군 스킬2가 반경 안 플레이어에게 실제 피해를 준다');
-near(enemySkillRun.motions, 1, '적군 스킬 발동 모션은 1회다');
+near(enemySkillRun.skill1Motions, 1, '적군 스킬1이 스킬1 모션을 재생하지 않는다');
+near(enemySkillRun.skill2Motions, 1, '적군 스킬2가 스킬2 모션을 재생하지 않는다');
 near(enemySkillRun.readyAt, 10 + playerSkill1Cooldown() * TUNE.ENEMY_SKILL_COOLDOWN_MUL,
   '적군 스킬 발동 뒤 공용 쿨다운을 건다');
 near(playerSkill3Cost(), TUNE.MP_MAX * TUNE.SKILL3_MP_COST, '스킬3 공력 소모는 TUNE 비율을 따른다');
 near(playerSkill3Cooldown(), 5, '스킬3 재사용 대기시간은 5게임초');
-near(playerSkill3DurationMs(), 60000, '스킬3은 실시간 1분 지속');
-setPlayerSkill3Until(61000);
-near(playerSkill3Multiplier(1000), TUNE.SKILL3_MUL, '스킬3 활성 중 공통 배수는 1.5배');
-near(playerSkill3Multiplier(61000), 1, '스킬3 만료 뒤 공통 배수는 해제된다');
+near(playerSkill3HitCount(), 2, '스킬3은 2연속 공격');
+near(playerSkill3SplitDamage(5).reduce((sum, n) => sum + n, 0), 5, '스킬3 두 타격의 합은 총 피해와 같다');
+near(playerSkill3Damage(skillT1, skillTarget).reduce((sum, n) => sum + n, 0),
+  duelHitDamage(skillT1, skillTarget, TUNE.SKILL3_DMG_MUL), '스킬3 총 피해는 실제 평타의 2.5배');
+near(playerSkill3MobDamage({ atkMul: 1 }).reduce((sum, n) => sum + n, 0),
+  Math.round(TUNE.MOB_PLAYER_DMG * TUNE.SKILL3_DMG_MUL), '몹 대상 스킬3도 총 피해 2.5배');
+near(playerSkill4Cost(), TUNE.MP_MAX * TUNE.SKILL4_MP_COST, '스킬4 공력 소모는 TUNE 비율을 따른다');
+near(playerSkill4Cooldown(), 5, '스킬4 재사용 대기시간은 5게임초');
+near(playerSkill4DurationMs(), 60000, '스킬4는 실시간 1분 지속');
+setPlayerSkill4Until(61000);
+near(playerSkill4Multiplier(1000), TUNE.SKILL4_MUL, '스킬4 활성 중 공통 배수는 1.5배');
+near(playerSkill4Multiplier(61000), 1, '스킬4 만료 뒤 공통 배수는 해제된다');
 ok(playerSkill1Allowed({ type: 'inf' }), '보병은 스킬1 사용 가능');
 ok(playerSkill1Allowed({ type: 'spear' }), '창병은 스킬1 사용 가능');
 ok(playerSkill1Allowed({ type: 'arc' }), '궁병은 스킬1 사용 가능');
+const emptySkillRun = emptySkillCastProbe();
+ok(emptySkillRun.cast.ok.every(Boolean), '적이 없어도 스킬1·2·3·4가 모두 발동한다');
+near(emptySkillRun.cast.costs, 4, '빈 공간 시전도 각 스킬의 공력을 한 번씩 소모한다');
+ok(emptySkillRun.cast.motions.every(n => n === 1), '빈 공간 시전도 각 스킬 시트 모션을 한 번씩 재생한다');
+ok(emptySkillRun.cast.readyAt.every(n => n > 10) && emptySkillRun.cast.until > 0,
+  '모션 성공 뒤에만 쿨다운·스킬4 지속시간을 기록한다');
+near(emptySkillRun.motionRejected.costs, 0, '스킬 모션이 거부되면 공력을 소모하지 않는다');
+ok(emptySkillRun.motionRejected.ok.every(v => v === false)
+    && emptySkillRun.motionRejected.readyAt.every(n => n === 0)
+    && emptySkillRun.motionRejected.until === 0,
+  '스킬 모션이 거부되면 쿨다운·스킬4 지속시간을 시작하지 않는다');
+ok(emptySkillRun.noMp.ok.every(v => v === false) && emptySkillRun.noMp.costs === 0
+    && emptySkillRun.noMp.motions.every(n => n === 0)
+    && emptySkillRun.noMp.readyAt.every(n => n === 0) && emptySkillRun.noMp.until === 0,
+  '공력이 부족하면 모션·차감·쿨다운을 모두 시작하지 않는다');
 near(TUNE.MP_REGEN, 1, '공력은 게임초당 1 회복');
 near(playerTargetLeash(), TUNE.PLAYER_TARGET_LEASH, '적 부대·몹 타겟 추격 해제 거리는 TUNE 값을 따른다');
 ok(playerTargetBeyondLeash({ pos: [127.01, 37] }, [127, 37]), '300m 밖 목표는 추격 범위를 벗어난다');
@@ -220,16 +326,22 @@ ok(new Set(startPhases).size > 1, '동시에 열린 교전의 시작 위상이 �
 // 다중 교전이 같은 공격 모션을 재호출해 궁병 화살과 방향을 복제하지 않는다.
 let strikeMotions = 0, strikeArrows = 0;
 setFireArrow(() => { strikeArrows++; });
-const busyArcher = {
+const busyArcher = Object.assign(Object.create(Squad.prototype), {
   type: 'arc', pos: [127, 37], combatMotionTimer: null,
   playCombatMotion() { strikeMotions++; this.combatMotionTimer = {}; },
-};
+});
 ok(Squad.prototype.strike.call(busyArcher, [127.001, 37]) === true,
   '첫 교전 타격은 재생한다');
 ok(Squad.prototype.strike.call(busyArcher, [126.999, 37]) === false,
   '진행 중인 타격에는 다른 교전의 중복 타격을 거부한다');
 ok(strikeMotions === 1 && strikeArrows === 1,
   '다중 교전 한 타격에서 모션 1회·화살 1발만 만든다');
+ok(Squad.prototype.skill1.call(busyArcher, [127.001, 37]) === false
+    && Squad.prototype.skill2.call(busyArcher, [127.001, 37]) === false
+    && Squad.prototype.skill3.call(busyArcher, [127.001, 37]) === false
+    && Squad.prototype.skill4.call(busyArcher) === false,
+  '진행 중인 공격 모션이 끝나기 전에 다음 스킬을 시작한다');
+ok(strikeMotions === 1, '공격 잠금 중 스킬이 기존 모션을 다시 시작한다');
 
 // 같은 결투 틱에서 포위된 부대의 실제 피해도 교전 수만큼 복제되지 않는다.
 let surroundedHits = 0;
@@ -250,6 +362,18 @@ duel(surrounded, surrounders[0], null, surroundedFocus);
 duel(surrounded, surrounders[1], null, surroundedFocus);
 duel(surrounded, surrounders[2], null, surroundedFocus);
 ok(surroundedHits === 1, '포위된 궁병의 같은 틱 실제 공격도 한 대상에게만 적용');
+
+// strike false는 중복 모션 억제일 뿐, 닿고 focus가 맞는 결투의 승패 굴림을 지우지 않는다.
+let motionLockedDuelHits = 0;
+const motionLockedSide = x => ({
+  type: 'inf', pos: [x, 37], engageRange: 100, atkMul: 1, defMul: 1,
+  strike() { return false; }, critRoll: n => ({ dmg: n, crit: false }),
+  loseTroop() { motionLockedDuelHits++; },
+});
+const motionLockedA = motionLockedSide(127), motionLockedB = motionLockedSide(127.0001);
+duel(motionLockedA, motionLockedB, null,
+  new Map([[motionLockedA, { foe: motionLockedB }], [motionLockedB, { foe: motionLockedA }]]));
+ok(motionLockedDuelHits === 1, '모션 잠금 중에도 닿음·focus가 맞는 결투 피해는 1회 판정');
 
 /* 검사용 가짜 부대 — winProb 이 실제로 읽는 세 가지만 있으면 된다 */
 const sq = (type, atkMul = 1, defMul = 1) => ({ type, atkMul, defMul });
@@ -653,8 +777,17 @@ ok(!canStartAiPair(busyAi, { state: 'battle', kingdom: 'third' }), '이미 교�
 setBattles([]);
 ok(TUNE.ENGAGE_RANGE === 50 && TUNE.ARCHER_RANGE === 150,
   '근접 50m·궁병 150m 사거리 계약이 어긋났다');
-ok(TUNE.WASD_ATK_RANGE === 50 && TUNE.WASD_ATK_ARC === 240 && TUNE.WASD_ATK_CD === 0.45,
-  'WASD 좌클릭 50m·240도·0.45초 계약이 어긋났다');
+ok(TUNE.WASD_ATK_RANGE === 50 && TUNE.WASD_ATK_ARC >= 180 && TUNE.WASD_ATK_CD === 0.45,
+  'WASD 좌클릭 50m·최소 180도·0.45초 계약이 어긋났다');
+// 2026-08-21 — 의도(180도 이상)와 별개로 현재 합의값 300이 조용히 움직이지 않게 잠근다.
+ok(TUNE.WASD_ATK_ARC === 300,
+  `WASD_ATK_ARC 가 ${TUNE.WASD_ATK_ARC} — 합의값 300 에서 움직였다`);
+// 2026-08-21 — 가장 긴 hit-stop에서도 공격 모션이 잘리면 걷기 그림으로 튄다.
+const worstStop = 130;
+ok(TUNE.WASD_ATK_CD * 1000 >= 380, 'WASD 공격 쿨다운이 평타 모션(380ms)보다 짧으면 입력이 겹친다');
+ok(worstStop > 0, 'hit-stop이 0이면 모션 대기 로직도 함께 검토해야 한다');
+ok(TUNE.ENEMY_RETREAT_GONE_SEC === 5,
+  '적 부대가 5게임초 퇴각 모션 뒤 사라지지 않는다');
 ok(TUNE.WASD_ATK_SQUAD_MUL === 0.5 && TUNE.WASD_SWING_FALLOFF_2 === 0.6
     && TUNE.WASD_SWING_FALLOFF_3 === 0.35,
   'WASD 부대 피해 배수·다중 대상 감쇠 계약이 어긋났다');
@@ -748,12 +881,20 @@ ok(dummy.weaponItem && dummy.weaponItem.id === 'bow', '활·검·창은 장신�
 ok(dummy.unique && dummy.unique.id === 'x', '무기 장착이 기존 장신구를 밀어내면 안 된다');
 near(dummy.moveBonus, 0.01, '무기와 장신구를 함께 껴도 장신구 이동속도가 유지된다');
 near(dummy.atkSpeedBonus, 0.1, '무기와 장신구의 공격속도 수치가 함께 적용된다');
+Squad.prototype.equipItem.call(dummy,
+  { id: 'shield', name: '시험방패', cat: 'shield', stats: { def: 0.28, dodge: 0.09 } });
+ok(dummy.shieldItem && dummy.shieldItem.id === 'shield', '방패는 무기·장신구와 분리된 방패 칸에 들어가야 한다');
+ok(dummy.weaponItem && dummy.weaponItem.id === 'bow' && dummy.unique && dummy.unique.id === 'x',
+  '방패 장착이 기존 무기 또는 장신구를 밀어내면 안 된다');
+near(dummy.defBonus, 0.32, '상급 방패와 장신구의 방어력 수치가 함께 적용된다');
+near(dummy.dodgeBonus, 0.16, '상급 방패와 장신구의 회피 수치가 함께 적용된다');
 // 뺐을 때 0 으로 돌아가는가 — '버렸는데 세다' 가 가장 찾기 어려운 버그다
 Squad.prototype.equipItem.call(dummy, null);
 for (const k of ['moveBonus', 'atkSpeedBonus', 'atkBonus', 'defBonus', 'critChanceBonus', 'critMulBonus', 'dodgeBonus'])
   near(dummy[k], 0, `아이템을 빼면 ${k} 가 0 으로 돌아가야 한다`);
 ok(dummy.unique === null, '아이템을 빼면 장착물도 비어야 한다');
 ok(dummy.weaponItem === null, '아이템 전체 해제 시 무기 칸도 비어야 한다');
+ok(dummy.shieldItem === null, '아이템 전체 해제 시 방패 칸도 비어야 한다');
 // 수치가 없는 아이템도 안전한가 (수치를 아직 안 매긴 아이템이 60개 중 대부분이다)
 Squad.prototype.equipItem.call(dummy, { id: 'y', name: '민검' });
 for (const k of ['moveBonus', 'atkBonus', 'dodgeBonus'])
@@ -793,10 +934,10 @@ const critMulGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'critMul').g
 const critMulOf = (b) => critMulGet.call({ ...POT, type: 'inf', critMulBonus: b });
 near(critMulOf(0.05) - critMulOf(0), 0.05, '치명타 피해 +5%p 가 배수에 그대로 더해져야 한다');
 ok(critMulOf(99) <= TUNE.CRIT_MUL_MAX, `치명타 피해 상한 ${TUNE.CRIT_MUL_MAX} 이 아이템으로 뚫리면 안 된다`);
-setPlayerSkill3Until(Date.now() + 60000);
-const skill3CritMul = critMulGet.call({ ...POT, faction: 'player', type: 'inf', critMulBonus: 99 });
-ok(skill3CritMul <= TUNE.CRIT_MUL_MAX, `스킬3가 치명타 피해 상한 ${TUNE.CRIT_MUL_MAX} 을 뚫으면 안 된다`);
-setPlayerSkill3Until(0);
+setPlayerSkill4Until(Date.now() + 60000);
+const skill4CritMul = critMulGet.call({ ...POT, faction: 'player', type: 'inf', critMulBonus: 99 });
+ok(skill4CritMul <= TUNE.CRIT_MUL_MAX, `스킬4가 치명타 피해 상한 ${TUNE.CRIT_MUL_MAX} 을 뚫으면 안 된다`);
+setPlayerSkill4Until(0);
 
 // 치명타 확률은 **덧셈**이다 (2026-08-08 개편 — 화면의 '5'와 게임의 일이 같아야 한다)
 const critGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'critChance').get;
@@ -941,6 +1082,20 @@ ok([1, 2, 3, 4].every(g => G.hitFxDamageScale(g) === fxProfiles[g - 1].damageSca
 const fxPeak = G.hitFxPeakProbe();
 ok(fxPeak.afterNormal.shake === fxPeak.major.shake && fxPeak.afterNormal.flash === fxPeak.major.flash,
   '진행 중인 강한 흔들림·섬광이 약한 신규 타격으로 줄었다');
+const skillShake = G.skillShakeProbe();
+ok(skillShake.shake === TUNE.SKILL_CAST_SHAKE_PX && skillShake.flash === 0,
+  '스킬 발동 흔들림이 기존 감쇠 상태를 쓰지 않거나 불필요한 섬광을 더했다');
+const skillFeedback = [1, 2, 3, 4].map(no => G.skillFeedbackProbe(no));
+ok(skillFeedback.every(result => result.flash === 0)
+    && skillFeedback.map(result => result.shake).join(',')
+      === [TUNE.SKILL_CAST_SHAKE_PX, TUNE.SKILL_CAST_SHAKE_PX * 2,
+        TUNE.SKILL_CAST_SHAKE_PX, 0].join(','),
+  '스킬 1·2·3·4 흔들림이 기준·2배·기준·없음으로 나뉘지 않았다');
+const cavalry = cavalryAdvanceProbe();
+ok(cavalry.ok && cavalry.mounted && cavalry.rendered === 1,
+  '기마훈련소의 명시적 기마대전진이 전직과 외형 갱신을 함께 하지 못했다');
+ok(TUNE.MOB_HP_DOKKAEBI === 140 && TUNE.MONSTER_DMG === 8 && TUNE.MOB_MONSTER_COUNT === 4,
+  '돈깨비 체력·공격력 2배 또는 4국 순찰 편대 수가 설정값과 다르다');
 
 /* =================================================================
  * 결과

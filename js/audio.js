@@ -43,6 +43,18 @@ const GAME_AUDIO_FILES = Object.freeze({
   crowdFar: ['audio/amb/crowd_bed_far.mp3'],
   crowdNear: ['audio/amb/crowd_bed_near.mp3'],
   crowdSurge: ['audio/amb/crowd_surge.mp3'],
+  skillInf1: ['audio/sfx/skill/inf/skill1_cleave.mp3'],
+  skillInf2: ['audio/sfx/skill/inf/skill2_sweep.mp3'],
+  skillInf3: ['audio/sfx/skill/inf/skill3_flurry.mp3'],
+  skillInf4: ['audio/sfx/skill/inf/skill4_buff.mp3'],
+  skillSpear1: ['audio/sfx/skill/spear/skill1_thrust.mp3'],
+  skillSpear2: ['audio/sfx/skill/spear/skill2_sweep.mp3'],
+  skillSpear3: ['audio/sfx/skill/spear/skill3_flurry.mp3'],
+  skillSpear4: ['audio/sfx/skill/spear/skill4_buff.mp3'],
+  skillArc1: ['audio/sfx/skill/arc/skill1_aimshot.mp3'],
+  skillArc2: ['audio/sfx/skill/arc/skill2_multishot.mp3'],
+  skillArc3: ['audio/sfx/skill/arc/skill3_rapid.mp3'],
+  skillArc4: ['audio/sfx/skill/arc/skill4_buff.mp3'],
 });
 const GAME_BGM_FILES = Object.freeze([
   'audio/bgm/bgm_spring_calm.mp3',
@@ -51,6 +63,12 @@ const GAME_BGM_FILES = Object.freeze([
   'audio/bgm/bgm_battle_clash.mp3',
   'audio/bgm/bgm_rts_hybrid.mp3',
   'audio/bgm/bgm_rts_west.mp3',
+]);
+const BGM_SIEGE = 'audio/bgm/bgm_battle_clash.mp3';
+// 2026-08-21 — 던전에서는 밝은 지상 곡과 섞이지 않도록 전용 풀만 순환한다.
+const DUNGEON_BGM_FILES = Object.freeze([
+  'audio/bgm/dungeon/bgm_dungeon_deep.mp3',
+  'audio/bgm/dungeon/bgm_dungeon_ritual.mp3',
 ]);
 const gameBgm = {
   active: false, generation: 0, bag: [], lastPath: null,
@@ -215,8 +233,13 @@ function playGameAudioBuffer(path, volume, playbackRate = 1, startAt = null) {
   return true;
 }
 
+function bgmPoolNow() {
+  return (typeof dungeonActive === 'function' && dungeonActive())
+    ? DUNGEON_BGM_FILES : GAME_BGM_FILES;
+}
+
 function refillGameBgmBag() {
-  const bag = GAME_BGM_FILES.slice();
+  const bag = bgmPoolNow().slice();
   for (let i = bag.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [bag[i], bag[j]] = [bag[j], bag[i]];
@@ -225,7 +248,15 @@ function refillGameBgmBag() {
   gameBgm.bag = bag;
 }
 
+function forcedBgmPath() {
+  if (typeof dungeonActive === 'function' && dungeonActive()) return null;
+  return (typeof tutorialModeActive === 'function' && tutorialModeActive()
+    && tutorialState && tutorialState.phase === 'battle') ? BGM_SIEGE : null;
+}
+
 function takeGameBgmPath() {
+  const forced = forcedBgmPath();
+  if (forced) return forced;
   if (!gameBgm.bag.length) refillGameBgmBag();
   return gameBgm.bag.shift() || null;
 }
@@ -300,7 +331,7 @@ function loadAndPlayGameBgm(path, generation, failedCount) {
   return loadGameAudioFile(path).then(buffer => {
     if (!gameBgm.active || generation !== gameBgm.generation || gameAudioMuted) return false;
     if (buffer) return playGameBgmBuffer(path, buffer, generation);
-    if (failedCount + 1 >= GAME_BGM_FILES.length) { gameBgm.active = false; return false; }
+    if (failedCount + 1 >= bgmPoolNow().length) { gameBgm.active = false; return false; }
     const nextPath = takeGameBgmPath();
     return nextPath ? loadAndPlayGameBgm(nextPath, generation, failedCount + 1) : false;
   });
@@ -321,6 +352,16 @@ function startGameBgmIfReady() {
   const hud = document.getElementById('hud');
   if (!hud || hud.classList.contains('hidden')) return false;
   return startGameBgm();
+}
+
+// 2026-08-21 — 지상과 던전을 오갈 때 이전 풀의 곡이 최대 60초 남지 않도록 즉시 교체한다.
+function syncGameBgmPool() {
+  if (!gameBgm.active) return false;
+  const path = gameBgm.lastPath;
+  if (!path) return false;
+  if (bgmPoolNow().includes(path)) return false;
+  stopGameBgm(true);
+  return startGameBgmIfReady();
 }
 
 function stopGameBgm(clearOrder = false) {
@@ -435,6 +476,12 @@ function playCombatAudioKey(key, boss = false) {
     if (!playGameAudioBuffer(readyPath, volume, pitch)) synthGameSound('hit');
   }).finally(() => gameAudioPendingKeys.delete(key));
   return true;
+}
+
+function playSkillSound(type, n) {
+  if (type !== 'inf' && type !== 'spear' && type !== 'arc') return false;
+  const key = `skill${type.charAt(0).toUpperCase()}${type.slice(1)}${n}`;
+  return playCombatAudioKey(key);
 }
 
 function playCombatAttackSound(attacker, defender = null, phase = 'shot') {

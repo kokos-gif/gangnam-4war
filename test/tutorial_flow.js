@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { loadGameJoined, ITEM_FILES, LAIR_FILES, TERRITORY_FILES } = require('./_load');
+let pendingSheetFailure = null;
 
 const tutorialSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'tutorial.js'), 'utf8');
 const indexSource = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -14,6 +15,7 @@ const styleSource = fs.readFileSync(path.join(__dirname, '..', 'style.css'), 'ut
 const combatSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'combat.js'), 'utf8').replace(/\r\n/g, '\n');
 const hudSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'hud.js'), 'utf8');
 const dataSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'data.js'), 'utf8');
+const defsSource = fs.readFileSync(path.join(__dirname, '..', 'item_defs.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
 const quickSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'quick.js'), 'utf8');
 const iconSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'icons.js'), 'utf8');
@@ -35,18 +37,23 @@ const indexV2ScriptSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'in
 assert(fs.existsSync(path.join(__dirname, '..', 'map-style.json')), '오프라인 지도 폴백 map-style.json 누락');
 assert(indexV2Source.includes('js/index_v2.js?v=20260818-wasd1'));
 assert(indexV2ScriptSource.includes("location.replace('index.html?wasd=1' + location.hash)"));
-assert(indexSource.includes('js/wasd_move.js?v=20260820-farming1'));
+assert(indexSource.includes('js/wasd_move.js?v=20260821-motionfix1'));
 assert(utilSource.includes('function wasdMode()'));
 assert(utilSource.includes('const M_PER_DEG_LAT = 111320'));
 assert(utilSource.includes('function mPerDegLng(lat)'));
-assert(wasdSource.includes("if (typeof wasdMode !== 'function' || !wasdMode()) return;"));
+assert(wasdSource.includes("if (typeof wasdMode !== 'function' || !wasdMode()) {"));
+assert(utilSource.includes("typeof dungeonActive === 'function' && dungeonActive()"));
 assert(wasdSource.includes('function swapNavControl()'));
 assert(wasdSource.includes('map.removeControl(wasdNavControl)'));
-assert(wasdSource.includes("if (typeof map.isMoving === 'function' && map.isMoving()) return;"));
+assert(wasdSource.includes("tune('WASD_CAM_YIELD_MAX_MS', 2200)"));
+assert(wasdSource.includes('cam.zoom = cam.zoomTo = map.getZoom()'));
 assert(wasdSource.includes("tune('WASD_CAM_GRAB_DELAY_MS', 2200)"));
 assert(wasdSource.includes("btn('+', '확대'"));
 assert(wasdSource.includes("btn('−', '축소'"));
-assert(wasdSource.includes("btn('▲', '북쪽으로 정렬'"));
+assert(wasdSource.includes("btn('▲', '북쪽으로 정렬·주인공 가운데'"));
+assert(wasdSource.includes('if (e.button === 1)'));
+assert(wasdSource.includes('cam.offset = [cam.offset[0] + before.lng - after.lng'));
+assert(wasdSource.includes("c.addEventListener('contextmenu'"));
 assert(appSource.includes('window.navControl = navControl'));
 assert(appSource.includes("if (typeof wasdMode === 'function' && wasdMode() && window.__wasd)"));
 assert(styleSource.includes('.wasd-nav button {'));
@@ -56,21 +63,24 @@ assert(mobSource.includes('WASD 판에서는 몹 마커 클릭 자동추격을 �
 assert(mobSource.includes("if (typeof wasdMode === 'function' && wasdMode()) return;\n    // 아직 접근 중"));
 assert(wasdSource.includes("if (typeof MOB_LAIRS !== 'undefined')"));
 assert(wasdSource.includes("out.push({ kind: 'mob', foe: lair, battle: null })"));
-assert(wasdSource.includes("console.info('[wasd] WASD 조작 활성"));
+assert(wasdSource.includes("console.info('[wasd] WASD 조작 준비"));
+assert(wasdSource.includes('function refreshMode(immediate = false)'));
 assert(wasdSource.includes("marker.classList.contains('mob-marker')"));
 assert(wasdSource.includes("marker.classList.contains('mob-lair-marker')"));
 assert(wasdSource.includes("marker.classList.contains('enemy-unit')"));
 assert(wasdSource.includes('if (marker && !attackMarker) return;'));
 assert(wasdSource.includes('function wasdAttackRange(sq = null)'));
-assert(wasdSource.includes("unit.type !== 'arc'"));
+assert(wasdSource.includes("if (!unit || unit.type !== 'arc') return melee;"));
+assert(!wasdSource.includes("!['arc', 'spear'].includes(sq.type)"));
+assert(!wasdSource.includes("['arc', 'spear'].includes(player.type)"));
 assert(wasdSource.includes("tune('ARCHER_RANGE', 150)"));
-assert(wasdSource.includes("if (!primary && player.type === 'arc') return;"));
+assert(wasdSource.includes("if (!primary && player.type === 'arc') return false;"));
 assert(wasdSource.includes('player.strike(at, primary ? primary.foe : null)'));
 assert(wasdSource.includes("const ARCHER_RANGE_SOURCE = 'wasd-archer-range'"));
 assert(wasdSource.includes("'line-opacity': 0.48, 'line-dasharray': [0.6, 1.8]"));
 assert(wasdSource.includes("geometry: { type: 'LineString', coordinates }"));
 assert(indexSource.includes('id="control-help"'));
-assert(wasdSource.includes("help.innerHTML = 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격"));
+assert(wasdSource.includes("? 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격"));
 assert(tutorialSource.includes("text: (typeof wasdMode === 'function' && wasdMode())"));
 assert(tutorialSource.includes('W·A·S·D 로 이동하고(Shift 질주) 좌클릭으로 공격합니다.'));
 assert(loopSource.includes("? '⌨ W·A·S·D로 이동하고 Shift로 질주하세요. 좌클릭은 앞쪽 부채꼴 공격입니다.'"));
@@ -80,7 +90,7 @@ assert(squadSource.includes('tickVel(gdt)'));
 assert(squadSource.includes("['dead', 'retreat', 'ferry'].includes(this.state)"));
 assert(!squadSource.includes("['dead', 'retreat', 'ferry', 'battle'].includes(this.state)"));
 assert(!squadSource.includes("if (this.vel && this.state !== 'retreat'"));
-assert(wasdSource.includes('player.tickVel(dt * timescale)'));
+assert(wasdSource.includes('player.tickVel(dt * timescale * dungeonMul)'));
 assert(!wasdSource.includes("if (player.state === 'battle')"));
 assert(!wasdSource.includes('!fleeFromBattle()'));
 assert(wasdSource.includes("tune('WASD_ATK_SQUAD_MUL', 0.5) * fall"));
@@ -126,18 +136,40 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
   config: tutorialBattleConfig(TUTORIAL_KINGDOM),
   attackArc: TUTORIAL_ATTACK_ARC,
   defendArc: TUTORIAL_DEFEND_ARC,
+  siegeMessages: TUTORIAL_SIEGE_MESSAGES.map(message => ({ ...message })),
+  siegeReady: (index, engaged, troops, maxTroops, pending = false) => tutorialSiegeMessageReady(index, {
+    enemyHero: { tutorialObjectiveEngaged: engaged, troops, maxTroops },
+    pendingRetreatReason: pending ? 'enemy-hero' : null,
+  }),
   quick: tutorialQuickKeys(),
   weapons: Object.fromEntries(['inf','arc','spear'].map(t => [t, tutorialWeaponIds(t)])),
   shouldRetreat: tutorialShouldRetreat,
+  retreatReady: tutorialRetreatReady,
+  guideTop: tutorialGuideTopPx,
+  aiObjectiveProbe: () => {
+    const hero = {}, duelAlly = {}, otherAlly = {};
+    tutorialState = { active: true, enemyHero: hero, guideEnemyAlly: duelAlly };
+    const designated = tutorialAiPairAllowed(hero, duelAlly);
+    const locked = tutorialAiPairAllowed(hero, otherAlly);
+    hero.tutorialObjectiveEngaged = true;
+    const unlocked = tutorialAiPairAllowed(hero, otherAlly);
+    tutorialState = null;
+    return { designated, locked, unlocked };
+  },
   pressStep: tutorialPressStep,
   offsetPoint, haversine,
+  items: UNIQUE_ITEMS.map(d => ({ id: d.id, tier: d.tier, cat: d.cat, png: d.png })),
   potions: Object.fromEntries(POTION_DEFS.map(p => [p.id, p])),
   heroType: TYPES.hero,
   heroNames: HERO_NAME,
-  constants: { hero: TUTORIAL_HERO_TROOPS, force: TUTORIAL_FORCE_RETREAT_SEC, max: TUTORIAL_MAX_SEC },
+  constants: { hero: TUTORIAL_HERO_TROOPS, force: TUTORIAL_FORCE_RETREAT_SEC, max: TUTORIAL_MAX_SEC,
+    retreat: TUTORIAL_RETREAT_SEC, capture: TUTORIAL_CAPTURE_SEC, sideUnits: TUTORIAL_SIDE_UNITS,
+    heroFront: TUTORIAL_HERO_DUEL_FRONT_M, heroHalfGap: TUTORIAL_HERO_DUEL_HALF_GAP_M,
+    startZoom: TUTORIAL_START_ZOOM, startLookAhead: TUTORIAL_START_LOOK_AHEAD_M },
   troops: { ranks: RANKS.map(r => r.troops), garrison: TUNE.GARRISON_TROOPS,
     minor: TUNE.GARRISON_TROOPS_MINOR, roam: TUNE.ROAM_ENEMY_TROOPS, mainHero: TUNE.HERO_TROOPS },
-  balance: { melee: TUNE.ENGAGE_RANGE, archer: TUNE.ARCHER_RANGE, critChance: TUNE.CRIT_CHANCE, critMul: TUNE.CRIT_MUL }
+  balance: { melee: TUNE.ENGAGE_RANGE, archer: TUNE.ARCHER_RANGE, critChance: TUNE.CRIT_CHANCE,
+    critMul: TUNE.CRIT_MUL, targetLeash: TUNE.PLAYER_TARGET_LEASH, battleBreak: TUNE.BATTLE_BREAK_RANGE }
 })`);
 
 const stackG = loadGameJoined(ITEM_FILES.concat(['js/hud.js']), `({
@@ -154,9 +186,11 @@ const stackG = loadGameJoined(ITEM_FILES.concat(['js/hud.js']), `({
   },
   weaponProbe: () => {
     const bow = ITEM_BY_ID.bamboo_bow;
+    const shield = ITEM_BY_ID.ironwood_shield;
     const trinket = ITEM_BY_ID.old_map;
     player = {
-      type: 'arc', weaponTier: 1, weaponTierEquipped: true, weaponItem: null, unique: null, armor: null,
+      type: 'arc', weaponTier: 1, weaponTierEquipped: true,
+      weaponItem: null, shieldItem: null, unique: null, armor: null,
       equipItem(def) { Squad.prototype.equipItem.call(this, def); },
       unequipItem(slot) { return Squad.prototype.unequipItem.call(this, slot); },
     };
@@ -166,7 +200,12 @@ const stackG = loadGameJoined(ITEM_FILES.concat(['js/hud.js']), `({
     const equipped = { weapon: player.weaponItem && player.weaponItem.id, trinket: player.unique,
       baseOn: player.weaponTierEquipped, rows: inventoryItems().length };
     player.equipItem(trinket);
-    const separate = { weapon: player.weaponItem && player.weaponItem.id, trinket: player.unique && player.unique.id };
+    bag[shield.id] = 1;
+    equipFromBag(shield.id);
+    const separate = { weapon: player.weaponItem && player.weaponItem.id,
+      shield: player.shieldItem && player.shieldItem.id, trinket: player.unique && player.unique.id };
+    unequipToBag('shield');
+    const shieldRemoved = { shield: player.shieldItem, shieldInBag: bag[shield.id] };
     unequipToBag('weapon');
     const removed = { weapon: player.weaponItem, bowInBag: bag[bow.id], baseOn: player.weaponTierEquipped };
     equipTierWeaponFromBag();
@@ -177,7 +216,19 @@ const stackG = loadGameJoined(ITEM_FILES.concat(['js/hud.js']), `({
     const stashed = stashIncompatibleWeaponForType('inf');
     const typeGuard = { stashed: stashed && stashed.id, weapon: player.weaponItem,
       bowInBag: bag[bow.id], baseOn: player.weaponTierEquipped };
-    return { equipped, separate, removed, baseBack, typeGuard };
+    return { equipped, separate, shieldRemoved, removed, baseBack, typeGuard };
+  },
+  potionProbe: () => {
+    const registered = registerPotions();
+    const c = TIMED_ITEMS.recruit_book_c;
+    return { registered, pct: c && c.inst && c.inst.recruitPct, effect: c && potionEffectText(c) };
+  },
+  recruitProbe: (troops, injured, permaLost) => {
+    registerPotions();
+    player = { maxTroops: 100, troops, injured, permaLost, pos: [127, 37.5], renderGauge() {} };
+    log = () => {}; floatText = () => ({});
+    const used = applyInstantPotion(TIMED_ITEMS.recruit_book_c);
+    return { used, troops: player.troops, injured: player.injured, permaLost: player.permaLost };
   },
 })`);
 
@@ -335,14 +386,40 @@ assert.strictEqual(g.attackArc.length, 13);
 assert.strictEqual(g.defendArc.length, 14);
 assert(Math.max(...g.attackArc) - Math.min(...g.attackArc) >= 200);
 assert.deepStrictEqual(Array.from(g.quick), [
-  'ginseng', 'jerky', 'herbal_medicine', 'herbal_decoction', 'premium_herbal_pill',
+  'ginseng', 'jerky', 'recruit_book_c', 'herbal_decoction', 'premium_herbal_pill',
 ]);
-assert.deepStrictEqual(Array.from(g.weapons.inf), ['worn_dagger', 'silver_dagger', 'king_sword']);
-assert.deepStrictEqual(Array.from(g.weapons.arc), ['bamboo_bow', 'bone_bow', 'gold_bow']);
-assert.deepStrictEqual(Array.from(g.weapons.spear), ['wooden_spear', 'sharp_spear', 'general_spear']);
+assert.deepStrictEqual(Array.from(g.weapons.inf), ['worn_dagger', 'sharp_sword', 'king_sword']);
+assert.deepStrictEqual(Array.from(g.weapons.arc), ['bamboo_bow', 'horn_bow', 'gold_bow']);
+assert.deepStrictEqual(Array.from(g.weapons.spear), ['iron_spear', 'general_spear', 'hwando']);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.potionProbe())),
+  { registered: 5, pct: 0.25, effect: '빈 병력의 25% 현지 모병' });
+assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.recruitProbe(60, 7, 33))),
+  { used: true, troops: 70, injured: 0, permaLost: 30 });
+assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.recruitProbe(100, 0, 0))),
+  { used: false, troops: 100, injured: 0, permaLost: 0 });
 assert.strictEqual(g.constants.hero, 150);
-assert.strictEqual(g.constants.force, 100);
-assert.strictEqual(g.constants.max, 120);
+assert.strictEqual(g.constants.force, 80);
+assert.strictEqual(g.constants.max, 90);
+assert.strictEqual(g.constants.retreat, 5);
+assert.strictEqual(g.constants.capture, 5);
+assert.strictEqual(g.constants.sideUnits, 8);
+assert.strictEqual(g.constants.startZoom, 17.2);
+assert.strictEqual(g.constants.startLookAhead, 60);
+assert.strictEqual(g.retreatReady(4.999), false);
+assert.strictEqual(g.retreatReady(5), true);
+assert.strictEqual(g.guideTop(189.2), 198);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(g.aiObjectiveProbe())),
+  { designated: true, locked: false, unlocked: true });
+const heroTarget = [127, 37.5];
+const heroHomeBearing = 270;
+const playerStart = g.offsetPoint(heroTarget, 420, heroHomeBearing);
+const heroCenter = g.offsetPoint(heroTarget, g.constants.heroFront, heroHomeBearing);
+const allyHeroStart = g.offsetPoint(heroCenter, g.constants.heroHalfGap, heroHomeBearing - 90);
+const enemyHeroStart = g.offsetPoint(heroCenter, g.constants.heroHalfGap, heroHomeBearing + 90);
+assert(g.haversine(playerStart, enemyHeroStart) <= g.balance.targetLeash,
+  '첫 화면의 적 영웅이 플레이어 공격 지정 거리 밖에 있다');
+assert(g.haversine(allyHeroStart, enemyHeroStart) <= g.balance.battleBreak,
+  '시작 영웅 결투가 첫 틱에 거리 초과로 끊긴다');
 assert.deepStrictEqual(Array.from(g.troops.ranks), [100, 150, 200]);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.troops)), {
   ranks: [100, 150, 200], garrison: 100, minor: 30, roam: 100, mainHero: 225,
@@ -351,13 +428,16 @@ assert.strictEqual(g.heroType.name, '장군');
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.heroNames)), {
   wei: '반포 장군', shu: '잠실 장군', wu: '압구정 장군', jin: '대치 장군',
 });
-assert.deepStrictEqual(JSON.parse(JSON.stringify(g.balance)), { melee: 50, archer: 150, critChance: 0.2, critMul: 2 });
+assert.deepStrictEqual(JSON.parse(JSON.stringify(g.balance)), {
+  melee: 50, archer: 150, critChance: 0.2, critMul: 2, targetLeash: 300, battleBreak: 75,
+});
 assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.probe())), {
   before: 16, added: true, after: 16, sameRows: 1, count: 2,
 }, '장착 1개와 같은 ID 가방 1개가 한 칸의 수량 2로 합쳐지지 않았다');
 assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.weaponProbe())), {
   equipped: { weapon: 'bamboo_bow', trinket: null, baseOn: false, rows: 2 },
-  separate: { weapon: 'bamboo_bow', trinket: 'old_map' },
+  separate: { weapon: 'bamboo_bow', shield: 'ironwood_shield', trinket: 'old_map' },
+  shieldRemoved: { shield: null, shieldInBag: 1 },
   removed: { weapon: null, bowInBag: 1, baseOn: false },
   baseBack: { baseOn: true, bowInBag: 1 },
   typeGuard: { stashed: 'bamboo_bow', weapon: null, bowInBag: 1, baseOn: true },
@@ -389,15 +469,79 @@ assert(g.haversine(g.offsetPoint(pressA.pos, safePressStep, 90), pressB.pos) >= 
   '성 쪽으로 밀린 부대가 상대의 교전 거리를 침범했다');
 pressB.pos = g.offsetPoint(pressA.pos, 20, 90);
 assert.strictEqual(g.pressStep(pressA, pressB, 10), 0, '이미 교전 거리 안인 부대를 상대 너머로 밀었다');
-assert.strictEqual(g.shouldRetreat(99, 1), false);
-assert.strictEqual(g.shouldRetreat(99, 0), true);
-assert.strictEqual(g.shouldRetreat(100, 15), true);
+assert.strictEqual(g.shouldRetreat(79, 1), false);
+assert.strictEqual(g.shouldRetreat(79, 0), true);
+assert.strictEqual(g.shouldRetreat(80, 15), true);
+assert.strictEqual(g.siegeMessages.length, 3);
+assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.speaker),
+  ['추매장군 포모', '국장거사 고숙피', '추매장군']);
+assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.text),
+  ['공포에 물러나지 마라!', '내 수급을 받으시오!', '전군 돌격!']);
+assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.trigger),
+  ['start', 'engaged', 'half-hp']);
+assert.strictEqual(g.siegeReady(0, false, 150, 150), true);
+assert.strictEqual(g.siegeReady(1, false, 150, 150), false);
+assert.strictEqual(g.siegeReady(1, true, 150, 150), true);
+assert.strictEqual(g.siegeReady(2, true, 76, 150), false);
+assert.strictEqual(g.siegeReady(2, true, 75, 150), true);
+assert.strictEqual(g.siegeReady(2, false, 0, 150, true), true,
+  '적 영웅 조기 처치 시 남은 공성 메시지가 강제로 이어지지 않는다');
+assert(indexSource.includes('id="tutorial-siege-message"'));
+assert(indexSource.includes('img/ui/tutorial/tutorial_siege_message_sample.png'));
+assert(fs.existsSync(path.join(__dirname, '..', 'img', 'ui', 'tutorial', 'tutorial_siege_message_sample.png')));
+assert(tutorialSource.includes('function tutorialSiegeMessageActive()'));
+assert(tutorialSource.includes('tutorialState.siegeMessageIndex = index + 1'));
+assert(tutorialSource.includes('function tutorialFinishQueuedRetreat()'));
+assert(tutorialSource.includes("tutorialQueueRetreat('enemy-hero')"));
+assert(loopSource.includes('const tutorialSiegePaused = tutorial'));
+assert(loopSource.includes('if (!tutorialSiegePaused) tickTutorial(gdt, dt);'));
+assert(loopSource.includes('function gameplayInputBlocked()'));
+assert(wasdSource.includes('if (gameplayBlocked()) {'));
+assert(wasdSource.includes('keys.clear();\n      attackHeld = false;'));
+assert(hudSource.includes("typeof gameplayInputBlocked === 'function' && gameplayInputBlocked()"));
+assert(styleSource.includes('.tutorial-siege-message-panel {'));
 assert(tutorialSource.includes("tutorialState.elapsed >= TUTORIAL_MAX_SEC"));
 assert(tutorialSource.includes("'tutorial-final-retreat'"));
 assert(tutorialSource.includes('s.startRetreat = function () { tutorialStartUnitRetreat(this); }'));
 assert(!tutorialSource.includes('tutorialOpponent'));
 assert(tutorialSource.includes('tutorialSiegeSector'));
 assert(tutorialSource.includes('startBattle(allyHero, enemyHero);'));
+assert(tutorialSource.includes('TUTORIAL_HERO_DUEL_FRONT_M, homeBearing'));
+assert(tutorialSource.includes('tutorialState.guideEnemyAlly = allyHero'));
+assert(tutorialSource.includes("text: '붉은 표시의 적 영웅을 공격하시오.'"));
+assert(tutorialSource.includes('tutorialState.guideEnemy = enemyHero'));
+assert(tutorialSource.includes("tutorialEmitEvent('tutorial-enemy-hero-defeated')"));
+assert(tutorialSource.includes('enemyHero.tutorialNoAutoRetreat = true'));
+assert(tutorialSource.includes("tutorialState.enemyHero.state === 'retreat'"));
+const heroFinishBlock = /function tutorialFinishAtEnemyHero\(\) \{([\s\S]*?)\n\}/.exec(tutorialSource);
+assert(heroFinishBlock && heroFinishBlock[1].includes("tutorialQueueRetreat('enemy-hero')")
+  && !heroFinishBlock[1].includes('tutorialBeginCapture();'),
+  '적 영웅 사망은 남은 메시지 확인 뒤 적군 후퇴 단계로 이어져야 한다');
+assert(tutorialSource.includes("tutorialState.phase === 'retreat'")
+  && tutorialSource.includes('tutorialRetreatReady(tutorialState.phaseElapsed)'));
+assert(!tutorialSource.includes('TUTORIAL_RETREAT_SEC || !foes.length')
+  && !tutorialSource.includes("if (tutorialState.phase === 'retreat') tutorialBeginCapture();"),
+  '생존 적 유무나 전체 시간 제한이 5초 퇴각 단계를 건너뛴다');
+assert(tutorialSource.includes("enemyHero.el.classList.add('tutorial-objective')"));
+assert(styleSource.includes('.tutorial-mode .unit.tutorial-objective .gauge {')
+  && styleSource.includes('width: 104px; height: 14px;'));
+assert(tutorialSource.includes("if (typeof updateCapitalLabels === 'function') updateCapitalLabels();"));
+assert(tutorialSource.includes('s.tutorialCaptureTo = tutorialCaptureFormationPos(index, allied.length)'));
+assert(tutorialSource.includes('zoom: TUTORIAL_START_ZOOM'));
+assert(!tutorialSource.includes('zoom: 15.55'));
+assert(styleSource.includes('.tutorial-mode .mob-marker'));
+assert(styleSource.includes('.tutorial-mode .ambient-npc-marker'));
+assert(styleSource.includes('.tutorial-mode .mob-lair-marker'));
+assert(tutorialSource.includes("tutorialState.phase === 'capture') {\n    tutorialTickRetreatingUnits(gdt);"),
+  '점령 연출 중에도 적 퇴각 행군이 계속되어야 한다');
+assert(squadSource.includes("!this.path && !this.tutorialRetreatTo"));
+assert(combatSource.includes('if (e && e.tutorialUnit) return;'));
+assert(!raidSource.includes("kingdom === 'wu' && typeof STABLE_POS"));
+assert(combatSource.includes("typeof tutorialAiPairAllowed === 'function' && !tutorialAiPairAllowed(a, b)"));
+assert(styleSource.includes('position: fixed; top: var(--tutorial-guide-top, 58px); left: 50%;'));
+assert(tutorialSource.includes("document.getElementById('action-dock')")
+  && tutorialSource.includes('dock.getBoundingClientRect().bottom')
+  && tutorialSource.includes('tutorialPositionGuide();'));
 assert(tutorialSource.includes('function tutorialMoveActor(actor, dest, meters, keepFacing = false, showWalk = true)'));
 assert(tutorialSource.includes('if (!keepFacing) applyMarchFlip(actor, screenXOf(actor.pos) - screenXOf(prev));'));
 assert(tutorialSource.includes('function tutorialPressStep(s, foe, maxStep)'));
@@ -410,7 +554,7 @@ assert(styleSource.includes('brightness(var(--unit-tone, 1))'));
 assert(styleSource.includes('--char-bob: 0px;'));
 assert(styleSource.includes('0%, 100% { transform: scaleX(-1) translateY(0); }'));
 assert(styleSource.includes('50% { transform: scaleX(-1) translateY(calc(-1 * var(--char-bob, 2px))); }'));
-assert(styleSource.includes('--arc-atk-h: var(--sheet-h); --arc-atk-frame: var(--sheet-frame);'));
+assert(styleSource.includes('--arc-atk-h: var(--sheet-h); --arc-atk-frame: var(--sk1-frame);'));
 assert(styleSource.includes('width: var(--arc-atk-frame, var(--sheet-frame));'));
 assert(styleSource.includes('width: var(--spr-atk-frame, var(--sheet-frame));'));
 assert(styleSource.includes('calc((var(--sheet-frame) + 1.1px - var(--arc-atk-frame, var(--sheet-frame))) / 2)'));
@@ -427,7 +571,7 @@ assert(squadSource.includes('`[${nation}-장군]`'));
 assert(styleSource.includes('--char-scale: 1.45;'));
 assert(styleSource.includes('--mob-h: 72px;'));
 assert(styleSource.includes('scaleX(-1) scale(1.09)'));
-assert(styleSource.includes('--arc-atk-h: 52px; --arc-atk-frame: 67.6px;'));
+assert(styleSource.includes('--arc-atk-h: 52px; --arc-atk-frame: 135.2px;'));
 assert(styleSource.includes('--spr-atk-h: 52px; --spr-atk-frame: 67.6px;'));
 assert(styleSource.includes('background-position: 0 bottom;'));
 assert(styleSource.includes('var(--arc-atk-frame, var(--sheet-frame)) * -4'));
@@ -439,6 +583,30 @@ for (const nation of ['ban', 'jam', 'ap', 'dae']) {
   assert(styleSource.includes(`img/sheet/army/${nation}/${nation}_footman_sk2_sheet_A.png`));
   assert(styleSource.includes(`img/sheet/army/${nation}/${nation}_spearman_sk2_sheet_A.png`));
   assert(styleSource.includes(`img/sheet/army/${nation}/${nation}_archer_sk2_sheet_A.png`));
+  const atkPng = fs.readFileSync(path.join(__dirname, '..', 'img', 'sheet', 'army', nation, `${nation}_archer_atk_sheet_A.png`));
+  const sk1Png = fs.readFileSync(path.join(__dirname, '..', 'img', 'sheet', 'army', nation, `${nation}_archer_sk1_sheet_A.png`));
+  const expectedAtk = nation === 'jam' ? [2720, 270] : [2080, 200];
+  assert.deepStrictEqual([atkPng.readUInt32BE(16), atkPng.readUInt32BE(20)], expectedAtk);
+  assert.deepStrictEqual([sk1Png.readUInt32BE(16), sk1Png.readUInt32BE(20)], [2720, 270]);
+}
+/* 보병 스킬 시트는 넷 다 넓은 칸 6개(680×270 → 4080×270)다 — style.css 의 sheetSkill{1..4}Inf 와
+ * 같은 계약이다. ⚠ 이 단언이 없어서 2026-08-18 에 보병 sk2 규격 어긋남을 못 잡았다(궁병만 쟀다).
+ * 칸 비율만 맞으면 높이는 달라도 되지만(background-size 가 높이로 맞춘다) 지금 뽑는 시트가
+ * 전부 270 이라 그대로 못 박는다. 높이를 바꿀 일이 생기면 비율 검사로 완화할 것.
+ * ⚠ 첫 파일에서 죽지 않고 **모자란 것을 한 번에 모아** 보고한다 — 다시 뽑을 목록이 곧 이 줄들이다. */
+{
+  /* 보병 스킬 시트는 넷 다 850 칸이다(2026-08-19). 이 표와 style.css 의 칸 폭 변수는
+   * **한 몸**이다 — 한쪽만 고치면 캐릭터가 칸마다 앞으로 밀려 나간다. */
+  const WANT = { sk1: [5100, 270, '6칸 × 850'], sk2: [5100, 270, '6칸 × 850'] };
+  const bad = [];
+  for (const nation of ['ban', 'jam', 'ap', 'dae']) for (const sk of Object.keys(WANT)) {
+    const f = `${nation}_footman_${sk}_sheet_A.png`;
+    const png = fs.readFileSync(path.join(__dirname, '..', 'img', 'sheet', 'army', nation, f));
+    const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    const [ww, wh, desc] = WANT[sk];
+    if (w !== ww || h !== wh) bad.push(`${f} — 실측 ${w}×${h} · 계약 ${desc} = ${ww}×${wh}`);
+  }
+  if (bad.length) pendingSheetFailure = `보병 스킬 시트 규격이 안 맞는다. 다시 뽑을 것:\n  ${bad.join('\n  ')}`;
 }
 assert(!/img\/sheet\/army\/(?:ko|bak|shin|dae)_/.test(styleSource));
 assert(squadSource.includes("mounted && type !== 'hero' ? ' c-cav' : ''"));
@@ -449,8 +617,28 @@ assert.strictEqual((styleSource.match(/--arc-cav-sheet:/g) || []).length, 4);
 assert.strictEqual((styleSource.match(/--spr-cav-sheet:/g) || []).length, 4);
 assert.strictEqual((styleSource.match(/--inf-cav-atk-sheet: url\(/g) || []).length, 4);
 assert.strictEqual((styleSource.match(/--arc-cav-atk-sheet: url\(/g) || []).length, 4);
+// 창병 기병 공격도 전용 시트다 — 2026-08-19. 예전엔 var(--spr-atk-sheet) 로 폴백돼 있어서
+// 말을 탄 채 **도보 창병 그림으로 찔렀다**. url( 을 요구해야 그 폴백으로 되돌아가는 것을 막는다.
+assert.strictEqual((styleSource.match(/--spr-cav-atk-sheet: url\(/g) || []).length, 4);
+assert(/\.char-png\.c-cav\.c-spear[\s\S]{0,200}--cav-atk-sheet/.test(styleSource));
+assert(/strike[\s\S]{0,160}\.c-cav\.c-spear/.test(styleSource));
 assert(styleSource.includes('@keyframes pngWalkCav'));
 assert(styleSource.includes('@keyframes sheetAtkCav'));
+/* 기병 공격 칸(1360)은 걷기 칸(442)보다 넓다 — 시트와 CSS 가 한 몸이라 따로 바뀌면 말이
+ * 매 칸 앞으로 밀려 화면 밖으로 뛰어나간다(지침7 함정 ③). 셋을 함께 묶어 둔다. */
+assert(styleSource.includes('--cav-atk-frame: 360.4px'));      // 1360 × 0.265
+assert(styleSource.includes('--cav-atk-shift: 121.64px'));     // (1360-442)/2 × 0.265
+assert(/sheetAtkCav[\s\S]{0,900}background-position-x: calc\(var\(--cav-atk-frame\) \* -4\)/.test(styleSource));
+{
+  const bad = [];
+  for (const nation of ['ban', 'jam', 'ap', 'dae']) for (const cls of ['footman', 'archer', 'spearman']) {
+    const f = `${nation}_${cls}_cav_atk_sheet_A.png`;
+    const png = fs.readFileSync(path.join(__dirname, '..', 'img', 'sheet', 'army', nation, f));
+    const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    if (w !== 5440 || h !== 351) bad.push(`${f} — 실측 ${w}×${h} · 계약 4칸 × 1360 = 5440×351`);
+  }
+  assert.strictEqual(bad.length, 0, '기병 공격 시트 규격이 안 맞는다. 다시 뽑을 것:' + `\n  ` + bad.join(`\n  `));
+}
 assert(styleSource.includes('.char-wrap.skill1 .char-png.c-inf'));
 assert(styleSource.includes('.char-wrap.skill1 .char-png.c-spear'));
 assert(styleSource.includes('.char-wrap.skill1 .char-png.c-arc'));
@@ -458,13 +646,75 @@ assert(styleSource.includes('@keyframes sheetSkill1Inf'));
 assert(styleSource.includes('@keyframes sheetSkill1Spear'));
 assert(styleSource.includes('@keyframes sheetSkill1Arc'));
 assert(styleSource.includes('background-image: var(--arc-sk1-sheet)'));
+/* 2026-08-18: 스킬3·4 도 병종별로 갈랐다. 옛 단언은 `includes('@keyframes sheetSkill3')` 이라
+ * `sheetSkill3Inf` 가 부분문자열로 걸려 **가른 뒤에도 그냥 통과했다** — 셋을 따로 못 박는다.
+ * ⚠ 공용 이름(`sheetSkill3 {`)이 되살아나면 보병만 6칸으로 못 바꾸는 옛 구조로 되돌아간 것이다. */
+for (const cls of ['Inf', 'Spear', 'Arc']) {
+  assert(styleSource.includes(`@keyframes sheetSkill3${cls}`), `sheetSkill3${cls} 없음`);
+  assert(styleSource.includes(`@keyframes sheetSkill4${cls}`), `sheetSkill4${cls} 없음`);
+}
+assert(!/@keyframes sheetSkill3\s*\{/.test(styleSource), '병종 공용 sheetSkill3 이 되살아났다');
+assert(!/@keyframes sheetSkill4\s*\{/.test(styleSource), '병종 공용 sheetSkill4 가 되살아났다');
+assert(/@keyframes sheetSkill1Arc\s*\{\s*from\s*\{\s*animation-timing-function:\s*steps\(4\)/.test(styleSource));
 assert.strictEqual((styleSource.match(/@keyframes sheetSkill2Inf/g) || []).length, 1);
 assert.strictEqual((styleSource.match(/@keyframes sheetSkill2Spear/g) || []).length, 1);
 assert.strictEqual((styleSource.match(/@keyframes sheetSkill2Arc/g) || []).length, 1);
-assert(squadSource.includes("this.playCombatMotion('skill2', targetPos, this.skill2MotionMs(), targetSquad)"));
-assert(combatSource.includes('player.skill2(primary.foe.pos'));
-assert(squadSource.includes("this.playCombatMotion('skill1', targetPos, this.skill1MotionMs(), targetSquad)"));
-assert(squadSource.includes("getPropertyValue('--char-sk1')"));
+/* 보병 스킬1~4 는 **넷 다 sk1 규격**이다(2026-08-18 사용자 결정 — 리치가 짧아 한 칸에 들어간다):
+ * 넓은 칸 680×270 · 6칸 · 시트 4080×270. 창병·궁병 sk2 는 기본 칸 8칸 그대로다.
+ * steps() 안에는 CSS 변수를 못 써서 칸 수가 세 군데(steps·`* -N`·skills.json)에 흩어진다 —
+ * 그래서 여기서 **steps 와 종료 위치를 함께** 본다. 하나만 고치면 마지막 칸이 잘린다. */
+/* 보병 스킬 넷 다 850 칸(--sk-inf-frame)이다 — sk1 은 2026-08-19 오전, sk2~4 는 같은 날 오후.
+ * ⚠ 시트를 850 으로 바꾸면서 CSS 를 안 바꾸면 칸 경계(850·1700…)와 자르는 위치(680·1360…)가
+ *   어긋나 캐릭터가 매 칸 170px 씩 앞으로 가다가 창 밖으로 나간다(실제로 그렇게 보고됐다).
+ *   그래서 steps·종료위치·칸폭변수 셋을 여기서 **함께** 본다. */
+for (const [kf, fv] of [['sheetSkill1Inf', '--sk-inf-frame'], ['sheetSkill2Inf', '--sk-inf-frame'],
+                        ['sheetSkill3Inf', '--sk-inf-frame'], ['sheetSkill4Inf', '--sk-inf-frame']]) {
+  const body = new RegExp(`@keyframes ${kf}\\s*\\{[\\s\\S]*?\\n\\}`).exec(styleSource);
+  assert(body, `${kf} 를 못 찾았다`);
+  assert(/animation-timing-function:\s*steps\(6\)/.test(body[0]), `${kf} 가 6칸이 아니다`);
+  assert(body[0].includes(`width: var(${fv})`), `${kf} 의 칸 폭 변수가 ${fv} 가 아니다`);
+  assert(body[0].includes(`background-position-x: calc(var(${fv}) * -6)`),
+    `${kf} 의 종료 위치가 칸 폭 변수(${fv}) · 6칸과 안 맞는다`);
+}
+/* 보병 되밀기는 스킬 1~4 가 **같은 값**이어야 한다 — 시트가 넷 다 앵커 0.20 이기 때문이다.
+ * 나라별로 갈라졌다면 시트 규격이 어긋난 것이지 CSS 로 메울 일이 아니다. */
+for (const n of [1, 2, 3, 4]) {
+  assert(styleSource.includes(`.unit .char-wrap.skill${n} .char-png.c-inf { --sk-shift: calc(var(--sk-inf-frame) * .30); }`),
+    `보병 sk${n} 되밀기(.30)가 없다`);
+}
+assert(!/\.unit\.f-\w+ \s*\.char-wrap\.skill1 \.char-png\.c-inf \{ --sk-shift/.test(styleSource),
+  '나라별 --sk-shift 땜질이 되살아났다 — 시트를 같은 규격으로 뽑으면 한 줄이면 된다');
+/* --sk-shift — 그림에서 캐릭터를 칸 옆으로 옮겼을 때 제자리로 되미는 장치(2026-08-18).
+ * ⚠ **순서가 전부다.** scaleX(-1) 뒤에 translateX 를 두어야 뒤집힌 좌표계에서 밀려
+ *   좌우 어느 쪽을 봐도 값 하나로 맞는다. `translateX(...) scaleX(-1)` 로 '정리'하면
+ *   서쪽을 볼 때 캐릭터가 반대로 튄다 — 눈으로는 한참 뒤에야 잡히는 종류의 회귀다. */
+assert(styleSource.includes('.unit .char-png { --flip: 1; }')
+    && styleSource.includes('.unit.flip .char-png { --flip: -1; }'), '--flip 정의가 없다');
+/* ⚠ 되밀기는 반드시 **@keyframes 안**에 있어야 한다. 클래스 선택자(.char-wrap.skillN)에 두면
+ *   squad.js 의 `--char-sk{n} + 30ms` 초과분 동안 transform 만 안 풀려, 걷기 그림이 67px 앞으로
+ *   튄 채 두 프레임 번쩍인다(2026-08-19 실제로 겪었다). 그 배치가 되살아나면 여기서 막는다. */
+assert(!/\.char-wrap\.skill\d[^{]*\{\s*transform:[^}]*--sk-shift/.test(styleSource),
+  '되밀기가 keyframes 밖(클래스 선택자)에 있다 — 30ms 초과분에 잔상이 남는다');
+for (const kf of ['sheetSkill1Inf', 'sheetSkill2Inf', 'sheetSkill3Inf', 'sheetSkill4Inf']) {
+  const body = new RegExp(`@keyframes ${kf}\\s*\\{[\\s\\S]*?\\n\\}`).exec(styleSource);
+  assert(body, `${kf} 없음`);
+  const hits = body[0].match(/transform: scaleX\(var\(--flip, 1\)\) translateX\(var\(--sk-shift, 0px\)\);/g) || [];
+  assert.strictEqual(hits.length, 2, `${kf} 의 되밀기가 from·to 양쪽에 있어야 한다`);
+  /* scaleX 를 **앞**에 두어야 뒤집힌 좌표계에서 밀려 값 하나로 좌우가 맞는다.
+   * 순서를 '정리'해 translateX 를 앞에 두면 서쪽을 볼 때 반대로 튄다 — 눈으로는 늦게 잡힌다. */
+  assert(!/transform:\s*translateX\([^;]*\)\s*scaleX\(/.test(body[0]),
+    `${kf} 에서 translateX 가 scaleX 앞에 있다`);
+}
+for (const kf of ['sheetSkill2Spear', 'sheetSkill2Arc']) {
+  const body = new RegExp(`@keyframes ${kf}\\s*\\{[\\s\\S]*?\\n\\}`).exec(styleSource);
+  assert(body && /animation-timing-function:\s*steps\(8\)/.test(body[0]),
+    `${kf} 는 기본 칸 8칸이어야 한다 — 보병 통일에 휩쓸리면 안 된다`);
+  assert(!/--sk1-frame/.test(body[0]), `${kf} 가 넓은 칸으로 바뀌었다`);
+}
+assert(squadSource.includes('this.playCombatMotion(`skill${n}`, targetPos, this.skillMotionMs(n), targetSquad)'));
+assert(combatSource.includes('player.skill2(primary ? primary.foe.pos : null'));
+assert(squadSource.includes('skill1(targetPos, targetSquad = null) { return this.castSkill(1, targetPos, targetSquad); }'));
+assert(squadSource.includes('getPropertyValue(`--char-sk${skillNo}`)'));
 assert(!squadSource.includes('skill1HitCount'));
 assert(!indexSource.includes('id="skill1-btn"'));
 assert(indexSource.includes('id="action-dock"'));
@@ -474,6 +724,10 @@ assert(combatSource.includes('function playerSkill1Battle()'));
 assert(combatSource.includes('function usePlayerSkill2()'));
 assert(combatSource.includes('function playerSkill2Targets()'));
 assert(combatSource.includes('function usePlayerSkill3()'));
+assert(combatSource.includes('function usePlayerSkill4()'));
+assert(combatSource.includes('player.skill1(hit ? hit.foe.pos : null'));
+assert(!combatSource.includes('스킬 1은 적과 직접 교전 중일 때 사용할 수 있습니다'));
+assert(!combatSource.includes('스킬 2 반경 ${playerSkill2Radius()}m 안에 적이 없습니다'));
 assert(combatSource.includes("targets.push({ kind: 'mob', foe: mob, battle: null })"));
 assert(combatSource.includes(".map(foe => ({ kind: 'squad', foe,"));
 assert(mobSource.includes('function damageMob(mob, n, crit = false, shownDamage = null)'));
@@ -570,7 +824,7 @@ assert(combatSource.includes('refreshBattleCrowdOffsets();\n    return;'));
 assert(combatSource.includes('const groupPoint = new Map(units.map(s => [s, crowdGroupPoint(s.pos)]))'));
 assert.strictEqual((appSource.match(/refreshBattleCrowdOffsets\(\)/g) || []).length, 1);
 assert(appSource.includes("map.on('move', () => {"));
-assert(loopSource.includes("tickTutorial(gdt, dt);\n    // tickBattles 뒤에 튜토리얼 전선 압축이 좌표를 다시 움직이므로 같은 틱에 슬롯 투영을 재동기화한다.\n    if (typeof refreshBattleCrowdOffsets === 'function') refreshBattleCrowdOffsets();"));
+assert(loopSource.includes("if (!tutorialSiegePaused) tickTutorial(gdt, dt);\n    // tickBattles 뒤에 튜토리얼 전선 압축이 좌표를 다시 움직이므로 같은 틱에 슬롯 투영을 재동기화한다.\n    if (!tutorialSiegePaused && typeof refreshBattleCrowdOffsets === 'function') refreshBattleCrowdOffsets();"));
 assert(combatSource.includes("if (!oversize.has(s) && s.state === 'battle' && focus.has(s)) nextShown.add(s)"));
 assert(squadSource.includes('get attackTotal()'));
 assert(squadSource.includes('function rollCombatShownDamage(attackPower, criticalMultiplier = 1, roll = Math.random)'));
@@ -579,6 +833,7 @@ assert(mobSource.includes('showCombatDamage(mob.pos, attackPower, crit, critical
 assert(mobSource.includes('Number.isFinite(player.attackTotal) ? player.attackTotal : n'));
 assert(utilSource.includes("combat && critical ? ' critical' : ''"));
 assert(styleSource.includes("content: 'CRITICAL'"));
+assert(/\.float-text\.combat\.critical::before\s*\{[\s\S]*?font-size: 40px/.test(styleSource));
 assert(styleSource.includes('font-size: 13px'));
 assert(utilSource.includes('async function fetchRoute(from, to)'));
 assert(utilSource.includes('async function fetchRouteRaw(from, to)'));
@@ -605,10 +860,10 @@ assert(tutorialSource.includes("typeof resetKillStreak === 'function'"));
 assert(tutorialSource.includes("typeof resetContinuousRaid === 'function'"));
 assert(tutorialSource.includes("typeof resetDokkaebiRaidPatrol === 'function'"));
 assert(tutorialSource.includes("typeof resetHitFx === 'function'"));
-assert(tutorialSource.includes('const TUTORIAL_HERO_DUEL_SOUTH_M = 35;'));
-assert(tutorialSource.includes('const heroDuelCenter = offsetPoint(target, TUTORIAL_HERO_DUEL_SOUTH_M, 180);'));
-assert(tutorialSource.includes('offsetPoint(heroDuelCenter, TUTORIAL_HERO_DUEL_HALF_GAP_M, 270)'));
-assert(tutorialSource.includes('offsetPoint(heroDuelCenter, TUTORIAL_HERO_DUEL_HALF_GAP_M, 90)'));
+assert(tutorialSource.includes('const TUTORIAL_HERO_DUEL_FRONT_M = 205;'));
+assert(tutorialSource.includes('const heroDuelCenter = offsetPoint(target, TUTORIAL_HERO_DUEL_FRONT_M, homeBearing);'));
+assert(tutorialSource.includes('offsetPoint(heroDuelCenter, TUTORIAL_HERO_DUEL_HALF_GAP_M, homeBearing - 90)'));
+assert(tutorialSource.includes('offsetPoint(heroDuelCenter, TUTORIAL_HERO_DUEL_HALF_GAP_M, homeBearing + 90)'));
 assert(loopSource.includes("typeof resetKillStreak === 'function'"));
 assert(loopSource.includes("typeof tickContinuousRaid === 'function'"));
 assert(loopSource.includes("typeof resetContinuousRaid === 'function'"));
@@ -618,13 +873,26 @@ assert(raidSource.includes("mob.continuousRaidId = id"));
 assert(raidSource.includes('!mob.questContractId'));
 assert(raidSource.includes('if (candidates.length < minimum)'));
 assert(raidSource.includes("DOKKAEBI_RAID_KINGDOMS = Object.freeze(['wei', 'wu', 'shu', 'jin'])"));
+assert(combatSource.includes("if (typeof wasdMode === 'function' && wasdMode()) coords = null;"));
 assert(raidSource.includes("spawnMob('monster', 'dokkaebi', { boss: spec.boss, pos: spec.pos })"));
 assert(raidSource.includes('dokkaebiRaidEngageTeam(mob)'));
+assert(raidSource.includes('function dokkaebiRaidCombatTarget(mob)'));
+assert(raidSource.includes("dokkaebiRaidTune('DOKKAEBI_RAID_ESCORT_SCALE', 0.7)"));
+assert(raidSource.includes("dokkaebiRaidTune('DOKKAEBI_RAID_SIZE_MUL', 1.3)"));
+assert(raidSource.includes("setProperty('--dokkaebi-raid-scale'"));
 assert(mobSource.includes("kind === 'monster' && typeof tickDokkaebiRaidPatrol === 'function'"));
+assert(mobSource.includes('function playerCanAttackMob(mob, notify = false, sq = player)'));
+assert(mobSource.includes("mobTune('DOKKAEBI_RAID_TOP_ITEM_RATE', 0.1)"));
 assert(territorySource.includes('mob.dokkaebiRaidTeamId || factionAt(mob.pos) !== k'));
 assert(styleSource.includes('.mob-marker.dokkaebi-raid .mob-inner'));
 assert(styleSource.includes('var(--char-scale, 1) * 1.7'));
+assert(styleSource.includes('var(--dokkaebi-role-scale, 1)'));
+assert(styleSource.includes('var(--dokkaebi-raid-scale, 1.3)'));
 assert(!styleSource.includes('.mob-marker.dokkaebi-raid { transform:'));
+assert(wasdSource.includes("if (player.state === 'retreat')"));
+assert(wasdSource.includes('if (player.combatMotionTimer) return false;'));
+assert(wasdSource.includes("player.el.classList.add('walking');\n    walking = true;"));
+assert(squadSource.includes("if (this.state === 'retreat' && !this.path && !this.tutorialRetreatTo)"));
 assert(mobSource.includes("mobTune('MOB_FIXED_SPAWN_RETRY_MS', 1000)"));
 assert(mobSource.includes('if (alive + pending < target && fixedMobSpawnReady(key))'));
 assert(diagSource.includes("u.querySelector('.unit-inner') || u"));
@@ -685,6 +953,12 @@ assert(styleSource.includes('font-size: calc(48px * var(--hit-float-scale, 1))')
 assert(squadSource.includes('hitFxGradeForSquad(attacker, this, n, crit)'));
 assert(mobSource.includes('hitFxGradeForMob(mob, n, crit)'));
 assert(!combatSource.includes('triggerSkillImpact'));
+assert(hitFxSource.includes('function triggerSkillScreenShake(mul = 1)'));
+assert(combatSource.includes('function playerSkillCastFeedback(skillNo)'));
+assert(combatSource.includes('playerSkillCastFeedback(4)'));
+assert(mobSource.includes('travel > 0.05'));
+assert(tuneSource.includes('SKILL2_CAST_SHAKE_MUL: 2'));
+assert(tuneSource.includes('SKILL4_CAST_SHAKE_MUL: 0'));
 assert(styleSource.includes('.unit.player-target .unit-inner::after'));
 assert(styleSource.includes('.unit.player-target .gauge'));
 assert(styleSource.includes('.far-zoom .unit.player-target .gauge'));
@@ -692,12 +966,12 @@ assert(styleSource.includes('.unit.battle-paired .battle-pair-ring'));
 assert(styleSource.includes('brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1))'));
 assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
-assert(indexSource.includes('js/audio.js?v=20260815-bgmretry1'));
-assert(indexSource.includes('js/hit_fx.js?v=20260815-fileaudio2'));
-assert(indexSource.includes('style.css?v=20260820-dokkaebimine1'));
-assert(indexSource.includes('js/util.js?v=20260818-archerfix2'));
-assert(indexSource.includes('js/squad.js?v=20260820-deadfade1'));
-assert(indexSource.includes('js/mob.js?v=20260820-dokkaebimine1'));
+assert(indexSource.includes('js/audio.js?v=20260821-dungeonbgm1'));
+assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
+assert(indexSource.includes('style.css?v=20260821-motionfix1'));
+assert(indexSource.includes('js/util.js?v=20260820-reviewfix1'));
+assert(indexSource.includes('js/squad.js?v=20260821-motionfix1'));
+assert(indexSource.includes('js/mob.js?v=20260821-b2floor1'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
 assert(audioSource.includes('primeGameAudioContext();'));
@@ -710,18 +984,27 @@ assert(audioSource.includes("console.warn(`오디오 파일 로드 실패: ${pat
 assert(audioSource.includes("path.startsWith('audio/bgm/')"));
 assert(audioSource.includes('gameAudioBuffers.delete(path)'));
 assert(audioSource.includes('else gameAudioBuffers.set(path, null)'));
+assert(audioSource.includes("const BGM_SIEGE = 'audio/bgm/bgm_battle_clash.mp3'"));
+assert(audioSource.includes('const DUNGEON_BGM_FILES = Object.freeze(['));
+assert(audioSource.includes("typeof dungeonActive === 'function' && dungeonActive()"));
+assert(audioSource.includes('function syncGameBgmPool()'));
+assert(audioSource.includes("tutorialState.phase === 'battle') ? BGM_SIEGE : null"));
+assert(audioSource.includes('const forced = forcedBgmPath();'));
+assert(audioSource.includes('if (forced) return forced;'));
 assert(audioSource.includes("return synthGameSound('hit')"));
 assert(audioSource.includes("audioTune('SFX_BOW_HIT_DELAY_MS', 320)"));
 assert(hitFxSource.includes('playCombatImpactSound(attacker, defender)'));
 assert(squadSource.includes("playCombatAttackSound(this, targetSquad, 'shot')"));
 assert(mobSource.includes('player.loseTroop(Math.max(1, Math.round(raw / player.defMul)), false, mob)'));
 const wiredAudioPaths = [...audioSource.matchAll(/'(audio\/(?:sfx|amb)\/[^']+\.mp3)'/g)].map(match => match[1]);
-assert.strictEqual(new Set(wiredAudioPaths).size, 20);
+assert.strictEqual(new Set(wiredAudioPaths).size, 32);
 for (const audioPath of wiredAudioPaths) assert(fs.existsSync(path.join(__dirname, '..', audioPath)), audioPath);
 assert(squadSource.includes('playPlayerHitFeedback(attacker, this, hitGrade)'));
 assert(combatSource.includes('function playerSkill1Cost() { return TUNE.MP_MAX * (TUNE.SKILL1_MP_COST ?? 0.1); }'));
 assert(combatSource.includes('return duelHitDamage(attacker, defender, TUNE.SKILL1_DMG_MUL ?? 2.5);'));
 assert(combatSource.includes('function playerSkill1Cooldown() { return TUNE.SKILL1_COOLDOWN || 5; }'));
+assert(combatSource.includes('!sq.combatMotionTimer'));
+assert.strictEqual((squadSource.match(/if \(this\.combatMotionTimer\) return false;/g) || []).length, 2);
 assert(combatSource.includes("sq.type === 'inf' || sq.type === 'spear' || sq.type === 'arc'"));
 assert(combatSource.includes('player.skill1ReadyAt = gameTime + playerSkill1Cooldown()'));
 assert(combatSource.includes('player.critRoll(playerSkill1Damage(player, hit.foe))'));
@@ -731,14 +1014,17 @@ assert(combatSource.includes('damageMob(hit.foe, c.dmg, c.crit, shownDamage)'));
 assert(combatSource.includes('function playerSkill2Targets()'));
 assert(combatSource.includes('TUNE.SKILL2_RADIUS || 60'));
 assert(combatSource.includes('player.skill2ReadyAt = gameTime + playerSkill2Cooldown()'));
-assert(combatSource.includes('playerSkill3Until = Date.now() + playerSkill3DurationMs()'));
-assert(squadSource.includes("typeof playerSkill3Multiplier === 'function'"));
-assert(hudSource.includes('Digit1: 1, Numpad1: 1, Digit2: 2, Numpad2: 2, Digit3: 3, Numpad3: 3'));
+assert(combatSource.includes('playerSkill4Until = Date.now() + playerSkill4DurationMs()'));
+assert(combatSource.includes('playerSkill3SplitDamage(duelHitDamage(attacker, defender, TUNE.SKILL3_DMG_MUL ?? 2.5))'));
+assert(squadSource.includes("typeof playerSkill4Multiplier === 'function'"));
+assert(hudSource.includes('Digit3: 3, Numpad3: 3, Digit4: 4, Numpad4: 4'));
 assert(hudSource.includes('KeyQ: 0, KeyE: 1, KeyR: 2, KeyT: 3'));
 assert(!tutorialSource.includes('function tutorialHotkey'));
-assert(tutorialSource.includes('Q/E/R/T는 빠른칸 아이템, 숫자 1/2/3은 스킬을 사용합니다.'));
+assert(tutorialSource.includes('Q/E/R/T는 빠른칸 아이템, 숫자 1/2/3/4는 스킬을 사용합니다.'));
 assert(tutorialSource.includes("title: 'T · 고급 탕약'"));
 assert(tutorialSource.includes('function tutorialResetRuntimeState()'));
+assert(tutorialSource.includes('function tutorialBattleParticipant(s)'));
+assert(combatSource.includes('!combatParticipantAllowed(a) || !combatParticipantAllowed(b)'));
 assert(tutorialSource.includes('if (!cfg || !KINGDOMS[cfg.enemy]'));
 assert(combatSource.includes('haversine(s._crowdSlotAnchor, s.pos) >= 40'));
 assert.strictEqual((combatSource.match(/enableCrowdEase\(s\);/g) || []).length, 2,
@@ -763,38 +1049,63 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260820-dokkaebimine1'));
+assert(indexSource.includes('style.css?v=20260821-motionfix1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260820-dokkaebimine1'));
-assert(indexSource.includes('js/data.js?v=20260820-farmingfix1'));
-assert(indexSource.includes('js/loop.js?v=20260820-farming1'));
-assert(indexSource.includes('js/util.js?v=20260818-archerfix2'));
+assert(indexSource.includes('tune_defaults.js?v=20260821-merchant1'));
+assert(indexSource.includes('js/data.js?v=20260821-b2floor1'));
+assert(indexSource.includes('js/loop.js?v=20260821-dungeonbgm1'));
+assert(indexSource.includes('js/util.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/squad.js?v=20260820-deadfade1'));
-assert(indexSource.includes('js/combat.js?v=20260819-backshot1'));
+assert(indexSource.includes('js/squad.js?v=20260821-motionfix1'));
+assert(indexSource.includes('js/combat.js?v=20260821-enemyskill1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260818-doorpanel1'));
-assert(indexSource.includes('js/sites_lairs.js?v=20260818-doorpanel1'));
-assert(indexSource.includes('js/mob.js?v=20260820-dokkaebimine1'));
-assert(indexSource.includes('js/hud.js?v=20260820-farming1'));
-assert(indexSource.includes('js/tutorial.js?v=20260818-attackguard1'));
-assert(indexSource.includes('js/audio.js?v=20260815-bgmretry1'));
-assert(indexSource.includes('js/hit_fx.js?v=20260815-fileaudio2'));
-assert(indexSource.includes('js/raid.js?v=20260820-dokkaebimine1'));
+assert(indexSource.includes('js/territory.js?v=20260820-reviewfix1'));
+assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
+assert(indexSource.includes('js/mob.js?v=20260821-b2floor1'));
+assert(indexSource.includes('js/hud.js?v=20260821-slotdrop1'));
+assert(indexSource.includes('js/tutorial.js?v=20260821-siegequeue1'));
+assert(indexSource.includes('js/audio.js?v=20260821-dungeonbgm1'));
+assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
+assert(indexSource.includes('js/raid.js?v=20260820-retreatraid1'));
 assert(indexSource.includes('js/quests.js?v=20260814-g6-quests1'));
-assert(indexSource.includes('js/sites.js?v=20260820-academy1'));
-assert(indexSource.includes('js/npcs.js?v=20260820-npcspread1'));
+assert(indexSource.includes('js/sites.js?v=20260821-merchant1'));
+assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
+assert(!sitesSource.includes('<span class="caravan-label">떠돌이 상단</span>'));
+assert(styleSource.includes("url('img/sheet/npc/town/npc_camel_big_walking_sheet_A.png')"));
+assert(styleSource.includes('animation: internationalMerchantWalk .9s steps(8) infinite'));
+assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.caravan-marker .caravan-label { pointer-events: auto; cursor: pointer; }'));
+{
+  const camelSheet = fs.readFileSync(path.join(__dirname, '..', 'img', 'sheet', 'npc', 'town',
+    'npc_camel_big_walking_sheet_A.png'));
+  assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
+  assert.strictEqual(camelSheet.readUInt32BE(20), 351);
+}
+assert(indexSource.includes('js/npcs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
-assert(indexSource.includes('js/app.js?v=20260820-farming1'));
+assert(indexSource.includes('js/app.js?v=20260821-slotdrop1'));
+assert(indexSource.includes('id="cavalry-advance-btn"'));
+assert(hudSource.includes('function updateCavalryAdvanceBtn()'));
+assert(appSource.includes("player.cavalryAdvance()"));
+assert(squadSource.includes('cavalryAdvance()'));
+assert(squadSource.includes('stableAt()'));
+assert(!squadSource.includes('stableDwell') && !squadSource.includes('tickStable('));
+assert(!dataSource.includes('STABLE_DWELL'));
+assert(!loopSource.includes('player.tickStable('));
+assert(territorySource.includes('[기마대전진] 버튼'));
+assert(tuneSource.includes('MOB_HP_DOKKAEBI: 140'));
+assert(tuneSource.includes('MONSTER_DMG: 8'));
+assert(npcSource.includes("TUNE.AMBIENT_NPC_MIN_GAP ?? 140"));
+assert(npcSource.includes('const TOWN_NPC_DONG_COUNT = 37'));
+assert(!npcSource.includes('TOWN_OUTER_DONGS'));
 assert(appSource.includes('function applyPublicMapLabelsOnly()'));
 assert(appSource.includes("sourceLayer === 'poi'"));
 assert(appSource.includes("sourceLayer === 'housenumber'"));
 assert(appSource.includes("map.setLayoutProperty(layer.id, 'visibility', 'none')"));
-assert(indexSource.includes('js/doll.js?v=20260815-equipslot1'));
+assert(indexSource.includes('js/doll.js?v=20260821-slotdrop1'));
 assert(indexSource.includes('js/power.js?v=20260815-equipslot1'));
-assert(indexSource.includes('js/quick.js?v=20260818-skills4wide1'));
+assert(indexSource.includes('js/quick.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260818-singleframe1'));
 assert(indexSource.includes('js/wide_frame_theme.js?v=20260818-singleframe1'));
 assert(tuneSource.includes('CAPTURE_RATE: 0.12'));
@@ -813,14 +1124,18 @@ assert(territorySource.includes('spawnHero(k);          // 지역 순찰 영웅'
 assert(territorySource.includes('spawnCapitalHero(k);   // 주요거점 주변 순찰 퀘스트 영웅'));
 assert(territorySource.includes('function tickCapitalHero(k, h, gdt)'));
 assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
-assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, 120, 260)'));
-assert(indexSource.includes('js/combat.js?v=20260819-backshot1'));
+assert(loopSource.includes("TUNE.START_WU_SPAWN_MIN_M ?? 520"));
+assert(loopSource.includes("TUNE.START_WU_SPAWN_MAX_M ?? 700"));
+assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, spawnMinM, spawnMaxM)'));
+assert(indexSource.includes('js/combat.js?v=20260821-enemyskill1'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));
 assert(hudSource.includes('(player.weaponItem && player.weaponItem.id === id)'));
 assert(hudSource.includes('(player.unique && player.unique.id === id)'));
-assert(dataSource.includes("function itemEquipSlot(d) { return ITEM_CAT_TYPE[itemCat(d)] ? 'weapon' : 'trinket'; }"));
+assert(dataSource.includes("const ITEM_CAT_SLOT = { sword: 'weapon', spear: 'weapon', bow: 'weapon', shield: 'shield' };"));
+assert(dataSource.includes("function itemEquipSlot(d) { return ITEM_CAT_SLOT[itemCat(d)] || 'trinket'; }"));
+assert(hudSource.includes("['shield', player.shieldItem]"));
 assert(dollSource.includes("use: typeof unequipToBag === 'function' ? (() => unequipToBag('weapon')) : null"));
 assert(dataSource.includes('!sharesEquippedSlot && bagFull()'));
 assert(dataSource.includes('function stashIncompatibleWeaponForType('));
@@ -834,7 +1149,8 @@ assert(tuneSource.includes('ENEMY_SKILL_DAMAGE_MUL: 0.7'));
 assert(indexSource.includes('id="hud-stamina-fill"'));
 assert(indexSource.includes('<div class="bar stamina hidden">'));
 assert(wasdSource.includes("document.getElementById('hud-stamina-fill')"));
-assert(wasdSource.includes("staminaBar.classList.remove('hidden')"));
+assert(wasdSource.includes("staminaBar.classList.toggle('hidden', !active)"));
+assert(loopSource.includes("charWrap.classList.remove('strike', 'skill1', 'skill2', 'skill3', 'skill4')"));
 assert(wasdSource.includes("e.target.closest('.maplibregl-marker')"));
 assert(wasdSource.includes("if (performance.now() >= holdUntil) applyCamera(dt);\n      return;"));
 assert(indexSource.includes('id="pause-btn"'));
@@ -848,6 +1164,7 @@ assert(combatSource.includes('function tickEnemySkills('));
 assert(combatSource.includes('playerMul * Math.max(0, enemyMul)'));
 assert(tuneSource.includes('PLAYER_TARGET_LEASH: 300'));
 assert(tuneSource.includes('PLAYER_RETREAT_DISTANCE: 180'));
+assert(tuneSource.includes('ENEMY_RETREAT_GONE_SEC: 5'));
 assert(tuneSource.includes('REVIVE_PANEL_DELAY_MS: 350'));
 assert(tuneSource.includes('MAP_TIP_CLICK_HIDE_MS: 1200'));
 assert(combatSource.includes('function safeEnemyDest(from, dest) {\n  return dest.slice();'));
@@ -857,23 +1174,35 @@ assert(territorySource.includes('적군도 플레이어 영토를 침공하고')
 assert(!territorySource.includes("s.faction === 'enemy' && k !== playerKingdom"));
 assert(combatSource.includes('function playerTargetBeyondLeash('));
 assert(mobSource.includes("typeof playerTargetLeash === 'function' ? playerTargetLeash() : 300"));
+assert.strictEqual((mobSource.match(/commandMove\(mob\.pos\.slice\(\), null, 'attack'\)/g) || []).length, 2);
+assert(!mobSource.includes('commandMove(mob.pos.slice(), mob.type.icon)'));
+assert(combatSource.includes("img.src = 'img/ui/icons/target_a.png'"));
+assert(styleSource.includes('.dest-flag .attack-target-img { display: block; width: 44px; height: 44px;'));
+assert(fs.existsSync(path.join(__dirname, '..', 'img', 'ui', 'icons', 'target_a.png')));
 assert(squadSource.includes('TUNE.PLAYER_RETREAT_DISTANCE ?? 180'));
+assert(squadSource.includes('TUNE.ENEMY_RETREAT_GONE_SEC ?? 5'));
+assert(wasdSource.includes("const unit = show && typeof player !== 'undefined' && player\n      && Array.isArray(player.pos) ? player : null;"));
 assert(loopSource.includes('TUNE.REVIVE_PANEL_DELAY_MS ?? 350'));
 assert(utilSource.includes('function scheduleMapTipHide()'));
 assert(utilSource.includes("el.addEventListener('click', scheduleMapTipHide)"));
-assert(utilSource.includes('function combatProjectileAnchor(pos, actor = null, source = false)'));
-assert(utilSource.includes("y: projected.y - (source ? 42 : 48)"));
-assert(utilSource.includes("+ (source ? 10 : 0)"));
-assert(utilSource.includes('const travel = Math.max(0, distance - 25)'));
-assert(utilSource.includes('function hideMapTipFor(el)'));
-assert(mobSource.includes("hideMapTipFor(mob.el)"));
-assert.strictEqual((squadSource.match(/if \(!this\.combatMotionTimer\) applyMarchFlip\(this,/g) || []).length, 2);
-assert(wasdSource.includes("const damageHits = player.type === 'arc' ? [primary] : hits"));
-assert(styleSource.includes('transform: scale(1.5) scale(var(--bs, 1));'));
-assert(styleSource.includes('.float-text.attack-lock-warning {'));
 assert(dataSource.includes('const ITEM_TIERS_ON = [1, 3, 6]'));
 assert(dataSource.includes("const ITEM_TIER_LABEL = { 1: '하급', 3: '중급', 6: '상급' }"));
 assert(dataSource.includes('ITEM_TIERS_ON.includes(itemTier(d))'));
+assert.strictEqual(g.items.length, 18);
+assert.deepStrictEqual(Array.from(new Set(Array.from(g.items, d => d.tier))).sort((a, b) => a - b), [1, 3, 6]);
+for (const p of new Set(defsSource.match(/img\/item\/[^\"]*\.png/g) || [])) {
+  assert(fs.existsSync(path.join(__dirname, '..', p)), `아이템 그림 없음: ${p}`);
+}
+for (const m of defsSource.matchAll(/tier:\s*(\d+)/g)) assert([1, 3, 6].includes(Number(m[1])));
+assert(defsSource.includes('사람이 손으로 관리한다'));
+assert(hudSource.includes('recruitPct: d.recruitPct'));
+assert(dataSource.includes('permaLost = Math.max(0, player.permaLost'));
+assert(mobSource.includes('addPotion(') && mobSource.includes('RECRUIT_BOOK_DROP'));
+assert(!tutorialSource.includes('herbal_medicine'));
+assert(tuneSource.includes('MOB_ITEM_DROP: 0.2') && tuneSource.includes('MOB_RING1_ITEM_DROP: 0.4'));
+assert(tuneSource.includes('RECRUIT_BOOK_DROP: 0.08'));
+assert(styleSource.includes('.unit.p-enemy:not(.ally-unit), .mob-marker'));
+assert(styleSource.includes(', crosshair;'));
 assert(mobSource.includes('tier = bossItemTierFromRoll() >= 4 ? 6 : 3'));
 assert(tutorialSource.includes('return [1, 3, 6].map(tier =>'));
 for (const src of [hudSource, mobSource, sitesSource, tutorialSource]) {
@@ -884,21 +1213,51 @@ assert(sitesSource.includes('const cost = academyCost(key)'));
 assert(!sitesSource.includes('r.cost'));
 assert(sitesSource.includes('function castleShopStock()'));
 assert(sitesSource.includes("shop.kind === 'castle'"));
+assert(territorySource.includes("requestCastleShop(name)"));
+assert(territorySource.includes('class="castle-door-hit"'));
+assert(territorySource.includes("doorEl.addEventListener('click'"));
+assert(!territorySource.includes("confirm('성내 상점을 이용하시겠습니까?')"));
+assert(sitesSource.includes('function requestCastleShop(gu)'));
+assert(sitesSource.includes('function castleShopOwnedByPlayer(gu)'));
+assert(sitesSource.includes('guFaction(gu) === playerKingdom'));
 assert(indexSource.includes('id="castle-shop-confirm"'));
 assert(indexSource.includes('id="castle-shop-enter"'));
-assert(territorySource.includes("openCastleShop(name)"));
-assert(territorySource.includes("confirm('성내 상점을 이용하시겠습니까?')"));
+assert(styleSource.includes('.gu-office {') && styleSource.includes('pointer-events: none;'));
+assert(styleSource.includes('.castle-door-hit {'));
+assert(mobSource.includes("floatText(mob.pos, '🔒 만렙 전 공격 불가')"));
+assert(mobSource.includes("notice.classList.add('attack-lock-warning')"));
+assert(styleSource.includes('.float-text.attack-lock-warning {'));
+assert(mobSource.includes('player.strike(mob.pos, mob)'));
+assert(utilSource.includes('function combatProjectileAnchor(pos, actor = null, source = false)'));
+assert(utilSource.includes("actor.el.querySelector('.char-png, .mob-png, .mob-emoji, .char')"));
+assert(utilSource.includes("y: projected.y - (source ? 42 : 48)"));
+assert(utilSource.includes("+ (source ? 10 : 0)"));
+assert(utilSource.includes('const travel = Math.max(0, distance - 25)'));
+assert(utilSource.includes('function hideMapTipFor(el)'));
+assert(mobSource.includes("hideMapTipFor(mob.el)"));
+assert.strictEqual((squadSource.match(/if \(!this\.combatMotionTimer\) applyMarchFlip\(this,/g) || []).length, 2);
+assert(wasdSource.includes("const damageHits = player.type === 'arc' ? [primary] : hits"));
+assert(styleSource.includes('transform: scale(1.5) scale(var(--bs, 1));'));
+assert(territorySource.includes("tag.textContent = `[${KINGDOMS[k].label.split(' ')[0]}-영웅]`"));
+assert(styleSource.includes('@keyframes sheetAtkInfDae'));
+assert(styleSource.includes('--inf-atk-anim: sheetAtkInfDae'));
 assert(territorySource.includes("`${guShort(k.capital)}성 (주요거점 탈락)`"));
 assert(appSource.includes('stashIncompatibleWeaponForType(c.type)'));
 assert(tutorialSource.includes('TUTORIAL_QUICK_KEYS.slice(0, QUICK_ITEM_KEYS.length)'));
+assert(tutorialSource.includes('tutorialObjectiveEngaged'));
+assert.strictEqual((tutorialSource.match(/tutorialObjectiveEngaged/g) || []).length >= 3, true);
 assert(tutorialSource.includes("quick: 3, itemKey: 'premium_herbal_pill'"));
 assert(hudSource.includes('const pulseKey = it.itemId || it.qkey'));
-assert(styleSource.includes('max-height: min(620px, calc(100vh - 390px))'));
+assert(styleSource.includes('height: min(620px, calc(100vh - 390px))'));
 assert(styleSource.includes('.inv-png { width: 92%; height: 92%;'));
 assert(styleSource.includes('.q-png { width: 88%; height: 88%;'));
 assert(styleSource.includes('.doll-png { width: 90%; height: 90%;'));
 assert(!indexSource.includes('id="panel-toggle"'));
 assert(!indexSource.includes('id="panel-body" class="collapsed"'));
+assert(!hudSource.includes('function togglePanel('));
+assert(!hudSource.includes('function collapsePanel('));
+assert(hudSource.includes("b.addEventListener('click', () => openPanel(b.dataset.tab))"));
+assert(!styleSource.includes('#panel-body.collapsed'));
 assert(!styleSource.includes('.frontline-ring'));
 assert(!combatSource.includes("el.className = 'frontline-ring'"));
 assert(combatSource.includes('frontlines.push({ pos: pos.slice(), expire: gameTime + FRONTLINE_LINGER })'));
@@ -906,7 +1265,9 @@ assert(combatSource.includes('if (frontlines.length > 64)'));
 assert(!tutorialSource.includes("querySelectorAll('.start-type-btn')"));
 assert(styleSource.includes('.float-text.combat'));
 assert(styleSource.includes('font-size: calc(48px * var(--hit-float-scale, 1))'));
-assert.strictEqual(g.potions.herbal_medicine.healInj, 15);
+assert.strictEqual(g.potions.recruit_book_c.recruitPct, 0.25);
+assert.strictEqual(g.potions.recruit_book_b.recruitPct, 0.50);
+assert.strictEqual(g.potions.recruit_book_a.recruitPct, 1.00);
 assert.strictEqual(g.potions.herbal_decoction.healRate, 3);
 assert.strictEqual(g.potions.herbal_decoction.dur, 10);
 assert.strictEqual(g.potions.premium_herbal_pill.revive, 10);
@@ -945,5 +1306,7 @@ audioSandbox.__unlockAudio();
 audioSandbox.__unlockAudio();
 assert.strictEqual(audioResumeCalls, 2, 'a pending browser resume must not block the next click');
 assert(audioPrimeStarts >= 2, 'each suspended unlock attempt must start a silent source');
+
+assert.strictEqual(pendingSheetFailure, null, pendingSheetFailure || '보병 스킬 시트 규격 정상');
 
 console.log('tutorial_flow: core + 36 generated icon assertions passed');

@@ -294,7 +294,7 @@ const TYPE_MOD = {
 };
 function typeMod(t) { return TYPE_MOD[t] || TYPE_MOD.inf; } // 모르는 병종은 보병 취급(설치 실패로 게임이 멎지 않게)
 // 상성: 보병 > 궁병 > 창병 > 보병
-// 특임대(전직): 공격/방어 ×1.25. 기병(기마훈련소): 이동 5배속 + 공격 +30% (특임대만 가능)
+// 2026-08-07: 기병은 일반 이동 ×1.67·전선 급행 합산 ×5 + 공격 30%이며 특임대만 가능하다.
 // [테스트] 궁병만 등장 — PNG 캐릭터 스프라이트 검증용. 테스트 완료 → false(창·검·활 3병종 복귀)
 const TEST_ARCHER_ONLY = false;
 
@@ -309,7 +309,6 @@ const RANKS = [
 ];
 /* ---------- 기병 (기마훈련소 전직) — 각 진영 주요거점(수도) 공원에만 설치 ---------- */
 const STABLE_RADIUS = 200;     // 기마훈련소 이용 반경(m)
-const STABLE_DWELL = 10;       // 전직 발동 주둔 시간(게임초)
 const MOUNT_ATK_BONUS = TUNE.MOUNT_ATK_BONUS; // 기병 공격력 (기본 +30%)
 const MOUNT_SPEED_MUL = TUNE.MOUNT_SPEED_MUL; // 이동 배수 — 전선급행 3배 → 5배, 일반 1 → 1.67배
 // 특임대(전직) 공/방 배수 — 공식이 공격×방어를 곱하므로 실효는 이 값의 제곱(1.25²≈1.56).
@@ -369,15 +368,13 @@ const ITEM_TYPES = {
   coin: { name: '동전', icon: '🪙', desc: '3냥 획득' },       // [아이콘 교체 지점]
   med:  { name: '봇짐', icon: '🎒', desc: '부상병 완전 충원 + 공/방 +10%' },
 };
-/* ═══════════ 장착 아이템 표 (UNIQUE_ITEMS) — 에셋 툴이 적어 준다 ═══════════
- * `item_defs.js` 는 char_make_tool 의 [🎮 게임에 넣기] 가 쓴다(tune_override.js 와 같은 방식).
- * 그림·이름·수치가 거기 있고, 게임은 **읽기만** 한다.
+/* ═══════════ 장착 아이템 표 (UNIQUE_ITEMS) — item_defs.js를 사람이 관리한다 ═══════════
+ * 그림·이름·A/B/C 수치는 item_defs.js에 있고, 게임 엔진은 **읽기만** 한다.
  *
- * ⚠ 왜 이 파일에 표를 안 적나 — 아이템은 60개고 계속 는다. 사람이 툴에서 매긴 수치를
- *   여기 손으로 옮기면 반드시 어긋난다(툴에 5 인데 게임엔 3 인 상태를 아무도 못 본다).
+ * ⚠ char_make_tool의 [아이템 넣기]는 이 표를 덮어쓰므로 사용하지 않는다.
  * ⚠ 파일이 없어도 게임은 그냥 돈다 — 표가 비면 유니크 드롭이 "추후 지정"으로 남을 뿐이다
- *   (예전 UNIQUE_ITEMS = [] 와 완전히 같은 상태). 툴 없이 저장소만 받은 사람도 켤 수 있다.
- * ⚠ 수치 단위는 **툴 화면의 % 를 100 으로 나눈 소수**다. 0.05 = +5%.
+ *   (예전 UNIQUE_ITEMS = [] 와 완전히 같은 상태).
+ * ⚠ 수치 단위는 **화면의 %를 100으로 나눈 소수**다. 0.05 = +5%.
  *   뜻은 축마다 다르다 — 이속·공속·공격·방어는 배수에 곱하고(+5%), 치명타 확률·회피는
  *   확률에 더하고(+5%p), 치명타 피해는 배수에 더한다(1.5 → 1.55). itemStatText 가 그대로 말한다. */
 const ITEM_STATS = [
@@ -404,7 +401,7 @@ function itemStatText(stats) {
   }
   return out.join(' · ');
 }
-/** 아이템 그림 자리 — 툴이 png 를 적어 주지만, 없으면 이름 규칙으로 찾는다.
+/** 아이템 그림 자리 — 표에 png가 없으면 이름 규칙으로 찾는다.
  *  2026-08-18: img/item 이 90장 한 폴더라 **종류(cat) 폴더**로 갈랐다. 규칙도 같이 옮긴다. */
 function itemPngPath(def) {
   if (!def) return def;
@@ -412,23 +409,27 @@ function itemPngPath(def) {
 }
 
 /* ═══════════ 아이템 배선 — 티어·병종·가방 (2026-08-08) ═══════════
- * 티어(1~6)와 종류(cat)는 **에셋 툴이 적어 보낸다**(item_defs.js). 게임은 읽기만 한다.
+ * 티어와 종류(cat)는 사람이 관리하는 item_defs.js가 정한다. 게임은 읽기만 한다.
  * 그래서 아이템이 늘어도 이 파일은 안 늘어난다 — 표가 단일 출처라는 헌법의 연장이다.
  * ⚠ 옛 표(2026-08-08 이전 설치본)에는 tier·cat 이 없다. 그때는 tier 0 · cat 'etc' 가 되어
  *   **드롭에도 상점에도 안 걸린다**(조용히 아무 데나 끼는 것보다 안 나오는 편이 낫다).
- *   그런 상태가 보이면 툴에서 [게임에 넣기]를 다시 누르면 된다. */
+ *   그런 상태가 보이면 item_defs.js 표를 확인한다. */
 const ITEM_BY_ID = {};
 for (const d of UNIQUE_ITEMS) ITEM_BY_ID[d.id] = d;
 /* 종류 → 이 병종만 낀다. 여기 없는 종류(지도·도장·서적)는 **공용**이다.
  * ⚠ 병종은 랜덤 배정이고 게임 중에 못 바꾼다. 그래서 전용 계열을 늘리면 그만큼
  *   "내 병종은 쓸 수 없는 아이템"이 늘어난다 — 못 쓰는 것은 팔라고 매입가가 있다. */
 const ITEM_CAT_TYPE = { sword: 'inf', spear: 'spear', bow: 'arc' };
+/* 종류 → 장착 부위. 여기 없는 종류는 공용 장신구 칸(trinket)이다.
+ * ⚠ 부위를 늘릴 때는 이 표와 js/doll.js 의 DOLL_SLOTS 를 같이 고친다.
+ * 2026-08-21 — 방패는 유통 중인데 장착창 칸이 잠겨 장신구와 충돌했다. */
+const ITEM_CAT_SLOT = { sword: 'weapon', spear: 'weapon', bow: 'weapon', shield: 'shield' };
 /* 이번 시즌엔 안 도는 종류 — 드롭·상점·가방 어디에도 안 나온다.
  * (2026-08-15 사용자 지시: 방패는 개방하고 쌍검·도끼만 보류)
  * 되살리려면 이 집합에서 빼기만 하면 된다 — 그림도 수치도 이미 다 들어와 있다. */
 const ITEM_CAT_OFF = new Set([
   'dual', 'axe',                // 이번 시즌 제외 (쌍검·도끼는 낄 병종이 없어 계속 보류)
-  /* 재료·무명은 **게임에 쓰임이 없다**(툴이 MATERIAL_DEFS 로 따로 내보낸다).
+  /* 재료·무명은 **장비 표에 쓰임이 없다**(채집 재료는 FARMING_TYPES가 맡는다).
    * 여기 적어 두는 것은 이중 안전장치다 — 옛 설치본에서 재료가 장착 표에 섞여 들어와도
    * 몹이 전리품으로 떨어뜨리지 않는다. 제작 시스템이 생기면 그때 빼면 된다. */
   'material', 'etc',
@@ -452,7 +453,7 @@ function snapItemTier(t) {
 /* 화면 표기 — 유통이 세 단이 된 마당에 숫자 티어는 헷갈리므로 등급명으로 보여 준다. */
 const ITEM_TIER_LABEL = { 1: '하급', 3: '중급', 6: '상급' };
 function itemTierLabel(d) { return ITEM_TIER_LABEL[itemTier(d)] || `${itemTier(d)}티어`; }
-function itemEquipSlot(d) { return ITEM_CAT_TYPE[itemCat(d)] ? 'weapon' : 'trinket'; }
+function itemEquipSlot(d) { return ITEM_CAT_SLOT[itemCat(d)] || 'trinket'; }
 function itemInPlay(d) {
   return !!d && ITEM_TIERS_ON.includes(itemTier(d)) && !ITEM_CAT_OFF.has(itemCat(d));
 }
@@ -470,13 +471,13 @@ function itemWhyNot(d, type) {
 }
 const ITEM_POOL = UNIQUE_ITEMS.filter(itemInPlay);   // 실제로 도는 아이템만
 function itemsOfTier(t) { return ITEM_POOL.filter(d => itemTier(d) === t); }
-/** 툴에서 입력한 개별 가격. 키가 없으면 null이라 기존 티어별 기본가로 이어진다. */
+/** item_defs.js에 적은 개별 가격. 키가 없으면 null이라 기존 티어별 기본가로 이어진다. */
 function explicitItemPrice(d, key) {
   if (!d || !Object.prototype.hasOwnProperty.call(d, key)) return null;
   const n = Number(d[key]);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
 }
-/** 상점 판매가(플레이어 구매가). 개별가가 없으면 기존 떠돌이 상단 기본가를 쓴다. */
+/** 상점 판매가(플레이어 구매가). 개별가가 없으면 기존 국제상인 기본가를 쓴다. */
 function itemBuyPrice(d) {
   if (!itemInPlay(d)) return 0;
   const price = explicitItemPrice(d, 'buy');
@@ -500,6 +501,7 @@ function bagFull() { return invUsed() >= (TUNE.BAG_SLOTS || 6); }
 function bagAdd(id, n = 1) {
   if (!ITEM_BY_ID[id]) return false;
   const sharesEquippedSlot = player && ((player.weaponItem && player.weaponItem.id === id)
+    || (player.shieldItem && player.shieldItem.id === id)
     || (player.unique && player.unique.id === id));
   if (!bag[id] && !sharesEquippedSlot && bagFull()) return false; // 장착 중인 같은 ID도 한 칸에 겹친다
   bag[id] = (bag[id] || 0) + n;
@@ -545,7 +547,8 @@ function equipFromBag(id) {
     return;
   }
   const slot = itemEquipSlot(d);
-  const had = slot === 'weapon' ? player.weaponItem : player.unique;
+  const slotKey = slot === 'weapon' ? 'weaponItem' : slot === 'shield' ? 'shieldItem' : 'unique';
+  const had = player[slotKey];
   /* 기본 등급 무기를 가방으로 내리면 새 한 칸이 생긴다. 장착품도 인벤토리 한 칸으로
    * 계속 보이므로 가방이 꽉 찬 상태에서는 교체를 막아 슬롯 상한을 뚫지 않는다. */
   if (slot === 'weapon' && player.weaponTierEquipped !== false && bagFull()) {
@@ -554,15 +557,17 @@ function equipFromBag(id) {
   if (!bagTake(id)) return;
   player.equipItem(d);
   if (had) bag[had.id] = (bag[had.id] || 0) + 1;
-  log(`🎽 [${d.name}] ${slot === 'weapon' ? '무기' : '장신구'} 장착 — ${itemStatText(d.stats) || '(수치 없음)'}`
+  const slotName = { weapon: '무기', shield: '방패', trinket: '장신구' }[slot] || '장신구';
+  log(`🎽 [${d.name}] ${slotName} 장착 — ${itemStatText(d.stats) || '(수치 없음)'}`
     + (had ? ` · [${had.name}]은(는) 가방으로` : ''), 't-win');
   if (typeof renderInventory === 'function') renderInventory();
   if (typeof updateHUD === 'function') updateHUD();
 }
 /* ── 즉시형 소모품 — 먹는 순간 한 번 일어나고 끝난다 (2026-08-08 신설) ──
- * 지속형(축을 잠깐 켜는 것)과 계통이 다르다. 넷 다 **사람 수**를 다루기 때문에 7축에 안 넣었다.
+ * 지속형(축을 잠깐 켜는 것)과 계통이 다르다. 모두 **사람 수**를 다루기 때문에 7축에 안 넣었다.
  *   healRate = 지속 동안 1초에 N명 · healInj = 즉시 N명(999 = 전부)
  *   revive   = 병력 N명 보충  · maxUp   = 병력 상한 +N% (영구 · 누적 상한 있음)
+ *   recruitPct = 현재 빈 병력의 비율만큼 즉시 현지 모병
  * ⚠ 전투 중에도 듣는다(2026-08-08 사용자 결정) — 부상병 자연 회복은 전투 중 멈추므로
  *   오히려 그때가 약이 필요한 순간이다. 자연 회복 규칙은 그대로 두고 약만 예외로 둔다.
  * ⚠ 순차회복의 지속은 **게임초**로 센다(부상 회복 자체가 게임초 계통이라). 지속형 물약이
@@ -603,6 +608,19 @@ function applyInstantPotion(c) {
       log(`📜 병력 상한은 이미 최대치입니다 (${cap}개 누적 · +${player.recruitPct}%)`, 't-info');
     }
   }
+  if (i.recruitPct) {
+    const gap = Math.max(0, player.maxTroops - player.troops);
+    const n = Math.floor(gap * i.recruitPct);
+    if (n >= 1) {
+      player.troops += n;
+      // 2026-08-20: 충원한 수만큼 부상 장부를 먼저 지우고 남는 만큼 영구손실을 정리한다.
+      const fromInjured = Math.min(Math.floor(player.injured || 0), n);
+      player.injured = Math.max(0, (player.injured || 0) - fromInjured);
+      player.permaLost = Math.max(0, player.permaLost || 0);
+      player.permaLost = Math.max(0, player.permaLost - (n - fromInjured));
+      out.push(`현지 모병 ${n}명 합류`);
+    }
+  }
   if (!out.length) {
     log(`${c.icon} ${c.name} — 지금은 아무 효과도 없습니다 (아껴 둡니다)`, 't-info');
     return false;
@@ -624,7 +642,8 @@ function tickHealOver(gdt) {
 /** 장착 해제 — 가방이 꽉 차 있으면 벗지 못한다(벗은 물건이 증발하면 안 된다) */
 function unequipToBag(slot = 'trinket') {
   if (!player) return;
-  const d = slot === 'weapon' ? player.weaponItem : player.unique;
+  const d = slot === 'weapon' ? player.weaponItem
+    : slot === 'shield' ? player.shieldItem : player.unique;
   if (d) {
     if (!bagAdd(d.id)) { log('🎒 가방이 가득 차 벗을 자리가 없습니다', 't-info'); return; }
     player.unequipItem(slot);
@@ -690,7 +709,7 @@ const POTION_MUL_AXES = ['move', 'atkspd', 'atk', 'def'];   // +%  (배수에 �
 const POTION_ADD_AXES = ['critc', 'critm', 'dodge'];        // +%p (확률·배수에 더한다)
 const POTION_AXIS_NAME = {};
 for (const [k, name] of ITEM_STATS) POTION_AXIS_NAME[k] = name;   // 축 이름은 장착 표와 **같은 출처**
-/** 소모품 한 줄의 효과를 사람이 읽는 글로. 손으로 쓴 줄(인삼·육포)과 툴이 쓴 줄을 같이 다룬다.
+/** 소모품 한 줄의 효과를 사람이 읽는 글로. 손으로 쓴 인삼·육포와 item_defs 표를 같이 다룬다.
  *  ⚠ 숫자를 글자로 박지 말 것(헌법) — admin 에서 바꾸면 이 글도 따라 바뀌어야 한다. */
 function potionEffectText(c) {
   /* 즉시형은 축이 없다 — 옛 코드로 그리면 "undefined ×undefined" 가 찍힌다(2026-08-08). */
@@ -700,10 +719,11 @@ function potionEffectText(c) {
     if (i.healInj) out.push(i.healInj >= 999 ? '부상병 전원 즉시 복귀' : `부상병 ${i.healInj}명 즉시 복귀`);
     if (i.revive) out.push(`병력 ${i.revive}명 보충`);
     if (i.maxUp) out.push(`병력 상한 +${i.maxUp}% (영구)`);
+    if (i.recruitPct) out.push(`빈 병력의 ${Math.round(i.recruitPct * 100)}% 현지 모병`);
     return out.join(' · ') || '효과 없음';
   }
   const v = typeof c.mul === 'string' ? TUNE[c.mul] : c.mul;
-  if (c.potionAxis) {                       // 툴이 등록한 물약 — 장착과 같은 % 단위
+  if (c.potionAxis) {                       // item_defs 소모품 — 장착과 같은 % 단위
     const n = Math.round(v * 1000) / 10;
     return `${c.axis} +${n}${POTION_MUL_AXES.includes(c.potionAxis) ? '%' : '%p'}`;
   }
@@ -875,11 +895,132 @@ const TRADE_STATIONS = {
   '잠실동': { name: '잠실새내역',     pos: [127.08618, 37.51137] }, // 잠실
   '역삼동': { name: '강남역',         pos: [127.0286, 37.4985] },   // 대치
 };
+/* ---------- 던전 B1 — 표가 층·문·벽의 단일 출처다 ---------- */
+const DUNGEON_GATES = {
+  // 2026-08-20: 반포성 대비 기존 3.89km의 60% 지점으로 당겨 서초동 공원권에 둔다.
+  wei: { kingdom: 'wei', name: '서리풀공원 지하문', gu: '서초동', pos: [127.002916, 37.483792], exitBearing: 225 },
+  wu:  { kingdom: 'wu',  name: '선정릉 지하문', gu: '삼성동', pos: [127.04500, 37.50900], exitBearing: 0 },
+  shu: { kingdom: 'shu', name: '몽촌토성 지하문', gu: '방이동', pos: [127.11700, 37.51500], exitBearing: 90 },
+  jin: { kingdom: 'jin', name: '대모산 지하문', gu: '일원동', pos: [127.08150, 37.47980], exitBearing: 180 },
+};
+/* 2026-08-20 — 판 밖 [127.2, 37.4]는 네 입구에서 13.7~18.8km 떨어져 있었다.
+ * 같은 크기를 유지한 채 네 지상 입구의 지리 중심 아래로 옮겨 입퇴장 위치 관계를 현실화한다. */
+const DUNGEON_GATE_LIST = Object.values(DUNGEON_GATES);
+const DUNGEON_B1_CENTER = DUNGEON_GATE_LIST.reduce((sum, gate) =>
+  [sum[0] + gate.pos[0], sum[1] + gate.pos[1]], [0, 0])
+  .map(v => v / DUNGEON_GATE_LIST.length);
+const DUNGEON_B1_BBOX = {
+  west: DUNGEON_B1_CENTER[0] - 0.00408, east: DUNGEON_B1_CENTER[0] + 0.00408,
+  north: DUNGEON_B1_CENTER[1] + 0.00169, south: DUNGEON_B1_CENTER[1] - 0.00169,
+};
+const DUNGEON_B1_IMAGE_SIZE = { w: 2400, h: 1254 };
+function dungeonFloorPoint(floor, px) {
+  const size = floor.imageSize;
+  return [
+    floor.bbox.west + (floor.bbox.east - floor.bbox.west) * px[0] / size.w,
+    floor.bbox.north + (floor.bbox.south - floor.bbox.north) * px[1] / size.h,
+  ];
+}
+function dungeonWallRect(bbox, rect, imageSize = DUNGEON_B1_IMAGE_SIZE) {
+  const floor = { bbox, imageSize };
+  const [x0, y0, x1, y1] = rect;
+  const r = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]
+    .map(p => dungeonFloorPoint(floor, p));
+  return { r, x0: r[0][0], x1: r[1][0], y0: r[2][1], y1: r[0][1] };
+}
+/* 2026-08-19 — 매우 얇은 선 대신 실제 이미지의 석벽 두께를 사각 링으로 옮겼다.
+ * 문틈은 비워 두어 네 방향 방과 중앙 광장이 하나의 경로로 연결된다. */
+const DUNGEON_B1_WALL_RECTS = [
+  [0, 0, 2400, 45], [0, 1209, 2400, 1254], [0, 0, 45, 1254], [2355, 0, 2400, 1254],
+  [515, 90, 820, 125], [515, 90, 555, 335], [780, 90, 820, 335],
+  [515, 330, 625, 370], [715, 330, 820, 370], [575, 330, 625, 490], [715, 330, 765, 490],
+  [865, 205, 1535, 250], [865, 205, 910, 485], [1490, 205, 1535, 485],
+  [1580, 90, 1885, 125], [1580, 90, 1620, 335], [1845, 90, 1885, 335],
+  [1580, 330, 1685, 370], [1775, 330, 1885, 370], [1635, 330, 1685, 490], [1775, 330, 1825, 490],
+  [85, 760, 370, 805], [450, 760, 505, 1145], [85, 760, 125, 1145], [85, 1100, 505, 1145],
+  [690, 760, 805, 805], [900, 760, 1120, 805], [690, 760, 735, 1145], [1075, 760, 1120, 1145], [690, 1100, 1120, 1145],
+  [1420, 760, 1515, 805], [1610, 760, 1820, 805], [1420, 760, 1465, 1145], [1775, 760, 1820, 1145], [1420, 1100, 1820, 1145],
+  [1900, 760, 1980, 805], [2070, 760, 2315, 805], [1900, 760, 1945, 1145], [2270, 760, 2315, 1145], [1900, 1100, 2315, 1145],
+];
+const DUNGEON_B2_IMAGE_SIZE = { w: 1672, h: 941 };
+/* 2026-08-21 — B2는 그림 비율이 B1과 달라 B1의 픽셀당 경위도를 물려 물리 스케일을 맞춘다. */
+const DUNGEON_B2_BBOX = (() => {
+  const pxLng = (DUNGEON_B1_BBOX.east - DUNGEON_B1_BBOX.west) / DUNGEON_B1_IMAGE_SIZE.w;
+  const pxLat = (DUNGEON_B1_BBOX.north - DUNGEON_B1_BBOX.south) / DUNGEON_B1_IMAGE_SIZE.h;
+  const halfW = pxLng * DUNGEON_B2_IMAGE_SIZE.w / 2;
+  const halfH = pxLat * DUNGEON_B2_IMAGE_SIZE.h / 2;
+  return {
+    west: DUNGEON_B1_CENTER[0] - halfW, east: DUNGEON_B1_CENTER[0] + halfW,
+    north: DUNGEON_B1_CENTER[1] + halfH, south: DUNGEON_B1_CENTER[1] - halfH,
+  };
+})();
+/* 2026-08-21 — 실제 B2 그림의 약 35px 석벽 띠를 사각형으로 옮겼다.
+ * 계단 아치와 중앙 우물은 밟을 수 있게 비우고 네 방과 중앙 광장의 연결 통로도 막지 않는다. */
+const DUNGEON_B2_WALL_RECTS = [
+  [565, 40, 1107, 75],
+  [565, 40, 600, 205], [565, 200, 635, 235], [600, 200, 635, 290],
+  [1072, 40, 1107, 205], [1037, 200, 1107, 235], [1037, 200, 1072, 290],
+
+  [115, 85, 405, 120], [115, 85, 150, 350], [370, 85, 405, 275],
+  [370, 260, 600, 295], [470, 270, 505, 405], [115, 330, 300, 365], [295, 330, 330, 570],
+  [1267, 85, 1557, 120], [1522, 85, 1557, 350], [1267, 85, 1302, 275],
+  [1072, 260, 1302, 295], [1167, 270, 1202, 405], [1372, 330, 1557, 365], [1342, 330, 1377, 570],
+
+  [115, 555, 330, 590], [115, 555, 150, 825], [370, 680, 405, 825],
+  [370, 605, 600, 640], [470, 500, 505, 605], [115, 805, 405, 840],
+  [595, 605, 630, 710], [565, 675, 630, 710], [565, 675, 600, 865],
+  [1342, 555, 1557, 590], [1522, 555, 1557, 825], [1267, 680, 1302, 825],
+  [1072, 605, 1302, 640], [1167, 500, 1202, 605], [1267, 805, 1557, 840],
+  [1042, 605, 1077, 710], [1042, 675, 1107, 710], [1072, 675, 1107, 865],
+  [565, 850, 1107, 885],
+];
+const DUNGEON_FLOORS = {
+  B1: {
+    no: 1, label: '지하 1층', image: 'img/dungeon/d_map.webp', imageSize: DUNGEON_B1_IMAGE_SIZE,
+    bbox: DUNGEON_B1_BBOX,
+    walls: DUNGEON_B1_WALL_RECTS.map(r => dungeonWallRect(DUNGEON_B1_BBOX, r)),
+    fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
+    rewardTier: 5, stairsPx: [1200, 650], downTo: 'B2',
+    entryPx: { wei: [250, 525], wu: [2150, 525], shu: [1850, 925], jin: [600, 925] },
+    mobs: [
+      { key: 'gangsi', spots: [[420, 640], [990, 340]] },
+      { key: 'skeleton', spots: [[1980, 640], [1410, 340]] },
+      { key: 'dokkaebi', spots: [[820, 930]] },
+    ],
+    expeditionPx: [[1040, 620], [1200, 510], [1360, 620]],
+  },
+  B2: {
+    no: 2, label: '지하 2층', image: 'img/dungeon/d_map_2F.webp',
+    imageSize: DUNGEON_B2_IMAGE_SIZE, bbox: DUNGEON_B2_BBOX,
+    walls: DUNGEON_B2_WALL_RECTS.map(r => dungeonWallRect(DUNGEON_B2_BBOX, r, DUNGEON_B2_IMAGE_SIZE)),
+    fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
+    upTo: 'B1', upStairsPx: [836, 150], arrivalPx: [836, 250], stairsPx: [836, 718],
+    stairsLocked: '지하 3층은 다음 업데이트에서 열립니다',
+    mobs: [
+      { key: 'gangsi', spots: [[255, 220], [255, 720]] },
+      { key: 'skeleton', spots: [[1420, 220], [1420, 720]] },
+    ],
+    mobPowerMul: 1.3,
+    expeditionPx: [],
+  },
+};
+let dungeonProgressCache = null;
+function dungeonProgressInvalidate() { dungeonProgressCache = null; }
+function dungeonProgressRead() {
+  if (dungeonProgressCache) return dungeonProgressCache;
+  try { dungeonProgressCache = JSON.parse(localStorage.getItem('gangnamDungeon_v1') || '{}') || {}; }
+  catch (_) { dungeonProgressCache = {}; }
+  return dungeonProgressCache;
+}
+function dungeonRewardOpen(tier) {
+  const progress = dungeonProgressRead();
+  return Object.entries(DUNGEON_FLOORS).some(([key, floor]) => floor.rewardTier === tier && progress[key] === true);
+}
 /* ---------- 무기 8등급 셋트 (검 · 활 · 창) ----------
  * player.weaponTier(1~8) '등급'만 저장하고 이름은 병종에 따라 자동으로 고른다.
  * 무기창고에서 병종을 바꿔도 등급이 유지되며, 사장되는 아이템이 생기지 않는다.
  * open:false = 판매처 미개방(추후 던전 보상 예정) — 표에는 있으나 상점에 뜨지 않는다.
- * 판매처: 1 시작지급 · 2 무역상 · 3 떠돌이 상단 · 4 국제무역상 */
+ * 판매처: 1 시작지급 · 2 무역상 · 3 국제상인 · 4 국제무역상 */
 const WEAPON_ICON = { inf: '🗡️', arc: '🏹', spear: '🔱' }; // [아이콘 교체 지점]
 const WEAPON_TIERS = [
   null, // 인덱스 0 미사용 — 등급은 1부터
@@ -887,7 +1028,7 @@ const WEAPON_TIERS = [
   { atk: TUNE.WEAPON_T2_ATK, price: TUNE.WEAPON_T2_PRICE, open: true,  inf: '대나무단도', arc: '죽궁',      spear: '죽창' },
   { atk: TUNE.WEAPON_T3_ATK, price: TUNE.WEAPON_T3_PRICE, open: true,  inf: '골각검',     arc: '각궁',      spear: '뼈창' },
   { atk: TUNE.WEAPON_T4_ATK, price: TUNE.WEAPON_T4_PRICE, open: true,  inf: '청동검',     arc: '강화각궁',  spear: '청동모' },
-  { atk: TUNE.WEAPON_T5_ATK, price: TUNE.WEAPON_T5_PRICE, open: false, inf: '철검',       arc: '강화궁',    spear: '철창' },
+  { atk: TUNE.WEAPON_T5_ATK, price: TUNE.WEAPON_T5_PRICE, get open() { return dungeonRewardOpen(5); }, inf: '철검', arc: '강화궁', spear: '철창' },
   { atk: TUNE.WEAPON_T6_ATK, price: TUNE.WEAPON_T6_PRICE, open: false, inf: '강철검',     arc: '복합궁',    spear: '강철극' },
   { atk: TUNE.WEAPON_T7_ATK, price: TUNE.WEAPON_T7_PRICE, open: false, inf: '제련검',     arc: '노궁',      spear: '제련화극' },
   { atk: TUNE.WEAPON_T8_ATK, price: TUNE.WEAPON_T8_PRICE, open: false, inf: '강화제련검', arc: '연노궁',    spear: '강화제련창' },
@@ -904,18 +1045,18 @@ function weaponItems(tier) {
   }));
 }
 
-/* ---------- 떠돌이 상단 — 2호선 순환선을 도는 이동식 상점 ---------- */
+/* ---------- 국제상인 — 강남 4국 순환선을 도는 이동식 상점 ---------- */
 const CARAVAN_RADIUS = 220;    // 상단 이용 반경(m) — 움직이므로 넉넉히
 const CARAVAN_SPEED_MUL = TUNE.CARAVAN_SPEED_MUL; // 기본 행군 대비 배수 (걸어서 따라잡히게)
 const CARAVAN_WAIT = 90;       // 유저가 클릭하면 기다려 주는 시간(게임초)
 const CARAVAN_WAIT_RANGE = TUNE.CARAVAN_WAIT_RANGE; // 이 거리 안에서 부른 경우에만 정차(m)
-const CARAVAN_TIER = 3;        // 떠돌이 상단이 파는 무기 등급 — 3등급 뼈(骨) 셋트
+const CARAVAN_TIER = 3;        // 국제상인이 파는 무기 등급 — 3등급 뼈(骨) 셋트
 
 /* ---------- 국제무역상 — 진영 수도 1채, 4등급(청동) 셋트 ----------
  * 각 진영 중심지 인근의 실제 상권(OSM Overpass 실측 · 소속 법정동 폴리곤 검증 완료).
  * ⚠ 헌법: 아파트·상표 실명 금지 → 상가는 지역 일반명으로 표기한다.
  * 키는 '실제로 서 있는 동', k는 그 동을 가진 진영. 적진 국제무역상은 이용할 수 없다. */
-const WORLD_ICON = '🐫';          // [아이콘 교체 지점] 일단 떠돌이 상단과 동일 스프라이트
+const WORLD_ICON = '🐫';          // [아이콘 교체 지점] 아직 옛 공용 마차 스프라이트
 const WORLD_TIER = 4;
 const WORLD_RADIUS = TUNE.WORLD_RADIUS; // 이용 반경(m)
 const WORLD_POST = {
@@ -924,7 +1065,7 @@ const WORLD_POST = {
   '잠실동': { pos: [127.08501, 37.50897], name: '잠실 새마을시장',     k: 'shu' }, // 잠실
   '대치동': { pos: [127.06405, 37.49597], name: '대치 종합상가',       k: 'jin' }, // 대치
 };
-/* 떠돌이 상단 순환로 — 4국을 골고루 도는 강남 대순환 (부모의 2호선 순환에 대응).
+/* 국제상인 순환로 — 4국을 골고루 도는 강남 대순환 (부모의 2호선 순환에 대응).
  * 구 버전은 2호선 강남 구간 왕복(잠실나루↔방배)이라 판 남쪽만 훑고 압구정 진영은 삼성동만
  * 스쳐, 북쪽 진영이 상단을 만나기 어려웠다. 4국 영토를 한 바퀴 도는 폐곡선으로 교체한다.
  * 진영별 3역씩 균등(반포·압구정·잠실·대치) — 괄호는 실측 검증한 소속 동(폴리곤 판정).
@@ -1062,13 +1203,22 @@ const MOB_TYPES = {
    * ⚠ 도적(bandit)에 끼우지 않은 이유: 도적류는 사람이라 소굴에 고정 배치되고(sites_lairs.js
    *   mobSpawnPoint) 도적 수치·정원을 함께 쓴다. 돈깨비를 거기 넣으면 도적 소굴에서
    *   도적 드롭을 물고 나온다 — 그림만 요괴인 채로. 그래서 kind 를 따로 냈다.
-   * 체력은 TUNE.MOB_HP_DOKKAEBI(70 = 곰의 2배) — 밸런스 창에서 고친다.
+   * 체력은 TUNE.MOB_HP_DOKKAEBI — 밸런스 창에서 고친다.
    * raid.js가 왕 1 + 좌우 수행 2를 한 편대로 만들고, 왕에는 MOB_BOSS_HP_MUL을 붙인다.
    * 그림은 에셋 툴이 sheet: 를 넣기 전까지 icon 이모지로 나온다. */
   dokkaebi: { name: '돈깨비', boss: '돈깨비왕', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI', png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
             sheet: { fam: 'dokkaebi', vars: ['big'], atk: ['big'], boss: ['big'], bossAtk: ['big'] } },
+  // 2026-08-20 — 강시·해골 기본형과 변형 2종씩, 걷기·공격 시트 12개를 배선했다.
+  gangsi:   { name: '강시', icon: '🧟', kind: 'monster', hp: 'MOB_HP_GANGSI', noBoss: true, png: null, itemTier: 3,
+            // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
+            // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
+            sheet: { fam: 'gangsi', vars: ['', 'fat', 'red'], atk: ['', 'fat', 'red'], boss: [], bossAtk: [] } },
+  skeleton: { name: '해골', icon: '💀', kind: 'monster', hp: 'MOB_HP_SKELETON', noBoss: true, png: null, itemTier: 3,
+            // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
+            // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
+            sheet: { fam: 'skeleton', vars: ['', 'axe', 'bow'], atk: ['', 'axe', 'bow'], boss: [], bossAtk: [] } },
 };
 const MOB_KIND = {
   beast:  { gold: 'BEAST_GOLD',  ginseng: 'BEAST_GINSENG',  dmg: 'BEAST_DMG',  count: 'MOB_BEAST_COUNT' },

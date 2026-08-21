@@ -11,7 +11,8 @@
  * 게임 파일은 한 벌뿐이고, 동작이 갈려야 하는 곳은 전부 이 함수 하나를 본다.
  * 켜는 법: index_v2.html 로 들어오거나, 주소에 ?wasd=1 을 붙인다. */
 function wasdMode() {
-  return /index_v2\.html$/i.test(location.pathname) || /[?&]wasd=1/.test(location.search);
+  return /index_v2\.html$/i.test(location.pathname) || /[?&]wasd=1/.test(location.search)
+    || (typeof dungeonActive === 'function' && dungeonActive());
 }
 
 /* ==================== 유틸 ==================== */

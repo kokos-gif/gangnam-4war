@@ -60,6 +60,15 @@ button, input, select, textarea { font-family: inherit; }
   --cav-frame: 117.13px;
   --cav-foot: 9.28px;
   --cav-grow: 40.02px;
+  /* 기병 공격 칸은 걷기 칸(442)보다 넓다 — 2026-08-19. 스킬 이펙트가 들어갈 앞자리다.
+   * ⚠ 보병 스킬칸(850)을 그대로 쓰면 안 된다: 말은 폭이 260px 라 850 에서는 앞 여유가
+   *   500px 뿐인데, 보병 스킬 중 가장 큰 ap_footman_sk2 가 이미 앞 679px 를 칸 끝까지 쓴다.
+   *   1360 이면 뒤 89 + 말 260 + 앞 1012 다.
+   * ⚠ 앵커도 보병(0.20)과 다르다. 기병 말굽 실측은 0.48~0.56(칸 한가운데)이라 0.20 에
+   *   맞추면 말 꼬리가 칸 왼쪽으로 튀어나간다. 그래서 말은 그대로 두고 앞으로만 넓혔고,
+   *   되밀기 값은 '넓어진 만큼의 절반'이다: (1360-442)/2 × 0.265 = 121.64px. */
+  --cav-atk-frame: 360.4px;   /* 1360 × 0.265 */
+  --cav-atk-shift: 121.64px;
   /* 공격할 때의 크기 배율 (1 = 걷기와 같다). 걷기 크기는 --char-scale 이고 여기는 그 위에 곱한다.
    * ⚠ **이 값은 1 이어야 하고, 1 이 아니면 그게 버그다 (2026-08-08 실측·복구).**
    *   이 손잡이는 '공격 그림이 걷기 그림보다 작게 그려진' 시절의 임시 보정이었다. 그런데 이건
@@ -85,15 +94,28 @@ button, input, select, textarea { font-family: inherit; }
    * '쓰고 잠시 멈춤' 을 노린 개편인데 정반대가 된다. 체감은 훈련장 슬라이더로 맞출 것. */
   --char-sk1: .42s;
   --char-sk2: .56s; /* 8칸 × 70ms — 스킬1과 한 칸당 시간을 맞춘다. */
+  --char-sk3: .56s; /* 보병 6칸·창병/궁병 8칸이 함께 쓰는 연속기 지속시간. */
+  --char-sk4: .56s; /* 보병 6칸·창병/궁병 8칸이 함께 쓰는 강화 지속시간. */
   /* 스킬 칸은 **좌우로 2배 넓다**(원본 680×270 · 기본 칸은 340×270 · 6칸) — 2026-08-15.
    * 이펙트가 몸 밖으로 크게 뻗어 340 칸에서는 잘렸다(실측: 보병 sk1 원본의 내용이 시트
    * 오른쪽 끝에 정확히 닿아 있었다). 높이는 그대로라 **발끝 계약과 표시 크기는 안 바뀐다** —
    * 화면 배율을 정하는 것이 --sheet-h(높이)이기 때문이다. 캐릭터는 조금도 안 작아진다.
    * ⚠ 넓힘은 좌우 대칭이어야 한다. 왼쪽을 볼 때 scaleX(-1)로 통째로 뒤집으므로
    *   한쪽만 넓히면 뒤집는 순간 캐릭터가 칸 안에서 옆으로 밀린다.
+   *   → 그래서 **그림에서 캐릭터를 칸 옆으로 옮겼다면 마진이 아니라 --sk-shift 로 되민다**
+   *     (2026-08-18 신설 · 이 파일의 '스킬 칸 안에서 캐릭터 위치 보정' 절 참조).
+   *     그쪽은 뒤집기 뒤에 translateX 를 두어 좌우 어느 쪽을 봐도 값 하나로 맞는다.
    * ⚠ 나라·병종별로 안 나눈다 — 스킬 시트는 전부 같은 규격이라 이 한 줄이면 되고,
    *   그래서 설치 배선(char_make_tool/pipeline/wire.py)은 손댈 필요가 없다. */
   --sk1-frame: 180.2px;    /* 680 × 0.265 — 기본 칸 --sheet-frame(90.1px)의 2배 */
+  /* 보병 스킬 칸 (2026-08-19 사용자 결정) — 850×270 · 캐릭터 발을 칸 왼쪽 20%(170px)에 둔다.
+   * 왜 별도 변수인가: 창병·궁병 sk1 과 보병 sk2 는 아직 680 칸이라 --sk1-frame 을 못 건드린다.
+   * 왜 850 인가 (실측): 이펙트는 앞으로만 뻗는다 — 뒤 108px · 앞 444px 이 필요했다.
+   *   정중앙에 두면 큰 쪽의 2배인 889px 이 필요하고 뒤 절반이 영원히 빈다.
+   *   20% 배치면 뒤 170 · 앞 680 으로 같은 그림이 더 작은 칸에 들어간다.
+   * 값을 키울 때 대가: 파일은 거의 안 늘고(투명은 잘 압축된다) **펼친 메모리가 정비례**로 는다
+   *   (680→850 = 파일 +13% · 메모리 +25%). 늘리기 전에 그 표를 다시 뽑아 볼 것. */
+  --sk-inf-frame: 225.25px;   /* 850 × 0.265 */
   /* ── 몹 외형 (훈련장 test.html 의 [👹 몹] 탭에서 맞춘다) ──────────────
    * 몹 표(MOB_TYPES)는 두 판이 같은 계약이므로 이 값들도 **양판 일괄**이다.
    * 이모지 몹과 시트 몹이 한 슬라이더로 같이 커지도록, 이모지 글자 크기도
@@ -138,6 +160,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   position: absolute; inset: 0; z-index: 1000;
   background: rgba(15, 20, 35, 0.82); backdrop-filter: blur(4px);
   display: flex; align-items: center; justify-content: center;
+}
+#dungeon-blackout {
+  position: absolute; inset: 0; z-index: 1200; background: #000; opacity: 0;
+  pointer-events: none; transition: opacity var(--dungeon-fade-ms, 500ms) linear;
+}
+#dungeon-blackout.active { opacity: 1; pointer-events: auto; }
+body.in-dungeon .fog-canvas { display: none; }
+/* 2026-08-20 — B1을 실제 강남권 아래로 옮겨도 같은 지상 좌표의 건물·부대가 비치지 않게 한다. */
+body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.dungeon-expedition):not(.dungeon-inside-exit):not(.dungeon-stairs) {
+  display: none !important;
 }
 .start-box {
   background: var(--hanji); border-radius: 10px; padding: 36px 44px; text-align: center;
@@ -346,8 +378,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 .ptab:hover { background: rgba(47,38,26,.06); color: var(--panel-ink); }
 .ptab.active { background: rgba(201,164,92,.22); border-color: var(--panel-gold); color: var(--panel-ink); }
-#panel-toggle { cursor: pointer; padding: 0 6px; color: #8a7a5e; font-size: var(--fs-sm); user-select: none; }
-#panel-toggle:hover { color: var(--panel-ink); }
 .pbadge {
   margin-left: 4px; background: #d62b2b; color: #fff; font-size: var(--fs-xs); font-weight: 800;
   border-radius: 8px; padding: 0 5px; vertical-align: top;
@@ -363,13 +393,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
    *   ⚠ 빠른칸 줄 수를 또 바꾸면 여기도 같이 본다 — 한 줄당 58px. */
   /* 큰 화면에서는 장착창과 가방 4줄이 한 번에 보이게 충분히 연다.
    * 낮은 화면은 기존 안전핀을 유지해 패널 자체가 화면 밖으로 밀리지 않게 한다. */
-  max-height: min(620px, calc(100vh - 390px)); overflow-y: auto; overflow-x: hidden;
+  height: min(620px, calc(100vh - 390px)); overflow-y: auto; overflow-x: hidden;
   border: 1px solid var(--panel-gold); border-top: none; border-radius: 0 0 6px 6px;
   background: rgba(255,255,255,.35);
 }
-#panel-body.collapsed { display: none; }
 .ptab-page { display: none; padding: 8px 10px; }
-.ptab-page.on { display: block; }
+.ptab-page.on { display: block; min-height: 100%; box-sizing: border-box; }
 .btn-row { gap: 5px; }
 .addr-row { font-size: var(--fs-sm); }
 .mini-btn {
@@ -493,12 +522,15 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .gu-office {
   --oc: #94a3b8;
   display: flex; flex-direction: column; align-items: center; gap: 1px;
+  /* 2026-08-18 — 210px 성 그림 전체가 공격 클릭을 가로채지 않게 실제 성문만 입력을 받는다. */
+  pointer-events: none;
 }
 .gu-office .fortress { filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
 .gu-office-label {
   background: rgba(255,255,255,.95); border: 2.5px solid var(--oc); border-radius: 12px;
   padding: 2px 10px; font-size: 13px; font-weight: 900; color: #1e2a45;
   box-shadow: 0 3px 8px rgba(0,0,0,.3); white-space: nowrap;
+  pointer-events: none;
 }
 .gu-office.neutral-gu .gu-office-label { border-style: dashed; opacity: .85; }
 .gu-office.neutral-gu .fortress { opacity: .65; }
@@ -585,11 +617,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 /* 성은 전투의 중심으로 보이게 210px, 기마훈련소는 기존 150px을 유지한다. */
 .gu-office .fort-sprite {
+  position: relative;
   width: 210px; height: 210px;
   background-size: 630px 630px;
   background-position: calc(var(--bx, 0) * 3.5) calc(var(--by, 0) * 3.5);
   transform: scale(var(--castle-bs, var(--bs, 1)));
 }
+.castle-door-hit {
+  position: absolute; left: 41%; bottom: 9%; width: 18%; height: 22%;
+  margin: 0; padding: 0; border: 0; border-radius: 45% 45% 8% 8%;
+  background: transparent; pointer-events: auto; cursor: pointer;
+}
+.castle-door-hit:focus-visible { outline: 2px solid #f6cf65; outline-offset: 2px; }
 .stable-marker .stable-sprite {
   width: 150px; height: 150px;
   background-size: 450px 450px;
@@ -627,16 +666,28 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 /* 진행 방향 반전(내부 스프라이트에만 — 헌법 1조). 배·마차 아트 기본=왼쪽 → 동쪽 갈 때 반전. --bs 유지 */
 .ferry-marker.sail-left .ferry-sprite,
-.caravan-marker.sail-left .caravan-sprite {
+.caravan-marker.sail-left .international-merchant-sprite {
   transform: scaleX(-1) scale(var(--bs, 1));
   transform-origin: bottom center;
 }
-/* 떠돌이 상단 1.5배: 3배(180px)는 너무 커서 지도를 가린다는 피드백 → 절반으로(2026-07-30).
- * 90px 칸, 시트 270px. ⚠ 칸·시트·위치 배율(1.5)은 항상 같이 움직여야 옆칸이 새지 않는다. */
+/* 국제무역상이 임시로 함께 쓰는 옛 마차 시트. */
 .caravan-sprite {
   width: 90px; height: 90px;
   background-size: 270px 270px;
   background-position: calc(var(--bx, 0) * 1.5) calc(var(--by, 0) * 1.5);
+}
+/* 국제상인 낙타 걷기: 3536×351, 442×351 8프레임.
+ * 아래 투명 여백 38px은 표시 상자 높이에서 덜어 발이 지도 좌표에 붙도록 한다. */
+.international-merchant-sprite {
+  width: 170px; height: 121px;
+  background: url('img/sheet/npc/town/npc_camel_big_walking_sheet_A.png') 0 0 / 1360px 135px no-repeat;
+  transform: scale(var(--bs, 1)); transform-origin: bottom center;
+  filter: drop-shadow(0 3px 5px rgba(0,0,0,.5));
+  animation: internationalMerchantWalk .9s steps(8) infinite;
+}
+@keyframes internationalMerchantWalk {
+  from { background-position-x: 0; }
+  to { background-position-x: -1360px; }
 }
 /* 지방성(vill.png 1000×346)·지방군영(vill_barr.png 1200×410) — 진영 시트(0=고구려·1=백제·2=신라).
  * 소속 진영 칸을 크롭(지붕색이 진영색과 일치). 서울 성보다 작은 격 → 기준 크기 35% 축소(×0.65).
@@ -689,8 +740,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   padding: 0 6px; font-size: 10px; font-weight: 700; color: #b03434; white-space: nowrap;
 }
 
-/* ===== 떠돌이 상단 ===== */
-.caravan-marker { display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; }
+/* ===== 국제상인 ===== */
+.caravan-marker {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  pointer-events: none;
+}
+.caravan-marker .international-merchant-sprite,
+.caravan-marker .caravan-label { pointer-events: auto; cursor: pointer; }
 .caravan-icon { font-size: 22px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
 .caravan-label {
   background: rgba(90, 60, 20, .95); border: 1.5px solid #e0b45c; border-radius: 9px;
@@ -702,10 +758,11 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * (pulse는 transform이라 --bs 스케일을 덮어씀 → filter로만 강조) */
 .caravan-marker.waiting .caravan-label,
 .ferry-marker.docked .ferry-label { background: #1d7a3a; color: #fff; }
-.caravan-marker.waiting .caravan-sprite,
+.caravan-marker.waiting .international-merchant-sprite,
 .ferry-marker.docked .ferry-sprite {
   filter: drop-shadow(0 0 10px rgba(46,229,106,.95)) drop-shadow(0 3px 5px rgba(0,0,0,.5));
 }
+.caravan-marker.waiting .international-merchant-sprite { animation-play-state: paused; }
 
 /* ===== 지방성 / 지방군영 (지원군 도시) ===== */
 .vill-marker, .barr-marker, .upmyun-marker {
@@ -789,7 +846,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .market-label { background: rgba(255,248,230,.94); color: #7a4e12; border-color: #d8a13a; }
 
 /* ===== 국제무역상 (진영 수도 고정 상점 — 4등급 무기) =====
- * 스프라이트는 일단 떠돌이 상단과 같은 마차. 다만 고정 건물이라 3배는 과해서 1.6배로 줄인다.
+ * 스프라이트는 아직 옛 공용 마차. 고정 건물이라 3배는 과해서 1.6배로 줄인다.
  * (60px 칸 × 1.6 = 96px / 시트 180 × 1.6 = 288 / 위치도 ×1.6 — 비율이 어긋나면 옆칸이 보인다)
  * 스케일·transform은 전부 내부 요소에만 — 헌법 1조 */
 .world-marker { display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; }
@@ -807,6 +864,71 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .world-marker:hover .world-label { background: rgba(86, 58, 126, .98); }
 
 /* ===== 무역상점 (디아블로풍) ===== */
+#castle-shop-confirm {
+  position: absolute; top: 18%; left: 50%; transform: translateX(-50%);
+  z-index: 940; width: min(340px, calc(100vw - 32px)); padding-bottom: 12px;
+  background: var(--hanji); color: var(--ink); border-radius: 6px;
+  outline: 2px solid var(--ink); outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px var(--gilt), 0 10px 32px rgba(0,0,0,.42);
+}
+#castle-shop-confirm-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; border-bottom: 1px solid rgba(47,38,26,.25);
+  font: 900 var(--fs-lg) var(--font-display); letter-spacing: 1px;
+}
+#castle-shop-confirm-close { border: 0; background: transparent; color: var(--ink); cursor: pointer; font-size: var(--fs-md); }
+#castle-shop-confirm p { margin: 14px; font-weight: 700; }
+.castle-shop-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 14px; }
+.castle-shop-confirm-actions button {
+  padding: 7px 12px; border: 1px solid #8e6828; border-radius: 5px; cursor: pointer;
+  background: #f2e5c7; color: var(--ink); font-weight: 800;
+}
+#castle-shop-enter { background: linear-gradient(#f2c35e, #b67820); }
+#dungeon-confirm {
+  position: absolute; top: 18%; left: 50%; transform: translateX(-50%);
+  z-index: 945; width: min(360px, calc(100vw - 32px)); padding-bottom: 12px;
+  background: var(--hanji); color: var(--ink); border-radius: 6px;
+  outline: 2px solid var(--ink); outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px var(--gilt), 0 10px 32px rgba(0,0,0,.42);
+}
+#dungeon-confirm-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; border-bottom: 1px solid rgba(47,38,26,.25);
+  font: 900 var(--fs-lg) var(--font-display); letter-spacing: 1px;
+}
+#dungeon-confirm-close { border: 0; background: transparent; color: var(--ink); cursor: pointer; font-size: var(--fs-md); }
+#dungeon-confirm p { margin: 14px 14px 6px; font-weight: 800; }
+#dungeon-confirm small { display: block; margin: 0 14px 14px; color: var(--ink-soft); }
+.dungeon-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 14px; }
+.dungeon-confirm-actions button {
+  padding: 7px 12px; border: 1px solid #8e6828; border-radius: 5px; cursor: pointer;
+  background: #f2e5c7; color: var(--ink); font-weight: 800;
+}
+#dungeon-enter { background: linear-gradient(#f2c35e, #b67820); }
+
+/* ===== 던전 B1 ===== */
+.dungeon-gate {
+  display: flex; flex-direction: column; align-items: center; cursor: pointer;
+  color: #e7f7ff; font-weight: 900; font-size: 10px; text-shadow: 0 2px 4px #000;
+}
+.dungeon-gate-art {
+  width: 96px; height: 101px; transform: scale(clamp(.75, var(--bs, 1), 1.5));
+  transform-origin: 50% 100%; filter: drop-shadow(0 5px 7px rgba(0,0,0,.65));
+}
+.dungeon-gate-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.dungeon-gate span { margin-top: -5px; padding: 2px 6px; border: 1px solid #5ac8e8; border-radius: 7px; background: rgba(7,19,31,.9); }
+body.in-dungeon .dungeon-surface-gate { display: none; }
+.dungeon-inside-exit, .dungeon-stairs { display: none; }
+body.in-dungeon .dungeon-inside-exit, body.in-dungeon .dungeon-stairs {
+  flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+  color: #dff8ff; background: rgba(8, 20, 35, .88); border: 1px solid #58c7ec;
+  border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.55); font-weight: 900;
+}
+body.in-dungeon .dungeon-inside-exit { display: flex; width: 58px; height: 44px; }
+body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; border-color: #c8a354; color: #ffe8a4; }
+.dungeon-inside-exit span, .dungeon-stairs span { font-size: 20px; line-height: 1; }
+.dungeon-inside-exit small, .dungeon-stairs small { font-size: 9px; margin-top: 3px; white-space: nowrap; }
+.dungeon-expedition .char-wrap { filter: drop-shadow(0 0 7px #f0b23d) drop-shadow(0 4px 4px #000); }
 #building { /* 학당 창과 같은 모양 — 아래 선택자들에 함께 얹는다 */ }
 #shop, #armory, #academy, #building {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
@@ -1169,8 +1291,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .unit .char-wrap, .sage-marker .char-wrap, .ambient-npc-marker .char-wrap {
   margin-bottom: -4px;
   /* --hero-k: 내 캐릭터(1.1)와 장군(1.536)의 표시 배수. 나머지 병사·도사는 1이다. */
-  margin-top: calc(58px * (var(--char-scale, 1) * var(--hero-k, 1) - 1));
-  transform: scale(calc(var(--char-scale, 1) * var(--hero-k, 1))); transform-origin: 50% 100%;
+  margin-top: calc(58px * (var(--char-scale, 1) * var(--hero-k, 1) * var(--char-k, 1) - 1));
+  transform: scale(calc(var(--char-scale, 1) * var(--hero-k, 1) * var(--char-k, 1))); transform-origin: 50% 100%;
 }
 /* 공격 모션: 발 고정 런지 (flip은 .char에 걸리므로 래퍼에 걸어 충돌 없음) */
 .unit .char-wrap.strike { animation: strike .35s ease-out; transform-origin: 50% 100%; }
@@ -1186,9 +1308,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * --char-atk-k = '공격 그림이 걷기 그림보다 작게 그려진' 만큼을 되돌리는 보정 배율(:root 설명 참조).
  * 발끝(50% 100%)이 원점이라 키워도 발이 안 뜬다. 1.22 는 원래 있던 런지 팽창이고 보정과 곱해진다. */
 @keyframes strike {
-  0% { transform: scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * var(--hero-k, 1))); }
-  35% { transform: translateY(-2px) scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * var(--hero-k, 1) * 1.22)); }
-  100% { transform: scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * var(--hero-k, 1))); }
+  0% { transform: scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * var(--hero-k, 1) * var(--char-k, 1))); }
+  35% { transform: translateY(-2px) scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * var(--hero-k, 1) * var(--char-k, 1) * 1.22)); }
+  100% { transform: scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * var(--hero-k, 1) * var(--char-k, 1))); }
 }
 /* 궁병 화살 투사체 */
 .arrow-fx {
@@ -1241,12 +1363,18 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-sk2-sheet: url('img/sheet/army/ban/ban_footman_sk2_sheet_A.png');
   --spr-sk2-sheet: url('img/sheet/army/ban/ban_spearman_sk2_sheet_A.png');
   --arc-sk2-sheet: url('img/sheet/army/ban/ban_archer_sk2_sheet_A.png');
+  /* 스킬3·4 그림이 들어오기 전에는 기존 시트를 써서 시전 중 캐릭터가 사라지지 않게 한다.
+   * 에셋 설치 때 각 진영 블록의 *-sk3/4-sheet만 실제 시트로 바꾸면 된다. */
+  --inf-sk3-sheet: url('img/sheet/army/ban/ban_footman_sk3_sheet_A.png');   /* 2026-08-19 실물 배선 */
+  --inf-sk4-sheet: url('img/sheet/army/ban/ban_footman_sk4_sheet_A.png');   /* 2026-08-19 실물 배선 */
+  --spr-sk3-sheet: var(--spr-sk2-sheet); --arc-sk3-sheet: var(--arc-sk2-sheet);
+  --spr-sk4-sheet: var(--spr-sk2-sheet); --arc-sk4-sheet: var(--arc-sk2-sheet);
   --inf-cav-sheet: url('img/sheet/army/ban/ban_footman_cav_walking_sheet_A.png');
   --arc-cav-sheet: url('img/sheet/army/ban/ban_archer_cav_walking_sheet_A.png');
   --spr-cav-sheet: url('img/sheet/army/ban/ban_spearman_cav_walking_sheet_A.png');
   --inf-cav-atk-sheet: url('img/sheet/army/ban/ban_footman_cav_atk_sheet_A.png');
   --arc-cav-atk-sheet: url('img/sheet/army/ban/ban_archer_cav_atk_sheet_A.png');
-  --spr-cav-atk-sheet: var(--spr-atk-sheet);
+  --spr-cav-atk-sheet: url('img/sheet/army/ban/ban_spearman_cav_atk_sheet_A.png');
   --inf-aa: url('img/png/ko/go_sword_atk_A.png');  --inf-ab: url('img/png/ko/go_sword_atk_B.png');
   --spr-aa: url('img/png/ko/go_spear_atk_A.png');  --spr-ab: url('img/png/ko/go_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/ban/ban_spearman_atk_sheet_A.png');
@@ -1260,7 +1388,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --hero-k: 1;      /* 영웅 확대 배수 — .hero-unit 만 1을 넘긴다(아래) */
   --arc-atk-anim: sheetAtkArc;
   --arc-atk-sheet: url('img/sheet/army/ban/ban_archer_atk_sheet_A.png');
-  --arc-atk-h: 64px; --arc-atk-frame: 83.2px; /* 260×200 공격 시트 · 인물 높이를 걷기와 통일 */
+  --arc-atk-h: 64px; --arc-atk-frame: 166.4px; /* 520×200 공격 칸 · 좌우 캔버스 2배 */
+  --inf-cav-sk1-sheet: url('img/sheet/army/ban/ban_footman_cav_sk1_sheet_A.png');
+  --arc-cav-sk1-sheet: url('img/sheet/army/ban/ban_archer_cav_sk1_sheet_A.png');
+  --spr-cav-sk1-sheet: url('img/sheet/army/ban/ban_spearman_cav_sk1_sheet_A.png');
 }
 .unit.f-shu {   /* 잠실 */
   --hero-sheet:     url('img/sheet/npc/hero/hero_green_walking_sheet_A.png');
@@ -1277,19 +1408,26 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-sk2-sheet: url('img/sheet/army/jam/jam_footman_sk2_sheet_A.png');
   --spr-sk2-sheet: url('img/sheet/army/jam/jam_spearman_sk2_sheet_A.png');
   --arc-sk2-sheet: url('img/sheet/army/jam/jam_archer_sk2_sheet_A.png');
+  /* sk3·4 그림이 아직 반포에만 있다. 기본(.unit)이 반포 실물이라 여기서 되돌리지 않으면
+   * 잠실 부대가 스킬3·4 를 쓸 때 반포 캐릭터가 나온다. 그림이 오면 이 두 줄을 실물로 바꾼다. */
+  --inf-sk3-sheet: var(--inf-sk2-sheet);
+  --inf-sk4-sheet: var(--inf-sk2-sheet);
   --inf-cav-sheet: url('img/sheet/army/jam/jam_footman_cav_walking_sheet_A.png');
   --arc-cav-sheet: url('img/sheet/army/jam/jam_archer_cav_walking_sheet_A.png');
   --spr-cav-sheet: url('img/sheet/army/jam/jam_spearman_cav_walking_sheet_A.png');
   --inf-cav-atk-sheet: url('img/sheet/army/jam/jam_footman_cav_atk_sheet_A.png');
   --arc-cav-atk-sheet: url('img/sheet/army/jam/jam_archer_cav_atk_sheet_A.png');
-  --spr-cav-atk-sheet: var(--spr-atk-sheet);
+  --spr-cav-atk-sheet: url('img/sheet/army/jam/jam_spearman_cav_atk_sheet_A.png');
   --inf-aa: url('img/png/ko/bak_sword_atk_A.png');  --inf-ab: url('img/png/ko/bak_sword_atk_B.png');
   --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
   --spr-atk-sheet: url('img/sheet/army/jam/jam_spearman_atk_sheet_A.png');
   --arc-atk-anim: sheetAtkArc;
   --arc-atk-sheet: url('img/sheet/army/jam/jam_archer_atk_sheet_A.png');
-  --arc-atk-h: var(--sheet-h); --arc-atk-frame: var(--sheet-frame); /* 1360×270 · 340×270 4칸 */
+  --arc-atk-h: var(--sheet-h); --arc-atk-frame: var(--sk1-frame); /* 2720×270 · 680×270 4칸 */
+  --inf-cav-sk1-sheet: url('img/sheet/army/jam/jam_footman_cav_sk1_sheet_A.png');
+  --arc-cav-sk1-sheet: url('img/sheet/army/jam/jam_archer_cav_sk1_sheet_A.png');
+  --spr-cav-sk1-sheet: url('img/sheet/army/jam/jam_spearman_cav_sk1_sheet_A.png');
 }
 /* 2026-08-13: 마커 루트와 전투 모션을 건드리지 않는 피격 전용 내부 래퍼. */
 .unit .hit-react { transform: translateX(0); filter: none; }
@@ -1313,19 +1451,25 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --inf-sk2-sheet: url('img/sheet/army/ap/ap_footman_sk2_sheet_A.png');
   --spr-sk2-sheet: url('img/sheet/army/ap/ap_spearman_sk2_sheet_A.png');
   --arc-sk2-sheet: url('img/sheet/army/ap/ap_archer_sk2_sheet_A.png');
+  /* sk3·4 는 아직 그림이 없다 — 반포 것이 새지 않도록 자기 sk2 로 되돌린다(잠실 블록 주석 참조). */
+  --inf-sk3-sheet: var(--inf-sk2-sheet);
+  --inf-sk4-sheet: var(--inf-sk2-sheet);
   --inf-cav-sheet: url('img/sheet/army/ap/ap_footman_cav_walking_sheet_A.png');
   --arc-cav-sheet: url('img/sheet/army/ap/ap_archer_cav_walking_sheet_A.png');
   --spr-cav-sheet: url('img/sheet/army/ap/ap_spearman_cav_walking_sheet_A.png');
   --inf-cav-atk-sheet: url('img/sheet/army/ap/ap_footman_cav_atk_sheet_A.png');
   --arc-cav-atk-sheet: url('img/sheet/army/ap/ap_archer_cav_atk_sheet_A.png');
-  --spr-cav-atk-sheet: var(--spr-atk-sheet);
+  --spr-cav-atk-sheet: url('img/sheet/army/ap/ap_spearman_cav_atk_sheet_A.png');
   --inf-aa: url('img/png/ko/shin_sword_atk_A.png');  --inf-ab: url('img/png/ko/shin_sword_atk_B.png');
   --spr-aa: url('img/png/ko/shin_spear_atk_A.png');  --spr-ab: url('img/png/ko/shin_spear_atk_B.png');
   --spr-atk-sheet: url('img/sheet/army/ap/ap_spearman_atk_sheet_A.png');
   --spr-atk-anim: sheetAtkSpr;
   --arc-atk-anim: sheetAtkArc;
   --arc-atk-sheet: url('img/sheet/army/ap/ap_archer_atk_sheet_A.png');
-  --arc-atk-h: 52px; --arc-atk-frame: 67.6px;
+  --arc-atk-h: 52px; --arc-atk-frame: 135.2px;
+  --inf-cav-sk1-sheet: url('img/sheet/army/ap/ap_footman_cav_sk1_sheet_A.png');
+  --arc-cav-sk1-sheet: url('img/sheet/army/ap/ap_archer_cav_sk1_sheet_A.png');
+  --spr-cav-sk1-sheet: url('img/sheet/army/ap/ap_spearman_cav_sk1_sheet_A.png');
 }
 .unit.f-jin {   /* 대치 = 전용 아트(dae) */
   /* ⚠ 대치 진영색은 보라인데 영웅 깃털은 노랑이다 — 아트가 그렇게 채택됐다(2026-08-07 사용자 결정).
@@ -1337,27 +1481,33 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --arc-aa: url('img/png/ko/dae_bow_atk_A.png');    --arc-ab: url('img/png/ko/dae_bow_atk_B.png');
   --inf-sheet: url('img/sheet/army/dae/dae_footman_walking_sheet_A.png');
   --inf-atk-sheet: url('img/sheet/army/dae/dae_footman_atk_sheet_A.png');
-  --inf-atk-anim: sheetAtkInf;
+  --inf-atk-anim: sheetAtkInfDae;
   --inf-sk1-sheet: url('img/sheet/army/dae/dae_footman_sk1_sheet_A.png');
   --spr-sk1-sheet: url('img/sheet/army/dae/dae_spearman_sk1_sheet_A.png');
   --arc-sk1-sheet: url('img/sheet/army/dae/dae_archer_sk1_sheet_A.png');
   --inf-sk2-sheet: url('img/sheet/army/dae/dae_footman_sk2_sheet_A.png');
   --spr-sk2-sheet: url('img/sheet/army/dae/dae_spearman_sk2_sheet_A.png');
   --arc-sk2-sheet: url('img/sheet/army/dae/dae_archer_sk2_sheet_A.png');
+  /* sk3·4 는 아직 그림이 없다 — 반포 것이 새지 않도록 자기 sk2 로 되돌린다(잠실 블록 주석 참조). */
+  --inf-sk3-sheet: var(--inf-sk2-sheet);
+  --inf-sk4-sheet: var(--inf-sk2-sheet);
   --inf-cav-sheet: url('img/sheet/army/dae/dae_footman_cav_walking_sheet_A.png');
   --arc-cav-sheet: url('img/sheet/army/dae/dae_archer_cav_walking_sheet_A.png');
   --spr-cav-sheet: url('img/sheet/army/dae/dae_spearman_cav_walking_sheet_A.png');
   --inf-cav-atk-sheet: url('img/sheet/army/dae/dae_footman_cav_atk_sheet_A.png');
   --arc-cav-atk-sheet: url('img/sheet/army/dae/dae_archer_cav_atk_sheet_A.png');
-  --spr-cav-atk-sheet: var(--spr-atk-sheet);
+  --spr-cav-atk-sheet: url('img/sheet/army/dae/dae_spearman_cav_atk_sheet_A.png');
   --inf-aa: url('img/png/ko/dae_sword_atk_A.png');  --inf-ab: url('img/png/ko/dae_sword_atk_B.png');
   --spr-aa: url('img/png/ko/dae_spear_atk_A.png');  --spr-ab: url('img/png/ko/dae_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
   --arc-atk-sheet: url('img/sheet/army/dae/dae_archer_atk_sheet_A.png');
   --arc-atk-anim: sheetAtkArc;
-  --arc-atk-h: 52px; --arc-atk-frame: 67.6px;
+  --arc-atk-h: 52px; --arc-atk-frame: 135.2px;
   --spr-atk-sheet: url('img/sheet/army/dae/dae_spearman_atk_sheet_A.png');
   --spr-atk-h: 52px; --spr-atk-frame: 67.6px; /* 260×200 시트 — 340×270 걷기 시트와 별도 산수 */
+  --inf-cav-sk1-sheet: url('img/sheet/army/dae/dae_footman_cav_sk1_sheet_A.png');
+  --arc-cav-sk1-sheet: url('img/sheet/army/dae/dae_archer_cav_sk1_sheet_A.png');
+  --spr-cav-sk1-sheet: url('img/sheet/army/dae/dae_spearman_cav_sk1_sheet_A.png');
 }
 /* ---- 걷기 상하 흔들림 = '아트로 주지 말고 코드로 준다' ----
  * 원칙: PNG는 **발끝을 항상 같은 높이에 맞추고**, 흔들림은 아래 pngBob 애니메이션이 만든다.
@@ -1395,6 +1545,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 .unit.mounted .char-png.c-cav.c-spear {
   --cav-sheet: var(--spr-cav-sheet, var(--spr-sheet));
+  --cav-atk-sheet: var(--spr-cav-atk-sheet, var(--spr-atk-sheet));
   background-image: var(--cav-sheet);
 }
 .unit.flip .char-png { transform: scaleX(-1); }
@@ -1477,7 +1628,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * → 크기는 **그림과 함께** 키프레임 안에 둔다(pngAtkArc·pngAtkSpear). 그림이 걷기로 돌아가면
  *   크기도 같이 걷기 값으로 돌아간다 — 둘이 어긋날 수가 없어진다.
  * ⚠ 그러니 이 줄에 background-size 를 다시 넣지 말 것. --sheet-h 로도, 다른 숫자로도. */
-.unit .char-wrap.strike .char-png.c-arc   { animation: var(--arc-atk-anim, pngAtkArc) .35s step-end; }
+.unit .char-wrap.strike .char-png.c-arc   { animation: var(--arc-atk-anim, pngAtkArc) .35s step-end both; }
 /* 보병 공격 — 나라가 --inf-atk-sheet(4칸 시트)를 선언하면 그 나라만 시트로 재생한다.
  * 선언 안 한 나라는 그대로 옛 2프레임(pngAtkInf). 공격 시트는 나라마다 따로 채택되는 중이라
  * 한 판 안에서 두 방식이 섞여도 되게 만든 것이다. 나라 블록에 두 줄만 넣으면 바뀐다:
@@ -1485,28 +1636,101 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  *     --inf-atk-anim: sheetAtkInf;
  * ✅ 2026-08-01: 이 판의 **전 나라가 선언 완료** — 지금 폴백(pngAtkInf)으로 도는 나라는 없다.
  *   그래도 폴백은 남겨 둔다(새 나라를 열었는데 시트가 아직 없을 때의 안전망). */
-.unit .char-wrap.strike .char-png.c-inf   { animation: var(--inf-atk-anim, pngAtkInf) .35s step-end; }
+.unit .char-wrap.strike .char-png.c-inf   { animation: var(--inf-atk-anim, pngAtkInf) .35s step-end both; }
 /* 스킬1 재생 속도는 :root 의 --char-sk1 한 곳에서 준다(폴백 .55s = 도입 당시 값). */
-.unit .char-wrap.skill1 .char-png.c-inf   { animation: sheetSkill1Inf var(--char-sk1, .55s) step-end; }
-.unit .char-wrap.skill1 .char-png.c-spear { animation: sheetSkill1Spear var(--char-sk1, .55s) step-end; }
-.unit .char-wrap.skill1 .char-png.c-arc   { animation: sheetSkill1Arc var(--char-sk1, .55s) step-end; }
-.unit .char-wrap.skill2 .char-png.c-inf   { animation: sheetSkill2Inf var(--char-sk2, .56s) step-end; }
-.unit .char-wrap.skill2 .char-png.c-spear { animation: sheetSkill2Spear var(--char-sk2, .56s) step-end; }
-.unit .char-wrap.skill2 .char-png.c-arc   { animation: sheetSkill2Arc var(--char-sk2, .56s) step-end; }
-/* 대치 보병 공격 시트만 원본 프레임이 칼질 완료→준비 순서다. 걷기·방향 반전은 정상이라
- * 이미지나 공통 애니메이션을 뒤집지 않고 이 공격 재생 방향만 거꾸로 돌린다. */
-.unit.f-jin .char-wrap.strike .char-png.c-inf { animation-direction: reverse; }
-/* 기병 공격 4칸은 일반 공격 변수와 분리한다. 현재 시트가 있는 보병·궁병만 이 틀을 쓴다. */
+.unit .char-wrap.skill1 .char-png.c-inf   { animation: sheetSkill1Inf var(--char-sk1, .55s) step-end both; }
+.unit .char-wrap.skill1 .char-png.c-spear { animation: sheetSkill1Spear var(--char-sk1, .55s) step-end both; }
+.unit .char-wrap.skill1 .char-png.c-arc   { animation: sheetSkill1Arc var(--char-sk1, .55s) step-end both; }
+.unit .char-wrap.skill2 .char-png.c-inf   { animation: sheetSkill2Inf var(--char-sk2, .56s) step-end both; }
+.unit .char-wrap.skill2 .char-png.c-spear { animation: sheetSkill2Spear var(--char-sk2, .56s) step-end both; }
+.unit .char-wrap.skill2 .char-png.c-arc   { animation: sheetSkill2Arc var(--char-sk2, .56s) step-end both; }
+/* 스킬3·4 도 병종별 틀이다(2026-08-18) — 보병만 넓은 칸 6개, 창병·궁병은 기본 칸 8개.
+ * 그림 변수를 --skill-sheet 로 넘기는 이 구조는 그대로다. */
+.unit .char-wrap.skill3 .char-png.c-inf   { --skill-sheet: var(--inf-sk3-sheet); animation: sheetSkill3Inf var(--char-sk3, .56s) step-end both; }
+.unit .char-wrap.skill3 .char-png.c-spear { --skill-sheet: var(--spr-sk3-sheet); animation: sheetSkill3Spear var(--char-sk3, .56s) step-end both; }
+.unit .char-wrap.skill3 .char-png.c-arc   { --skill-sheet: var(--arc-sk3-sheet); animation: sheetSkill3Arc var(--char-sk3, .56s) step-end both; }
+.unit .char-wrap.skill4 .char-png.c-inf   { --skill-sheet: var(--inf-sk4-sheet); animation: sheetSkill4Inf var(--char-sk4, .56s) step-end both; }
+.unit .char-wrap.skill4 .char-png.c-spear { --skill-sheet: var(--spr-sk4-sheet); animation: sheetSkill4Spear var(--char-sk4, .56s) step-end both; }
+.unit .char-wrap.skill4 .char-png.c-arc   { --skill-sheet: var(--arc-sk4-sheet); animation: sheetSkill4Arc var(--char-sk4, .56s) step-end both; }
+/* ── 스킬 칸 안에서 캐릭터 위치 보정 (--sk-shift) — 2026-08-18 ─────────────────
+ * 스킬 이펙트는 **앞쪽으로만** 뻗는다. 그래서 캐릭터를 칸 한가운데 두면 앞쪽 절반에서 잘리고,
+ * 살리려고 그림에서 캐릭터를 칸 왼쪽으로 밀면 이번엔 **스킬을 쓰는 순간 그만큼 뒤로 물러난다**
+ * (칸을 넓히는 마진이 좌우 대칭이라 '칸 한가운데'가 곧 제자리이기 때문이다 — :root 의
+ * --sk1-frame 주석에 적힌 그 함정이다). --sk-shift 는 그 어긋남을 되민다.
+ *
+ *   값 = (0.5 − 캐릭터가 선 칸 안 비율) × var(--sk1-frame)
+ *   예) 680 칸의 왼쪽에서 136px 지점(비율 .2)에 섰다면 → calc(var(--sk1-frame) * .3)
+ *
+ * 재는 법: C:\game\temp 의 재단 가이드를 얹어 캐릭터 몸통 중심이 칸 왼쪽 끝에서 몇 px 인지
+ * 읽고 칸 폭으로 나눈다. 훈련장(test.html)의 「스킬 위치 보정」 슬라이더로 눈으로 맞춰도 된다.
+ *
+ * ⚠ **flip 규칙의 순서가 이 장치의 전부다.** scaleX(-1) **뒤에** translateX 를 두면 뒤집힌
+ *   좌표계에서 밀리므로 **값 하나로 좌우 어느 쪽을 봐도 제자리**에 선다. 순서를 뒤집으면
+ *   서쪽을 볼 때 캐릭터가 반대로 튄다. test/tutorial_flow.js 가 이 순서를 못 박아 뒀다.
+ * ⚠ 기본값 0 이라 지정하지 않은 스킬은 지금까지와 **글자 그대로 똑같이** 돈다.
+ * ⚠ 병종·스킬마다 그림이 다르므로 값은 아래 규칙이 아니라 **각 스킬 규칙에서** 준다
+ *   (예: `.unit .char-wrap.skill2 .char-png.c-inf { --sk-shift: calc(var(--sk1-frame) * .3); }`). */
+/* ⚠ 되밀기는 **@keyframes 안**에 있어야 한다(2026-08-21 수정). animation-fill-mode:both 가
+ *   squad.js skillMotionMs 의 마지막 30ms 동안 시트 마지막 칸을 붙잡는다. 위치 보정도 같은
+ *   keyframes 안에 있어야 마지막 칸과 같은 시각까지 유지되고 클래스 해제 때 함께 사라진다.
+ *   따로 두면 걷기 그림과 transform 수명이 어긋나 두 프레임 번쩍인다.
+ * 좌우 반전은 --flip(1 또는 -1)으로 받는다 — keyframes 를 병종·방향별로 두 벌 만들지 않기 위함이고,
+ * scaleX 를 **앞**에 두므로 뒤집힌 좌표계에서 밀려 값 하나로 양쪽이 맞는다(그 순서가 핵심이다). */
+.unit .char-png { --flip: 1; }
+.unit.flip .char-png { --flip: -1; }
+/* 보병 스킬1 — 4국 시트를 2026-08-19 에 **같은 규격(850 칸 · 발이 왼쪽 20%)** 으로 다시
+ * 배치했으므로 값이 하나다. 되밀 양 = 0.5(정중앙) − 0.20(기준 비율) = 0.30.
+ * ⚠ 재배치 전에는 나라마다 제각각이었다(실측 반포 .258 · 잠실 .503 · 압구정 .605 · 대치 .407 —
+ *   편차 .35 = 화면 63px). 나라별로 세 줄을 박아 뒀었는데, 그림을 통일하면서 한 줄로 줄었다.
+ *   **다음에 시트를 뽑을 때도 발을 칸 왼쪽 20% 에 두면 이 줄을 안 늘려도 된다.**
+ * ⚠ 창병·궁병 sk1 은 4국 편차가 .03~.05 로 이미 잘 맞아 손대지 않는다. */
+.unit .char-wrap.skill1 .char-png.c-inf { --sk-shift: calc(var(--sk-inf-frame) * .30); }
+.unit .char-wrap.skill2 .char-png.c-inf { --sk-shift: calc(var(--sk-inf-frame) * .30); }
+.unit .char-wrap.skill3 .char-png.c-inf { --sk-shift: calc(var(--sk-inf-frame) * .30); }
+.unit .char-wrap.skill4 .char-png.c-inf { --sk-shift: calc(var(--sk-inf-frame) * .30); }
+/* 기병 공격 4칸은 일반 공격 변수와 분리한다.
+ * 2026-08-19 — 창병을 여기 넣었다. 옛 주석은 "시트가 있는 보병·궁병만"이었는데 그건 창병
+ * 기병 공격 시트가 없던 시절 이야기고, 지금은 4국 전부 {진영}_spearman_cav_atk_sheet_A.png
+ * (1768×351 = 4칸)가 들어와 있다. 빼 두면 말을 탄 채 **보병 창병 그림으로 찌른다**.
+ * ⚠ 아래 `.unit .char-wrap.strike .char-png.c-spear` 가 뒤에 오지만 클래스 수가 적어(5 대 7)
+ *   이 규칙이 이긴다 — 순서가 아니라 명시도로 갈린다. */
 .unit.mounted .char-wrap.strike .char-png.c-cav.c-inf,
-.unit.mounted .char-wrap.strike .char-png.c-cav.c-arc {
-  animation: sheetAtkCav .35s step-end;
+.unit.mounted .char-wrap.strike .char-png.c-cav.c-arc,
+.unit.mounted .char-wrap.strike .char-png.c-cav.c-spear {
+  animation: sheetAtkCav .35s step-end both;
   animation-direction: normal;
 }
+/* 기병 스킬1 — 재생 틀이 없던 자리다(HANDOFF "기병 스킬 재생 틀" · 2026-08-20 신설).
+ * 이 규칙이 없으면 아래 보병 스킬 규칙(.skill1 .c-inf)이 잡힌다 — 기병 요소는
+ * c-cav.c-inf 두 클래스를 다 달아서다. 그러면 스킬 순간 말이 사라지고 보병 시트가
+ * 재생된다(실측). 그림 변수(--*-cav-sk1-sheet)는 나라 블록에 에셋 툴(wire.py)이 적는다.
+ * 폴백은 자기 걷기 시트 — 변수가 없으면 굳은 그림일지언정 남의 그림·빈 칸은 안 된다. */
+.unit.mounted .char-wrap.skill1 .char-png.c-cav.c-inf   { --cav-sk1-sheet: var(--inf-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk1, .42s) step-end both; }
+.unit.mounted .char-wrap.skill1 .char-png.c-cav.c-arc   { --cav-sk1-sheet: var(--arc-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk1, .42s) step-end both; }
+.unit.mounted .char-wrap.skill1 .char-png.c-cav.c-spear { --cav-sk1-sheet: var(--spr-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk1, .42s) step-end both; }
+/* 기병 스킬2~4 — 전용 시트가 아직 없다(sk1 만 채택 · 2026-08-20). **sk1 시트를 물려 쓴다.**
+ * ⚠ 이 줄이 없으면 보병·궁병 스킬 규칙이 잡혀 340 칸 시트를 기병 칸(117px)으로 재생한다 —
+ *   칸이 어긋나 캐릭터가 좌우로 미끄러진다(실측 2026-08-20 '앞뒤로 우다다').
+ * ⚠ animation:none 으로 막는 것도 답이 아니다 — 걷기 애니메이션까지 죽어 매번 0번 칸으로
+ *   튄다. 시트를 물려주는 것은 게임이 이미 쓰는 관용구다(--inf-sk3-sheet: var(--inf-sk2-sheet)).
+ * 칸 규격(1360)과 되밀기가 sk1 과 같으므로 재생 틀도 sheetSkill1Cav 를 그대로 쓴다.
+ * ⚠ 전용 시트가 오면 var() 앞자리에 변수만 끼우지 말 것 — 이 틀은 6칸 산수라
+ *   8칸 시트를 물리면 칸이 어긋난 채 조용히 돈다. **전용 키프레임과 한 짝으로** 연다
+ *   (sk1 개통 때처럼: @keyframes sheetSkill{n}Cav + 이 규칙 교체 + wire.py 재설치). */
+.unit.mounted .char-wrap.skill2 .char-png.c-cav.c-inf { --cav-sk1-sheet: var(--inf-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk2, .56s) step-end both; }
+.unit.mounted .char-wrap.skill2 .char-png.c-cav.c-arc { --cav-sk1-sheet: var(--arc-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk2, .56s) step-end both; }
+.unit.mounted .char-wrap.skill2 .char-png.c-cav.c-spear { --cav-sk1-sheet: var(--spr-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk2, .56s) step-end both; }
+.unit.mounted .char-wrap.skill3 .char-png.c-cav.c-inf { --cav-sk1-sheet: var(--inf-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk3, .56s) step-end both; }
+.unit.mounted .char-wrap.skill3 .char-png.c-cav.c-arc { --cav-sk1-sheet: var(--arc-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk3, .56s) step-end both; }
+.unit.mounted .char-wrap.skill3 .char-png.c-cav.c-spear { --cav-sk1-sheet: var(--spr-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk3, .56s) step-end both; }
+.unit.mounted .char-wrap.skill4 .char-png.c-cav.c-inf { --cav-sk1-sheet: var(--inf-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk4, .56s) step-end both; }
+.unit.mounted .char-wrap.skill4 .char-png.c-cav.c-arc { --cav-sk1-sheet: var(--arc-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk4, .56s) step-end both; }
+.unit.mounted .char-wrap.skill4 .char-png.c-cav.c-spear { --cav-sk1-sheet: var(--spr-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk4, .56s) step-end both; }
 /* 창병도 같다 — 크기는 pngAtkSpear 키프레임이 갖는다(위 ⚠ 참조). 지금 이 폴백으로 도는 것은 대치뿐 */
-.unit .char-wrap.strike .char-png.c-spear { animation: var(--spr-atk-anim, pngAtkSpear) .35s step-end; }
+.unit .char-wrap.strike .char-png.c-spear { animation: var(--spr-atk-anim, pngAtkSpear) .35s step-end both; }
 /* 영웅 공격 — 폴백을 일부러 안 둔다. 영웅은 네 진영 모두 4칸 시트가 채택돼 있고(2026-08-07),
  * 애초에 옛 2프레임 PNG 가 존재하지 않는다. 없는 것을 폴백으로 적으면 빈 칸이 된다. */
-.unit .char-wrap.strike .char-png.c-hero  { animation: sheetAtkHero .35s step-end; }
+.unit .char-wrap.strike .char-png.c-hero  { animation: sheetAtkHero .35s step-end both; }
 /* 옛 2프레임 공격 PNG 갈래 — 크기·발끝 보정을 **그림과 같은 자리**에 둔다(위 ⚠ 참조).
  * 62px 은 실측값이다: 옛 PNG 는 캔버스 500×385 에 인물이 296~313px, 걷기 시트 인물은 화면에서
  * 49.0px 이다 → 필요 높이 = 49.0 × 385 / 인물높이 = 60.3(압구정)~63.6(잠실), 중앙 62.
@@ -1529,12 +1753,52 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
          background-image: var(--inf-atk-sheet); background-size: auto var(--sheet-h); background-position-x: 0; }
   to   { background-image: var(--inf-atk-sheet); background-size: auto var(--sheet-h); background-position-x: calc(var(--sheet-frame) * -4); }
 }
+/* 대치 보병 원본은 칼질 완료→준비 순서다. animation-direction:reverse는 100%의 -4칸
+ * (시트 밖 빈 칸)에서 시작해 한 프레임 깜빡였으므로, 유효한 3→2→1→0칸만 직접 잇는다. */
+@keyframes sheetAtkInfDae {
+  0%   { background-image: var(--inf-atk-sheet); background-size: auto var(--sheet-h); background-position-x: calc(var(--sheet-frame) * -3); }
+  25%  { background-image: var(--inf-atk-sheet); background-size: auto var(--sheet-h); background-position-x: calc(var(--sheet-frame) * -2); }
+  50%  { background-image: var(--inf-atk-sheet); background-size: auto var(--sheet-h); background-position-x: calc(var(--sheet-frame) * -1); }
+  75%, 100% { background-image: var(--inf-atk-sheet); background-size: auto var(--sheet-h); background-position-x: 0px; }
+}
+/* ⚠ 공격 칸은 걷기 칸보다 넓다(--cav-atk-frame). 그래서 재생하는 동안 요소 폭을 그 값으로
+ *   바꾸고, 늘어난 만큼을 음수 마진으로 좌우에 나눠 **원래 칸 위에 가운데 정렬**한다.
+ *   가운데 정렬 때문에 말이 왼쪽으로 밀리므로 --cav-atk-shift 로 되민다.
+ * ⚠ scaleX 가 translateX 보다 **앞**이어야 하고, 되밀기는 반드시 @keyframes **안**에 있어야
+ *   한다(지침7 3-2 의 함정 둘). 클래스 선택자에 두면 모션 끝에 잔상이 번쩍인다. */
 @keyframes sheetAtkCav {
   from { animation-timing-function: steps(4);
          background-image: var(--cav-atk-sheet); background-size: auto var(--cav-h);
+         width: var(--cav-atk-frame);
+         margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--cav-atk-shift, 0px));
          background-position-x: 0; }
   to   { background-image: var(--cav-atk-sheet); background-size: auto var(--cav-h);
-         background-position-x: calc(var(--cav-frame) * -4); }
+         width: var(--cav-atk-frame);
+         margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--cav-atk-shift, 0px));
+         background-position-x: calc(var(--cav-atk-frame) * -4); }
+}
+/* 기병 스킬1 = 6칸. 칸은 공격과 **같은 1360 규격**이다(툴 config.CAV_ATK_W 계약 —
+ * 앞쪽으로만 넓힌 칸이라 되밀기까지 같은 값이고, 1360 을 바꿀 때 두 동작이 함께
+ * 바뀌어야 하므로 --cav-atk-frame·--cav-atk-shift 를 일부러 그대로 쓴다).
+ * 재생 시간은 보병 스킬1 과 같은 --char-sk1 을 따른다(squad.js skillMotionMs 도 그걸 읽는다). */
+@keyframes sheetSkill1Cav {
+  from { animation-timing-function: steps(6);
+         background-image: var(--cav-sk1-sheet); background-size: auto var(--cav-h);
+         width: var(--cav-atk-frame);
+         margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--cav-atk-shift, 0px));
+         background-position-x: 0; }
+  to   { background-image: var(--cav-sk1-sheet); background-size: auto var(--cav-h);
+         width: var(--cav-atk-frame);
+         margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--cav-atk-shift, 0px));
+         background-position-x: calc(var(--cav-atk-frame) * -6); }
 }
 .skill-btn {
   width: 100%; min-height: 27px; padding: 3px 7px; border: 1px solid #8e6828; border-radius: 4px;
@@ -1548,18 +1812,23 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * 궁병·창병 공격(sheetAtkArc·sheetAtkSpr)이 쓰는 것과 **같은 계산식**이다(그쪽은 칸이 좁아
  * 여백이 양수일 뿐이다). 칸 폭이 바뀌었으므로 한 칸 넘기는 거리도 --sk1-frame 으로 센다 —
  * --sheet-frame 으로 세면 칸마다 조금씩 밀려 4칸째에 옆 칸이 반쯤 보인다. */
+/* ⚠ 보병 sk1 만 850 칸(--sk-inf-frame)이다 — 2026-08-19 재배치. 창병·궁병 sk1 과 보병 sk2 는
+ *   아직 680 칸(--sk1-frame)이므로 아래 틀들과 변수가 다르다. sk2~4 를 850 으로 다시 뽑으면
+ *   그때 그쪽 틀의 --sk1-frame 도 --sk-inf-frame 으로 바꾼다. */
 @keyframes sheetSkill1Inf {
   from { animation-timing-function: steps(6);
          background-image: var(--inf-sk1-sheet); background-size: auto var(--sheet-h);
-         width: var(--sk1-frame);
-         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
-         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
+         width: var(--sk-inf-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
          background-position-x: 0; }
   to   { background-image: var(--inf-sk1-sheet); background-size: auto var(--sheet-h);
-         width: var(--sk1-frame);
-         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
-         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
-         background-position-x: calc(var(--sk1-frame) * -6); }
+         width: var(--sk-inf-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         background-position-x: calc(var(--sk-inf-frame) * -6); }
 }
 /* 창병 스킬1도 보병과 표시 규격이 같다 — 칸 680×270 · **6칸**(시전 4 + 이펙트 잔상 2).
  * ⚠ steps() 안에는 CSS 변수를 못 쓴다. 그래서 칸 수를 바꿀 때는 이 파일의 steps(6)과
@@ -1577,8 +1846,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
          background-position-x: calc(var(--sk1-frame) * -6); }
 }
+/* 궁병 스킬1은 넓힌 680×270 칸 4개다. 보병·창병과 칸 폭은 같지만 프레임 수는 다르다. */
 @keyframes sheetSkill1Arc {
-  from { animation-timing-function: steps(6);
+  from { animation-timing-function: steps(4);
          background-image: var(--arc-sk1-sheet); background-size: auto var(--sheet-h);
          width: var(--sk1-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
@@ -1588,14 +1858,28 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
          width: var(--sk1-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
-         background-position-x: calc(var(--sk1-frame) * -6); }
+         background-position-x: calc(var(--sk1-frame) * -4); }
 }
-/* 스킬2는 기본 340×270 칸 8개다. 병종마다 그림 변수만 다르고 산수는 같다. */
+/* 스킬2는 기본 340×270 칸 8개다 — **단 보병은 예외다.**
+ * 2026-08-18 사용자 결정: 보병 스킬1~4 는 리치가 짧아 한 칸에 다 들어가므로 **sk1 규격으로 통일**한다
+ * (넓은 칸 680×270 · 6칸 · 시트 4080×270). 그래서 보병 것만 sheetSkill1Inf 와 같은 산수를 쓰고,
+ * 창병·궁병 sk2 는 아래 기본 칸 8칸 그대로다.
+ * ⚠ 시트를 아직 안 바꾼 나라는 이 틀에서 깨진다 — 2026-08-18 현재 반포만 4080×270 이고
+ *   잠실·압구정·대치 보병 sk2 는 2720×270(옛 8칸)이라 뒤 2칸이 빈다. 재생성 대상이다. */
 @keyframes sheetSkill2Inf {
-  from { animation-timing-function: steps(8); background-image: var(--inf-sk2-sheet);
-         background-size: auto var(--sheet-h); background-position-x: 0; }
+  from { animation-timing-function: steps(6);
+         background-image: var(--inf-sk2-sheet); background-size: auto var(--sheet-h);
+         width: var(--sk-inf-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         background-position-x: 0; }
   to   { background-image: var(--inf-sk2-sheet); background-size: auto var(--sheet-h);
-         background-position-x: calc(var(--sheet-frame) * -8); }
+         width: var(--sk-inf-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         background-position-x: calc(var(--sk-inf-frame) * -6); }
 }
 @keyframes sheetSkill2Spear {
   from { animation-timing-function: steps(8); background-image: var(--spr-sk2-sheet);
@@ -1609,6 +1893,67 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   to   { background-image: var(--arc-sk2-sheet); background-size: auto var(--sheet-h);
          background-position-x: calc(var(--sheet-frame) * -8); }
 }
+/* 스킬3·4 도 스킬1·2 처럼 **병종별로 가른다**(2026-08-18).
+ * 옛 sheetSkill3/sheetSkill4 는 3병종 공용이라 보병만 6칸으로 바꿀 방법이 없었다.
+ * 그림은 셋 다 --skill-sheet(위 1527~1532 줄이 병종별 변수를 여기에 넘긴다)로 같고,
+ * 다른 것은 **자르는 방식뿐**이다: 보병 넓은 칸 6개 · 창병·궁병 기본 칸 8개.
+ * ⚠ steps() 안에는 CSS 변수를 못 쓴다. 칸 수를 바꿀 때는 steps(N)·`* -N`·
+ *   char_make_tool/skills.json 의 frames 를 **셋 다** 고칠 것. */
+@keyframes sheetSkill3Inf {
+  from { animation-timing-function: steps(6);
+         background-image: var(--skill-sheet); background-size: auto var(--sheet-h);
+         width: var(--sk-inf-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         background-position-x: 0; }
+  to   { background-image: var(--skill-sheet); background-size: auto var(--sheet-h);
+         width: var(--sk-inf-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         background-position-x: calc(var(--sk-inf-frame) * -6); }
+}
+@keyframes sheetSkill4Inf {
+  from { animation-timing-function: steps(6);
+         background-image: var(--skill-sheet); background-size: auto var(--sheet-h);
+         width: var(--sk-inf-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         background-position-x: 0; }
+  to   { background-image: var(--skill-sheet); background-size: auto var(--sheet-h);
+         width: var(--sk-inf-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         background-position-x: calc(var(--sk-inf-frame) * -6); }
+}
+/* 창병·궁병 스킬3·4 — 옛 공용 틀 그대로다(기본 340×270 8칸). 이름만 갈라졌다. */
+@keyframes sheetSkill3Spear {
+  from { animation-timing-function: steps(8); background-image: var(--skill-sheet);
+         background-size: auto var(--sheet-h); background-position-x: 0; }
+  to   { background-image: var(--skill-sheet); background-size: auto var(--sheet-h);
+         background-position-x: calc(var(--sheet-frame) * -8); }
+}
+@keyframes sheetSkill3Arc {
+  from { animation-timing-function: steps(8); background-image: var(--skill-sheet);
+         background-size: auto var(--sheet-h); background-position-x: 0; }
+  to   { background-image: var(--skill-sheet); background-size: auto var(--sheet-h);
+         background-position-x: calc(var(--sheet-frame) * -8); }
+}
+@keyframes sheetSkill4Spear {
+  from { animation-timing-function: steps(8); background-image: var(--skill-sheet);
+         background-size: auto var(--sheet-h); background-position-x: 0; }
+  to   { background-image: var(--skill-sheet); background-size: auto var(--sheet-h);
+         background-position-x: calc(var(--sheet-frame) * -8); }
+}
+@keyframes sheetSkill4Arc {
+  from { animation-timing-function: steps(8); background-image: var(--skill-sheet);
+         background-size: auto var(--sheet-h); background-position-x: 0; }
+  to   { background-image: var(--skill-sheet); background-size: auto var(--sheet-h);
+         background-position-x: calc(var(--sheet-frame) * -8); }
+}
 /* 궁병·창병 공격 4칸 시트 (2026-08-05) — 보병(sheetAtkInf)과 **같은 산수**다.
  * 예전엔 보병만 시트 재생 틀이 있었다. 그래서 궁병·창병 공격 시트를 채택해 게임에 넣어도
  * 화면은 옛 2프레임 그대로였고, 설치는 "완료" 라고 말했다(에셋 툴이 그걸 ×로 알려 주긴 했다).
@@ -1617,8 +1962,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  *     --spr-atk-anim: sheetAtkSpr;
  * 두 줄은 에셋 툴의 [🎮 설치]가 양판에 자동으로 넣는다(pipeline/wire.py).
  * 폴백(pngAtkArc·pngAtkSpear)은 남겨 둔다 — 시트를 아직 안 뽑은 나라는 옛 2프레임으로 돈다.
- * 2026-08-12: 공격 칸이 걷기 칸보다 좁은 나라에서 다음 프레임 조각이 새지 않도록,
- * 재생 중에만 상자를 공격 칸 폭으로 좁히고 좌우 마진으로 바깥 레이아웃 폭을 보존한다. */
+ * 2026-08-18: 궁병 화살 이펙트가 잘리지 않도록 네 진영 모두 공격 칸의 투명 좌우 캔버스를
+ * 2배로 넓혔다. 재생 중 상자도 그 공격 칸 폭을 쓰고 음수 좌우 마진으로 발 위치를 보존한다. */
 @keyframes sheetAtkArc {
   from { animation-timing-function: steps(4);
          background-image: var(--arc-atk-sheet); background-size: auto var(--arc-atk-h, var(--sheet-h));
@@ -1780,13 +2125,42 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 #tutorial-begin-btn:disabled { opacity: .45; cursor: default; }
 .tutorial-skip { position: absolute; top: 12px; right: 14px; border: 0; color: #c8ced8; background: none; cursor: pointer; }
 .tutorial-guide {
-  position: fixed; left: 50%; bottom: 18px; z-index: 1300; width: min(540px, calc(100vw - 32px));
+  position: fixed; top: var(--tutorial-guide-top, 58px); left: 50%; z-index: 1300; width: min(540px, calc(100vw - 32px));
   transform: translateX(-50%); padding: 11px 15px; border: 2px solid #ef4444; border-radius: 11px;
   color: #fff; background: rgba(25,18,18,.92); box-shadow: 0 8px 30px rgba(0,0,0,.45);
   pointer-events: none;
 }
 .tutorial-guide strong { display: block; color: #ffb6a6; font-size: 14px; }
 .tutorial-guide span { display: block; margin-top: 3px; line-height: 1.45; font-size: 13px; }
+.tutorial-siege-message {
+  position: fixed; inset: 0; z-index: 1600; display: grid; place-items: center;
+  padding: 12px; background: rgba(8, 11, 16, .58); backdrop-filter: blur(2px);
+}
+.tutorial-siege-message.hidden { display: none; }
+.tutorial-siege-message-panel {
+  position: relative; width: min(1030px, calc(100vw - 24px)); aspect-ratio: 1030 / 574;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, .65));
+}
+.tutorial-siege-message-art { display: block; width: 100%; height: 100%; object-fit: contain; }
+.tutorial-siege-message-copy {
+  position: absolute; top: 24%; right: 10%; bottom: 17%; left: 43%;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  color: #382719; text-shadow: 0 1px rgba(255, 248, 218, .5);
+}
+.tutorial-siege-message-copy strong {
+  color: #6b311d; font: 900 clamp(11px, 1.8vw, 18px)/1.2 Georgia, 'Noto Serif KR', serif;
+}
+.tutorial-siege-message-copy p {
+  margin: clamp(5px, 1.2vw, 12px) 0; font: 900 clamp(13px, 2.3vw, 24px)/1.35 Georgia, 'Noto Serif KR', serif;
+}
+#tutorial-siege-message-next {
+  align-self: flex-end; min-width: clamp(54px, 8vw, 82px); padding: clamp(4px, .8vw, 8px) clamp(8px, 1.4vw, 14px);
+  border: 1px solid #76512d; border-radius: 5px; color: #fff5d6; background: #5c3b20;
+  font-size: clamp(11px, 1.5vw, 15px); font-weight: 900; cursor: pointer;
+}
+#tutorial-siege-message-next:hover, #tutorial-siege-message-next:focus-visible {
+  outline: 2px solid #f7d177; outline-offset: 2px; background: #744d28;
+}
 .tutorial-battle-skip {
   position: fixed; top: 12px; left: 50%; z-index: 1300; transform: translateX(-50%);
   padding: 7px 12px; border: 1px solid rgba(255,255,255,.35); border-radius: 8px;
@@ -1803,6 +2177,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   0%, 100% { box-shadow: 0 0 0 2px rgba(239,68,68,.35), 0 0 8px rgba(239,68,68,.35); }
   50% { box-shadow: 0 0 0 5px rgba(255,48,48,.95), 0 0 24px rgba(255,48,48,.95); }
 }
+/* 2026-08-20: 첫 공성은 목표 부대 식별에 집중하도록 배경 몹·행인·소굴을 표시하지 않는다. */
+.tutorial-mode .mob-marker,
+.tutorial-mode .ambient-npc-marker,
+.tutorial-mode .mob-lair-marker { display: none; }
 /* 부대 안내는 마커 루트의 사각 경계를 드러내지 않고, 실제 병사의 발밑을 가리킨다.
  * unit-inner 안에 둬 혼전 슬롯(--crowd-x/y)이 움직여도 표식이 병사를 따라간다. */
 .tutorial-mode .unit.tutorial-pulse {
@@ -1830,13 +2208,20 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .tutorial-capture-marker { font-size: 52px; filter: drop-shadow(0 0 12px #f5cf63); }
 .tutorial-mode .unit .name-tag { padding: 2px 5px; font-size: 10px; }
 .tutorial-mode .unit .troops-label { font-size: 11px; }
+.tutorial-mode .unit.tutorial-objective .gauge {
+  display: block; width: 104px; height: 14px; border-width: 2px;
+  border-color: #ffd0c4; box-shadow: 0 0 10px rgba(255, 48, 32, .95);
+}
+.tutorial-mode .unit.tutorial-objective .troops-label {
+  display: block; font-size: 13px; color: #ffd8d2;
+}
 .tutorial-mode .unit.tutorial-click-through { pointer-events: none; }
 
 @media (max-width: 600px) {
   .tutorial-box { padding: 22px 16px; }
   .kingdom-grid, .type-grid { grid-template-columns: 1fr; }
   .tutorial-skip { position: static; display: block; margin: 12px 0 0 auto; }
-  .tutorial-guide { bottom: 8px; }
+  .tutorial-guide { --tutorial-guide-top: 54px; }
 }
 .unit .name-tag {
   margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
@@ -1861,7 +2246,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 
 /* ===== 적 호버 타겟팅 ===== */
 .unit.enemy-unit { pointer-events: auto; }
-.unit.enemy-unit:hover {
+/* 2026-08-20: 최종 표적 PNG 확정 전에도 적 부대·몹은 거리와 병종에 관계없이 공격 커서를 쓴다. */
+.unit.p-enemy:not(.ally-unit), .mob-marker {
   cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"><text y="20" font-size="18">%E2%9A%94%EF%B8%8F</text></svg>') 13 13, crosshair;
 }
 .unit.enemy-unit:hover .unit-inner::before {
@@ -1952,6 +2338,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 /* ===== 전투/전선 이펙트 ===== */
 .dest-flag { font-size: 22px; }
 .dest-flag .flag-inner { display: inline-block; filter: drop-shadow(0 2px 2px rgba(0,0,0,.4)); animation: bob 1s infinite; }
+/* 2026-08-19: 멅 종류별 이모지 대신 하나의 공격 목표를 기존 22px 표식의 두 배로 보여준다. */
+.dest-flag.attack-target { font-size: 0; }
+.dest-flag .attack-target-img { display: block; width: 44px; height: 44px; object-fit: contain; }
 
 /* 데미지 플로팅 텍스트 */
 .float-text {
@@ -1981,7 +2370,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 .float-text.combat.critical::before {
   content: 'CRITICAL'; position: absolute; left: 50%; bottom: calc(100% + 5px);
-  transform: translateX(-50%); font-size: 20px; font-weight: 900; line-height: 1; letter-spacing: .08em;
+  transform: translateX(-50%); font-size: 40px; font-weight: 900; line-height: 1; letter-spacing: .08em;
   color: #ff2929; -webkit-text-stroke: .7px rgba(80,0,0,.9);
   text-shadow: 0 2px 4px rgba(0,0,0,.95), 0 0 8px rgba(255,45,45,.65);
 }
@@ -2020,13 +2409,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 #panel-ticker.off, #chat.off { display: none; }
 
 /* ===== 상단 중앙 스킬·빠른 아이템 8칸 (4칸 × 2줄) =====
- * 윗줄 스킬 1·2·3은 자동 등록, 4번은 이후 스킬용 빈칸이다. 아랫줄만 가방에서
- * 아이템을 끌어다 놓는다. 스킬 그림이 준비되면 아래 세 변수에 url만 연결한다. */
+ * 윗줄 스킬 1·2·3·4는 자동 등록한다. 아랫줄만 가방에서 아이템을 끌어다 놓는다.
+ * 스킬 그림이 준비되면 아래 네 변수에 url만 연결한다. */
 :root {
   --q-cols: 4; --q-size: 58px;
   --skill1-icon: none;
   --skill2-icon: none;
   --skill3-icon: none;
+  --skill4-icon: none;
 }
 #action-dock {
   position: absolute; top: 30px; left: 50%; transform: translateX(-50%); z-index: 610;
@@ -2056,6 +2446,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .q-slot.skill-1 { --skill-icon: var(--skill1-icon); }
 .q-slot.skill-2 { --skill-icon: var(--skill2-icon); }
 .q-slot.skill-3 { --skill-icon: var(--skill3-icon); }
+.q-slot.skill-4 { --skill-icon: var(--skill4-icon); }
 .q-slot.skill-empty { opacity: .55; }
 .q-skill-name {
   padding: 2px 4px; border-radius: 4px; background: rgba(247,240,222,.82);
@@ -2132,7 +2523,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .doll-lab { font-size: var(--fs-xs); color: var(--ink-soft); }
 .doll-icon { font-size: 26px; line-height: 1; }
 .doll-png { width: 90%; height: 90%; object-fit: contain; display: block; }
-
 /* ===== 2026-08-20 — 외곽 자원 채집 시트를 지도·인벤토리에서 함께 재사용한다 =====
  * 마커 루트에는 position·transform을 걸지 않는다. 줌 크기는 실제 폭·높이에 반영하고 타격·낙하 연출은
  * 내부 래퍼에서만 움직여 MapLibre 좌표 transform과 충돌하지 않게 한다. */
@@ -2182,3 +2572,10 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   32% { opacity: 1; transform: translate(-50%, -68%) scale(.8); }
   100% { opacity: 0; transform: translate(-50%, 18%) scale(.62); }
 }
+
+/* ===== CMT-CHARTUNE 시작 — 에셋 툴이 적는다. 손으로 고치지 마세요 ===== */
+/* 기준 = 반포 보병(go_sword). 여기 없는 캐릭터는 전부 기준값 그대로다.
+ * 정본은 에셋 툴의 tuning.json 이고 이 블록은 그것의 산출물이다 —
+ * 손으로 고쳐도 다음 저장에서 통째로 다시 쓰인다. */
+.unit.f-shu:has(.c-arc.c-cav) { --char-k: 1.56; }  /* 잠실 궁병 기병 */
+/* ===== CMT-CHARTUNE 끝 ===== */

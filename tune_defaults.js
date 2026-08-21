@@ -8,13 +8,21 @@ const TUNE_DEFAULTS = {
   // 전투
   BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 2.925, ENGAGE_RANGE: 50, ARCHER_RANGE: 150,
   /* ⌨ WASD 조작 — 임시값, 원판과 비교해 G-8 측정에서 확정. */
-  WASD_SPRINT_MUL: 3, WASD_ATK_RANGE: 50, WASD_ATK_ARC: 240, WASD_ATK_CD: 0.45,
+  WASD_SPRINT_MUL: 3, WASD_ATK_RANGE: 50, WASD_ATK_ARC: 300, WASD_ATK_CD: 0.45,
   /* 2026-08-18 — 0.45초 좌클릭은 원판 결투보다 3.4배 잦으므로 부대에만 피해 배수와
    * 거리순 감쇠를 건다. 몹 피해는 그대로 유지한다. */
   WASD_ATK_SQUAD_MUL: 0.5,
   WASD_SWING_FALLOFF_2: 0.6, WASD_SWING_FALLOFF_3: 0.35,
   WASD_CAM_K: 6, WASD_ROT_DPS: 90, WASD_ZOOM_MIN: 13, WASD_ZOOM_MAX: 19,
   WASD_PITCH_MAX: 60, WASD_SPEED_MUL: 1, WASD_CAM_GRAB_DELAY_MS: 2200,
+  WASD_CAM_YIELD_MAX_MS: 2200,
+  /* 던전 B1 — 임시값, G-8 측정에서 확정. 시간은 실시간 ms다. */
+  DUNGEON_EXPEDITION_STRENGTH_MUL: 1.6, DUNGEON_EXPEDITION_COUNT: 3,
+  DUNGEON_FIXED_ZOOM: 18, DUNGEON_WASD_SPEED_MUL: 1,
+  DUNGEON_FADE_MS: 500, DUNGEON_MOB_DENSITY: 1,
+  DUNGEON_FAIL_EXIT_OFFSET_M: 90, DUNGEON_GATE_RADIUS_M: 180,
+  DUNGEON_WALL_CLEARANCE_M: 3, DUNGEON_CHECK_MS: 250,
+  MOB_HP_GANGSI: 50, MOB_HP_SKELETON: 55,
   STAMINA_MAX_SEC: 3, STAMINA_DRAIN_PER_SEC: 1, STAMINA_REGEN_PER_SEC: 1,
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500, PLAYER_TARGET_LEASH: 300,
   BATTLE_BREAK_RANGE: 75, // 근접 교전거리의 1.5배 — 멀어지면 유령 교전을 정리
@@ -139,16 +147,17 @@ const TUNE_DEFAULTS = {
   FARMING_NODE_COUNT: 18, FARMING_HITS_MIN: 4, FARMING_HITS_MAX: 5,
   FARMING_HIT_RANGE: 65, FARMING_DROP_COUNT: 1, FARMING_RESPAWN: 180,
   /* ── 유니크 아이템 배선 (2026-08-08) — 가방·드롭·매입·떠돌이 판매 ──
-   * ⚠ 아이템의 **티어·종류는 여기 없다** — 에셋 툴이 item_defs.js 에 적어 보낸다.
+   * ⚠ 아이템의 **티어·종류는 여기 없다** — 사람이 관리하는 item_defs.js 표가 맡는다.
    *   여기 있는 것은 "그 티어를 얼마에 사고 얼마나 자주 떨어뜨리나" 뿐이다. */
   BAG_SLOTS: 16,            // 인벤토리 칸 — 무기·장착품·소모품까지 **다 합쳐** 이 안에서 센다
-  MOB_ITEM_DROP: 0.1,       // 일반 몹 처치당 드롭 확률
-  MOB_RING1_ITEM_DROP: 0.24, // 쥐·개구리·뱀 T1 드롭률 — 임시값, G-8 측정에서 확정
+  MOB_ITEM_DROP: 0.2,       // 일반 몹 처치당 장비 드롭 확률
+  MOB_RING1_ITEM_DROP: 0.4, // 쥐·개구리·뱀 T1 장비 드롭률 — 임시값, G-8 측정에서 확정
+  RECRUIT_BOOK_DROP: 0.08,  // 모병책 별도 드롭률 — 임시값, G-8 측정에서 확정
   MOB_ITEM_T2_SHARE: 0,     // 2026-08-18 폐지 — 링1 몹은 순수 하급
   BOSS_ITEM_T3_RATE: 0.03, BOSS_ITEM_T4_RATE: 0.005, // 옛 T4 0.5% 굴림만 우두머리 상급 당첨선으로 사용
   ITEM_SELL_T1: 5, ITEM_SELL_T2: 12, ITEM_SELL_T3: 30,
   ITEM_SELL_T4: 70, ITEM_SELL_T5: 150, ITEM_SELL_T6: 300,  // 매입가(냥)
-  CARAVAN_ITEM_TIER: 3, CARAVAN_ITEM_PRICE: 50,  // 떠돌이 상단이 파는 아이템 티어·값
+  CARAVAN_ITEM_TIER: 3, CARAVAN_ITEM_PRICE: 50,  // 국제상인이 파는 아이템 티어·값
   CASTLE_ITEM_MAX_TIER: 3, // 성 상점의 비무기 공격·방어 장비 최고 티어
   RECRUIT_MAX_STACK: 5,     // 고급모병서 누적 상한 (5개 = 병력 상한 +25%)
   START_BUCK: 0,            // 시작 보유 '불' — 아직 벌 곳도 쓸 곳도 없다(그릇만 만들어 둠)
@@ -187,6 +196,16 @@ const TUNE_DEFAULTS = {
    * ⚠ 더 조용하게 하려면 이 값을 더 올리거나 GARRISON_PATROL_R(200m)을 줄여 한 구간을
    *   짧게 만든다 — 서 있는 비율은 '멈춤 ÷ (멈춤 + 걷는 시간)' 이라 두 손잡이가 같이 정한다. */
   GARRISON_PATROL_PAUSE: 15,
+  /* 2026-08-20: 압구정 시작 혼잡과 첫 공성 목표 불명확을 줄인다. 임시값 — G-8 측정에서 확정. */
+  START_WU_SPAWN_MIN_M: 520,
+  START_WU_SPAWN_MAX_M: 700,
+  TUTORIAL_SIDE_UNITS: 8,                 // 플레이어·영웅 포함 진영별 총 부대 수
+  TUTORIAL_FORCE_RETREAT_REAL_SEC: 80,    // 실시간 초 — 미완료 공성을 정리하기 시작
+  TUTORIAL_MAX_REAL_SEC: 90,              // 실시간 초 — 메시지 확인으로 멈춘 시간은 제외
+  TUTORIAL_RETREAT_REAL_SEC: 5,           // 실시간 초
+  TUTORIAL_CAPTURE_REAL_SEC: 5,           // 실시간 초
+  TUTORIAL_START_ZOOM: 17.2,              // 임시값 — 시작 주인공이 식별되는 줌, G-8 측정에서 확정
+  TUTORIAL_START_LOOK_AHEAD_M: 60,        // 카메라를 주인공에서 성 쪽으로 미는 거리(m)
   /* 영웅 (2026-08-07) — 진영당 1부대. 수비대도 야전부대도 아닌 제3의 갈래다.
    * 자기 영지의 **국경 동**을 잇는 선을 왕복하다가, 영지 안에서 교전·침입이 나면 달려간다. */
   HERO_TROOPS: 225,        // 2026-08-12 사용자 지시: 영웅 체력(병력) 300에서 25% 감축
@@ -252,6 +271,7 @@ const TUNE_DEFAULTS = {
   TRADE_RADIUS: 300,        // 무역상 상점 이용 반경(m) — 클수록 열기 쉬움
   FLEE_GRACE: 3,            // 도망 직후 재교전 유예(게임초) — 0 이면 사거리 안이라 즉시 다시 붙어 도망이 불가능하다
   PLAYER_RETREAT_DISTANCE: 180, // 병력 30% 자동 퇴각 때 주인공이 달아나는 거리(m)
+  ENEMY_RETREAT_GONE_SEC: 5, // 적 부대가 퇴각 모션을 보인 뒤 사라질 때까지(게임초)
   REVIVE_PANEL_DELAY_MS: 350,   // 퇴각·전멸 확정 뒤 부활 안내가 뜨기까지(실시간 ms)
   MAP_TIP_CLICK_HIDE_MS: 1200,  // 지도 설명 패널을 클릭한 뒤 자동으로 숨기는 시간(실시간 ms)
   /* 인삼(🌿) — 이동속도만 올린다. 2026-08-06 개편으로 홍삼(🫚)을 흡수했다.
@@ -278,7 +298,7 @@ const TUNE_DEFAULTS = {
    * 자릿수가 셋~넷으로 유지된다(스카우터가 읽히는 자리수). 더 키우면 그냥 큰 숫자가 되고,
    * 더 줄이면 강해져도 두 자리라 오른 게 안 보인다. */
   POWER_K: 5,               // 전투력 환산 계수 — 시작 ≈510, 후반 ≈7,560
-  /* 공력(🔵 파란 바) — 세 스킬이 최대 공력의 일정 비율을 spendMp()로 소모한다. */
+  /* 공력(🔵 파란 바) — 네 스킬이 최대 공력의 일정 비율을 spendMp()로 소모한다. */
   MP_MAX: 100,              // 공력 최대치
   MP_START: 100,            // 시작 공력 (새 게임)
   MP_REGEN: 1,              // 회복 속도 (게임초당) — 100까지 100초
@@ -292,9 +312,19 @@ const TUNE_DEFAULTS = {
   ENEMY_SKILL_COOLDOWN_MUL: 2, // 적군 스킬 빈도 — 플레이어 재사용 시간의 배수
   ENEMY_SKILL_DAMAGE_MUL: 0.7, // 적군 스킬 피해 — 같은 플레이어 스킬 피해의 배수
   SKILL3_MP_COST: 0.1,      // 스킬3 공력 비용 — 임시값, G-8 측정에서 확정
-  SKILL3_MUL: 1.5,          // 스킬3 공·방·치명타 확률·치명타 배율
-  SKILL3_DURATION_MS: 60000,// 스킬3 지속시간(실시간 ms) — 배속과 무관한 실제 1분
+  SKILL3_DMG_MUL: 2.5,      // 스킬3 연속기 총 피해 — 실제 평타 피해의 배수
+  SKILL3_HITS: 2,           // 스킬3 연속 타격 횟수
   SKILL3_COOLDOWN: 5,       // 전 병종 스킬3 재사용 대기시간(게임초) — 임시값, G-8 측정에서 확정
+  SKILL4_MP_COST: 0.1,      // 스킬4 공력 비용 — 임시값, G-8 측정에서 확정
+  SKILL4_MUL: 1.5,          // 스킬4 공·방·치명타 확률·치명타 배율
+  SKILL4_DURATION_MS: 60000,// 스킬4 지속시간(실시간 ms) — 배속과 무관한 실제 1분
+  SKILL4_COOLDOWN: 5,       // 전 병종 스킬4 재사용 대기시간(게임초) — 임시값, G-8 측정에서 확정
+  SKILL_CAST_SHAKE_PX: 5.5, // 2026-08-20: 기존 타격 흔들림을 스킬 발동에도 재사용 — 임시값, G-8 측정에서 확정
+  // 2026-08-20: 스킬 성격별 발동 흔들림 배수이며 0이면 흔들지 않는다.
+  SKILL1_CAST_SHAKE_MUL: 1,
+  SKILL2_CAST_SHAKE_MUL: 2,
+  SKILL3_CAST_SHAKE_MUL: 1,
+  SKILL4_CAST_SHAKE_MUL: 0,
   UNIT_CHANGE_COST: 5,      // 무기창고 병종 변경 비용(냥)
   GOLD_MAX: 3000,           // 금 최대 보유량(냥) — 초과분은 획득되지 않음
   // 읍·면 부락 지원품 (신규) — 아군 읍·면 행정복지센터에 가서 클릭
@@ -314,7 +344,7 @@ const TUNE_DEFAULTS = {
   // 적국 성 디버프 — 거리 무관 일괄. 적진 압박(아군 성 버프의 반대)
   VILLAGE_DEBUFF: 0.05,     // 공/방 감소율 (0.05 = -5%)
   VILLAGE_DEBUFF_DUR: 600,  // 디버프 지속(게임초) — 적국 성 반경 진입 시 갱신
-  // 떠돌이 상단
+  // 국제상인
   CARAVAN_WAIT_RANGE: 500,  // 이 거리 안에서 부른 경우에만 상단이 정차(m)
   // 몹 (신규) — 플레이어 주변을 배회하는 야수·도적. 클릭해서 사냥, 처치 시 드롭
   /* 아래 시작 사냥 링·신규 야수 수치는 모두 임시값이며 G-8 측정에서 확정. */
@@ -402,7 +432,7 @@ const TUNE_DEFAULTS = {
   BANDIT_DMG: 2,            // 도적 반격 1타 피해(병력)
   // 몬스터(요괴 — 돈깨비) 2026-08-18. 야수·도적과 **다른 갈래**라 값도 따로 둔다.
   MOB_HP_DOKKAEBI: 140,     // 2026-08-20 사용자 지시: 돈깨비·돈깨비왕 기본 체력 2배
-  MOB_MONSTER_COUNT: 2,     // 돈깨비 순찰 편대 수 — 편대마다 왕 1 + 수행 2
+  MOB_MONSTER_COUNT: 4,     // 돈깨비 순찰 편대 수 — 4국에 편대 1개씩, 편대마다 왕 1 + 수행 2
   MONSTER_GOLD: 8,          // 몬스터 드롭: 금(냥) — 도적(3)의 두 배 넘게
   MONSTER_GINSENG: 0,       // 몬스터 드롭: 인삼(개) — 요괴는 약초를 안 물고 다닌다
   MONSTER_DMG: 8,           // 2026-08-20 사용자 지시: 돈깨비·돈깨비왕 공격력 2배
@@ -410,9 +440,9 @@ const TUNE_DEFAULTS = {
   DOKKAEBI_RAID_ESCORTS: 2, DOKKAEBI_RAID_PATROL_SPEED_MUL: 0.35,
   DOKKAEBI_RAID_FORMATION_GAP_M: 24, DOKKAEBI_RAID_COMBAT_GAP_M: 50, // 2026-08-20: 왕1+수행2 원래 근접 편대 복구
   DOKKAEBI_RAID_ESCORT_SCALE: 0.7, DOKKAEBI_RAID_ARRIVAL_M: 10,      // 수행은 왕의 70%
-  DOKKAEBI_RAID_SIZE_MUL: 1.3,                                      // 편대 전체 표시 130%
+  DOKKAEBI_RAID_SIZE_MUL: 1.3, DOKKAEBI_RAID_TOP_ITEM_RATE: 0.1,    // 편대 전체 표시 130% · 최상급 드롭 10%
   DOKKAEBI_RAID_PAUSE_SEC: 30, DOKKAEBI_RAID_RESPAWN_SEC: 900,
-  MOB_LAIR_ITEM_DROP: 0.4,  // 소굴 일반몹 장비 드롭률 — 초반 성장 경로라 야외몹(10%)보다 높다
+  MOB_LAIR_ITEM_DROP: 0.4,  // 소굴 일반몹 장비 드롭률 — 초반 성장 경로라 야외몹(20%)보다 높다
   // 우두머리 몹 — 같은 종류의 강화 변종 (우두머리 들개/늑대, 탈주병/도적 우두머리)
   MOB_BOSS_PCT: 0.22,       // 생성 시 우두머리로 나올 확률 (0.22 = 22%)
   MOB_ATK_MUL: 1.5,         // 몹 공격력 전역 배수 — 개체 표를 안 건드리고 한 번에 조절
@@ -528,12 +558,13 @@ const TUNE_GROUPS = [
     ['PLAYER_BASE_MOVE_MUL', '주인공 기본 이동 배수', '× — 임시 테스트, 인삼 중에는 인삼 배수로 대체 · G-8 측정에서 확정'],
     ['FLEE_GRACE', '도망 유예', '게임초 — 이탈 직후 재교전 차단(0이면 도망 불가)'],
     ['PLAYER_RETREAT_DISTANCE', '주인공 자동 퇴각 거리', 'm — 병력 30% 이하에서 부활 안내 전 달아나는 거리'],
+    ['ENEMY_RETREAT_GONE_SEC', '적군 퇴각 소멸 시간', '게임초 — 퇴각 모션을 보인 뒤 사라질 때까지'],
     ['REVIVE_PANEL_DELAY_MS', '부활 안내 지연', '실시간 ms — 퇴각·전멸 확정 뒤 패널 표시까지'],
     ['MAP_TIP_CLICK_HIDE_MS', '지도 설명 클릭 후 숨김', '실시간 ms — 마커를 클릭한 뒤 툴팁 자동 닫힘'],
   ]},
   { cat: 'combat', title: '⌨ WASD 조작', note: '임시값 — 원판과 나란히 비교해 G-8 측정에서 확정.', items: [
     ['WASD_SPRINT_MUL', 'Shift 질주 배수', '×'],
-    ['WASD_ATK_RANGE', '좌클릭 공격 거리', 'm'],
+    ['WASD_ATK_RANGE', '좌클릭 근접 거리', 'm — 보병·창병. 궁병은 ARCHER_RANGE 사용'],
     ['WASD_ATK_ARC', '좌클릭 공격 각도', '도 — 360이면 전방위'],
     ['WASD_ATK_CD', '좌클릭 공격 간격', '실시간 초'],
     ['WASD_ATK_SQUAD_MUL', '좌클릭 부대 피해 배수', '× — 부대에만 적용(몹은 그대로). 0.5 = 1타 2명 → 1명'],
@@ -546,12 +577,27 @@ const TUNE_GROUPS = [
     ['WASD_PITCH_MAX', 'WASD 최대 기울기', '도 — 지도 maxPitch 이하'],
     ['WASD_SPEED_MUL', 'WASD 이동 배수', '× — 본편 이동속도 사슬 뒤에 적용'],
     ['WASD_CAM_GRAB_DELAY_MS', '추적 카메라 시작 지연', '실시간 ms — 시작 flyTo 연출 뒤에 카메라를 잡음'],
+    ['WASD_CAM_YIELD_MAX_MS', '지도 연출 양보 상한', '실시간 ms — flyTo가 끝나지 않아도 이후 추적을 복구'],
     ['STAMINA_MAX_SEC', '기본 스태미너', '실시간 초 — 아이템·연구 확장 전 기본 최대치'],
     ['STAMINA_DRAIN_PER_SEC', '질주 소모', '실시간 초당 스태미너'],
     ['STAMINA_REGEN_PER_SEC', '스태미너 회복', '실시간 초당 — 질주하지 않을 때'],
   ]},
+  { cat: 'world', title: '🕳 던전 · 지하 1층', note: '임시값 — B1 동선과 전투 영상 측정 후 G-8에서 확정.', items: [
+    ['DUNGEON_EXPEDITION_STRENGTH_MUL', '원정대 강도', '× — 지상 야전부대 병력 기준'],
+    ['DUNGEON_EXPEDITION_COUNT', '원정대 수', '부대 — 자기 국을 뺀 3국'],
+    ['DUNGEON_FIXED_ZOOM', '던전 고정 줌', 'MapLibre 줌 단계'],
+    ['DUNGEON_WASD_SPEED_MUL', '던전 WASD 이동 배수', '× — BASE_SPEED 기준, 지상 주인공 배수와 독립 · G-8 측정에서 확정'],
+    ['DUNGEON_FADE_MS', '입퇴장 암전', '실시간 ms — 들어갈 때와 나올 때 각각'],
+    ['DUNGEON_MOB_DENSITY', '던전 몹 밀도', '× — 층 표의 기본 배치에 곱함'],
+    ['DUNGEON_FAIL_EXIT_OFFSET_M', '실패 배출 거리', 'm — 자기 국 입구 밖쪽'],
+    ['DUNGEON_GATE_RADIUS_M', '입구 이용 반경', 'm'],
+    ['DUNGEON_WALL_CLEARANCE_M', '벽 앞 여유', 'm — 충돌 지점 전에 멈추는 거리'],
+    ['DUNGEON_CHECK_MS', '층 클리어 확인', '실시간 ms'],
+    ['MOB_HP_GANGSI', '강시 체력', '병사 명분'],
+    ['MOB_HP_SKELETON', '해골 체력', '병사 명분'],
+  ]},
   { cat: 'world', title: '⛏ 외곽 자원 채집', note: '제작 기능은 아직 미개방. 임시값 — G-8 측정에서 확정.', items: [
-    ['FARMING_NODE_COUNT', '자원 배치 수', '개 — 법정동 외곽 후보에 서로 떨어뜨려 배치'],
+    ['FARMING_NODE_COUNT', '자원 배치 수', '개 — 52동의 외곽 후보에 서로 떨어뜨려 배치'],
     ['FARMING_HITS_MIN', '채집 최소 타격', '회'],
     ['FARMING_HITS_MAX', '채집 최대 타격', '회'],
     ['FARMING_HIT_RANGE', '채집 타격 거리', 'm — 궁병은 자기 사거리가 더 길면 그 값을 사용'],
@@ -635,9 +681,18 @@ const TUNE_GROUPS = [
     ['ENEMY_SKILL_COOLDOWN_MUL', '적군 스킬 재사용 배수', '2면 플레이어보다 사용 빈도 절반'],
     ['ENEMY_SKILL_DAMAGE_MUL', '적군 스킬 피해 배수', '0.7이면 같은 플레이어 스킬 피해의 70%'],
     ['SKILL3_MP_COST', '스킬3 공력 비용', '최대 공력 비율 — 0.1이면 최대치의 10%'],
-    ['SKILL3_MUL', '스킬3 강화 배수', '공격·방어·치명타 확률·치명타 배율 공통 배수'],
-    ['SKILL3_DURATION_MS', '스킬3 지속시간', '실시간 ms — 60000이면 실제 1분'],
+    ['SKILL3_DMG_MUL', '스킬3 연속기 총 피해', '두 타격을 합친 실제 평타 피해 배수'],
+    ['SKILL3_HITS', '스킬3 연속 타격 수', '회 — 기본 2연속'],
     ['SKILL3_COOLDOWN', '스킬3 재사용', '게임초 — 발동 후 다시 쓸 수 있을 때까지'],
+    ['SKILL4_MP_COST', '스킬4 공력 비용', '최대 공력 비율 — 0.1이면 최대치의 10%'],
+    ['SKILL4_MUL', '스킬4 강화 배수', '공격·방어·치명타 확률·치명타 배율 공통 배수'],
+    ['SKILL4_DURATION_MS', '스킬4 지속시간', '실시간 ms — 60000이면 실제 1분'],
+    ['SKILL4_COOLDOWN', '스킬4 재사용', '게임초 — 발동 후 다시 쓸 수 있을 때까지'],
+    ['SKILL_CAST_SHAKE_PX', '스킬 발동 지도 흔들림', 'px — 스킬 발동 흔들림의 기준 세기'],
+    ['SKILL1_CAST_SHAKE_MUL', '스킬1 발동 흔들림 배수', '× — 0이면 끔'],
+    ['SKILL2_CAST_SHAKE_MUL', '스킬2 발동 흔들림 배수', '× — 0이면 끔'],
+    ['SKILL3_CAST_SHAKE_MUL', '스킬3 발동 흔들림 배수', '× — 0이면 끔'],
+    ['SKILL4_CAST_SHAKE_MUL', '스킬4 발동 흔들림 배수', '× — 0이면 끔'],
   ]},
   { cat: 'combat', title: '⭐ 전직·기병', items: [
     ['ELITE_MUL', '특임대 공/방 배수', '×(공·방 각각)'],
@@ -656,6 +711,17 @@ const TUNE_GROUPS = [
     ['HERO_CRIT_M', '영웅 치명타 피해 배수', '×'],
     ['HERO_ATK_MUL', '영웅 공격력 배수', '× 일반 병사 대비'],
     ['HERO_DEF_MUL', '영웅 방어력 배수', '× 일반 병사 대비'],
+  ]},
+  { cat: 'terr', title: '🎯 시작 위치 · 첫 공성', note: '임시값 — G-8 측정에서 확정. 공성 시간은 메시지 패널을 읽는 동안 정지한다.', items: [
+    ['START_WU_SPAWN_MIN_M', '압구정 시작 최소 거리', 'm — 주요거점 중심 기준'],
+    ['START_WU_SPAWN_MAX_M', '압구정 시작 최대 거리', 'm — 주요거점 중심 기준'],
+    ['TUTORIAL_SIDE_UNITS', '첫 공성 진영별 부대 수', '부대 — 플레이어·영웅 포함'],
+    ['TUTORIAL_FORCE_RETREAT_REAL_SEC', '첫 공성 정리 시작', '실시간 초'],
+    ['TUTORIAL_MAX_REAL_SEC', '첫 공성 최대 시간', '실시간 초'],
+    ['TUTORIAL_RETREAT_REAL_SEC', '첫 공성 퇴각 시간', '실시간 초'],
+    ['TUTORIAL_CAPTURE_REAL_SEC', '첫 공성 점령 연출', '실시간 초'],
+    ['TUTORIAL_START_ZOOM', '첫 공성 시작 줌', '지도 줌 — 주인공 식별 크기'],
+    ['TUTORIAL_START_LOOK_AHEAD_M', '첫 공성 카메라 앞보기', 'm — 주인공에서 성 방향'],
   ]},
   { cat: 'terr', title: '🏘 비전투 NPC', items: [
     ['TOWN_PER_DONG', '동별 마을사람 수', '명 — 0이면 마을사람 없음'],
@@ -693,7 +759,7 @@ const TUNE_GROUPS = [
   { cat: 'weapon', title: '🗡 무기 8등급 — 공격 배수', items: [
     ['WEAPON_T1_ATK', '1등급 연습용', '1.00 = 보정 없음(시작 지급)'],
     ['WEAPON_T2_ATK', '2등급 죽(竹)', '1.08 = +8% — 무역상'],
-    ['WEAPON_T3_ATK', '3등급 뼈(骨)', '1.15 = +15% — 떠돌이 상단'],
+    ['WEAPON_T3_ATK', '3등급 뼈(骨)', '1.15 = +15% — 국제상인'],
     ['WEAPON_T4_ATK', '4등급 청동', '1.22 = +22% — 국제무역상'],
     ['WEAPON_T5_ATK', '5등급 철', '1.30 = +30% — 미개방(던전 예정)'],
     ['WEAPON_T6_ATK', '6등급 강철', '1.40 = +40% — 미개방'],
@@ -702,7 +768,7 @@ const TUNE_GROUPS = [
   ]},
   { cat: 'weapon', title: '💰 무기 가격', items: [
     ['WEAPON_T2_PRICE', '2등급 가격', '냥 — 무역상'],
-    ['WEAPON_T3_PRICE', '3등급 가격', '냥 — 떠돌이 상단'],
+    ['WEAPON_T3_PRICE', '3등급 가격', '냥 — 국제상인'],
     ['WEAPON_T4_PRICE', '4등급 가격', '냥 — 국제무역상'],
     ['WEAPON_T5_PRICE', '5등급 가격', '냥 — 미개방'],
     ['WEAPON_T6_PRICE', '6등급 가격', '냥 — 미개방'],
@@ -811,7 +877,7 @@ const TUNE_GROUPS = [
     ['CARAVAN_SPEED_MUL', '상단 이동 배수', '×(0.5=절반)'],
     ['ROUTE_HAN_SAMPLE_M', '한강 경로 검사 간격', 'm — 도로가 한강 본류에 들어가면 clamp 직선으로 유지'],
   ]},
-  { cat: 'move', title: '🐫 떠돌이 상단', items: [
+  { cat: 'move', title: '🐫 국제상인', items: [
     ['CARAVAN_WAIT_RANGE', '상단 정차 요청 거리', 'm — 이 안에서 불러야 기다림'],
   ]},
 
@@ -846,10 +912,11 @@ const TUNE_GROUPS = [
     /* (비워 둠) 2026-08-06 개편에서 이동속도를 인삼에 넘기고 아이템을 회수했다.
      * 다른 축으로 부활시킬 때 여기에 키를 넣는다 — 자리를 지워 버리면 잊는다. */
   ]},
-  { cat: 'item', title: '🎒 아이템 · 가방/드롭/매입', note: '⚠ 아이템의 티어·종류·수치는 여기가 아니라 에셋 툴(char_make_tool)이 정해 item_defs.js 로 보낸다. 여기는 "그것을 얼마나 자주 떨어뜨리고 얼마에 사고파는가" 만 정한다.', items: [
+  { cat: 'item', title: '🎒 아이템 · 가방/드롭/매입', note: '⚠ 아이템의 티어·종류·수치는 사람이 관리하는 item_defs.js 표에 있다. 여기는 "그것을 얼마나 자주 떨어뜨리고 얼마에 사고파는가" 만 정한다.', items: [
     ['BAG_SLOTS', '인벤토리 칸', '칸 — 무기·장착품·소모품을 다 합쳐 센다'],
-    ['MOB_ITEM_DROP', '몹 아이템 드롭률', '0.1 = 처치 10번에 한 번'],
-    ['MOB_RING1_ITEM_DROP', '링1 T1 드롭률', '0.24 = 쥐·개구리·뱀 전용 — 임시값, G-8 측정에서 확정'],
+    ['MOB_ITEM_DROP', '야외 몹 장비 드롭률', '0.2 = 처치 5번에 한 번'],
+    ['MOB_RING1_ITEM_DROP', '링1 T1 장비 드롭률', '0.4 = 쥐·개구리·뱀 전용 — 임시값, G-8 측정에서 확정'],
+    ['RECRUIT_BOOK_DROP', '모병책 별도 드롭률', '0.08 = 장비와 별개로 처치당 8% — 임시값, G-8 측정에서 확정'],
     ['MOB_ITEM_T2_SHARE', '링1 중급 스냅 굴림', '0 = 폐지(2026-08-18) — 링1은 순수 하급'],
     ['BOSS_ITEM_T3_RATE', '우두머리 3티어 확률', '0.03 = 3% — 우두머리는 나머지 확률로 2티어'],
     ['BOSS_ITEM_T4_RATE', '우두머리 4티어 확률', '0.005 = 0.5%'],
@@ -932,15 +999,16 @@ const TUNE_GROUPS = [
     ['BEAST_GINSENG', '야수 드롭 인삼', '개'],
     ['BEAST_DMG', '야수 반격 피해', '명/1타 (0=무손실)'],
   ]},
-  { cat: 'mob', title: '👺 레이드 · 돈깨비 순찰대', note: '왕 1명과 좌우 수행 2명이 한 편대다. 두 편대가 반포·압구정·잠실·대치를 무작위 순서로 모두 순회한다. 한 명을 치면 같은 편대 전원이 반격하며, 체력·피해는 아래 돈깨비 값과 몹 전역 배수를 함께 쓴다.', items: [
+  { cat: 'mob', title: '👺 레이드 · 돈깨비 순찰대', note: '왕 1명과 좌우 수행 2명이 한 편대다. 네 편대가 반포·압구정·잠실·대치에서 출발해 무작위 순서로 순회한다. 한 명을 치면 같은 편대 전원이 반격하며, 체력·피해는 아래 돈깨비 값과 몹 전역 배수를 함께 쓴다.', items: [
     ['MOB_HP_DOKKAEBI', '돈깨비 체력', '병사 명분 — 돈깨비왕은 우두머리 배수 추가'],
-    ['MOB_MONSTER_COUNT', '순찰 편대 수', '팀 — 기본 2팀'],
+    ['MOB_MONSTER_COUNT', '순찰 편대 수', '팀 — 기본 4팀'],
     ['DOKKAEBI_RAID_ESCORTS', '왕의 수행 수', '명/팀 — 기본 좌우 2명'],
     ['DOKKAEBI_RAID_PATROL_SPEED_MUL', '순찰 이동 배수', '기준 이동속도 배수'],
     ['DOKKAEBI_RAID_FORMATION_GAP_M', '왕-수행 간격', 'm'],
     ['DOKKAEBI_RAID_COMBAT_GAP_M', '전투 중 왕-수행 간격', 'm — 수행이 반격 사거리 안에서 좌우 보좌'],
     ['DOKKAEBI_RAID_ESCORT_SCALE', '수행 표시 배율', '왕 대비 배수 — 0.7이면 70%'],
     ['DOKKAEBI_RAID_SIZE_MUL', '편대 전체 표시 배율', '기존 크기 대비 — 1.3이면 130%'],
+    ['DOKKAEBI_RAID_TOP_ITEM_RATE', '최상급 아이템 드롭률', '0.1 = 돈깨비 1명 처치당 10%'],
     ['DOKKAEBI_RAID_ARRIVAL_M', '순회지 도착 판정', 'm'],
     ['DOKKAEBI_RAID_PAUSE_SEC', '순회지 체류', '게임초'],
     ['DOKKAEBI_RAID_RESPAWN_SEC', '전멸 뒤 재등장', '게임초'],

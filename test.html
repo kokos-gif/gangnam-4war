@@ -159,6 +159,7 @@
         <div class="row">
           <button class="btn" id="flipBtn">방향 ← 반전</button>
           <button class="btn" id="marchBtn">허수아비로 행군</button>
+          <button class="btn" id="cavBtn">🐎 기병</button>
         </div>
         <div class="row">
           <button class="btn" id="atkLoopBtn">🔁 공격 반복</button>
@@ -166,11 +167,24 @@
             걷기와 공격이 번갈아 나와 크기 차이가 보입니다.</span>
         </div>
         <h2 style="margin-top:10px">스킬</h2>
+        <div class="row" id="skillRow"></div>
         <div class="row">
-          <button class="btn" id="skillBtn">⚡ 스킬 1 (sk1)</button>
           <button class="btn" id="skillLoopBtn">🔁 스킬 반복</button>
-          <span class="note" style="font-size:11px" id="skillHint"></span>
+          <button class="btn" id="skillPngBtn">📎 이 스킬에 PNG 물리기</button>
+          <button class="btn" id="skillPngClear">↩ 물린 PNG 떼기</button>
+          <input type="file" id="skillPngFile" accept="image/png,image/webp" hidden>
         </div>
+        <div class="row"><span class="note" style="font-size:11px" id="skillHint"></span></div>
+        <div class="row"><span class="note" style="font-size:11px" id="skillSheetInfo"></span></div>
+        <div class="row">
+          <label>위치 보정</label>
+          <input type="range" id="skShift" min="-0.5" max="0.5" step="0.01" value="0">
+          <span class="val" id="skShiftV">0</span>
+          <button class="btn" id="skShiftReset">0으로</button>
+        </div>
+        <div class="row"><span class="note" style="font-size:11px">그림에서 캐릭터를 칸 옆으로
+          옮겼으면 여기서 되민다. <b>방향 반전</b>을 눌러 <b>양쪽 다</b> 제자리인지 볼 것.</span></div>
+        <textarea class="paste" id="skShiftPaste" readonly></textarea>
       </div>
 
       <div class="card">
@@ -361,6 +375,19 @@
   }
   const NATION_KEYS = Object.keys(NATIONS);
   let type = 'inf', state = 'idle', flip = false, marching = false, nation = NATION_KEYS[0] || '';
+  let mounted = false;
+  /* 기병은 병종을 대체하지 않는 **상태**다(게임의 기마훈련소와 같다) — 그래서 병종 줄이 아니라
+   * 토글이다. 탈 수 있는 갈래는 표가 정한다: TYPES 에 mountName 이 있고 npc 가 아닌 것.
+   * 목록을 여기 박지 않는 이유는 이 파일이 부모판과 **같은 파일**이기 때문이다 —
+   * 기병 시트가 없는 판에서는 canMount() 가 전부 거짓이 되어 버튼이 조용히 잠긴다. */
+  function canMount(t) {
+    if (typeof TYPES === 'undefined') return false;
+    const v = TYPES[t];
+    return !!(v && v.mountName && !v.npc);
+  }
+  function mountLabel(t) {
+    return (typeof TYPES !== 'undefined' && TYPES[t] && TYPES[t].mountName) || '기병';
+  }
 
   // 게임(game.js buildMarker)과 동일한 DOM 구조 — 구조가 다르면 CSS 규칙이 안 먹는다
   const slot = document.getElementById('charSlot');
@@ -379,7 +406,9 @@
 
   function render() {
     const look = (typeof NPC_LOOKS !== 'undefined') && NPC_LOOKS[type];
-    charPng.className = 'char-png c-' + ((look && look.charClass) || type);
+    // squad.js charSVG() 와 **같은 규칙**으로 c-cav 를 붙인다 — 다르면 여기서 맞춘 그림이 게임과 어긋난다
+    const ride = mounted && canMount(type);
+    charPng.className = 'char-png c-' + ((look && look.charClass) || type) + (ride ? ' c-cav' : '');
     // 영웅은 게임에서 .hero-unit 이 붙어 --hero-k(확대)와 금빛 외곽선을 받는다.
     // 훈련장에서도 붙여야 '보이는 크기 = 게임 크기'가 된다 — 안 붙이면 여기서 맞춘 크기가 게임과 다르다.
     unit.classList.toggle('hero-unit', type === 'hero');
@@ -389,6 +418,13 @@
     if (look && look.sheet) unit.style.setProperty('--' + (look.sheetVar || type) + '-sheet', look.sheet[nation] || '');
     unit.classList.toggle('walking', state === 'walking' || marching);
     unit.classList.toggle('flip', flip);
+    unit.classList.toggle('mounted', ride);           // 시트를 갈아 끼우는 것은 이 클래스다
+    const cavBtn = document.getElementById('cavBtn');
+    if (cavBtn) {
+      cavBtn.disabled = !canMount(type);
+      cavBtn.classList.toggle('on', ride);
+      cavBtn.textContent = '🐎 ' + (canMount(type) ? mountLabel(type) : '기병');
+    }
     for (const k of NATION_KEYS) unit.classList.toggle('f-' + k, k === nation);
     for (const b of document.querySelectorAll('#nationRow .btn')) b.classList.toggle('on', b.dataset.n === nation);
     for (const b of document.querySelectorAll('#typeRow .btn')) b.classList.toggle('on', b.dataset.t === type);
@@ -413,7 +449,7 @@
 
   // 공격: game.js와 동일하게 char-wrap에 strike 클래스를 잠깐 붙였다 뗀다
   function attack() {
-    charWrap.classList.remove('strike', 'skill1');   // squad.js 와 같이 둘을 함께 지운다 — 겹치면 CSS 가 싸운다
+    clearMotion();                          // squad.js 와 같이 공격·스킬을 함께 지운다 — 겹치면 CSS 가 싸운다
     void charWrap.offsetWidth;              // 리플로우 강제 → 연속 클릭에도 애니메이션 재시작
     charWrap.classList.add('strike');
     setTimeout(() => charWrap.classList.remove('strike'), 360);
@@ -439,62 +475,249 @@
     e.target.classList.toggle('on', !!atkLoop);
   });
 
-  /* ===== 스킬 1 (sk1) =====
-   * 방아쇠는 게임과 같다 — squad.js playCombatMotion('skill1', …, 580) 이 char-wrap 에
-   * .skill1 을 580ms 붙였다 뗀다. 재생 틀(sheetSkill1Inf/Spear)과 시트 변수
-   * (--inf/spr-sk1-sheet)는 style.css 나라 블록에 있으므로 여기서는 아무것도 복제하지 않는다.
-   * 지원 판정도 게임 규칙(playerSkill1Allowed = 보병·창병 전용) 그대로 하되, 그 위에
-   * '이 판 CSS 에 스킬 시트 변수가 실제로 있는가' 를 실측한다 — 스킬 CSS 가 아직 안 넘어간
-   * 판(부모)에서 누르면 아무 일도 안 일어나는데, 그때는 버튼이 죽어서 이유를 말해야 한다. */
-  const SKILL_VAR = { inf: '--inf-sk1-sheet', spear: '--spr-sk1-sheet' };
-  let skillLoop = null;
-  function skillReady() {
-    const v = SKILL_VAR[type];
+  /* ===== 스킬 1~4 (sk1~sk4) =====
+   * 방아쇠는 게임과 같다 — squad.js playCombatMotion(`skill${n}`, …) 이 char-wrap 에
+   * .skill{n} 을 모션 길이만큼 붙였다 뗀다. 재생 틀(sheetSkill1Inf … sheetSkill4)과 시트 변수
+   * (--{inf|spr|arc}-sk{1..4}-sheet)는 style.css 나라 블록에 있으므로 여기서는 아무것도 복제하지 않는다.
+   *
+   * 버튼은 **넷을 다 만들고 넷 다 살려 둔다.** 시트가 아직 없는 스킬(2026-08-18 현재 sk3·sk4)은
+   * 누르면 시전 대신 파일 선택창이 열린다 — 손으로 만든 시트를 그 자리에서 물려 보라는 뜻이다.
+   * 물린 그림은 unit 의 인라인 --{병종}-sk{n}-sheet 로 들어가고, 커스텀 속성은 상속되므로
+   * style.css 나라 블록의 값을 덮어쓴다. 여기서 keyframes 나 시트 규격을 복제하지는 않는다.
+   *
+   * ⚠ 물린 PNG 는 blob URL 이라 새로고침하면 사라진다. 마음에 들면 진짜 파일로 저장하고
+   *   style.css 나라 블록에 --{병종}-sk{n}-sheet 를 넣는 것이 최종 배선이다. */
+  const SKILL_NOS = [1, 2, 3, 4];
+  const SKILL_PREFIX = { inf: 'inf', spear: 'spr', arc: 'arc' };   // CSS 변수 이름의 병종 약자
+  const SKILL_ICON = { 1: '⚡', 2: '🔥', 3: '🌀', 4: '💠' };
+  const SKILL_CLASSES = SKILL_NOS.map(n => 'skill' + n);
+  let skillNo = 1, skillLoop = null;
+
+  function clearMotion() { charWrap.classList.remove('strike', ...SKILL_CLASSES); }
+  function skillVar(n) {
+    const p = SKILL_PREFIX[type];
+    return p && n ? `--${p}-sk${n}-sheet` : '';
+  }
+  /* 손으로 물린 시트 — 키가 곧 CSS 변수 이름이라 병종별로 따로 남고, 진영을 바꿔도 유지된다
+   * (변수가 병종별이지 진영별이 아니기 때문이다). render() 가 매번 다시 박는다. */
+  const manualSheets = {};
+  function applyManualSheets() {
+    for (const [v, s] of Object.entries(manualSheets)) unit.style.setProperty(v, `url("${s.url}")`);
+  }
+  function skillReady(n) {
+    const v = skillVar(n);
     return !!(v && getComputedStyle(charPng).getPropertyValue(v).trim());
   }
-  /* 모션 길이는 게임(squad.js skill1MotionMs)과 **같은 산수**로 --char-sk1 에서 뽑는다.
+  /* 칸 수도 박지 않고 이 판 CSS 에서 읽는다 — @keyframes 의 steps(N) 이 유일한 출처다.
+   * 옛 코드는 안내문에 '4칸'을 박아 뒀는데, 보병 sk1 이 6칸이고 sk2 가 8칸이 된 뒤에도
+   * 계속 4칸이라 우겼다. 칸 폭도 같은 자리에서 읽는다 — 스킬1만 넓은 칸(--sk1-frame)을 쓴다.
+   * 이름 규칙은 스킬1·2 가 병종별(sheetSkill1Arc), 3·4 가 공용(sheetSkill3)이라 둘 다 넣어 본다. */
+  const KEYFRAMES = (() => {
+    const m = {};
+    for (const sheet of document.styleSheets) {
+      let rules;
+      try { rules = sheet.cssRules; } catch (e) { continue; }      // 교차출처 스타일시트는 못 읽는다
+      for (const r of rules || []) {
+        if (r.type !== CSSRule.KEYFRAMES_RULE) continue;
+        const hit = /steps\((\d+)\)/.exec(r.cssText);
+        if (hit) m[r.name] = { steps: +hit[1], text: r.cssText };
+      }
+    }
+    return m;
+  })();
+  function skillFrames(n) {
+    const cap = type.charAt(0).toUpperCase() + type.slice(1);
+    return KEYFRAMES[`sheetSkill${n}${cap}`] || KEYFRAMES[`sheetSkill${n}`] || null;
+  }
+  function skillSteps(n) { const k = skillFrames(n); return k ? k.steps : 0; }
+  /* 이 스킬이 요구하는 원본 시트 크기 — 숫자를 박지 않고 CSS 에서 유도한다.
+   *   background-size: auto var(--sheet-h) 라 그림은 높이가 --sheet-h 가 되도록 줄어든다.
+   *   따라서 원본 한 칸 폭 = 화면 칸 폭 × (원본 높이 / --sheet-h) 이고, 전체 폭은 그 × 칸수다.
+   * 실측 검증(2026-08-18): 보병 sk1 6칸×680=4080 · 궁병 sk1 4칸×680=2720 · sk2 8칸×340=2720. */
+  function expectedSheet(n, srcH) {
+    const k = skillFrames(n);
+    if (!k || !srcH) return null;
+    const root = getComputedStyle(document.documentElement);
+    const frameVar = /--sk1-frame/.test(k.text) ? '--sk1-frame' : '--sheet-frame';
+    const fw = parseFloat(root.getPropertyValue(frameVar));
+    const sh = parseFloat(root.getPropertyValue('--sheet-h'));
+    if (!isFinite(fw) || !isFinite(sh) || !sh) return null;
+    const frameW = fw * srcH / sh;
+    return { steps: k.steps, frameW: Math.round(frameW), w: Math.round(frameW * k.steps), frameVar };
+  }
+  /* 모션 길이는 게임(squad.js skillMotionMs)과 **같은 산수**로 --char-sk{n} 에서 뽑는다.
    * 여기서 숫자를 박으면 위 슬라이더로 속도를 바꿔도 훈련장만 옛 길이로 남아,
    * 훈련장에서 맞춘 속도가 게임과 달라진다(이 화면의 존재 이유가 무너진다). */
-  function skillMs() {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue('--char-sk1').trim();
-    const n = parseFloat(raw);
-    return (isFinite(n) && n > 0 ? (raw.endsWith('ms') ? n : n * 1000) : 550) + 30;
+  function skillMs(n) {
+    const raw = getComputedStyle(document.documentElement).getPropertyValue(`--char-sk${n}`).trim();
+    const v = parseFloat(raw);
+    return (isFinite(v) && v > 0 ? (raw.endsWith('ms') ? v : v * 1000) : 550) + 30;
   }
-  function castSkill() {
-    charWrap.classList.remove('strike', 'skill1');
+  function castSkill(n = skillNo) {
+    if (!n || !skillReady(n)) return;
+    clearMotion();
     void charWrap.offsetWidth;                       // 리플로우 강제 → 연속 시전에도 애니메이션 재시작
-    charWrap.classList.add('skill1');
-    const ms = skillMs();
-    setTimeout(() => charWrap.classList.remove('skill1'), ms);
+    charWrap.classList.add('skill' + n);
+    const ms = skillMs(n);
+    setTimeout(() => charWrap.classList.remove('skill' + n), ms);
     const d = document.getElementById('dummy');
     setTimeout(() => {                               // 스킬은 예비동작이 길어 타격을 뒤쪽(약 55%)에
       d.classList.remove('hit'); void d.offsetWidth; d.classList.add('hit');
       const s = document.createElement('span');
-      s.className = 'spark'; s.textContent = '⚡';
+      s.className = 'spark'; s.textContent = SKILL_ICON[n] || '⚡';
       s.style.left = (10 + Math.random() * 30) + 'px';
       s.style.top = (24 + Math.random() * 20) + 'px';
       d.appendChild(s);
       setTimeout(() => s.remove(), 600);
     }, Math.round(ms * 0.55));
   }
-  function renderSkill() {                           // render() 가 병종·진영을 바꿀 때마다 부른다
-    const ok = skillReady();
-    const b = document.getElementById('skillBtn'), lb = document.getElementById('skillLoopBtn');
-    b.disabled = lb.disabled = !ok;
-    if (!ok && skillLoop) { clearInterval(skillLoop); skillLoop = null; lb.classList.remove('on'); }
-    document.getElementById('skillHint').textContent = ok
-      ? '게임의 [1]키와 같은 모션입니다 (4칸 시트 · 0.58초)'
-      : (SKILL_VAR[type] ? '이 판에는 아직 스킬 시트가 없습니다'
-                         : '스킬 1은 보병·창병 전용입니다 (게임 규칙과 동일)');
+  /* 반복 주기도 모션 길이를 따라간다 — 고정 1초로 두면 빠르게 맞춘 스킬이 멈춘 채 기다린다.
+   * 고른 스킬이 바뀌면 주기가 달라지므로 돌던 반복도 다시 건다. */
+  function startSkillLoop() {
+    if (skillLoop) clearInterval(skillLoop);
+    skillLoop = setInterval(() => castSkill(), skillMs(skillNo) + 320);
   }
-  document.getElementById('skillBtn').addEventListener('click', castSkill);
+  function stopSkillLoop() {
+    if (skillLoop) clearInterval(skillLoop);
+    skillLoop = null;
+    document.getElementById('skillLoopBtn').classList.remove('on');
+  }
+
+  const skillBtns = {};
+  for (const n of SKILL_NOS) {
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = `${SKILL_ICON[n]} 스킬 ${n} (sk${n})`;
+    b.addEventListener('click', () => {
+      skillNo = n; renderSkill();
+      if (skillReady(n)) { castSkill(n); if (skillLoop) startSkillLoop(); }
+      else pickSkillPng();                           // 시트가 없으면 시전 대신 파일 선택창을 연다
+    });
+    document.getElementById('skillRow').appendChild(b);
+    skillBtns[n] = b;
+  }
+
+  /* ── 손으로 만든 시트 물리기 ─────────────────────────────────────────
+   * 고른 스킬(skillNo)의 CSS 변수를 고른 파일로 덮어쓴다. 파일은 blob URL 로만 살아 있고
+   * 디스크에는 아무것도 안 쓴다 — 훈련장은 그림을 만드는 곳이 아니라 보는 곳이다.
+   * 물리는 순간 원본 크기를 재서 이 스킬의 계약(칸수 × 칸폭)과 대조해 준다. 안 맞으면
+   * 재생이 조용히 어긋나기만 하는데(칸이 밀려 반쪽만 보인다) 그건 눈으로 못 잡는다. */
+  const pngFile = document.getElementById('skillPngFile');
+  function pickSkillPng() { if (skillNo && SKILL_PREFIX[type]) pngFile.click(); }
+  document.getElementById('skillPngBtn').addEventListener('click', pickSkillPng);
+  document.getElementById('skillPngClear').addEventListener('click', () => {
+    const v = skillVar(skillNo);
+    if (!v || !manualSheets[v]) return;
+    URL.revokeObjectURL(manualSheets[v].url);
+    delete manualSheets[v];
+    unit.style.removeProperty(v);                    // 지우면 style.css 나라 블록 값으로 되돌아간다
+    render();
+  });
+  pngFile.addEventListener('change', () => {
+    const f = pngFile.files && pngFile.files[0];
+    pngFile.value = '';                              // 같은 파일을 다시 골라도 change 가 나게
+    const v = skillVar(skillNo);
+    if (!f || !v) return;
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      if (manualSheets[v]) URL.revokeObjectURL(manualSheets[v].url);
+      manualSheets[v] = { url, name: f.name, w: img.naturalWidth, h: img.naturalHeight };
+      render();
+      castSkill(skillNo);                            // 물리자마자 한 번 재생해서 바로 보인다
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      document.getElementById('skillSheetInfo').textContent = `⚠ ${f.name} — 그림으로 못 읽었습니다`;
+    };
+    img.src = url;
+  });
+
+  function renderSkill() {                           // render() 가 병종·진영을 바꿀 때마다 부른다
+    applyManualSheets();                             // 인라인 변수를 먼저 박아야 아래 판정이 맞는다
+    const usable = !!SKILL_PREFIX[type];
+    for (const n of SKILL_NOS) {
+      const ok = skillReady(n);
+      skillBtns[n].disabled = !usable;                // 병종만 맞으면 넷 다 살려 둔다
+      skillBtns[n].classList.toggle('on', n === skillNo);
+      skillBtns[n].title = !usable ? '스킬을 쓰는 병종이 아닙니다'
+        : ok ? `${skillVar(n)} · ${skillSteps(n) || '?'}칸`
+             : `${skillVar(n)} 이 비어 있습니다 — 누르면 PNG 를 물릴 수 있습니다`;
+    }
+    const lb = document.getElementById('skillLoopBtn');
+    lb.disabled = !usable || !skillReady(skillNo);
+    if (lb.disabled) stopSkillLoop();
+    document.getElementById('skillPngBtn').disabled =
+      document.getElementById('skillPngClear').disabled = !usable;
+
+    const v = skillVar(skillNo), hit = manualSheets[v];
+    const ok = skillReady(skillNo);
+    document.getElementById('skillHint').textContent = !usable
+      ? '스킬은 보병·창병·궁병 전용입니다 (게임 규칙과 동일)'
+      : ok ? `게임의 [${skillNo}]키와 같은 모션입니다 (${skillSteps(skillNo) || '?'}칸 시트 · ${(skillMs(skillNo) / 1000).toFixed(2)}초)`
+           : `sk${skillNo} 시트가 아직 없습니다 — 버튼이나 [📎] 로 PNG 를 물려 보세요`;
+
+    let info = '';
+    if (usable) {
+      /* 아직 물린 그림이 없을 땐 시트 높이 계약(340×270)의 270 을 가정해 보여 준다.
+       * 물리고 나면 그 그림의 실제 높이로 다시 재므로, 높이가 달라도 비율만 맞으면 통과다. */
+      const want = expectedSheet(skillNo, hit ? hit.h : 270);
+      const spec = want ? `계약: ${want.steps}칸 × ${want.frameW}px = ${want.w}×${hit ? hit.h : 270}`
+                        : `계약: @keyframes sheetSkill${skillNo}* 를 못 찾았습니다`;
+      if (hit) {
+        const fit = want && want.w === hit.w;
+        info = `${fit ? '✅' : '⚠'} ${hit.name} — 실측 ${hit.w}×${hit.h} · ${spec}`
+             + (fit ? '' : ' · 폭이 다르면 칸이 밀려 반쪽만 보입니다');
+      } else {
+        info = `${v} ← ${ok ? 'style.css 나라 블록' : '(비어 있음)'} · ${spec}`;
+      }
+    }
+    document.getElementById('skillSheetInfo').textContent = info;
+    if (typeof renderSkShift === 'function') renderSkShift();   // 병종·스킬이 바뀌면 보정값도 그것으로
+  }
   document.getElementById('skillLoopBtn').addEventListener('click', (e) => {
-    // 반복 주기도 모션 길이를 따라간다 — 고정 1초로 두면 빠르게 맞춘 스킬이 멈춘 채 기다린다
-    if (skillLoop) { clearInterval(skillLoop); skillLoop = null; }
-    else { castSkill(); skillLoop = setInterval(castSkill, skillMs() + 320); }
+    if (skillLoop) { stopSkillLoop(); }
+    else { castSkill(); startSkillLoop(); }
     e.target.classList.toggle('on', !!skillLoop);
   });
 
+  /* ── 스킬 위치 보정 (--sk-shift) ────────────────────────────────────
+   * 스킬 이펙트는 앞으로만 뻗어서, 캐릭터를 칸 한가운데 두면 앞쪽이 잘린다. 그림에서
+   * 캐릭터를 뒤로 밀면 잘림은 풀리지만 **스킬을 쓰는 순간 그만큼 물러나 보인다.**
+   * style.css 의 --sk-shift 가 그걸 되미는데, 얼마나 밀지는 그림마다 다르므로 눈으로 맞춘다.
+   * ⚠ **방향 반전을 눌러 양쪽 다 봐야 한다** — flip 은 scaleX(-1) 로 통째로 뒤집으므로
+   *   한쪽만 맞춰 놓으면 반대쪽에서 두 배로 어긋난 것을 못 본다(style.css:94 의 그 함정).
+   * 값은 병종·스킬마다 따로 기억한다 — 시트가 다르면 캐릭터 위치도 다르기 때문이다. */
+  const skShift = {};                                // '병종|스킬' → 비율(-.5~.5)
+  const skShiftEl = document.getElementById('skShift');
+  function skShiftKey() { return `${type}|${skillNo}`; }
+  function renderSkShift() {
+    const v = skShift[skShiftKey()] || 0;
+    skShiftEl.value = v;
+    document.getElementById('skShiftV').textContent = v ? v.toFixed(2) : '0';
+    /* 인라인은 unit 에 준다 — 커스텀 속성은 상속되므로 char-png 의 transform 이 읽는다. */
+    unit.style.setProperty('--sk-shift', v ? `calc(var(--sk1-frame) * ${v})` : '0px');
+    document.getElementById('skShiftPaste').value = !v ? ''
+      : `/* ${PICKS[type] || type} sk${skillNo} — 그림에서 캐릭터가 칸 한가운데보다 `
+        + `${v > 0 ? '뒤(왼쪽)' : '앞(오른쪽)'}에 있어 되민다 */\n`
+        + `.unit .char-wrap.skill${skillNo} .char-png.c-${type} `
+        + `{ --sk-shift: calc(var(--sk1-frame) * ${v}); }`;
+  }
+  skShiftEl.addEventListener('input', () => {
+    if (!skillNo || !SKILL_PREFIX[type]) return;
+    skShift[skShiftKey()] = parseFloat(skShiftEl.value) || 0;
+    renderSkShift();
+  });
+  document.getElementById('skShiftReset').addEventListener('click', () => {
+    delete skShift[skShiftKey()];
+    renderSkShift(); castSkill();
+  });
+
+  document.getElementById('cavBtn').addEventListener('click', () => {
+    if (!canMount(type)) return;
+    mounted = !mounted;
+    render();
+  });
   document.getElementById('flipBtn').addEventListener('click', (e) => {
     flip = !flip;
     e.target.textContent = flip ? '방향 → 반전' : '방향 ← 반전';

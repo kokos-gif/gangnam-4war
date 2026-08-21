@@ -93,6 +93,15 @@ async function chooseMapStyle() {
   }
 }
 
+function runInitStep(label, action) {
+  try { return action(); }
+  catch (error) { console.error(`[init] ${label} 실패`, error); return null; }
+}
+async function runInitStepAsync(label, action) {
+  try { return await action(); }
+  catch (error) { console.error(`[init] ${label} 실패`, error); return null; }
+}
+
 async function initMap() {
   const mapStyle = await chooseMapStyle();
   map = new maplibregl.Map({
@@ -110,6 +119,12 @@ async function initMap() {
      * ⚠ 캐릭터 좌우반전은 map.project 기준이라(util.js facesLeft) 회전을 바꿔도 그대로 맞는다. */
     bearing: -10,
     attributionControl: { compact: true },
+  });
+  map.on('styledata', () => {
+    if (typeof map.isStyleLoaded === 'function' && !map.isStyleLoaded()) return;
+    if (typeof restoreDungeonRasterLayers === 'function') {
+      runInitStep('styledata 던전 레이어 복구', () => restoreDungeonRasterLayers());
+    }
   });
   /* 참조를 들고 있는 이유: WASD 판에서 추적 카메라가 이 컨트롤을 우리 것으로 갈아 끼운다
    * (js/wasd_move.js). 기본 컨트롤은 easeTo 라 추적 중에는 눌러도 듣지 않는다. */
@@ -181,42 +196,53 @@ async function initMap() {
   });
   updateUnitScale();
   map.on('load', async () => {
-    applyPublicMapLabelsOnly();
-    if (mapStyle.local) {
-      const waterGeo = {
-        type: 'FeatureCollection',
-        features: WATER_POLYS.map((ring) => ({
-          type: 'Feature', properties: {},
-          geometry: { type: 'Polygon', coordinates: [ring] },
-        })),
-      };
-      map.addSource('base-water', {
-        type: 'geojson', data: waterGeo,
-        attribution: '&copy; OpenStreetMap contributors',
-      });
-      map.addLayer({
-        id: 'base-water-fill', type: 'fill', source: 'base-water',
-        paint: {
-          'fill-color': '#79b9d0',
-          'fill-opacity': 0.92,
-          'fill-outline-color': '#5798b2',
-        },
-      });
-    }
-    map.addSource('player-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({
-      id: 'player-route-line', type: 'line', source: 'player-route',
-      paint: { 'line-color': '#2f5fb3', 'line-width': 4, 'line-dasharray': [1.5, 1.5], 'line-opacity': .8 },
+    runInitStep('① 공개 지도 라벨', applyPublicMapLabelsOnly);
+    runInitStep('⑥ initDungeon', () => {
+      if (typeof initDungeon === 'function') initDungeon();
     });
-    await loadKingdomLayers();
-    initSites(); // 소굴·나룻배·상단·학당·지원 거점은 sites 계통이 한 번에 초기화
-    if (typeof initFarming === 'function') initFarming();
-    // 3D 건물 반투명화 — 건물 뒤 유닛이 공중에 뜬 것처럼 보이는 착시 방지
-    for (const l of map.getStyle().layers) {
-      if (l.type === 'fill-extrusion') {
-        map.setPaintProperty(l.id, 'fill-extrusion-opacity', 0.45);
+    runInitStep('② 로컬 수면 레이어', () => {
+      if (mapStyle.local) {
+        const waterGeo = {
+          type: 'FeatureCollection',
+          features: WATER_POLYS.map((ring) => ({
+            type: 'Feature', properties: {},
+            geometry: { type: 'Polygon', coordinates: [ring] },
+          })),
+        };
+        map.addSource('base-water', {
+          type: 'geojson', data: waterGeo,
+          attribution: '&copy; OpenStreetMap contributors',
+        });
+        map.addLayer({
+          id: 'base-water-fill', type: 'fill', source: 'base-water',
+          paint: {
+            'fill-color': '#79b9d0',
+            'fill-opacity': 0.92,
+            'fill-outline-color': '#5798b2',
+          },
+        });
       }
-    }
+    });
+    runInitStep('③ 플레이어 경로 레이어', () => {
+      map.addSource('player-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({
+        id: 'player-route-line', type: 'line', source: 'player-route',
+        paint: { 'line-color': '#2f5fb3', 'line-width': 4, 'line-dasharray': [1.5, 1.5], 'line-opacity': .8 },
+      });
+    });
+    await runInitStepAsync('④ loadKingdomLayers', loadKingdomLayers);
+    runInitStep('⑤ initSites', () => initSites()); // 소굴·나룻배·상단·학당·지원 거점은 sites 계통이 한 번에 초기화
+    runInitStep('⑤b initFarming', () => {
+      if (typeof initFarming === 'function') initFarming();
+    });
+    // 3D 건물 반투명화 — 건물 뒤 유닛이 공중에 뜬 것처럼 보이는 착시 방지
+    runInitStep('⑦ 3D 건물 투명도', () => {
+      for (const l of map.getStyle().layers) {
+        if (l.type === 'fill-extrusion') {
+          map.setPaintProperty(l.id, 'fill-extrusion-opacity', 0.45);
+        }
+      }
+    });
   });
   map.on('click', ev => {
     if (document.getElementById('hud').classList.contains('hidden')) return;
@@ -237,7 +263,7 @@ async function initMap() {
     ev.preventDefault();
     if (rcDown && Math.hypot(ev.clientX - rcDown[0], ev.clientY - rcDown[1]) < 6
         && !document.getElementById('hud').classList.contains('hidden')) {
-      togglePanel('unit');
+      openPanel('unit');
     }
     rcDown = null;
   });
@@ -289,6 +315,11 @@ function initUI() {
   document.getElementById('tonic-btn').addEventListener('click', () => {
     if (player && player.drinkTonic()) updateTonicBtn();
   });
+  { const b = document.getElementById('cavalry-advance-btn');
+    if (b) b.addEventListener('click', () => {
+      if (player && typeof player.cavalryAdvance === 'function') player.cavalryAdvance();
+    });
+  }
   document.getElementById('promote-btn').addEventListener('click', () => {
     const nr = nextRank();
     if (!nr || wins < nr.need) return;
@@ -320,7 +351,7 @@ function initUI() {
     const b = document.getElementById('q-' + key);
     if (b) b.addEventListener('click', () => useTimedItem(key));
   }
-  initPanel(); // 통합 정보 패널 탭·접기 배선 (hud.js)
+  initPanel(); // 통합 정보 패널 탭 배선 (hud.js)
   document.getElementById('shop-close').addEventListener('click', () => {
     document.getElementById('shop').classList.add('hidden');
     if (typeof clearCastleShop === 'function') clearCastleShop();
@@ -405,7 +436,8 @@ function initUI() {
       recruitStack: player.recruitStack || 0, recruitPct: player.recruitPct || 0, buck: player.buck || 0,
       // 빠른칸 배치 — 안 넣으면 불러올 때마다 사용자가 잡아 둔 자리가 날아간다
       quickBar: typeof quickBar !== 'undefined' ? quickBar : undefined,
-      armor: player.armor, weaponItem: player.weaponItem, unique: player.unique,
+      armor: player.armor, weaponItem: player.weaponItem,
+      shieldItem: player.shieldItem, unique: player.unique,
       // 학당 영구 연구(병법=이속·진법=공속) — 영구 자산이므로 저장 대상
       tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
       academy: academySnapshot(), // 진행 중 연구(남은 초) — 비용을 선불로 냈으므로 반드시 함께 저장
@@ -445,7 +477,7 @@ function initUI() {
     for (const [axis, b] of Object.entries(s.potionOn || {}))
       if (b && b.until > Date.now() && POTION_BY_ID[b.id]) POTION_ON[axis] = b;
     /* 장착 아이템 가방 — 물약과 같은 규약이다. 표에서 사라졌거나 이번 시즌에 안 도는
-     * 종류(쌍검·도끼·방패)는 버린다. 안 버리면 인벤토리에 뜨는데 못 끼는 유령이 된다. */
+     * 종류(쌍검·도끼)는 버린다. 안 버리면 인벤토리에 뜨는데 못 끼는 유령이 된다. */
     bag = {};
     for (const [id, n] of Object.entries(s.itemBag || {}))
       if (ITEM_BY_ID[id] && itemInPlay(ITEM_BY_ID[id]) && n > 0) bag[id] = n;
@@ -469,7 +501,7 @@ function initUI() {
     player.weaponTierEquipped = s.weaponTierEquipped !== false;
     /* 구 저장본은 무기류도 unique에 들어 있다. equipItem이 cat을 보고 새 무기 칸으로
      * 자동 이관하므로 weaponItem이 없던 저장본도 아이템을 잃지 않는다. */
-    for (const saved of [s.weaponItem, s.unique]) {
+    for (const saved of [s.weaponItem, s.shieldItem, s.unique]) {
       const def = saved && UNIQUE_ITEMS.find(d => d.id === saved.id);
       if (def) player.equipItem(def);
     }

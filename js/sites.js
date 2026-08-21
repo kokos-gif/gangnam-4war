@@ -6,11 +6,60 @@
  * =================================================================== */
 'use strict';
 
-/* ==================== 상점 (고정 무역지점 + 떠돌이 상단) ==================== */
+/* ==================== 상점 (고정 무역지점 + 국제상인) ==================== */
 let castleShopGu = null;
-function clearCastleShop() { castleShopGu = null; }
+let castleShopPromptGu = null;
+function closeCastleShopPrompt() {
+  castleShopPromptGu = null;
+  const panel = document.getElementById('castle-shop-confirm');
+  if (panel) panel.classList.add('hidden');
+}
+function clearCastleShop() { castleShopGu = null; closeCastleShopPrompt(); }
+function castleShopOwnedByPlayer(gu) {
+  return !!(player && gu && typeof guFaction === 'function' && guFaction(gu) === playerKingdom);
+}
+function denyEnemyCastleShop(gu) {
+  const pos = GU_OFFICE[gu] || (player && player.pos);
+  if (pos && typeof floatText === 'function') floatText(pos, '🔒 적 성 상점 이용 불가');
+  log('🔒 적 성의 상점은 이용할 수 없습니다', 't-info');
+}
+function requestCastleShop(gu) {
+  if (!player || !GU_OFFICE[gu] || haversine(player.pos, GU_OFFICE[gu]) > TRADE_RADIUS) return false;
+  if (!castleShopOwnedByPlayer(gu)) { denyEnemyCastleShop(gu); return false; }
+  castleShopPromptGu = gu;
+  const panel = document.getElementById('castle-shop-confirm');
+  const name = document.getElementById('castle-shop-confirm-name');
+  if (!panel || !name) return false;
+  name.textContent = `${dongShort(gu)}성 상점`;
+  panel.classList.remove('hidden');
+  return true;
+}
+function initCastleShopPrompt() {
+  const panel = document.getElementById('castle-shop-confirm');
+  if (!panel || panel.dataset.bound === '1') return;
+  panel.dataset.bound = '1';
+  const close = () => closeCastleShopPrompt();
+  document.getElementById('castle-shop-confirm-close').addEventListener('click', close);
+  document.getElementById('castle-shop-cancel').addEventListener('click', close);
+  document.getElementById('castle-shop-enter').addEventListener('click', () => {
+    const gu = castleShopPromptGu;
+    closeCastleShopPrompt();
+    if (!player || !gu || !GU_OFFICE[gu] || haversine(player.pos, GU_OFFICE[gu]) > TRADE_RADIUS) {
+      log('🏰 성에서 멀어져 상점을 열 수 없습니다', 't-info');
+      return;
+    }
+    if (!castleShopOwnedByPlayer(gu)) { denyEnemyCastleShop(gu); return; }
+    openCastleShop(gu);
+  });
+}
+function tickCastleShopPrompt() {
+  if (castleShopPromptGu && (!player || !GU_OFFICE[castleShopPromptGu]
+      || !castleShopOwnedByPlayer(castleShopPromptGu)
+      || haversine(player.pos, GU_OFFICE[castleShopPromptGu]) > TRADE_RADIUS)) closeCastleShopPrompt();
+}
 function nearestCastleShop() {
   if (!player || !castleShopGu || !GU_OFFICE[castleShopGu]) return null;
+  if (!castleShopOwnedByPlayer(castleShopGu)) { clearCastleShop(); return null; }
   const pos = GU_OFFICE[castleShopGu];
   if (haversine(player.pos, pos) > TRADE_RADIUS) { clearCastleShop(); return null; }
   return { gu: castleShopGu, pos };
@@ -39,17 +88,17 @@ function nearestWorldPost() {
   return { gu: worldPost.gu, pos: worldPost.pos, name: worldPost.name };
 }
 /* 지금 열 수 있는 상점 결정. 성은 직접 눌러 연 상점만 우선하고,
- * 그 밖에는 국제무역상 4등급 > 떠돌이 상단 3등급 > 고정 무역상 2등급 순이다. */
+ * 그 밖에는 국제무역상 4등급 > 국제상인 3등급 > 고정 무역상 2등급 순이다. */
 function activeShop() {
   const castle = nearestCastleShop();
   if (castle) return { kind: 'castle', title: `${dongShort(castle.gu)}성 상점`, tier: 0, gu: castle.gu };
   const w = nearestWorldPost();
   if (w) return { kind: 'world', title: `${w.name} 국제무역상`, tier: WORLD_TIER };
   if (player && nearestCaravanDist() < CARAVAN_RADIUS) {
-    return { kind: 'caravan', title: '떠돌이 상단', tier: CARAVAN_TIER };
+    return { kind: 'caravan', title: '국제상인', tier: CARAVAN_TIER };
   }
   const st = nearestTradeStation();
-  // 적국 무역지점에서는 사지 못한다 (아군 지역에서만). 떠돌이 상단·국제무역상은
+  // 적국 무역지점에서는 사지 못한다 (아군 지역에서만). 국제상인·국제무역상은
   // 머무는 동이 적에게 넘어가면 이미 닫히므로 여기서 또 막지 않는다.
   if (st && onOwnLand(st.pos || player.pos)) return { kind: 'trade', title: tradeName(st.name), tier: TRADE_TIER };
   return null;
@@ -76,7 +125,7 @@ function renderShop() {
       </button>`;
     box.appendChild(row);
   }
-  /* ── 떠돌이 상단만 파는 유니크 아이템 (2026-08-08) ──
+  /* ── 국제상인만 파는 유니크 아이템 (2026-08-08) ──
    * 무기 계열(검·창·활)의 정해진 티어만 진열한다. 방패는 공용 드롭품이라 상단 무기 목록에는
    * 섞지 않는다 — 목록의 단일 출처는 data.js 다.
    * ⚠ 내 병종이 못 쓰는 것도 **보여 준다**(잠금). 안 보이면 상점에 물건이 하나뿐인 줄 안다. */
@@ -148,7 +197,7 @@ function renderShop() {
     b.addEventListener('click', () => sellUniqueItem(b.dataset.id));
   });
 }
-/** 떠돌이 상단·성에서 아이템을 산다 — 산 것은 **가방으로** 간다(끼는 것은 사람이 고른다) */
+/** 국제상인·성에서 아이템을 산다 — 산 것은 **가방으로** 간다(끼는 것은 사람이 고른다) */
 function buyUniqueItem(id) {
   const shop = activeShop();
   if (!shop || !player || (shop.kind !== 'caravan' && shop.kind !== 'castle')) return;
@@ -194,11 +243,15 @@ function buyItem(id) {
 }
 function openShop(castleGu = null) {
   castleShopGu = castleGu && GU_OFFICE[castleGu] ? castleGu : null;
-  if (!activeShop()) { log(`${TRADE_ICON} 성·무역상(지하철역)·떠돌이 상단(🐫)·국제무역상에 가까이 가세요`, 't-info'); return; }
+  if (!activeShop()) { log(`${TRADE_ICON} 성·무역상(지하철역)·국제상인(🐫)·국제무역상에 가까이 가세요`, 't-info'); return; }
   renderShop();
   document.getElementById('shop').classList.remove('hidden');
 }
-function openCastleShop(gu) { openShop(gu); }
+function openCastleShop(gu) {
+  if (!castleShopOwnedByPlayer(gu)) { denyEnemyCastleShop(gu); return false; }
+  openShop(gu);
+  return true;
+}
 
 /* ==================== 국제무역상 (주기 이벤트 — 아군 땅에 잠깐 선다) ====================
  * 舊: 4국 수도 상권에 고정 상점 4개. 항상 있으니 4등급 무기는 '언제든 가면 사는 것'이었다.
@@ -234,7 +287,7 @@ function spawnWorldPost() {
   const spot = worldSpot(gu);
   const el = document.createElement('div');
   el.className = 'world-marker';
-  // 그래픽은 일단 떠돌이 상단과 동일 (item 시트 행0 열0) — 전용 스프라이트는 추후 교체
+  // 그래픽은 옛 공용 마차(item 시트 행0 열0) — 전용 스프라이트는 추후 교체
   el.innerHTML = `<div class="bldg-sprite caravan-sprite"></div>`
     + `<span class="world-label">${spot.name} 국제무역상</span>`;
   setSprite(el.querySelector('.caravan-sprite'), 'item', 0, 0);
@@ -271,7 +324,7 @@ function tickWorldPost() {
   if (gameTime >= worldPost.nextAt) spawnWorldPost();
 }
 
-/* ==================== 떠돌이 상단 (2호선 순환, 2대 반대편 운행) ==================== */
+/* ==================== 국제상인 (강남 4국 순환, 2대 반대편 운행) ==================== */
 const caravans = []; // { progress, marker, el }
 let caravanPath = null;
 function initCaravan() {
@@ -281,9 +334,7 @@ function initCaravan() {
   for (const startFrac of [0, 0.5]) {
     const el = document.createElement('div');
     el.className = 'caravan-marker';
-    // 떠돌이 상단 = item 시트 행0 열0(마차, 진영무관)
-    el.innerHTML = `<div class="bldg-sprite caravan-sprite"></div><span class="caravan-label">떠돌이 상단</span>`;
-    setSprite(el.querySelector('.caravan-sprite'), 'item', 0, 0);
+    el.innerHTML = `<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>`;
     const cv = { progress: caravanPath.total * startFrac, marker: null, el, waitUntil: 0 };
     // 반경 안이면 상점, 멀면 💰 깃발 꽂고 행군 — 이때 상단은 CARAVAN_WAIT 동안 멈춰서 기다린다
     el.addEventListener('click', ev => {
@@ -294,19 +345,19 @@ function initCaravan() {
       commandMove(here, '💰');
       if (haversine(player.pos, here) < CARAVAN_WAIT_RANGE) {
         cv.waitUntil = gameTime + CARAVAN_WAIT;
-        log(`💰 떠돌이 상단이 ${CARAVAN_WAIT}초간 기다립니다 — 도착 후 클릭하면 상점`, 't-win');
+        log(`💰 국제상인이 ${CARAVAN_WAIT}초간 기다립니다 — 도착 후 클릭하면 상점`, 't-win');
       } else {
-        log(`💰 떠돌이 상단을 향해 이동 — ${CARAVAN_WAIT_RANGE}m 밖이라 상단은 계속 이동합니다`, 't-info');
+        log(`💰 국제상인을 향해 이동 — ${CARAVAN_WAIT_RANGE}m 밖이라 상인은 계속 이동합니다`, 't-info');
       }
     });
     // ⚠ anchor는 반드시 'bottom' — 'center'로 두면 줌아웃에서 상단이 남쪽(경기도)으로 밀려 보인다.
-    //   스프라이트가 180px인데 transform-origin이 bottom center라, 줌아웃(--bs 0.4)에서
+    //   표시 상자가 121px이고 transform-origin이 bottom center라, 줌아웃(--bs 0.4)에서
     //   그림이 '박스 아래쪽'으로 수축한다. anchor가 center면 그 아래쪽이 실제 좌표보다
-    //   ~83px 남쪽이고, 전국 줌아웃에서 83px는 수십 km다 (실제 신고된 현상).
+    //   수십 px 남쪽이고, 전국 줌아웃에서는 큰 거리 오차로 보인다 (실제 신고된 현상).
     //   다른 건물 마커는 전부 bottom이라 이 문제가 없었다.
     cv.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
       .setLngLat(pointAlong(caravanPath, cv.progress)).addTo(map);
-    addTip(el, `🐫 떠돌이 상단 (강남 4국 대순환)\n`
+    addTip(el, `🐫 국제상인 (강남 4국 대순환)\n`
       + `${CARAVAN_TIER}등급 무기 — ${weaponNameOf(CARAVAN_TIER, 'inf')}·${weaponNameOf(CARAVAN_TIER, 'arc')}·${weaponNameOf(CARAVAN_TIER, 'spear')}\n`
       + `공격력 ${pctUp(weaponOf(CARAVAN_TIER).atk)} · ${weaponOf(CARAVAN_TIER).price}냥\n클릭 → 멀면 이동, 가까우면 상점`);
     caravans.push(cv);
@@ -327,14 +378,14 @@ function tickCaravan(gdt) {
       c.progress += BASE_SPEED * CARAVAN_SPEED_MUL * gdt; // 행군 절반 속도 — 추격 가능
       if (c.progress >= caravanPath.total) c.progress -= caravanPath.total;
       c.marker.setLngLat(pointAlong(caravanPath, c.progress));
-      // 진행 방향 반전: 마차 아트 기본=왼쪽 향함 → 동쪽으로 갈 때 좌우반전 (2호선 북/남 구간 대응)
+      // 진행 방향 반전: 낙타 아트 기본=오른쪽 향함 → 서쪽으로 갈 때 내부 시트만 좌우반전
       const dd = 8;
       const pa = pointAlong(caravanPath, Math.max(0, c.progress - dd));
       const pb = pointAlong(caravanPath, Math.min(caravanPath.total, c.progress + dd));
-      c.el.classList.toggle('sail-left', (pb[0] - pa[0]) >= 0);
+      c.el.classList.toggle('sail-left', (pb[0] - pa[0]) < 0);
     }
     const lab = c.el.querySelector('.caravan-label');
-    if (lab) lab.textContent = waiting ? `상단 대기 ${Math.ceil(c.waitUntil - gameTime)}초` : '떠돌이 상단';
+    if (lab) lab.textContent = waiting ? `국제상인 대기 ${Math.ceil(c.waitUntil - gameTime)}초` : '국제상인';
     c.el.classList.toggle('waiting', waiting);
   }
   // 멀어지면 상점 자동 닫힘
@@ -1046,6 +1097,7 @@ function tickAcademy() {
  * app/loop가 개별 기능을 하나씩 알지 않게 한다. 새 거점을 추가할 때 이 두 목록만 고치면
  * 초기화나 틱 호출을 조용히 빠뜨리지 않는다. */
 function initSites() {
+  initCastleShopPrompt();
   initMobLairs();
   initFerry();
   initCaravan();
@@ -1056,6 +1108,7 @@ function initSites() {
   initWorldPosts();
 }
 function tickSites(gdt, dt) {
+  tickCastleShopPrompt();
   tickMobLairs();
   tickFerry(gdt);
   tickCaravan(gdt);

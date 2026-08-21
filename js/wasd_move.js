@@ -6,9 +6,11 @@
  * 위치 적분은 이 파일의 rAF가 Squad.tickVel 을 불러 본편 이동속도·한강 규칙으로 처리한다.
  * =================================================================== */
 (function () {
-  if (typeof wasdMode !== 'function' || !wasdMode()) return;
-
   function tune(key, fallback) {
+    if ((key === 'WASD_ZOOM_MIN' || key === 'WASD_ZOOM_MAX')
+        && typeof dungeonActive === 'function' && dungeonActive()) {
+      return typeof TUNE === 'object' ? (TUNE.DUNGEON_FIXED_ZOOM ?? 18) : 18;
+    }
     return typeof TUNE === 'object' ? (TUNE[key] ?? fallback) : fallback;
   }
 
@@ -16,9 +18,18 @@
   const keys = new Set();
   const CAP = { KeyW: 1, KeyA: 1, KeyS: 1, KeyD: 1,
                 ArrowUp: 1, ArrowLeft: 1, ArrowDown: 1, ArrowRight: 1 };
+  function gameplayBlocked() {
+    return typeof gameplayInputBlocked === 'function'
+      ? gameplayInputBlocked()
+      : (typeof gamePaused !== 'undefined' && gamePaused);
+  }
   addEventListener('keydown', e => {
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (gameplayBlocked()) {
+      if (CAP[e.code] || e.code === 'ShiftLeft' || e.code === 'ShiftRight') e.preventDefault();
+      return;
+    }
     if (CAP[e.code]) { keys.add(e.code); e.preventDefault(); }
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.add('Shift');
   });
@@ -47,9 +58,9 @@
   /* ---------- 카메라 ----------
    * jumpTo 는 진행 중인 MapLibre 제스처를 중단한다. 추적 중에는 기본 조작을 끄고
    * 중심·줌·방위·기울기를 한 번의 jumpTo 로 함께 넣어 카메라 주인을 하나로 둔다. */
-  const cam = { bearing: 0, pitch: 0, zoom: 0, zoomTo: 0 };
-  let orbit = null, holdUntil = 0, ready = false, grabAt = 0;
-  let wasdCompassEl = null, wasdNavControl = null;
+  const cam = { bearing: 0, pitch: 0, zoom: 0, zoomTo: 0, offset: [0, 0] };
+  let orbit = null, pan = null, holdUntil = 0, ready = false, grabAt = 0, cameraYieldAt = 0;
+  let wasdCompassEl = null, wasdNavControl = null, defaultHelp = '';
 
   function inGame() {
     const hud = document.getElementById('hud');
@@ -84,7 +95,9 @@
     btn('−', '축소', () => {
       cam.zoomTo = Math.max(tune('WASD_ZOOM_MIN', 13), cam.zoomTo - 1);
     });
-    const compass = btn('▲', '북쪽으로 정렬', () => { cam.bearing = 0; cam.pitch = 0; });
+    const compass = btn('▲', '북쪽으로 정렬·주인공 가운데', () => {
+      cam.bearing = 0; cam.pitch = 0; cam.offset = [0, 0];
+    });
     compass.classList.add('wasd-compass');
     wasdNavControl = { onAdd: () => box, onRemove: () => box.remove() };
     map.addControl(wasdNavControl, 'top-right');
@@ -95,16 +108,57 @@
     cam.bearing = map.getBearing();
     cam.pitch = Math.min(tune('WASD_PITCH_MAX', 60), map.getPitch());
     cam.zoom = cam.zoomTo = map.getZoom();
+    cam.offset = [0, 0];
     map.dragPan.disable(); map.dragRotate.disable(); map.scrollZoom.disable();
     map.doubleClickZoom.disable(); map.keyboard.disable(); map.touchZoomRotate.disable();
     if (map.touchPitch) map.touchPitch.disable();
     swapNavControl();
   }
 
+  function setWasdUi(active) {
+    const help = document.getElementById('control-help');
+    if (help) {
+      if (!defaultHelp) defaultHelp = help.innerHTML;
+      help.innerHTML = active
+        ? 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격 · 우클릭 드래그 회전 · 휠 줌 · 휠버튼 드래그 팬<br>휠버튼 클릭은 주인공 가운데'
+        : defaultHelp;
+    }
+    const staminaFill = document.getElementById('hud-stamina-fill');
+    const staminaBar = staminaFill && staminaFill.closest ? staminaFill.closest('.bar.stamina') : null;
+    if (staminaBar) staminaBar.classList.toggle('hidden', !active);
+  }
+
+  function releaseCamera() {
+    keys.clear(); attackHeld = false; orbit = null; pan = null;
+    if (typeof player !== 'undefined' && player) {
+      player.vel = null;
+      if (walking) { player.el.classList.remove('walking'); walking = false; }
+    }
+    updateArcherRangeGuide(false);
+    if (wasdNavControl && map.hasControl && map.hasControl(wasdNavControl)) map.removeControl(wasdNavControl);
+    if (window.navControl && map.hasControl && !map.hasControl(window.navControl)) map.addControl(window.navControl, 'top-right');
+    map.dragPan.enable(); map.dragRotate.enable(); map.scrollZoom.enable();
+    map.doubleClickZoom.enable(); map.keyboard.enable(); map.touchZoomRotate.enable();
+    if (map.touchPitch) map.touchPitch.enable();
+    ready = false; grabAt = 0; cameraYieldAt = 0;
+    cam.offset = [0, 0];
+    setWasdUi(false);
+  }
+
+  function refreshMode(immediate = false) {
+    const active = typeof wasdMode === 'function' && wasdMode();
+    if (!active) { releaseCamera(); return false; }
+    setWasdUi(true);
+    if (immediate && typeof player !== 'undefined' && player && player.marker && inGame()) {
+      ready = true; grabAt = 0; grabCamera();
+    } else if (!ready) grabAt = 0;
+    return true;
+  }
+
   function bindCamera() {
     const c = map.getContainer();
     c.addEventListener('pointerdown', e => {
-      if (!ready) return;
+      if (!ready || gameplayBlocked()) return;
       /* 2026-08-18 — 성·상점 등 기능 마커 클릭은 공격에서 빼되, 적과 몹 그림은 그대로
        * 공격 입력으로 받는다. 전부 막으면 큰 여우·곰은 그림을 정확히 누를수록 공격이 안 된다. */
       const marker = e.target && e.target.closest ? e.target.closest('.maplibregl-marker') : null;
@@ -115,16 +169,37 @@
       if (e.button === 0) {
         attackHeld = true; aimAt(e);
         if (attackMarker) {
-          swing();
-          nextSwingAt = performance.now() + tune('WASD_ATK_CD', 0.45) * 1000;
+          const hit = swing();
+          nextSwingAt = performance.now()
+            + (hit === false ? 60 : tune('WASD_ATK_CD', 0.45) * 1000);
         }
         return;
       }
+      if (e.button === 1) {
+        e.preventDefault();
+        pan = { id: e.pointerId, x: e.clientX, y: e.clientY,
+          startX: e.clientX, startY: e.clientY, moved: false };
+        try { c.setPointerCapture(e.pointerId); } catch (_) {}
+        return;
+      }
+      if (e.button !== 2) return;
+      e.preventDefault();
       orbit = { id: e.pointerId, x: e.clientX, y: e.clientY };
       try { c.setPointerCapture(e.pointerId); } catch (_) {}
     });
     c.addEventListener('pointermove', e => {
       aimAt(e);
+      if (pan && e.pointerId === pan.id) {
+        try {
+          const before = map.unproject([pan.x, pan.y]);
+          const after = map.unproject([e.clientX, e.clientY]);
+          cam.offset = [cam.offset[0] + before.lng - after.lng,
+            cam.offset[1] + before.lat - after.lat];
+          if (Math.hypot(e.clientX - pan.startX, e.clientY - pan.startY) >= 2) pan.moved = true;
+        } catch (_) {}
+        pan.x = e.clientX; pan.y = e.clientY;
+        return;
+      }
       if (!orbit || e.pointerId !== orbit.id) return;
       cam.bearing += (e.clientX - orbit.x) * 0.30;
       cam.pitch = Math.max(0, Math.min(tune('WASD_PITCH_MAX', 60),
@@ -133,6 +208,13 @@
     });
     const end = e => {
       if (e.button === 0) attackHeld = false;
+      if (pan && e.pointerId === pan.id) {
+        try { c.releasePointerCapture(pan.id); } catch (_) {}
+        if (!pan.moved) cam.offset = [0, 0]; // 휠 단독 클릭은 즉시 주인공 가운데로 복귀
+        pan = null;
+        holdUntil = performance.now() + 120;
+        return;
+      }
       if (!orbit || e.pointerId !== orbit.id) return;
       try { c.releasePointerCapture(orbit.id); } catch (_) {}
       orbit = null;
@@ -140,6 +222,8 @@
     };
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
+    c.addEventListener('contextmenu', e => { if (ready) e.preventDefault(); });
+    c.addEventListener('auxclick', e => { if (ready && e.button === 1) e.preventDefault(); });
     c.addEventListener('wheel', e => {
       if (!ready) return;
       e.preventDefault();
@@ -149,10 +233,17 @@
   }
 
   function applyCamera(dt) {
-    /* 🎬 진행 중인 연출(flyTo·easeTo)에는 양보한다. 게임이 카메라 연출을 쓰는 곳이
-     * 시작 flyTo 말고도 있다 — 튜토리얼 공성 이동의 카메라를 매 프레임 덮지 않는다.
-     * 우리 자신의 jumpTo 는 동기 완료라 다음 프레임에는 isMoving 이 false 다. */
-    if (typeof map.isMoving === 'function' && map.isMoving()) return;
+    /* 🎬 진행 중인 연출(flyTo·easeTo)에는 잠시 양보한다. 옛 코드는 isMoving이 풀릴 때까지
+     * 상한 없이 return하여 간헐적으로 주인공만 움직였다. 연출의 최종 시점을 동기화하되
+     * 실시간 상한 뒤에는 jumpTo가 남은 전환을 끊고 추적권을 되찾는다. */
+    if (typeof map.isMoving === 'function' && map.isMoving()) {
+      const now = performance.now();
+      if (!cameraYieldAt) cameraYieldAt = now;
+      cam.bearing = map.getBearing();
+      cam.pitch = Math.min(tune('WASD_PITCH_MAX', 60), map.getPitch());
+      cam.zoom = cam.zoomTo = map.getZoom();
+      if (now - cameraYieldAt < tune('WASD_CAM_YIELD_MAX_MS', 2200)) return;
+    } else cameraYieldAt = 0;
     if (cam.bearing > 180) cam.bearing -= 360;
     else if (cam.bearing < -180) cam.bearing += 360;
 
@@ -161,8 +252,10 @@
 
     const cur = map.getCenter();
     const a = 1 - Math.exp(-tune('WASD_CAM_K', 6) * dt);
-    const lng = cur.lng + (player.pos[0] - cur.lng) * a;
-    const lat = cur.lat + (player.pos[1] - cur.lat) * a;
+    const targetLng = player.pos[0] + cam.offset[0];
+    const targetLat = player.pos[1] + cam.offset[1];
+    const lng = cur.lng + (targetLng - cur.lng) * a;
+    const lat = cur.lat + (targetLat - cur.lat) * a;
     if (Math.abs(lng - cur.lng) < 1e-9 && Math.abs(lat - cur.lat) < 1e-9
         && cam.zoom === map.getZoom() && cam.bearing === map.getBearing()
         && cam.pitch === map.getPitch()) return;
@@ -170,8 +263,9 @@
     if (wasdCompassEl) wasdCompassEl.style.transform = `rotate(${-cam.bearing}deg)`;
   }
 
-  /* ---------- 궁병 공격 범위 ----------
+  /* ---------- 궁병·창병 공격 범위 ----------
    * 2026-08-18 — WASD 공격이 공통 50m만 써 궁병의 150m 사거리를 잃었다.
+   * 2026-08-20 — 창병도 찌르기 거리를 읽을 수 있게 같은 점선 원을 쓴다.
    * 범위 표시는 화면 픽셀이 아니라 현재 위치에서 계산한 지리 좌표 원으로 유지한다. */
   const ARCHER_RANGE_SOURCE = 'wasd-archer-range';
   const ARCHER_RANGE_LAYER = 'wasd-archer-range-line';
@@ -189,7 +283,7 @@
       ? unitRange : Math.max(0, tune('ARCHER_RANGE', 150));
   }
   function archerRangeData(sq) {
-    if (!sq || sq.type !== 'arc' || !Array.isArray(sq.pos)
+    if (!sq || !Array.isArray(sq.pos)
         || typeof offsetPoint !== 'function') return emptyArcherRangeData();
     const range = wasdAttackRange(sq);
     const coordinates = [];
@@ -221,7 +315,7 @@
     const source = ensureArcherRangeSource();
     if (!source || typeof source.setData !== 'function') return;
     const unit = show && typeof player !== 'undefined' && player
-      && player.type === 'arc' && Array.isArray(player.pos) ? player : null;
+      && Array.isArray(player.pos) ? player : null;
     const sig = unit
       ? `${unit.pos[0].toFixed(6)},${unit.pos[1].toFixed(6)},${wasdAttackRange(unit)}` : 'off';
     if (sig === archerRangeSig) return;
@@ -240,7 +334,7 @@
 
   function swingTargets(aimPos) {
     const out = [];
-    const attackArc = tune('WASD_ATK_ARC', 240);
+    const attackArc = tune('WASD_ATK_ARC', 300);
     const attackRange = wasdAttackRange(player);
     const arc = attackArc / 2 * Math.PI / 180;
     const aim = (attackArc < 360 && aimPos)
@@ -293,21 +387,21 @@
   }
 
   function swing() {
-    if (['dead', 'retreat', 'ferry'].includes(player.state)) return;
-    if (player.combatMotionTimer) return;
+    if (['dead', 'retreat', 'ferry'].includes(player.state)) return false;
+    if (player.combatMotionTimer) return false;
     const aimPos = aimPosNow();
     const hits = swingTargets(aimPos);
     const primary = hits[0] || null;
     // 궁병은 유효 사거리 안의 대상이 있을 때만 활을 당긴다. 근접 병종의 빈 공간 휘두르기는 유지한다.
-    if (!primary && player.type === 'arc') return;
+    if (!primary && player.type === 'arc') return false;
     const at = primary ? primary.foe.pos : (aimPos || player.pos);
     if (typeof player.strike === 'function') {
-      if (player.strike(at, primary ? primary.foe : null) === false) return;
+      if (player.strike(at, primary ? primary.foe : null) === false) return false;
     } else if (typeof player.playCombatMotion === 'function') {
       player.playCombatMotion('strike', at, 380,
         primary ? primary.foe : null);
     }
-    if (!primary) return;
+    if (!primary) return true;
 
     const shown = Math.round(player.attackTotal || 0);
     let squadHitIdx = 0;
@@ -337,6 +431,7 @@
       const c = player.critRoll(base);
       h.foe.loseTroop(gangDmg(c.dmg, h.foe, h.battle), c.crit, player, shown);
     }
+    return true;
   }
 
   /* ---------- 이동 ---------- */
@@ -351,7 +446,10 @@
     }
     if (player.path) player.stop();
     if (typeof destMarker !== 'undefined' && destMarker) { destMarker.remove(); destMarker = null; }
-    if (!walking) { player.el.classList.add('walking'); walking = true; }
+    /* 전투·정지 계통이 루트의 walking 클래스를 지워도 로컬 boolean은 그 사실을 모른다.
+     * 이동 중에는 DOM을 매 프레임 진실로 맞춰 반복 Shift 뒤 1프레임 정지를 막는다. */
+    player.el.classList.add('walking');
+    walking = true;
     const br = map.getBearing() * Math.PI / 180;
     const sin = Math.sin(br), cos = Math.cos(br);
     const right = v[0], up = -v[1];
@@ -372,6 +470,11 @@
     last = ts;
     if (!dt) return;
 
+    if (typeof wasdMode !== 'function' || !wasdMode()) {
+      if (ready || grabAt) releaseCamera();
+      return;
+    }
+
     if (typeof player === 'undefined' || !player || !player.marker
         || player.state === 'dead' || !inGame()) {
       updateArcherRangeGuide(false);
@@ -385,42 +488,53 @@
     }
     updateArcherRangeGuide(true);
 
-    if (typeof gamePaused !== 'undefined' && gamePaused) {
+    if (gameplayBlocked()) {
+      keys.clear();
+      attackHeld = false;
       player.vel = null;
       if (walking) { player.el.classList.remove('walking'); walking = false; }
-      // 2026-08-18 — 일시정지는 이동·공격만 멈추며, 멈춘 판을 둘러보는 카메라는 유지한다.
+      // 2026-08-21 — 일시정지·공성 메시지는 입력만 막고, 멈춘 판을 둘러보는 카메라는 유지한다.
+      if (performance.now() >= holdUntil) applyCamera(dt);
+      return;
+    }
+
+    /* 2026-08-18 — 자동 퇴각 중 누르고 있던 WASD가 movePlayer()로 들어가면 player.stop()이
+     * 퇴각 경로만 지우고 state는 retreat로 남겨, 부활 없이 영원히 점멸했다. 퇴각 이동의 주인은
+     * Squad.tick 하나뿐이며 여기서는 입력 속도만 비우고 카메라 추적만 계속한다. */
+    if (player.state === 'retreat') {
+      player.vel = null;
+      if (walking) { player.el.classList.remove('walking'); walking = false; }
       if (performance.now() >= holdUntil) applyCamera(dt);
       return;
     }
 
     movePlayer(dt);
     /* 적분은 60Hz(rAF)에서 — Squad.tick(20Hz)에 두면 추적 카메라와 박자가 어긋나
-     * 캐릭터가 뚝뚝 끊긴다. running(게임오버)·gamePaused(일시정지)·배속은 본편 규칙을 따른다. */
+     * 캐릭터가 뚝뚝 끊긴다. running(게임오버)·gamePaused(일시정지)·배속은 본편 규칙을 따른다.
+     * 2026-08-20 — 던전은 지상 주인공 배수를 상쇄해 미로 설계 기준속도로 보정한다. */
     if (typeof running !== 'undefined' && running
         && typeof player.tickVel === 'function' && typeof timescale !== 'undefined') {
-      player.tickVel(dt * timescale);
+      const dungeonMul = typeof dungeonPlayerMoveMul === 'function' ? dungeonPlayerMoveMul() : 1;
+      player.tickVel(dt * timescale * dungeonMul);
     }
     if (attackHeld && ts >= nextSwingAt) {
-      nextSwingAt = ts + tune('WASD_ATK_CD', 0.45) * 1000;
-      swing();
+      /* 2026-08-21 — 예전에는 쿨다운을 먼저 올려 모션 중 입력은 사라지고 450ms만 밀렸다.
+       * 못 휘둘렀으면 짧게 미뤄 모션이 끝난 직후 다시 시도한다. */
+      nextSwingAt = ts + (swing() === false ? 60 : tune('WASD_ATK_CD', 0.45) * 1000);
     }
     if (performance.now() >= holdUntil) applyCamera(dt);
   }
 
   addEventListener('load', () => {
-    const help = document.getElementById('control-help');
-    if (help) help.innerHTML = 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격 · 드래그 시야 회전 · 휠 줌';
-    /* 2026-08-18 — 스태미너 바는 WASD 판 전용이다. 원판에는 질주가 없으므로 숨겨 둔다.
-     * 부모판 공유 파일인 hud.js에는 wasdMode 분기를 넣지 않는다. */
-    const staminaFill = document.getElementById('hud-stamina-fill');
-    const staminaBar = staminaFill && staminaFill.closest ? staminaFill.closest('.bar.stamina') : null;
-    if (staminaBar) staminaBar.classList.remove('hidden');
     const wait = setInterval(() => {
       if (typeof map === 'undefined' || !map) return;
       clearInterval(wait);
       bindCamera();
-      window.__wasd = { cam, aimPosNow, swingTargets, swing, get aim() { return aimPosNow(); } };
-      console.info('[wasd] WASD 조작 활성 — 이동 / 드래그 회전 / 휠 줌 / 좌클릭 공격');
+      window.__wasd = { cam, aimPosNow, wasdAttackRange, archerRangeData,
+        swingTargets, swing, refreshMode, get active() { return ready; },
+        get aim() { return aimPosNow(); } };
+      refreshMode(false);
+      console.info('[wasd] WASD 조작 준비 — 지상 비활성 / 던전 진입 시 자동 전환');
       requestAnimationFrame(frame);
     }, 100);
   });

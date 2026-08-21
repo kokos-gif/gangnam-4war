@@ -10,6 +10,10 @@
 let loopTimer = null;
 let gamePaused = false;
 let gamePausedAt = 0;
+function gameplayInputBlocked() {
+  return !!gamePaused
+    || (typeof tutorialSiegeMessageActive === 'function' && tutorialSiegeMessageActive());
+}
 function syncPauseUI() {
   document.documentElement.classList.toggle('game-paused', gamePaused);
   const btn = document.getElementById('pause-btn');
@@ -28,7 +32,7 @@ function shiftPausedRealtimeDeadlines(ms) {
   if (typeof POTION_ON === 'object' && POTION_ON) {
     for (const b of Object.values(POTION_ON)) if (b && activeAtPause(b.until)) b.until += ms;
   }
-  if (typeof playerSkill3Until !== 'undefined' && activeAtPause(playerSkill3Until)) playerSkill3Until += ms;
+  if (typeof playerSkill4Until !== 'undefined' && activeAtPause(playerSkill4Until)) playerSkill4Until += ms;
   if (typeof specialWindowUntil !== 'undefined' && activeAtPause(specialWindowUntil)) specialWindowUntil += ms;
   if (typeof specialNextAt !== 'undefined' && activeAtPause(specialNextAt)) specialNextAt += ms;
   if (typeof cityAttackCd === 'object' && cityAttackCd) {
@@ -71,53 +75,65 @@ function tick() {
   const dt = Math.min((now - lastTs) / 1000, 0.25);
   lastTs = now;
   const gdt = dt * timescale;
-  gameTime += gdt;
-
   const tutorial = typeof tutorialModeActive === 'function' && tutorialModeActive();
-  if (player) {
-    player.tick(gdt);
-    if (!tutorial) {
-      player.tickHeal(gdt);
-      player.tickDepot(gdt);
-      player.tickTrain(gdt);
-      player.tickClinic(gdt);
-      player.tickStable(gdt);
+  const tutorialSiegePaused = tutorial
+    && typeof tutorialSiegeMessageActive === 'function' && tutorialSiegeMessageActive();
+  if (!tutorialSiegePaused) {
+    gameTime += gdt;
+    if (player) {
+      player.tick(gdt);
+      if (!tutorial) {
+        player.tickHeal(gdt);
+        player.tickDepot(gdt);
+        player.tickTrain(gdt);
+        player.tickClinic(gdt);
+      }
+      if (player.retreatGrace > 0) player.retreatGrace -= gdt;
     }
-    if (player.retreatGrace > 0) player.retreatGrace -= gdt;
+    for (const e of enemies) e.tick(gdt);
+    // 죽은 부대 정리 — 마커 제거는 die/vanish의 setTimeout 클로저가 담당하므로 배열에서만 제거
+    // (방치 시 리스폰 누적으로 배열이 무한 증가 → 장기 세션 틱 비용·메모리 누수)
+    if (enemies.some(e => e.state === 'dead')) enemies = enemies.filter(e => e.state !== 'dead');
+    if (typeof syncGameBgmPool === 'function') syncGameBgmPool();
+    tickTargeting(dt);
+    tryStartBattles();
+    tickBattles(gdt);
+    tickFrontlines();
   }
-  for (const e of enemies) e.tick(gdt);
-  // 죽은 부대 정리 — 마커 제거는 die/vanish의 setTimeout 클로저가 담당하므로 배열에서만 제거
-  // (방치 시 리스폰 누적으로 배열이 무한 증가 → 장기 세션 틱 비용·메모리 누수)
-  if (enemies.some(e => e.state === 'dead')) enemies = enemies.filter(e => e.state !== 'dead');
-  tickTargeting(dt);
-  tryStartBattles();
-  tickBattles(gdt);
-  tickFrontlines();
   if (tutorial) {
-    tickTutorial(gdt, dt);
+    if (!tutorialSiegePaused) tickTutorial(gdt, dt);
     // tickBattles 뒤에 튜토리얼 전선 압축이 좌표를 다시 움직이므로 같은 틱에 슬롯 투영을 재동기화한다.
-    if (typeof refreshBattleCrowdOffsets === 'function') refreshBattleCrowdOffsets();
-    tickTimedItems();
-    tickHealOver(gdt);
-    tickMp(gdt);
+    if (!tutorialSiegePaused && typeof refreshBattleCrowdOffsets === 'function') refreshBattleCrowdOffsets();
+    if (!tutorialSiegePaused) {
+      tickTimedItems();
+      tickHealOver(gdt);
+      tickMp(gdt);
+    }
     sortMarkerDepth();
     updateHUD();
     perfAcc.tickMs += performance.now() - t0;
     perfAcc.frames++;
     return;
   }
-  tickAI(dt);
-  tickCapture(gdt, dt);
-  tickItems(gdt, dt);
-  if (typeof tickFarming === 'function') tickFarming(gdt);
-  tickGarrison();
-  tickPatrol(gdt); // 수비대 순찰 — 직선 이동(라우팅 0회). tryStartBattles가 교전을 붙인다
-  tickHero(gdt, dt); // 영웅 국경 순찰 + 지원 — 직선 이동. dt(실시간)는 재탐색·영토검사 주기용
-  if (typeof tickSages === 'function') tickSages(gdt); // 도사 배회·축복·도망 (js/npcs.js — 없는 판은 no-op)
-  if (typeof tickSites === 'function') tickSites(gdt, dt); // 상단·나룻배·지원·연구는 sites가 내부 순서를 책임진다
-  tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
-  if (typeof tickContinuousRaid === 'function') tickContinuousRaid();
-  if (typeof tickQuestTour === 'function') tickQuestTour();
+  const dungeon = typeof dungeonActive === 'function' && dungeonActive();
+  if (!dungeon) {
+    tickAI(dt);
+    tickCapture(gdt, dt);
+    tickItems(gdt, dt);
+    if (typeof tickFarming === 'function') tickFarming(gdt);
+    tickGarrison();
+    tickPatrol(gdt); // 수비대 순찰 — 직선 이동(라우팅 0회). tryStartBattles가 교전을 붙인다
+    tickHero(gdt, dt); // 영웅 국경 순찰 + 지원 — 직선 이동. dt(실시간)는 재탐색·영토검사 주기용
+    if (typeof tickSages === 'function') tickSages(gdt); // 도사 배회·축복·도망 (js/npcs.js — 없는 판은 no-op)
+    if (typeof tickSites === 'function') tickSites(gdt, dt); // 상단·나룻배·지원·연구는 sites가 내부 순서를 책임진다
+  }
+  // 2026-08-19 — 지하 원정대는 광장 경비병이라 AI는 멈추되, 개별 이동·근접 교전은 계속 돈다.
+  if (dungeon && typeof tickDungeonMobsOnly === 'function') tickDungeonMobsOnly(gdt, dt);
+  else tickMobs(gdt, dt); // dt(실시간)는 추격 재경로 쿨다운용
+  if (!dungeon) {
+    if (typeof tickContinuousRaid === 'function') tickContinuousRaid();
+    if (typeof tickQuestTour === 'function') tickQuestTour();
+  }
   tickTimedItems(); // 인삼(이동속도)·육포(공격속도) 만료 처리
   tickHealOver(gdt); // 순차회복(탕약류) — 전투 중에도 돈다(자연 회복과 달리)
   if (typeof tickFog === 'function') tickFog(dt); // 🌫 안개 — 표시 전용(js/fog.js). 실시간 dt 로 스로틀
@@ -159,6 +175,7 @@ let pendingRevival = null; // 퇴각·전멸 뒤에도 현재 판을 보존한 �
 async function startGame(addrName, pos, keepStats, join, options = null) {
   gameEpoch++;
   resetGamePause();
+  if (typeof resetDungeonRuntimeState === 'function') resetDungeonRuntimeState();
   if (typeof clearCastleShop === 'function') clearCastleShop();
   pendingRevival = null;
   const gameoverOverlay = document.getElementById('gameover-overlay');
@@ -170,7 +187,12 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
   if (!tutorial && join && join.kingdom) {
     const cap = KINGDOMS[join.kingdom] && KINGDOMS[join.kingdom].capital;
     const fallback = cap && (CAPITAL_POS[cap] || GU_OFFICE[cap]);
-    const picked = typeof majorHubSpawnPoint === 'function' ? majorHubSpawnPoint(join.kingdom, 120, 260) : null;
+    const spawnMinM = join.kingdom === 'wu'
+      ? (typeof TUNE === 'object' ? (TUNE.START_WU_SPAWN_MIN_M ?? 520) : 520) : 120;
+    const spawnMaxM = join.kingdom === 'wu'
+      ? (typeof TUNE === 'object' ? (TUNE.START_WU_SPAWN_MAX_M ?? 700) : 700) : 260;
+    const picked = typeof majorHubSpawnPoint === 'function'
+      ? majorHubSpawnPoint(join.kingdom, spawnMinM, spawnMaxM) : null;
     if (picked || fallback) pos = (picked || fallback).slice();
   }
   document.getElementById('start-overlay').classList.add('hidden');
@@ -200,7 +222,8 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     // 고급모병서로 올린 병력 상한과 '불'도 영구·소지품이라 같이 이관한다
     recruitStack: player.recruitStack || 0, recruitPct: player.recruitPct || 0, buck: player.buck || 0,
     // 장착품도 소지품이다. 새 Squad 생성자가 null로 시작하므로 명시적으로 이관한다.
-    armor: player.armor, weaponItem: player.weaponItem, unique: player.unique,
+    armor: player.armor, weaponItem: player.weaponItem,
+    shieldItem: player.shieldItem, unique: player.unique,
   } : null;
   if (player) {
     endBattlesOf(player); // 주소 변경 중이던 옛 부대가 뒤에서 계속 싸우다 gameOver를 띄우는 유령 전투 방지
@@ -255,6 +278,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
   player.armor = keep ? keep.armor : null;
   player.equipItem(null);
   if (keep && keep.weaponItem) player.equipItem(keep.weaponItem);
+  if (keep && keep.shieldItem) player.equipItem(keep.shieldItem);
   if (keep && keep.unique) player.equipItem(keep.unique);
   if (keep) { player.ginseng = keep.ginseng; player.jerky = keep.jerky; }
   if (keep) { player.tacticsBonus = keep.tacticsBonus || 0; player.formationBonus = keep.formationBonus || 0; }
@@ -380,15 +404,20 @@ function gameOver(title, desc) {
   resetGamePause();
   const squad = player;
   const epoch = gameEpoch;
-  const castle = nearestRevivalCastle(squad && squad.pos);
-  const request = pendingRevival = { squad, castle, epoch };
+  const dungeonTarget = typeof dungeonRevivalTarget === 'function' ? dungeonRevivalTarget() : null;
+  const castle = dungeonTarget || nearestRevivalCastle(squad && squad.pos);
+  const request = pendingRevival = { squad, castle, epoch, dungeon: !!dungeonTarget };
   const panelDelay = Math.max(0, typeof TUNE === 'object' ? (TUNE.REVIVE_PANEL_DELAY_MS ?? 350) : 350);
   setTimeout(() => {
     if (pendingRevival !== request) return;
-    document.getElementById('gameover-title').textContent = title;
-    document.getElementById('gameover-desc').textContent = castle
+    document.getElementById('gameover-title').textContent = request.dungeon ? '던전 원정 실패' : title;
+    document.getElementById('gameover-desc').textContent = request.dungeon
+      ? `${desc} 진행도를 초기화하고 자기 국 입구 밖에서 재정비합니다.`
+      : castle
       ? `${desc} ${guShort(castle.gu)}성에서 부대를 재정비할 수 있습니다.`
       : desc;
+    document.getElementById('revive-btn').textContent = request.dungeon
+      ? '입구 밖에서 재정비' : '가까운 아군 성에서 부활';
     document.getElementById('gameover-overlay').classList.remove('hidden');
   }, panelDelay);
 }
@@ -425,7 +454,7 @@ function revivePlayer() {
   player.el.style.removeProperty('opacity');
   player.el.classList.remove('retreating', 'walking', 'hit-stop');
   const charWrap = player.el.querySelector('.char-wrap');
-  if (charWrap) charWrap.classList.remove('strike', 'skill1');
+  if (charWrap) charWrap.classList.remove('strike', 'skill1', 'skill2', 'skill3', 'skill4');
   const hitReact = player.el.querySelector('.hit-react');
   if (hitReact) hitReact.classList.remove('hit');
   player.marker.setLngLat(player.pos);
@@ -437,10 +466,17 @@ function revivePlayer() {
   clearTargetRing();
   setFrontBadge(false);
   document.getElementById('gameover-overlay').classList.add('hidden');
-  if (map && typeof map.jumpTo === 'function') map.jumpTo({ center: player.pos });
+  document.getElementById('revive-btn').textContent = '가까운 아군 성에서 부활';
+  const finishedDungeon = pending.dungeon && typeof finishDungeonFailureRevival === 'function'
+    ? finishDungeonFailureRevival(castle) : false;
+  if (!finishedDungeon && map && typeof map.jumpTo === 'function') map.jumpTo({ center: player.pos });
   updateHUD();
   updatePromoteBtn();
-  log(`🏯 ${guShort(castle.gu)}성에서 부활했습니다 — 보유 금 ${lostGold}냥을 잃었습니다.`, 't-info');
+  if (!finishedDungeon) {
+    log(`🏯 ${guShort(castle.gu)}성에서 부활했습니다 — 보유 금 ${lostGold}냥을 잃었습니다.`, 't-info');
+  } else if (lostGold) {
+    log(`💸 던전 재정비 비용으로 보유 금 ${lostGold}냥을 잃었습니다.`, 't-info');
+  }
 
   running = true;
   lastTs = null;

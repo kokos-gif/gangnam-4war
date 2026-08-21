@@ -74,11 +74,14 @@ function mobLairLife(rng = Math.random) {
   return lo + rng() * (hi - lo);
 }
 
-/* 2026-08-18 — 공원 중심에서만 쥐·뱀이 보충되도록 주택가 무작위 배치를 막는다. */
-function mobParkSpawnPoint() {
+/* 2026-08-18 — 공원 중심에서만 쥐·뱀이 보충되도록 주택가 무작위 배치를 막는다.
+ * 두 종을 같은 공원에 놓으면 각 1마리여도 한 무리처럼 붙어 보이므로, 쥐는 가장 가까운
+ * 공원·뱀은 그다음 공원으로 분리한다. */
+function mobParkSpawnPoint(key) {
   if (!Array.isArray(mobSpawnOrigin) || !Array.isArray(MOB_PARK_HABITATS)) return null;
-  const park = MOB_PARK_HABITATS.slice()
-    .sort((a, b) => haversine(mobSpawnOrigin, a.pos) - haversine(mobSpawnOrigin, b.pos))[0];
+  const parks = MOB_PARK_HABITATS.slice()
+    .sort((a, b) => haversine(mobSpawnOrigin, a.pos) - haversine(mobSpawnOrigin, b.pos));
+  const park = parks[key === 'snake' && parks.length > 1 ? 1 : 0];
   if (!park) return null;
   const slots = [[0, 0], [28, 0], [28, 90], [28, 180], [28, 270],
     [52, 36], [52, 108], [52, 180], [52, 252], [52, 324]];
@@ -93,7 +96,8 @@ function mobParkSpawnPoint() {
 
 /* mob.js의 선택적 배치 훅. undefined=기존 플레이어 주변 생성, null=이번 보충 보류. */
 function mobSpawnPoint(key, type) {
-  if (type && type.habitat === 'park') return mobParkSpawnPoint();
+  if (typeof dungeonActive === 'function' && dungeonActive()) return null; // 2026-08-19 — 지하에 있는 동안 지상 보충 보류
+  if (type && type.habitat === 'park') return mobParkSpawnPoint(key);
   if (key !== 'bandit' && key !== 'deserter') return undefined;
   if (!player) return null;
   const spawnMin = TUNE.MOB_LAIR_SPAWN_MIN ?? 80;
@@ -120,7 +124,7 @@ function mobSpawnPoint(key, type) {
   return null;
 }
 
-/* 소굴 사람형 몹은 적 부대 전과의 1/4로 합산한다. 몹 40명 = 적 부대 10부대. */
+/* 소굴 사람형 몹만 적 부대 전과의 1/4로 합산한다. 야생·던전 몹은 전과 대신 드롭·층 개방만 준다. */
 function awardMobExperience(mob) {
   if (!mob || !mob.lairId) return;
   const value = Number.isFinite(TUNE.MOB_MERIT) ? TUNE.MOB_MERIT : 0.25;

@@ -24,6 +24,19 @@ function updateTonicBtn() {
     : player.gold < cost ? `탕약 ${cost}냥 (돈 부족)`
     : `탕약 ${heal}명 · ${cost}냥`;
 }
+function updateCavalryAdvanceBtn() {
+  const btn = document.getElementById('cavalry-advance-btn');
+  if (!btn) return;
+  const stable = player && typeof player.stableAt === 'function' ? player.stableAt() : null;
+  const visible = !!(stable && player && !player.mounted);
+  btn.classList.toggle('hidden', !visible);
+  if (!visible) return;
+  const stateBlocked = ['dead', 'retreat', 'ferry', 'battle'].includes(player.state);
+  btn.disabled = !player.elite || stateBlocked;
+  btn.textContent = !player.elite ? '🐎 기마대전진 (특임대 필요)'
+    : stateBlocked ? '🐎 기마대전진 (지금 사용 불가)' : '🐎 기마대전진';
+  btn.title = `${stable.name} 기마훈련소에서 버튼을 눌러 기병으로 전직합니다`;
+}
 function updateHUD() {
   if (!player) return;
   if (typeof updateKillStreakHUD === 'function') updateKillStreakHUD();
@@ -48,6 +61,7 @@ function updateHUD() {
   renderBuffSlots();
   const inj = Math.floor(player.injured), lost = Math.round(player.permaLost);
   if (typeof updateTonicBtn === 'function') updateTonicBtn();
+  updateCavalryAdvanceBtn();
   let troopsTxt = `${Math.max(0, player.troops)} / ${player.maxTroops}`;
   if (inj > 0 || lost > 0) troopsTxt += ` (부상 ${inj} · 손실 ${lost})`;
   document.getElementById('hud-troops').textContent = troopsTxt;
@@ -88,8 +102,7 @@ function updateHUD() {
    *   있어서' 있던 장치였다. 손이 가는 곳이 지도로 옮겨졌으니 화면을 건드리지 않는다. */
   /* ⚡ 전투력 탭이 열려 있으면 여기서 다시 그린다 — 육포·인삼·버프가 켜지고 꺼지는 것이
    * 숫자에 실시간으로 반영돼야 한다. 실제 DOM 쓰기는 값이 바뀐 프레임에만 일어난다(renderPower 의 서명). */
-  if (typeof panelTab !== 'undefined' && panelTab === 'power'
-      && typeof panelOpen === 'function' && panelOpen()) renderPower();
+  if (typeof panelTab !== 'undefined' && panelTab === 'power') renderPower();
   // 먹는 아이템 단축창: 보유 수 표시, 0이면 비활성 + 남은 효과 시간 요약
   // ⚠ 버튼 id 는 표의 key 에서 만든다(q-ginseng · q-jerky). 표에 줄을 더하면 버튼도
   //   index.html 에 같은 규칙으로 하나 넣으면 된다 — key 별 분기를 다시 만들지 말 것.
@@ -107,18 +120,18 @@ function updateHUD() {
     }
     if (remain > 0) quick.push(`${c.icon}${potionEffectText(c)} ${Math.ceil(remain / 1000)}초`);
   }
-  const skill3Remain = typeof playerSkill3RemainMs === 'function' ? playerSkill3RemainMs() : 0;
-  if (skill3Remain > 0) quick.push(`🔥전투 강화 ×${TUNE.SKILL3_MUL ?? 1.5} ${Math.ceil(skill3Remain / 1000)}초`);
+  const skill4Remain = typeof playerSkill4RemainMs === 'function' ? playerSkill4RemainMs() : 0;
+  if (skill4Remain > 0) quick.push(`🔥전투 강화 ×${TUNE.SKILL4_MUL ?? 1.5} ${Math.ceil(skill4Remain / 1000)}초`);
   const qb = document.getElementById('quick-buffs');
   if (qb) qb.textContent = quick.length ? quick.join(' · ') : '활성 버프 없음';
-  // 펼쳐진 탭만 갱신한다. 접혀 있으면 아무것도 안 그린다 — 안 보이는 DOM 을 매 프레임
+  // 항상 펼쳐진 본문 중 현재 선택된 탭만 갱신한다 — 안 보이는 탭 DOM 을 매 프레임
   // 쓰는 것이 2026-08-05 감사에서 잡힌 종류의 낭비다(점령 라벨 건과 같은 교훈).
   /* 빠른칸(강남 전용 quick.js)은 **상시 띠**라 패널과 무관하게 매 프레임 그린다(2026-08-08 리뷰).
-   * renderInventory 꼬리에만 두면 패널 닫힘 + 가방 서명 이른 반환에 걸려 시작 직후
+   * renderInventory 꼬리에만 두면 다른 탭 선택 + 가방 서명 이른 반환에 걸려 시작 직후
    * 빈 격자로 남고 남은시간·효과 테두리가 멈춘다. 내용이 그대로면 renderQuick 안의
    * 서명 검사가 DOM 을 건너뛴다 · 부모엔 파일이 없어 typeof 로 막는다(0-diff). */
   if (typeof renderQuick === 'function') renderQuick();
-  if (panelTab === 'unit' && panelOpen()) { renderUnitInfo(); renderInventory(); }
+  if (panelTab === 'unit') { renderUnitInfo(); renderInventory(); }
 }
 
 /* ==================== 공력 (스킬 자원 · 프로필의 파란 바) ====================
@@ -248,13 +261,13 @@ const TIMED_ITEMS = {
     get: () => jerkyUntil, set: v => { jerkyUntil = v; },
   },
 };
-/* ---------- 툴에서 등록한 물약을 위 표에 합류시킨다 ----------
+/* ---------- item_defs.js에 등록한 소모품을 위 표에 합류시킨다 ----------
  * 인삼·육포는 한 줄이 전역·player 필드·TUNE 4키를 갖는다. 그건 2종이라 됐던 방식이고,
- * 물약 30종이면 TUNE 240키가 된다. 그래서 **툴이 등록한 물약은 값을 표에 직접 들고**
+ * 물약 30종이면 TUNE 240키가 된다. 그래서 **소모품은 값을 표에 직접 들고**
  * 개수는 가방 하나(potionBag)에, 남은 시간은 축 한 칸(POTION_ON)에 담는다.
  * 표의 모양은 똑같으므로 인벤토리·툴팁·복용·만료가 **그대로 돌아간다** — 늘어나는 것은 줄뿐이다.
- * ⚠ 값이 TUNE 키 이름(문자열)일 수도, 툴이 적은 숫자일 수도 있다. tval 이 그걸 흡수한다.
- *   이 한 함수가 있어야 손으로 쓴 줄과 툴이 쓴 줄이 같은 코드로 돈다. */
+ * ⚠ 값은 TUNE 키 이름(문자열)일 수도, 표에 적은 숫자일 수도 있다. tval이 그걸 흡수한다.
+ *   이 한 함수가 있어야 인삼·육포와 item_defs의 줄이 같은 코드로 돈다. */
 function tval(c, key) { const v = c[key]; return typeof v === 'string' ? TUNE[v] : v; }
 function potionCount(c) {
   if (!player) return 0;
@@ -271,11 +284,12 @@ function registerPotions() {
   for (const d of POTION_DEFS) {
     if (TIMED_ITEMS[d.id]) continue;                  // 손으로 쓴 줄이 이긴다(인삼·육포 보호)
     const axis = d.axis;
-    /* 즉시형(부상병 회복·사망자 복구·병력 상한)은 **켤 축이 없다** — 축이 없다고 버리면
-     * 툴에서 정성껏 등록한 탕약·모병서가 게임에서 조용히 사라진다(2026-08-08 신설).
+    /* 즉시형(부상병 회복·사망자 복구·병력 상한·현지 모병)은 **켤 축이 없다** — 축이 없다고 버리면
+     * 표에 등록한 탕약·모병책이 게임에서 조용히 사라진다(2026-08-08 신설).
      * ⚠ 이 키들이 없는 판(부모)에서는 전부 undefined → inst 가 거짓이라 옛 동작 그대로다. */
-    const inst = { healRate: d.healRate || 0, healInj: d.healInj || 0, revive: d.revive || 0, maxUp: d.maxUp || 0 };
-    const hasInst = !!(inst.healRate || inst.healInj || inst.revive || inst.maxUp);
+    const inst = { healRate: d.healRate || 0, healInj: d.healInj || 0, revive: d.revive || 0,
+      maxUp: d.maxUp || 0, recruitPct: d.recruitPct || 0 };
+    const hasInst = !!(inst.healRate || inst.healInj || inst.revive || inst.maxUp || inst.recruitPct);
     if (!axis && !hasInst) continue;                  // 축도 즉시효과도 없으면 아무 일도 못 한다
     const mulAxis = POTION_MUL_AXES.includes(axis);
     TIMED_ITEMS[d.id] = {
@@ -353,16 +367,19 @@ function inventoryItems() {
   if (!player) return [];
   const list = [];
   if (player.armor) list.push({ icon: '🛡', name: player.armor.name, kind: '갑옷', desc: player.armor.desc || '' });
-  /* 장착 아이템 — 검·활·창은 무기 칸, 나머지는 장신구 칸이다. 그림이 있으면 그림,
+  /* 장착 아이템 — 검·활·창은 무기 칸, 방패는 방패 칸, 나머지는 장신구 칸이다. 그림이 있으면 그림,
    * 없으면 이모지. itemStatText·itemPngPath는 data.js에 있어 없는 판에서도 돌게 막는다. */
-  for (const [equipSlot, u] of [['weapon', player.weaponItem], ['trinket', player.unique]]) {
+  for (const [equipSlot, u] of [['weapon', player.weaponItem],
+                                ['shield', player.shieldItem],
+                                ['trinket', player.unique]]) {
     if (!u) continue;
     const stat = (typeof itemStatText === 'function' && itemStatText(u.stats)) || '';
     const bagCopies = typeof bag === 'object' ? (bag[u.id] || 0) : 0;
     list.push({
       icon: u.icon || '💠',
       png: (typeof itemPngPath === 'function' ? itemPngPath(u) : u.png) || '',
-      name: u.name, kind: equipSlot === 'weapon' ? '무기 장착 중' : '장신구 장착 중',
+      name: u.name,
+      kind: { weapon: '무기 장착 중', shield: '방패 장착 중', trinket: '장신구 장착 중' }[equipSlot],
       itemId: u.id, equipped: true, count: 1 + bagCopies,
       desc: (stat || u.desc || '') + (stat ? '\n장착 중 — 이 수치가 지금 부대에 적용되고 있습니다' : '')
         + (bagCopies ? `\n같은 아이템 ${bagCopies}개는 가방에 보관 중` : '')
@@ -402,6 +419,7 @@ function inventoryItems() {
       const d = ITEM_BY_ID[id];
       if (!d || !(bag[id] > 0)) continue;
       if ((player.weaponItem && player.weaponItem.id === id)
+          || (player.shieldItem && player.shieldItem.id === id)
           || (player.unique && player.unique.id === id)) continue; // 장착 1개와 가방 복사본은 위 한 칸에서 합산
       const ok = typeof itemUsable === 'function' ? itemUsable(d, player.type) : true;
       const why = ok ? '' : (typeof itemWhyNot === 'function' ? itemWhyNot(d, player.type) : '착용 불가');
@@ -496,16 +514,11 @@ function renderInventory() {
 
 /* ==================== 통합 정보 패널 ====================
  * 舊 HUD·로그·부대정보·서열 네 창이 여기로 합쳐졌다(2026-08-06).
- * 구조는 2층이다 — 상시 띠는 절대 안 접히고, 탭 본문만 접힌다.
- *   [부대] 무기·부상·승급·인벤   [전황] 4국 서열   [기록] 로그 전문
+ * 상시 띠 아래 [인벤토리][전투력][전황] 본문은 항상 펼쳐 두고 탭 내용만 바꾼다.
  * ⚠ 그림(액자)은 CSS 변수가 갖는다. 여기서 이미지 경로를 다루지 말 것 —
  *   에셋 교체가 style.css 네 줄로 끝나야 한다는 것이 이 설계의 계약이다. */
 let panelTab = 'unit';   // 마지막으로 본 탭
 
-function panelOpen() {
-  const body = document.getElementById('panel-body');
-  return !!body && !body.classList.contains('collapsed');
-}
 function setPanelTab(tab) {
   panelTab = tab;
   document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
@@ -554,23 +567,9 @@ function renderPower() {
     `<div class="tiny">공격·방어·치명타·공격속도는 <b>곱해진다</b> — 한쪽만 올리는 것보다 고루 올리는 편이 크게 오른다.</div>`;
 }
 function openPanel(tab) {
-  const body = document.getElementById('panel-body');
-  if (!body) return;
-  body.classList.remove('collapsed');
-  document.getElementById('panel-toggle').textContent = '▴';
+  if (!document.getElementById('panel-body')) return;
   setPanelTab(tab || panelTab);
   try { localStorage.setItem('panelTab', panelTab); } catch (e) {}
-}
-function collapsePanel() {
-  const body = document.getElementById('panel-body');
-  if (!body) return;
-  body.classList.add('collapsed');
-  document.getElementById('panel-toggle').textContent = '▾';
-}
-/* 같은 탭을 다시 누르면 접힌다 — 열기와 닫기가 같은 버튼이라 손이 헤매지 않는다 */
-function togglePanel(tab) {
-  if (panelOpen() && panelTab === tab) collapsePanel();
-  else openPanel(tab);
 }
 
 /* ---------- [부대] 탭 본문 ----------
@@ -618,10 +617,8 @@ function tickerPush(msg, cls) {
 /* 패널 조작 배선 — app.js 의 initUI 에서 한 번 부른다 */
 function initPanel() {
   document.querySelectorAll('.ptab').forEach(b => {
-    b.addEventListener('click', () => togglePanel(b.dataset.tab));
+    b.addEventListener('click', () => openPanel(b.dataset.tab));
   });
-  const tg = document.getElementById('panel-toggle');
-  if (tg) tg.addEventListener('click', () => (panelOpen() ? collapsePanel() : openPanel()));
   try {
     const saved = localStorage.getItem('panelTab');
     // 아는 탭 이름만 받는다 — 낯선 값이 들어오면(옛 버전·오타) 어느 탭도 active 가 안 돼
@@ -629,16 +626,18 @@ function initPanel() {
     // ⚠ 'log' 는 2026-08-07 에 없어졌다 — 옛 저장값이 남아 있어도 빈 탭이 열리지 않게 뺀다
     if (saved && ['unit', 'war', 'power'].includes(saved)) panelTab = saved;
   } catch (e) {}
-  setPanelTab(panelTab); // 접힌 채로 탭만 표시해 둔다
+  openPanel(panelTab);
   document.addEventListener('keydown', playerHotkey);
 }
 
 /* 본게임 조작의 정본. 튜토리얼은 성공한 조작을 콜백으로 관찰만 한다. */
 function playerHotkey(e) {
   if (typeof player === 'undefined' || !player || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (typeof gameplayInputBlocked === 'function' && gameplayInputBlocked()) return;
   const tag = e.target && e.target.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
-  const skillNo = ({ Digit1: 1, Numpad1: 1, Digit2: 2, Numpad2: 2, Digit3: 3, Numpad3: 3 })[e.code];
+  const skillNo = ({ Digit1: 1, Numpad1: 1, Digit2: 2, Numpad2: 2,
+    Digit3: 3, Numpad3: 3, Digit4: 4, Numpad4: 4 })[e.code];
   if (skillNo) {
     const use = globalThis[`usePlayerSkill${skillNo}`];
     if (typeof use !== 'function') return;

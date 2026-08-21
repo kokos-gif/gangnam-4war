@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { loadGameJoined, LAIR_FILES, ROOT } = require('./_load.js');
+const { loadGameJoined, LAIR_FILES, ITEM_FILES, ROOT } = require('./_load.js');
 
 let pass = 0;
 const fails = [];
@@ -12,9 +12,10 @@ function ok(cond, msg) { if (cond) pass++; else fails.push(msg); }
 function count(xs, pred) { return xs.filter(pred).length; }
 
 const G = loadGameJoined(LAIR_FILES, `({
-  TUNE, DONG_CENTER, MOB_TYPES, GU_OFFICE, MOB_PARK_HABITATS, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife,
+  TUNE, RANKS, DONG_CENTER, STABLE_POS, MOB_TYPES, GU_OFFICE, MOB_PARK_HABITATS, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife,
   mobIconHTML, mobRegionalSpreadMul, mobSpawnRangeAt,
   bossItemTierFromRoll, normalMobItemDropRate, normalMobItemTier,
+  playerAtMaxRank, playerCanAttackMob, dokkaebiRaidTopItemDrop,
   dropRateAtStreak: (mob, count) => {
     killStreakState.count = count;
     const rate = normalMobItemDropRate(mob);
@@ -24,7 +25,7 @@ const G = loadGameJoined(LAIR_FILES, `({
   lairFarFromCastle, mobInFight, banditFightActive, killMobByHero, heroMobThreat, heroHuntMob,
   guAt, nearHanRiver, haversine, mobPointInWater, mobParkSpawnPoint, requestNpcNarration, tickNpcNarration, destroyMobLair, tickMobLairs,
   continuousRaidCandidate, continuousRaidGroupSize, fixedMobSpawnReady,
-  DOKKAEBI_RAID_KINGDOMS, dokkaebiRaidRoute, dokkaebiRaidState,
+  DOKKAEBI_RAID_KINGDOMS, dokkaebiRaidRoute, dokkaebiRaidAnchor, dokkaebiRaidState,
   fixedSpawnRetryProbe: () => {
     mobFixedSpawnRetryAt = Object.create(null);
     noteFixedMobSpawnResult('frog', null, 100);
@@ -102,16 +103,36 @@ const G = loadGameJoined(LAIR_FILES, `({
       const routeCoversFour = teams.every(team => team.route.length === 4
         && new Set(team.route).size === 4
         && team.route.every(k => DOKKAEBI_RAID_KINGDOMS.includes(k)));
+      const distinctStarts = new Set(teams.map(team => team.route[0])).size === teams.length;
       const composition = teams.every(team => {
         const xs = Array.from(team.members);
-        return xs.length === 3
+        const escorts = Math.max(0, Math.floor(TUNE.DOKKAEBI_RAID_ESCORTS));
+        return xs.length === 1 + escorts
           && xs.filter(m => m.boss && m.dokkaebiRaidRole === 'boss').length === 1
-          && xs.filter(m => !m.boss && m.dokkaebiRaidRole === 'escort').length === 2;
+          && xs.filter(m => !m.boss && m.dokkaebiRaidRole === 'escort').length === escorts;
       });
-      const grouped = members.length > 0 && dokkaebiRaidEngageTeam(members[0])
-        && Array.from(teams[0].members).every(m => m.aggro && m.target !== null);
-      return { teamCount: teams.length, memberCount: members.length, composition, routeCoversFour,
-        grouped, noGenericRespawn: members.every(m => m.noGenericRespawn),
+      const patrolSpread = teams.every(team => {
+        const xs = Array.from(team.members);
+        const boss = xs.find(m => m.dokkaebiRaidRole === 'boss');
+        return boss && xs.filter(m => m.dokkaebiRaidRole === 'escort')
+          .every(m => haversine(boss.pos, m.pos) >= TUNE.DOKKAEBI_RAID_FORMATION_GAP_M - 1);
+      });
+      const roleScale = members.every(m => m.dokkaebiRaidRole === 'boss'
+        ? m.dokkaebiRaidScale === 1
+        : m.dokkaebiRaidScale === TUNE.DOKKAEBI_RAID_ESCORT_SCALE);
+      const overallScale = members.every(m => m.dokkaebiRaidOverallScale === TUNE.DOKKAEBI_RAID_SIZE_MUL);
+      const grouped = members.length > 0 && teams.every(team => {
+        const xs = Array.from(team.members);
+        return dokkaebiRaidEngageTeam(xs[0]) && xs.every(m => m.aggro && m.target !== null);
+      });
+      const combatSpread = teams.every(team => Array.from(team.members)
+        .filter(m => m.dokkaebiRaidRole === 'escort')
+        .every(m => Math.abs(haversine(player.pos, m.target)
+          - TUNE.DOKKAEBI_RAID_COMBAT_GAP_M) < 1));
+      return { teamCount: teams.length, memberCount: members.length, composition, routeCoversFour, distinctStarts,
+        wuCapitalDistance: haversine(dokkaebiRaidAnchor('wu'), DONG_CENTER[KINGDOMS.wu.capital]),
+        grouped, patrolSpread, combatSpread, roleScale, overallScale,
+        noGenericRespawn: members.every(m => m.noGenericRespawn),
         bossStronger: members.filter(m => m.boss).every(b => members.filter(m => !m.boss)
           .every(e => b.maxHp > e.maxHp)) };
     } finally {
@@ -234,6 +255,34 @@ const G = loadGameJoined(LAIR_FILES, `({
   },
 })`);
 
+const DropG = loadGameJoined(ITEM_FILES.concat([
+  'js/water.js', 'js/territory.js', 'js/sites_lairs.js', 'js/npcs.js', 'js/mob.js', 'js/raid.js',
+]), `({
+  bossWeaponDropProbe: type => {
+    const oldPlayer = player, oldBag = bag, oldLog = log, oldFloatText = floatText;
+    const oldRandom = Math.random, hadRender = Object.prototype.hasOwnProperty.call(globalThis, 'renderInventory');
+    const oldRender = globalThis.renderInventory;
+    let renders = 0;
+    try {
+      player = { type, pos: [127, 37.5], weaponItem: null, shieldItem: null, unique: null, armor: null };
+      bag = {};
+      log = () => {};
+      floatText = () => ({});
+      Math.random = () => 0.99;
+      globalThis.renderInventory = () => { renders++; };
+      mobLootDrop({ dokkaebiRaidTeamId: 1, dokkaebiRaidRole: 'boss', boss: true,
+        name: '돈깨비왕', type: MOB_TYPES.dokkaebi, pos: [127, 37.5] }, false);
+      const ids = Object.keys(bag);
+      const d = ids.length === 1 ? ITEM_BY_ID[ids[0]] : null;
+      return { count: ids.length, renders,
+        valid: !!(d && itemEquipSlot(d) === 'weapon' && itemUsable(d, type)) };
+    } finally {
+      player = oldPlayer; bag = oldBag; log = oldLog; floatText = oldFloatText; Math.random = oldRandom;
+      if (hadRender) globalThis.renderInventory = oldRender; else delete globalThis.renderInventory;
+    }
+  },
+})`);
+
 const ids = G.MOB_LAIR_BLUEPRINTS.map(x => x.id);
 ok(G.MOB_LAIRS.length === 8, `소굴 수가 8이 아니다: ${G.MOB_LAIRS.length}`);
 ok(new Set(ids).size === ids.length, '소굴 blueprint id가 중복된다');
@@ -275,9 +324,9 @@ for (const name of ['반포동', '압구정동', '대치동', '잠실동']) {
     `${name} 시작점에서 신규 몹 5종을 배치하지 못했다`);
   ok(ring.generic && !ringTypes.includes(ring.generic.key),
     `${name} 기존 야수 정원에 신규 링 몹이 섞였다`);
-  const ring2 = G.mobSpawnRangeAt(G.MOB_TYPES.bee, ring.start);
   const beeD = ring.bee ? G.haversine(ring.start, ring.bee.pos) : Infinity;
   const boarD = ring.boar ? G.haversine(ring.start, ring.boar.pos) : Infinity;
+  const ring2 = G.mobSpawnRangeAt(G.MOB_TYPES.bee, ring.start);
   const parkDistance = mob => mob
     ? Math.min(...G.MOB_PARK_HABITATS.map(park => G.haversine(park.pos, mob.pos))) : Infinity;
   ok(parkDistance(ring.rat) <= 52.1,
@@ -296,15 +345,19 @@ for (const name of ['반포동', '압구정동', '대치동', '잠실동']) {
   ok(parkResidents.length === G.TUNE.MOB_RAT_COUNT + G.TUNE.MOB_SNAKE_COUNT
       && parkResidents.every(mob => mob.parkDistance <= 52.1),
     `${name} 쥐·뱀 정원이 공원 안에 모두 배치되지 않았다 (${parkResidents.length}마리)`);
+  const parkRat = parkResidents.find(mob => mob.key === 'rat');
+  const parkSnake = parkResidents.find(mob => mob.key === 'snake');
+  ok(parkRat && parkSnake && G.haversine(parkRat.pos, parkSnake.pos) > 120,
+    `${name} 쥐·뱀이 같은 공원 무리처럼 붙어 있다`);
 }
 const apgujeongRange = G.mobSpawnRangeAt(G.MOB_TYPES.bee, G.DONG_CENTER['압구정동']);
 const banpoRange = G.mobSpawnRangeAt(G.MOB_TYPES.bee, G.DONG_CENTER['반포동']);
 ok(G.mobRegionalSpreadMul(G.DONG_CENTER['압구정동']) === G.TUNE.MOB_WU_SPREAD_MUL
     && G.mobRegionalSpreadMul(G.DONG_CENTER['반포동']) === 1,
-  '압구정 권역이 아닌 곳까지 지역 분산 배수가 적용된다');
+  '압구정 본토에만 지역 몹 분산 배수가 적용돼야 한다');
 ok(apgujeongRange[0] === banpoRange[0] * G.TUNE.MOB_WU_SPREAD_MUL
     && apgujeongRange[1] === banpoRange[1] * G.TUNE.MOB_WU_SPREAD_MUL,
-  '압구정 생성 링이 TUNE 배수만큼 넓어지지 않는다');
+  '압구정 몹 생성 링이 설정 배수만큼 넓어져야 한다');
 const passive = G.passiveProbe();
 ok(passive.calmBeforeHit && passive.provokedAfterHit,
   '링1 몹이 첫 피격 전 선공하거나 첫 피격 뒤에도 반격 상태가 되지 않는다');
@@ -334,13 +387,37 @@ ok(G.dokkaebiRaidRoute(() => 0).length === 4
     && new Set(G.dokkaebiRaidRoute(() => 0)).size === 4,
   '돈깨비 순회 순서가 4국을 한 번씩 포함하지 않는다');
 const dokkaebiPatrol = G.dokkaebiPatrolProbe();
-ok(dokkaebiPatrol.teamCount === 2 && dokkaebiPatrol.memberCount === 6
+const expectedDokkaebiTeams = Math.max(0, Math.floor(G.TUNE.MOB_MONSTER_COUNT));
+const expectedDokkaebiMembers = expectedDokkaebiTeams
+  * (1 + Math.max(0, Math.floor(G.TUNE.DOKKAEBI_RAID_ESCORTS)));
+ok(G.TUNE.DOKKAEBI_RAID_FORMATION_GAP_M === 24,
+  `돈깨비 편대 간격이 원래 24m가 아니다 (${G.TUNE.DOKKAEBI_RAID_FORMATION_GAP_M}m)`);
+ok(dokkaebiPatrol.teamCount === expectedDokkaebiTeams
+    && dokkaebiPatrol.memberCount === expectedDokkaebiMembers
     && dokkaebiPatrol.composition,
-  `돈깨비 순찰대가 왕1+수행2의 2팀이 아니다 (${dokkaebiPatrol.teamCount}팀/${dokkaebiPatrol.memberCount}명)`);
-ok(dokkaebiPatrol.routeCoversFour && dokkaebiPatrol.grouped,
-  '돈깨비 편대가 4국 순회 경로를 갖지 않거나 한 명 피격 시 함께 반격하지 않는다');
+  `돈깨비 순찰대가 설정된 왕1+수행 편대 수와 다르다 (${dokkaebiPatrol.teamCount}팀/${dokkaebiPatrol.memberCount}명)`);
+ok(dokkaebiPatrol.routeCoversFour && dokkaebiPatrol.distinctStarts && dokkaebiPatrol.grouped,
+  '돈깨비 편대가 4국 순회·서로 다른 시작 거점을 지키지 않거나 한 명 피격 시 함께 반격하지 않는다');
+ok(dokkaebiPatrol.wuCapitalDistance < 1,
+  `압구정 돈깨비 거점이 압구정동 중심에서 벗어났다 (${dokkaebiPatrol.wuCapitalDistance.toFixed(1)}m)`);
+ok(dokkaebiPatrol.patrolSpread && dokkaebiPatrol.combatSpread && dokkaebiPatrol.roleScale,
+  '돈깨비 왕과 좌우 수행이 순찰·전투 진형 또는 70% 수행 크기를 지키지 않는다');
+ok(dokkaebiPatrol.overallScale && G.TUNE.DOKKAEBI_RAID_SIZE_MUL === 1.3,
+  '돈깨비 편대 전체 표시 크기가 기존 대비 130%가 아니다');
 ok(dokkaebiPatrol.noGenericRespawn && dokkaebiPatrol.bossStronger,
   '돈깨비 편대가 낱개 리스폰으로 새거나 돈깨비왕 체력이 수행보다 강하지 않다');
+const raidMob = { dokkaebiRaidTeamId: 1 };
+ok(!G.playerCanAttackMob(raidMob, false, { rankIdx: G.RANKS ? G.RANKS.length - 2 : -1 })
+    && G.playerCanAttackMob(raidMob, false, { rankIdx: (G.RANKS ? G.RANKS.length : 1) - 1 }),
+  '돈깨비 공격 제한이 만렙 전에는 막고 만렙에는 열지 않는다');
+ok(G.dokkaebiRaidTopItemDrop(raidMob, 0.099999)
+    && !G.dokkaebiRaidTopItemDrop(raidMob, 0.1),
+  '돈깨비 최상급 아이템 드롭 10% 경계가 틀렸다');
+for (const type of ['inf', 'arc', 'spear']) {
+  const drop = DropG.bossWeaponDropProbe(type);
+  ok(drop.count === 1 && drop.renders === 1 && drop.valid,
+    `돈깨비왕 확정 상급 무기가 ${type} 병종용으로 한 번 지급·갱신되지 않는다`);
+}
 ok(G.mobLairLife(() => 0) === G.TUNE.MOB_LAIR_LIFE_MIN, '소굴 최소 수명 경계가 틀렸다');
 ok(G.mobLairLife(() => 1) === G.TUNE.MOB_LAIR_LIFE_MAX, '소굴 최대 수명 경계가 틀렸다');
 const life = G.lifecycleProbe();
@@ -405,7 +482,7 @@ const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const wasd = fs.readFileSync(path.join(ROOT, 'js/wasd_move.js'), 'utf8');
 function wasdLairStrikeProbe() {
-  let loadHandler = null, intervalHandler = null, destroyed = false;
+  let loadHandler = null, intervalHandler = null, destroyed = false, strikes = 0, strikeTarget = null;
   const squadDamage = [0, 0, 0];
   const lair = {
     name: '시험 소굴', pos: [0, 0.0001], hp: 2, maxHp: 2,
@@ -415,9 +492,11 @@ function wasdLairStrikeProbe() {
     kingdom: 'wei', state: 'idle', pos: [0, lat],
     loseTroop(n) { squadDamage[i] += n; },
   }));
+  const rangedMob = { name: '원거리 시험 몹', pos: [0, 0.0009], hp: 2, maxHp: 2,
+    active: true, dead: false, isLair: false, kind: 'beast', aggro: false };
   const ctx = {
     wasdMode: () => true,
-    TUNE: { WASD_ATK_RANGE: 50, WASD_ATK_ARC: 240, MOB_PLAYER_DMG: 2,
+    TUNE: { WASD_ATK_RANGE: 50, ARCHER_RANGE: 150, WASD_ATK_ARC: 300, MOB_PLAYER_DMG: 2,
       WASD_ATK_SQUAD_MUL: 0.5, WASD_SWING_FALLOFF_2: 0.6, WASD_SWING_FALLOFF_3: 0.35 },
     location: { pathname: '/index.html', search: '?wasd=1' },
     document: { getElementById: () => null },
@@ -426,11 +505,16 @@ function wasdLairStrikeProbe() {
     requestAnimationFrame: () => {}, console: { info: () => {} },
     map: { getContainer: () => ({ addEventListener: () => {} }) },
     player: {
-      pos: [0, 0], state: 'idle', attackTotal: 2, atkMul: 1,
+      pos: [0, 0], type: 'inf', engageRange: 50, state: 'idle', attackTotal: 2, atkMul: 1,
       critRoll: dmg => ({ dmg, crit: false }), playCombatMotion: () => {},
+      strike: (_pos, target) => { strikes++; strikeTarget = target; return true; },
     },
-    playerKingdom: 'wu', enemies: enemySquads, battles: [], mobs: [], MOB_LAIRS: [lair],
+    playerKingdom: 'wu', enemies: enemySquads, battles: [], mobs: [rangedMob], MOB_LAIRS: [lair],
     haversine: (a, b) => Math.hypot((b[0] - a[0]) * 111320, (b[1] - a[1]) * 111320),
+    offsetPoint: (p, meters, deg) => {
+      const rad = deg * Math.PI / 180;
+      return [p[0] + Math.sin(rad) * meters / 111320, p[1] + Math.cos(rad) * meters / 111320];
+    },
     damageMob: (foe, dmg) => {
       foe.hp -= dmg;
       if (foe.hp > 0) return false;
@@ -443,14 +527,57 @@ function wasdLairStrikeProbe() {
   loadHandler();
   intervalHandler();
   const targets = ctx.__wasd.swingTargets(null);
+  const meleeIncludesRanged = targets.some(hit => hit.foe === rangedMob);
+  ctx.player.type = 'arc'; ctx.player.engageRange = 150;
+  const archerTargets = ctx.__wasd.swingTargets(null);
+  const archerIncludesRanged = archerTargets.some(hit => hit.foe === rangedMob);
+  const archerRange = ctx.__wasd.wasdAttackRange(ctx.player);
+  ctx.player.type = 'spear'; ctx.player.engageRange = 50;
+  const spearRangeGuide = ctx.__wasd.archerRangeData(ctx.player);
+  const graceRad = 140 * Math.PI / 180;
+  const angleFoe = { kingdom: 'wei', state: 'idle',
+    pos: [Math.sin(graceRad) * 30 / 111320, Math.cos(graceRad) * 30 / 111320] };
+  ctx.enemies = [angleFoe]; ctx.mobs = []; ctx.MOB_LAIRS = [];
+  const offsetAngleHit = ctx.__wasd.swingTargets([0, 0.001]).some(hit => hit.foe === angleFoe);
+  ctx.enemies = enemySquads;
+  ctx.player.type = 'arc'; ctx.player.engageRange = 150;
+  ctx.mobs = []; ctx.MOB_LAIRS = [];
   ctx.__wasd.swing();
-  return { selected: targets.some(hit => hit.foe === lair), destroyed, hp: lair.hp, squadDamage };
+  const archerSingleDamage = squadDamage.slice();
+  squadDamage.fill(0);
+  ctx.mobs = [rangedMob]; ctx.MOB_LAIRS = [lair];
+  ctx.player.type = 'inf'; ctx.player.engageRange = 50;
+  ctx.__wasd.swing();
+  const strikeUsedTarget = strikes === 2 && strikeTarget === lair;
+  ctx.enemies = []; ctx.mobs = []; ctx.MOB_LAIRS = [];
+  ctx.player.type = 'arc'; ctx.player.engageRange = 150;
+  ctx.__wasd.swing();
+  return { selected: targets.some(hit => hit.foe === lair), destroyed, hp: lair.hp, squadDamage,
+    meleeIncludesRanged, archerIncludesRanged, archerRange, spearRangeGuide, offsetAngleHit,
+    archerSingleDamage, strikeUsedTarget, archerSkippedEmpty: strikes === 2 };
 }
 const wasdLairStrike = wasdLairStrikeProbe();
 ok(wasdLairStrike.selected && wasdLairStrike.destroyed && wasdLairStrike.hp <= 0,
   'WASD 좌클릭 대상에 MOB_LAIRS 목책이 들어가 damageMob 경로로 파괴되지 않는다');
 ok(wasdLairStrike.squadDamage.join(',') === '2,1,1',
   `WASD 부대 거리순 감쇠가 적용되지 않았다 (실제 ${wasdLairStrike.squadDamage.join(',')})`);
+ok(wasdLairStrike.archerSingleDamage.join(',') === '2,0,0',
+  `궁병 화살 한 발이 여러 대상에게 피해를 줬다 (실제 ${wasdLairStrike.archerSingleDamage.join(',')})`);
+ok(!wasdLairStrike.meleeIncludesRanged && wasdLairStrike.archerIncludesRanged
+    && wasdLairStrike.archerRange === 150,
+  'WASD 좌클릭이 근접 50m·궁병 150m 사거리를 병종별로 쓰지 않는다');
+ok(wasdLairStrike.spearRangeGuide.geometry
+    && wasdLairStrike.spearRangeGuide.geometry.coordinates.length === 73,
+  '창병 50m 점선 범위 원의 지리 좌표가 생성되지 않는다');
+ok(wasdLairStrike.offsetAngleHit,
+  '조준에서 140도 비껴난 근접 대상이 넓어진 300도 판정 안에서도 피해 대상에서 빠진다');
+ok(wasdLairStrike.strikeUsedTarget,
+  'WASD 좌클릭이 Squad.strike에 실제 대상을 넘기지 않아 궁병 화살이 생성되지 않는다');
+ok(wasdLairStrike.archerSkippedEmpty,
+  '궁병이 사거리 안의 대상이 없는데도 빈 공간에 활을 쏜다');
+ok(wasd.includes('if (player.combatMotionTimer) return false;')
+    && wasd.includes("player.el.classList.add('walking');\n    walking = true;"),
+  'WASD 연속 공격 잠금 또는 이동 중 walking 클래스 재동기화가 없다');
 ok(typeof G.requestNpcNarration === 'function' && typeof G.tickNpcNarration === 'function'
     && npc.includes("new CustomEvent('gangnam:narration-request'")
     && npc.includes('window.npcNarration ='),
@@ -459,8 +586,11 @@ ok(typeof G.destroyMobLair === 'function' && typeof G.tickMobLairs === 'function
   '소굴 파괴/수명 틱 함수가 로드되지 않는다');
 ok(npc.includes("tickNpcNarration(s, 'sage'") && territory.includes("tickNpcNarration(h, 'hero'"),
   '도사·영웅 중 하나가 근접 대화 틱에 연결되지 않았다');
-ok(css.includes('.unit.f-jin .char-wrap.strike .char-png.c-inf { animation-direction: reverse; }'),
-  '대치 보병 공격 시트 역재생 규칙이 없다');
+ok(css.includes('--inf-atk-anim: sheetAtkInfDae;')
+    && css.includes('@keyframes sheetAtkInfDae')
+    && css.includes('background-position-x: calc(var(--sheet-frame) * -3);')
+    && !css.includes('.unit.f-jin .char-wrap.strike .char-png.c-inf { animation-direction: reverse; }'),
+  '대치 보병 공격이 시트 밖 빈 칸 없이 3→2→1→0칸으로 재생되지 않는다');
 ok(html.includes('id="enemy-entry-warning"') && html.includes('적진에 들어왔습니다.')
     && territory.includes('updateEnemyEntryWarning()'),
   '적 영토 진입 경고창 또는 영토 전환 연결이 없다');

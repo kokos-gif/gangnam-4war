@@ -1,7 +1,7 @@
 /* ===================================================================
  * 빠른칸 (2026-08-08) — 강남 전용. 부모판엔 이 파일이 없다.
  *
- * 맵 상단 중앙의 8칸(4칸 × 2줄)이다. 윗줄은 스킬1·2·3 자동 등록과 빈 스킬4,
+ * 맵 상단 중앙의 8칸(4칸 × 2줄)이다. 윗줄은 스킬1·2·3·4 자동 등록,
  * 아랫줄은 인벤토리에서 **끌어다 놓는** Q/E/R/T 아이템 칸이다. 빈 칸은 빈 액자로
  * 남는다 — 칸 수가 내용물에 따라 변하면 손이 기억한 자리가 바뀌기 때문이다.
  *
@@ -56,19 +56,21 @@ function quickPut(idx, key) {
 let quickSig = '';
 function quickSkillState(slot) {
   const rows = [
-    { name: '일격', use: 'usePlayerSkill1', remain: 'playerSkill1CooldownRemain',
-      title: `교전 상대 1명 · 공격력 ×${typeof TUNE === 'object' ? (TUNE.SKILL1_DMG_MUL ?? 2.5) : 2.5}` },
-    { name: '광역', use: 'usePlayerSkill2', remain: 'playerSkill2CooldownRemain',
+    { name: '강타', use: 'usePlayerSkill1', remain: 'playerSkill1CooldownRemain',
+      title: `크게 휘두르기 · 대상이 있으면 공격력 ×${typeof TUNE === 'object' ? (TUNE.SKILL1_DMG_MUL ?? 2.5) : 2.5}` },
+    { name: '범위', use: 'usePlayerSkill2', remain: 'playerSkill2CooldownRemain',
       title: `주변 ${typeof TUNE === 'object' ? (TUNE.SKILL2_RADIUS || 60) : 60}m 모든 적 동시 타격` },
-    { name: '강화', use: 'usePlayerSkill3', remain: 'playerSkill3CooldownRemain',
-      title: `실제 1분간 공격·방어·치명타 계열 ×${typeof TUNE === 'object' ? (TUNE.SKILL3_MUL ?? 1.5) : 1.5}` },
+    { name: '연속기', use: 'usePlayerSkill3', remain: 'playerSkill3CooldownRemain',
+      title: `${typeof TUNE === 'object' ? (TUNE.SKILL3_HITS || 2) : 2}연속 빠른 공격 · 총 피해 ×${typeof TUNE === 'object' ? (TUNE.SKILL3_DMG_MUL ?? 2.5) : 2.5}` },
+    { name: '강화', use: 'usePlayerSkill4', remain: 'playerSkill4CooldownRemain',
+      title: `실제 1분간 공격·방어·치명타 계열 ×${typeof TUNE === 'object' ? (TUNE.SKILL4_MUL ?? 1.5) : 1.5}` },
   ];
   const row = rows[slot];
   if (!row) return null;
   const remainFn = globalThis[row.remain];
   const cd = typeof remainFn === 'function' ? remainFn() : 0;
-  const active = slot === 2 && typeof playerSkill3RemainMs === 'function'
-    ? Math.ceil(playerSkill3RemainMs() / 1000) : 0;
+  const active = slot === 3 && typeof playerSkill4RemainMs === 'function'
+    ? Math.ceil(playerSkill4RemainMs() / 1000) : 0;
   return { ...row, cd, active };
 }
 
@@ -78,7 +80,7 @@ function renderQuick() {
   /* 서명 — 개수·남은시간(초)까지 넣는다. 매 프레임 불리므로 값이 그대로면 DOM 을 안 건드린다
    * (인벤토리·부대정보와 같은 방식 — 20배속에서 DOM 을 다시 쓰면 화면이 멈춘다). */
   const guidePulse = typeof tutorialPulseQuickIndex === 'function' ? tutorialPulseQuickIndex() : -1;
-  const skillSig = [0, 1, 2].map(i => {
+  const skillSig = [0, 1, 2, 3].map(i => {
     const s = quickSkillState(i);
     return `${Math.ceil(s.cd)}:${s.active}`;
   }).join('|');
@@ -114,7 +116,6 @@ function renderQuick() {
       cell.classList.add('skill');
       if (!skill) {
         cell.classList.add('skill-empty');
-        cell.title = '빈 스킬 칸 — 추후 스킬 등록용';
       } else {
         cell.classList.add('filled', `skill-${i + 1}`);
         if (skill.active > 0) cell.classList.add('on');
