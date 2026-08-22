@@ -781,13 +781,19 @@ function grantBuffItem(pos, tier, sourceLabel, rate = 1, roll = Math.random()) {
   const snapped = typeof snapItemTier === 'function' ? snapItemTier(tier) : tier;
   const pool = POTION_DEFS.filter(d => d.cat === 'buff' && itemTier(d) === snapped
     && !d.recruitPct && !d.mp && POTION_BY_ID[d.id]);
-  const d = pool.length ? rand(pool) : null;
-  if (!d || addPotion(d.id, 1) < 1) return false;
-  const icon = d.icon || '🧪';
-  if (pos && typeof floatText === 'function') floatText(pos, `${icon} ${d.name}!`, true);
-  log(`${icon} ${sourceLabel} — ${d.name} 획득`, 't-win');
-  if (typeof renderInventory === 'function') renderInventory();
-  return true;
+  /* 2026-08-23 — 먼저 뽑힌 종류가 보유 상한이면 다른 빈 종류가 있어도 확정 보상이
+   * 사라졌다. 실패한 종류만 후보에서 빼고, 실제로 하나 들어갈 때까지 다시 고른다. */
+  while (pool.length) {
+    const d = rand(pool);
+    pool.splice(pool.indexOf(d), 1);
+    if (addPotion(d.id, 1) < 1) continue;
+    const icon = d.icon || '🧪';
+    if (pos && typeof floatText === 'function') floatText(pos, `${icon} ${d.name}!`, true);
+    log(`${icon} ${sourceLabel} — ${d.name} 획득`, 't-win');
+    if (typeof renderInventory === 'function') renderInventory();
+    return true;
+  }
+  return false;
 }
 /** 2026-08-23 — 등급표가 없는 부대·성 전리품을 우두머리 굴림과 같은 세 단계로 고른다. */
 function squadDropTier(roll = Math.random()) {
@@ -1450,31 +1456,31 @@ const MOB_TYPES = {
    * 돈깨비 항목의 변종으로 넣으면 지하 1층·탑 전 층에서 무작위로 섞여 배치가 불가능해진다.
    * ⚠ 그래서 sheet.fam 은 'dokkaebi' 이고 vars 는 그 종 폴더 안의 변종 이름 하나다:
    *     img/sheet/mob/dokkaebi/big_ice_dokkaebi_{walking|atk}_sheet_A.png
-   * ⚠ look 은 에셋 툴이 못 고친다 — 툴의 /보정 은 종(dokkaebi) 항목에만 쓴다.
-   *   여기 값은 돈깨비 것을 물려받은 시작값이고, 크기가 어색하면 손으로 고친다. */
+   * ⚠ optional 은 로컬 선택 자산이라는 뜻이다. 그림을 커밋하지 않은 배포에서는 mob.js가
+   *   걷기·공격 파일을 확인한 뒤 이모지로 돌아간다. look 은 파일이 있을 때만 보이는 보정값이다. */
   dokkaebi_earth:   { name: '땅 도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_EARTH',
             noBoss: true, png: null, itemTier: 3,
-            sheet: { fam: 'dokkaebi', vars: ['big_earth'], atk: ['big_earth'], boss: [], bossAtk: [] },
+            sheet: { fam: 'dokkaebi', vars: ['big_earth'], atk: ['big_earth'], boss: [], bossAtk: [], optional: true },
             look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
   dokkaebi_pot:     { name: '솥 진 뚱도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_POT',
             noBoss: true, png: null, itemTier: 3,
-            sheet: { fam: 'dokkaebi', vars: ['big_pot'], atk: ['big_pot'], boss: [], bossAtk: [] },
+            sheet: { fam: 'dokkaebi', vars: ['big_pot'], atk: ['big_pot'], boss: [], bossAtk: [], optional: true },
             look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
   dokkaebi_ice:     { name: '얼음 도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_ICE',
             noBoss: true, png: null, itemTier: 4,
-            sheet: { fam: 'dokkaebi', vars: ['big_ice'], atk: ['big_ice'], boss: [], bossAtk: [] },
+            sheet: { fam: 'dokkaebi', vars: ['big_ice'], atk: ['big_ice'], boss: [], bossAtk: [], optional: true },
             look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
   dokkaebi_fat:     { name: '붉은 뚱도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_FAT',
             noBoss: true, png: null, itemTier: 4,
-            sheet: { fam: 'dokkaebi', vars: ['big_fat'], atk: ['big_fat'], boss: [], bossAtk: [] },
+            sheet: { fam: 'dokkaebi', vars: ['big_fat'], atk: ['big_fat'], boss: [], bossAtk: [], optional: true },
             look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
   dokkaebi_sage:    { name: '도깨비 술사', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_SAGE',
             noBoss: true, png: null, itemTier: 4,
-            sheet: { fam: 'dokkaebi', vars: ['big_sage'], atk: ['big_sage'], boss: [], bossAtk: [] },
+            sheet: { fam: 'dokkaebi', vars: ['big_sage'], atk: ['big_sage'], boss: [], bossAtk: [], optional: true },
             look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
   dokkaebi_general: { name: '도깨비 장수', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_GENERAL',
             noBoss: true, png: null, itemTier: 4,
-            sheet: { fam: 'dokkaebi', vars: ['big_general'], atk: ['big_general'], boss: [], bossAtk: [] },
+            sheet: { fam: 'dokkaebi', vars: ['big_general'], atk: ['big_general'], boss: [], bossAtk: [], optional: true },
             look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
 };
 const MOB_KIND = {

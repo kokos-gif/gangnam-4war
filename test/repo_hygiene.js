@@ -157,6 +157,37 @@ checks++;
       fail('소모품 그림 파일이 없다', missingPotionPng.map(d => `${d.id}: ${d.png || 'png 없음'}`).join(' · '),
         'item_defs.js POTION_DEFS의 png를 실제 img/item/buff 파일 경로와 맞출 것');
     }
+    /* 2026-08-23 — 확정 보상이 처음 뽑은 가득 찬 종류 하나 때문에 사라지지 않아야 한다. */
+    const buffRetry = loadGameJoined(ITEM_FILES.concat(['js/hud.js']), `(() => {
+      player = { ginseng: 0, jerky: 0, state: 'idle' };
+      potionBag = {};
+      registerPotions();
+      const pool = POTION_DEFS.filter(d => d.cat === 'buff' && itemTier(d) === 6
+        && !d.recruitPct && !d.mp && POTION_BY_ID[d.id]);
+      if (pool.length < 2) return { granted: false, reason: '6티어 버프 후보 부족' };
+      for (const d of pool) potionBag[d.id] = 0;
+      const first = pool[0];
+      potionBag[first.id] = first.hold;
+      const oldRandom = Math.random, oldLog = log, oldRender = renderInventory;
+      Math.random = () => 0;
+      log = () => {};
+      renderInventory = () => {};
+      try {
+        return {
+          granted: grantBuffItem(null, 6, '검사', 1, 0),
+          full: potionBag[first.id], hold: first.hold,
+          other: pool.slice(1).reduce((n, d) => n + (potionBag[d.id] || 0), 0),
+        };
+      } finally {
+        Math.random = oldRandom;
+        log = oldLog;
+        renderInventory = oldRender;
+      }
+    })()`);
+    if (!buffRetry.granted || buffRetry.full !== buffRetry.hold || buffRetry.other !== 1) {
+      fail('확정 버프 보상이 가득 찬 종류에서 사라진다', JSON.stringify(buffRetry),
+        'grantBuffItem은 실패한 종류를 후보에서 빼고 다른 종류를 다시 뽑아야 한다');
+    }
     const shield = I.UNIQUE_ITEMS.find(d => I.itemCat(d) === 'shield');
     if (!shield || I.itemEquipSlot(shield) !== 'shield') {
       fail('방패가 독립 장착 칸으로 분류되지 않는다', shield ? `실제 ${I.itemEquipSlot(shield)}` : '방패 표본 없음',
@@ -402,22 +433,32 @@ checks++;
       .split('\n').map(s => s.trim()).filter(Boolean));
   } catch { tracked = null; }
   if (tracked) {
-    const want = [];
+    const want = new Map();
+    const addWanted = (assetPath, optional = false) => {
+      const before = want.get(assetPath);
+      want.set(assetPath, before === undefined ? optional : (before && optional));
+    };
     for (const t of Object.values(G.MOB_TYPES)) {
       const s = t && t.sheet;
       if (!s || !s.fam) continue;
-      const push = (v, kind, boss = false) => want.push(
-        `img/sheet/mob/${s.fam}/${[boss ? 'boss' : '', v, s.fam].filter(Boolean).join('_')}_${kind}_sheet_A.png`);
+      const push = (v, kind, boss = false) => addWanted(
+        `img/sheet/mob/${s.fam}/${[boss ? 'boss' : '', v, s.fam].filter(Boolean).join('_')}_${kind}_sheet_A.png`,
+        s.optional === true);
       for (const v of s.vars || []) push(v, 'walking');
       for (const v of s.atk || []) push(v, 'atk');
       for (const v of s.boss || []) push(v, 'walking', true);
       for (const v of s.bossAtk || []) push(v, 'atk', true);
     }
-    for (const m of read('js/squad.js').match(/img\/ui\/[\w./-]+\.png/g) || []) want.push(m);
-    const untracked = [...new Set(want)].filter(p => !tracked.has(p));
+    for (const m of read('js/squad.js').match(/img\/ui\/[\w./-]+\.png/g) || []) addWanted(m);
+    const untracked = [...want].filter(([p, optional]) => !optional && !tracked.has(p)).map(([p]) => p);
     if (untracked.length) {
       fail('코드가 참조하는 그림이 git 에 없다', untracked.join(' · '),
         '작업 트리에 있어도 커밋하지 않으면 새 클론에서 404가 난다 — 해당 파일을 명시적으로 git add 할 것');
+    }
+    const optionalUntracked = [...want].filter(([p, optional]) => optional && !tracked.has(p)).map(([p]) => p);
+    if (optionalUntracked.length && !read('js/mob.js').includes('function wireMobSheetFallback(')) {
+      fail('선택 몹 시트의 이모지 폴백이 없다', optionalUntracked.join(' · '),
+        '커밋하지 않는 선택 시트는 걷기·공격 404에서 이모지로 돌아가야 한다');
     }
   }
 }

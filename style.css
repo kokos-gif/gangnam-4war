@@ -2631,6 +2631,26 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
   }
 }
 
+/* 2026-08-23 — 620px 아래에서는 HUD 오른쪽에 빠른칸 두 줄을 둘 가로폭이 없다.
+ * 조작칸을 화면 아래 중앙에 고정하고 HUD 높이를 줄여 양쪽을 모두 누를 수 있게 한다. */
+@media (max-width: 620px) {
+  :root {
+    --compact-dock-reserve: calc(var(--q-size) * 2 + 5px + var(--dock-pad) * 2 + 58px);
+  }
+  #hud {
+    max-height: calc(100vh - var(--compact-dock-reserve) - 24px);
+  }
+  #action-dock {
+    position: fixed;
+    left: 50%; right: auto; top: auto; bottom: 12px;
+    transform: translateX(-50%);
+    z-index: 630;
+  }
+  .tutorial-battle-skip {
+    bottom: calc(var(--compact-dock-reserve) + 20px);
+  }
+}
+
 /* ===== 장착창 (사람 형상 + 좌우 칸) =====
  * 칸은 js/doll.js 의 표(DOLL_SLOTS)가 만들고, 표 앞 절반이 왼쪽·뒤 절반이 오른쪽에 붙는다.
  * **부위를 늘려도 여기는 안 고친다** — 줄이 늘어날 뿐이다.

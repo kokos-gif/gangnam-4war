@@ -114,8 +114,8 @@ function mobIconHTML(t, boss, visualOptions = null) {
   /* 시트가 있는 종은 걷기 8칸 + 반격 4칸으로 그린다 (에셋 툴 char_make_tool 산출물).
    * 파일 이름 규칙은 툴의 config.game_sheet_rel 과 **같은 계약**이다 —
    *   img/sheet/mob/{종}/[boss_]{변종}_{종}_{walking|atk}_sheet_A.png
-   * 한쪽만 고치면 404 가 나고 화면엔 빈 칸이 남는다(에러도 안 난다).
-   * 재생 규칙은 style.css 의 .mob-png.sheet8 — 셋 중 하나만 빠져도 조용히 이모지로 돌아간다. */
+   * 추적 필수 시트는 저장소 검사가 파일을 보장한다. optional 선택 시트만 생성 직후 두 파일을
+   * 확인해 하나라도 없으면 이모지로 돌아간다. 재생은 style.css 의 .mob-png.sheet8 이 맡는다. */
   if (t.sheet) {
     const s = t.sheet;
     const visual = visualOptions && typeof visualOptions === 'object' ? visualOptions : {};
@@ -147,7 +147,9 @@ function mobIconHTML(t, boss, visualOptions = null) {
     //   원리상 발동하지 못하고, 반격하는 순간 404 로 몹이 통째로 사라진다.
     const hasAtk = forcedVariant !== null && typeof visual.sheetHasAtk === 'boolean'
       ? visual.sheetHasAtk : has(useBoss ? 'bossAtk' : 'atk', v);
-    const atk = hasAtk ? `--mob-sheet-atk:url('${p('atk')}')` : '';
+    const walkPath = p('walking');
+    const atkPath = hasAtk ? p('atk') : '';
+    const atk = atkPath ? `--mob-sheet-atk:url('${atkPath}')` : '';
     /* 에셋 툴(char_make_tool)의 캐릭터 보정 — 종마다 크기·걷기 주기가 다를 수 있다.
      * 왜 여기서 꽂나: 이 요소의 클래스는 `mob-{부류}`(beast/human)라 **CSS 로는 종을 못 가른다**
      *   (늑대와 곰이 같은 클래스다). 그림을 이미 인라인으로 꽂고 있으니 같은 자리에 얹는다.
@@ -158,12 +160,49 @@ function mobIconHTML(t, boss, visualOptions = null) {
     const look = [sz ? `--mob-${useBoss ? 'boss-' : ''}h:${sz}px` : '',
                   wk ? `--mob-walk:${wk}s` : '',
                   lk.atkK ? `--mob-atk-k:${lk.atkK}` : ''].filter(Boolean).join(';');
-    const style = [`--mob-sheet-walk:url('${p('walking')}')`, atk, look].filter(Boolean).join(';');
-    return `<div class="mob-png sheet8" style="${style}"></div>`;
+    const style = [`--mob-sheet-walk:url('${walkPath}')`, atk, look].filter(Boolean).join(';');
+    const optional = s.optional === true;
+    const walkData = optional ? ` data-mob-sheet-walk="${walkPath}"` : '';
+    const atkData = optional && atkPath ? ` data-mob-sheet-atk="${atkPath}"` : '';
+    const fallback = optional ? `<span class="mob-emoji mob-sheet-fallback hidden">${t.icon}</span>` : '';
+    return `<div class="mob-png sheet8"${walkData}${atkData} style="${style}"></div>${fallback}`;
   }
   return t.png
     ? `<div class="mob-png" style="background-image:url('${t.png}')"></div>`
     : `<span class="mob-emoji">${t.icon}</span>`;
+}
+/* 2026-08-23 — 로컬 선택 시트를 커밋하지 않은 배포에서도 몹이 투명해지지 않게 한다.
+ * 걷기·공격 중 하나라도 없으면 그 개체만 이모지로 바꾸며, 확인용 Image는 DOM 개체에
+ * 붙였다가 두 요청이 끝나면 놓아 전역 캐시·타이머·리스너를 만들지 않는다. */
+function wireMobSheetFallback(root) {
+  const sprite = root && root.querySelector('.mob-png.sheet8[data-mob-sheet-walk]');
+  const fallback = root && root.querySelector('.mob-sheet-fallback');
+  if (!sprite || !fallback || typeof Image !== 'function') return;
+  const urls = [sprite.dataset.mobSheetWalk, sprite.dataset.mobSheetAtk].filter(Boolean);
+  if (!urls.length) return;
+  let pending = urls.length;
+  const showFallback = () => {
+    sprite.classList.add('hidden');
+    fallback.classList.remove('hidden');
+  };
+  const settled = () => {
+    pending--;
+    if (pending <= 0) delete sprite._mobSheetProbes;
+  };
+  const probes = [];
+  sprite._mobSheetProbes = probes;
+  for (const url of urls) {
+    try {
+      const probe = new Image();
+      probes.push(probe);
+      probe.onload = settled;
+      probe.onerror = () => { showFallback(); settled(); };
+      probe.src = url;
+    } catch (_) {
+      showFallback();
+      settled();
+    }
+  }
 }
 /* 내 공격이 닿는 거리 — 궁병은 리치 2배(헌법 5조: 궁병 선제사격).
  * 몹의 반격은 항상 MOB_HUNT_RADIUS 안에서만 → 궁병은 몹이 붙기 전 몇 대 공짜로 때린다. */
@@ -298,6 +337,7 @@ function spawnMob(kind, forcedKey = null, options = null) {
   // 애니메이션·스케일은 반드시 내부 래퍼에만 (헌법 1조: 마커 루트 transform 금지)
   el.innerHTML = `<div class="mob-inner">${mobIconHTML(t, boss, spawnOptions)}</div>`
     + `<div class="mob-hp"><i></i></div><span class="mob-label">${boss ? '👑' : ''}${name}</span>`;
+  wireMobSheetFallback(el.querySelector('.mob-inner'));
   const mob = {
     key, type: t, kind, name, boss, lairId, pos: pos.slice(), home: pos.slice(), target: null, el, dead: false,
     hp: maxHp, maxHp, aggro: false, myTimer: 0, hisTimer: 0, fleeTimer: 0,

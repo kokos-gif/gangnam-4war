@@ -51,9 +51,11 @@
   pointer-events: none;
 }
 
-/* 원래 static인 오버레이 콘텐츠만 범용 장식의 기준 상자로 만든다. */
+/* 2026-08-23 — 원래 static인 시작·퀘스트 콘텐츠에서는 절대배치 액자가 바깥 부모를
+ * 기준으로 커졌다. :where로 우선순위를 낮춰 좁은 창의 fixed 전환은 그대로 살린다. */
 #gameover-overlay > .game-ui-frame,
 .tutorial-box.game-ui-frame { position: relative; }
+:where(#start-overlay > .game-ui-frame, #quest-tour.game-ui-frame) { position: relative; }
 
 /* 밝은 한지 중앙 위에서 기존 HTML 글자와 버튼이 읽히도록 색만 정리한다. */
 .tutorial-box.game-ui-frame { color: var(--ink); }

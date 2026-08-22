@@ -29,6 +29,29 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
       });
     } finally { Math.random = oldRandom; }
   },
+  mobSheetFallbackProbe: () => {
+    const classSet = initial => {
+      const values = new Set(initial);
+      return { add: v => values.add(v), remove: v => values.delete(v), contains: v => values.has(v) };
+    };
+    const sprite = {
+      dataset: { mobSheetWalk: 'missing_walk.png', mobSheetAtk: 'missing_atk.png' },
+      classList: classSet([]),
+    };
+    const fallback = { classList: classSet(['hidden']) };
+    const root = { querySelector: sel => sel.includes('mob-png') ? sprite : fallback };
+    const beforeImage = globalThis.Image;
+    globalThis.Image = class {
+      set src(_) { if (typeof this.onerror === 'function') this.onerror(); }
+    };
+    try {
+      wireMobSheetFallback(root);
+      return { spriteHidden: sprite.classList.contains('hidden'), fallbackHidden: fallback.classList.contains('hidden') };
+    } finally {
+      if (beforeImage === undefined) delete globalThis.Image;
+      else globalThis.Image = beforeImage;
+    }
+  },
   progressCacheProbe: () => {
     const beforeGet = localStorage.getItem;
     let reads = 0;
@@ -568,16 +591,20 @@ for (const [key, variant] of Object.entries(bigDokkaebiSheets)) {
   const type = G.MOB_TYPES[key];
   ok(type && type.kind === 'monster' && type.noBoss === true
       && type.sheet && type.sheet.fam === 'dokkaebi'
+      && type.sheet.optional === true
       && JSON.stringify(Array.from(type.sheet.vars)) === JSON.stringify([variant])
       && JSON.stringify(Array.from(type.sheet.atk)) === JSON.stringify([variant]),
-    `${key}는 돈깨비 폴더의 ${variant} 변종 하나만 쓰는 우두머리 없는 몬스터여야 한다`);
+    `${key}는 돈깨비 폴더의 ${variant} 선택 시트 하나만 쓰는 우두머리 없는 몬스터여야 한다`);
   for (const [act, spec] of [['walking', '3536x351'], ['atk', '1768x351']]) {
     const rel = `img/sheet/mob/dokkaebi/${variant}_dokkaebi_${act}_sheet_A.png`;
     const file = path.join(ROOT, ...rel.split('/'));
-    ok(fs.existsSync(file) && pngSize(file).join('x') === spec,
-      `${rel} 이 거대 규격 ${spec} 으로 있어야 한다`);
+    ok(!fs.existsSync(file) ? type.sheet.optional === true : pngSize(file).join('x') === spec,
+      `${rel} 이 있으면 거대 규격 ${spec} 이어야 하고, 없으면 선택 자산이어야 한다`);
   }
 }
+const sheetFallback = G.mobSheetFallbackProbe();
+ok(sheetFallback.spriteHidden && !sheetFallback.fallbackHidden,
+  `선택 시트 404에서 이모지 폴백이 안 보인다 (${JSON.stringify(sheetFallback)})`);
 /* 2026-08-23 — 에셋 툴의 [설치] 버튼은 새 도깨비 6종을 돈깨비 '변종'으로 보고
  * 이 항목을 다시 쓴다(pipeline/wire.py wire_mob). 그때 vars 가 9개로 늘고
  * boss:['big'] 이 []로 지워져 돈깨비왕이 수행원 그림을 쓰게 된다 — 404 가 안 나서
@@ -606,15 +633,15 @@ const sitesLairsSource = readSrc(path.join(ROOT, 'js/sites_lairs.js'));
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260823-narrow')
+ok(html.includes('style.css?v=20260823-reviewfix1')
     && html.includes('js/dungeon.js?v=20260823-buffdrop'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
   && html.includes('tune_defaults.js?v=20260823-dokkaebi6'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260823-dokkaebi6')
+ok(html.includes('js/data.js?v=20260823-reviewfix1')
   && html.includes('js/audio.js?v=20260822-arena1')
-  && html.includes('js/mob.js?v=20260822-npcgift2')
+  && html.includes('js/mob.js?v=20260823-reviewfix1')
   && html.includes('js/territory.js?v=20260822-siege2')
   && html.includes('js/loop.js?v=20260823-nochat')
     && html.includes('js/quests.js?v=20260823-ui4'),

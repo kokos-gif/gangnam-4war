@@ -31,6 +31,11 @@ assert(!/#action-dock\.game-ui-frame\s*\{[^}]*padding:\s*14px/.test(css),
   '빠른칸 여백이 아직 두 곳에 적혀 있다');
 assert(mainCss.includes('@media (max-width: 1100px)'), '퀘스트창 우하단 전환이 없다');
 assert(mainCss.includes('@media (max-width: 980px)'), '빠른칸 좌측 정렬 전환이 없다');
+assert(mainCss.includes('@media (max-width: 620px)'), '아주 좁은 창의 빠른칸 하단 전환이 없다');
+assert(mainCss.includes('max-height: calc(100vh - var(--compact-dock-reserve) - 24px)'),
+  '아주 좁은 창에서 HUD가 하단 빠른칸을 덮는다');
+assert(mainCss.includes('bottom: calc(var(--compact-dock-reserve) + 20px)'),
+  '튜토리얼 건너뛰기가 하단 빠른칸을 덮는다');
 assert(mainCss.includes('max-height: calc(100vh - 24px)'), 'HUD 가 화면 밖으로 넘친다');
 assert(mainCss.includes('#panel-ticker.off, #quest-tour.off'), '퀘스트 표시 토글 규칙이 없다');
 assert(html.includes('id="quest-toggle"'), '퀘스트 표시 버튼이 없다');
@@ -63,6 +68,9 @@ assert(css.includes('--wide-info-safe-top: 7.03%'));
 assert(css.includes('--wide-info-safe-bottom: 8.6%'));
 assert(css.includes('pointer-events: none'));
 assert(css.includes('.game-ui-frame::before'), '범용 프레임 규칙');
+assert(css.includes(':where(#start-overlay > .game-ui-frame, #quest-tour.game-ui-frame) { position: relative; }'),
+  '시작·퀘스트 액자가 자기 창이 아닌 바깥 부모를 기준으로 그려진다');
+assert(html.includes('img/ui/frame-vars.css?v=20260823-reviewfix1'), '프레임 규격 CSS 캐시가 갱신되지 않았다');
 assert(!source.includes('createElement'), '패널별 장식 DOM을 만들면 안 됨');
 assert(!source.includes('localStorage'), '폐기한 테마 선택값을 저장하면 안 됨');
 assert(!source.includes('data-wide-frame-theme'), '폐기한 테마 버튼 배선이 남았습니다');
