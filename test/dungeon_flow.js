@@ -546,6 +546,13 @@ ok(dungeonSource.includes('function changeDungeonFloor(toKey)')
     && dungeonSource.includes("action: { kind: 'descend'")
     && dungeonSource.includes('DUNGEON_RUNTIME.upStairMarker'),
   'B1·B2 아래·위 계단 전환이 확인창과 마커에 연결돼야 한다');
+ok(dungeonSource.includes('[dungeon] 전환 거부: 이미 다른 전환이 진행 중입니다')
+    && dungeonSource.includes('[dungeon] 층 전환 거부: 던전 비활성 또는 플레이어 없음')
+    && dungeonSource.includes('[dungeon] 층 전환 거부: 목적층·현재층 오류 또는 같은 층 요청')
+    && dungeonSource.includes('[dungeon] up 거부: 현재 층 또는 위층 연결 정보가 없습니다'),
+  '위층 전환의 이른 반환이 다시 침묵하면 원인 진단을 할 수 없다');
+ok(/body\.in-dungeon \.dungeon-inside-exit, body\.in-dungeon \.dungeon-stairs\s*\{[\s\S]{0,600}z-index:\s*700\s*!important;/.test(css),
+  'MapLibre 인라인 z-index 때문에 좁은 화면 HUD(z 620)가 던전 계단·출구 클릭을 가로챈다');
 ok(mobSource.includes("mobDmg(mob.type, mob.kind) * (mob.dungeonPowerMul || 1)"),
   'B2 몹 물기 피해가 층 배수를 적용하고 B1 기본값 1을 보존해야 한다');
 ok(mobSource.includes("mobTune('DUNGEON_MOB_SPEED_MUL', 1)")

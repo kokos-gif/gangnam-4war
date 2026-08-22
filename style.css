@@ -962,6 +962,9 @@ body.in-dungeon .dungeon-inside-exit, body.in-dungeon .dungeon-stairs {
   flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
   color: #dff8ff; background: rgba(8, 20, 35, .88); border: 1px solid #58c7ec;
   border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,.55); font-weight: 900;
+  /* 2026-08-22 — 좁은 화면에서 HUD(z 620)가 계단 중심을 덮는다. MapLibre가 인라인 z-index를
+   * 매 프레임 다시 쓰므로 기능 마커의 클릭 우선권에는 !important가 필요하다. */
+  z-index: 700 !important;
 }
 body.in-dungeon .dungeon-inside-exit { display: flex; width: 58px; height: 44px; }
 body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; border-color: #c8a354; color: #ffe8a4; }

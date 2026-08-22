@@ -361,7 +361,12 @@ function finishDungeonFailureRevival(target) {
 
 function dungeonWait(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 async function dungeonBlackout(action) {
-  if (DUNGEON_RUNTIME.transitioning) return false;
+  if (DUNGEON_RUNTIME.transitioning) {
+    console.warn('[dungeon] 전환 거부: 이미 다른 전환이 진행 중입니다', {
+      floorKey: DUNGEON_RUNTIME.floorKey,
+    });
+    return false;
+  }
   DUNGEON_RUNTIME.transitioning = true;
   const el = document.getElementById('dungeon-blackout');
   const ms = Math.max(0, dungeonTune('DUNGEON_FADE_MS', 500));
@@ -416,10 +421,20 @@ async function enterDungeon(gateKey) {
 
 /* 층만 갈아타고 지상 복귀 정보는 유지한다. */
 async function changeDungeonFloor(toKey) {
-  if (!dungeonActive() || !player) return false;
+  if (!dungeonActive() || !player) {
+    console.warn('[dungeon] 층 전환 거부: 던전 비활성 또는 플레이어 없음', {
+      active: dungeonActive(), player: !!player, toKey,
+    });
+    return false;
+  }
   const to = DUNGEON_FLOORS[toKey];
   const from = dungeonFloor();
-  if (!to || !from || toKey === DUNGEON_RUNTIME.floorKey) return false;
+  if (!to || !from || toKey === DUNGEON_RUNTIME.floorKey) {
+    console.warn('[dungeon] 층 전환 거부: 목적층·현재층 오류 또는 같은 층 요청', {
+      fromKey: DUNGEON_RUNTIME.floorKey, toKey, hasFrom: !!from, hasTo: !!to,
+    });
+    return false;
+  }
   const descending = to.no > from.no;
   return dungeonBlackout(() => {
     dungeonRemoveExpeditions();
@@ -559,7 +574,12 @@ function initDungeon() {
   up.addEventListener('click', ev => {
     ev.stopPropagation();
     const floor = dungeonFloor();
-    if (!floor || !floor.upTo) return;
+    if (!floor || !floor.upTo) {
+      console.warn('[dungeon] up 거부: 현재 층 또는 위층 연결 정보가 없습니다', {
+        floorKey: DUNGEON_RUNTIME.floorKey, hasFloor: !!floor, upTo: floor && floor.upTo,
+      });
+      return;
+    }
     changeDungeonFloor(floor.upTo);
   });
   DUNGEON_RUNTIME.upStairMarker = new maplibregl.Marker({ element: up, anchor: 'center' })
