@@ -584,7 +584,7 @@ ok(html.includes('js/data.js?v=20260822-floors1')
   && html.includes('js/mob.js?v=20260822-npcgift2')
   && html.includes('js/territory.js?v=20260822-siege2')
   && html.includes('js/loop.js?v=20260822-siege1')
-    && html.includes('js/quests.js?v=20260822-siege2'),
+    && html.includes('js/quests.js?v=20260823-ui4'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
 ok(serverSource.includes("'.webp': 'image/webp'"), '던전 WebP 지도를 정적 서버가 올바른 MIME으로 서빙해야 한다');
 ok(mobSource.includes('(TUNE.MOB_HUNT_RADIUS || 60) * 0.5')

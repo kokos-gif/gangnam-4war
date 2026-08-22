@@ -1,5 +1,5 @@
 /* ===================================================================
- * 강남 4국 대장전 — quests.js : 15분 밈 투어 체크리스트
+ * 강남 4국지 — quests.js : 15분 밈 투어 체크리스트
  *
  * 새 행동을 만들지 않고 점령·구매·연구·사냥·축복·이동의 기존 성공 지점만 기록한다.
  * 진행은 데모 세션 전용이며 저장본에는 넣지 않는다.
@@ -481,7 +481,7 @@ function questTourShowEnding() {
   const root = document.getElementById('siege-ending');
   const title = document.getElementById('siege-ending-title');
   const card = document.getElementById('siege-ending-card');
-  if (title) title.textContent = `${castle} 함락 — 강남 4국 대장전`;
+  if (title) title.textContent = `${castle} 함락 — 강남 4국지`;
   if (card) card.textContent = '정규대에서 시작해 특임대로 올라서고, 장비를 갖추고, 기병으로 전직해 적의 본성을 함락했습니다. 이 땅은 이제 아군 영토입니다. 남은 세 나라가 아직 지도 위에 있습니다.';
   if (root) root.classList.remove('hidden');
   const myTower = typeof towerGateOf === 'function' ? towerGateOf(playerKingdom) : null;

@@ -1238,6 +1238,11 @@ assert(styleSource.includes('right: calc(50% + var(--dock-half) + 6px)'),
 assert(!/\.tutorial-battle-skip\s*\{[^}]*left:\s*50%/.test(styleSource),
   '[훈련 건너뛰기]가 아직 화면 정중앙이라 빠른칸을 가린다');
 assert(styleSource.includes('word-break: keep-all'), '건너뛰기 글자가 58px 폭에서 잘린다');
+// 2026-08-23 — 시작·엔딩의 정적 제목과 런타임 제목이 새 게임 이름으로 일치해야 한다.
+assert(!indexSource.includes('강남 4국 대장전'), 'index.html에 옛 이름이 남았다');
+assert(!questSource.includes('강남 4국 대장전'), 'quests.js에 옛 이름이 남았다');
+assert(indexSource.includes('본성 함락 — 강남 4국지'), '엔딩 기본 제목이 안 바뀌었다');
+assert(questSource.includes('함락 — 강남 4국지'), '엔딩 실제 제목이 안 바뀌었다');
 assert(hudSource.includes("typeof updateKillStreakHUD === 'function'"));
 assert(streakSource.includes('function recordPlayerKill(pos, now = gameTime)'));
 assert(streakSource.includes('function bestKillStreak()'));
@@ -1406,7 +1411,7 @@ assert(indexSource.includes('id="cavalry-test-row"'));
 assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));
 assert(appSource.includes('function activateCavalrySkillTest()'));
-assert(indexSource.includes('js/quests.js?v=20260822-siege2'));
+assert(indexSource.includes('js/quests.js?v=20260823-ui4'));
 assert(indexSource.includes('js/dungeon.js?v=20260822-armor1'));
 assert(indexSource.includes('js/sites.js?v=20260822-npcgift2'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));

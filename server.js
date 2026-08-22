@@ -1,5 +1,5 @@
 /* ===================================================================
- * 강남 4국 대장전 - 정적 파일 + 채팅 WebSocket 서버 (서울판 포크 · 포트 8124)
+ * 강남 4국지 - 정적 파일 + 채팅 WebSocket 서버 (서울판 포크 · 포트 8124)
  * 실행: node server.js  →  http://localhost:8124  (서울판 8123과 동시 구동 가능)
  * 외부 접속: 같은 공유기(LAN)면 http://<내PC IP>:8124
  *           인터넷 공개는 공유기 포트포워딩(8124) 필요
@@ -210,7 +210,7 @@ wss.on('connection', (ws, req) => {
 function startServer(port = PORT) {
   return server.listen(port, '0.0.0.0', () => {
     const actualPort = server.address().port;
-    console.log(`강남 4국 대장전 서버 가동: http://localhost:${actualPort}`);
+    console.log(`강남 4국지 서버 가동: http://localhost:${actualPort}`);
     console.log('외부 접속: 같은 네트워크에서 http://<이 PC의 IP>:' + actualPort);
     console.log(DEV_MODE
       ? '🛠 개발 모드 — admin·test·index_test(테스트 서버) 열림(로컬 한정) + CSP에 unsafe-eval 허용.\n   ⚠ 공개 배포에는 반드시 npm start를 쓸 것'
