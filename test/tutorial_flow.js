@@ -175,9 +175,9 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
 
 const stackG = loadGameJoined(ITEM_FILES.concat(['js/hud.js']), `({
   probe: () => {
-    const equipped = UNIQUE_ITEMS[0];
+    const equipped = UNIQUE_ITEMS.find(d => itemEquipSlot(d) === 'trinket');
     const others = UNIQUE_ITEMS.filter(d => d.id !== equipped.id).slice(0, TUNE.BAG_SLOTS - 1);
-    player = { unique: equipped, type: 'inf', armor: null };
+    player = { weaponItem: null, shieldItem: null, trinketItem1: equipped, trinketItem2: null, type: 'inf' };
     bag = Object.fromEntries(others.map(d => [d.id, 1]));
     const before = inventoryItems().length;
     const added = bagAdd(equipped.id);
@@ -189,22 +189,28 @@ const stackG = loadGameJoined(ITEM_FILES.concat(['js/hud.js']), `({
     const bow = ITEM_BY_ID.bamboo_bow;
     const shield = ITEM_BY_ID.ironwood_shield;
     const trinket = ITEM_BY_ID.old_map;
+    const trinket2 = ITEM_BY_ID.metal_stamp;
     player = {
       type: 'arc', weaponTier: 1, weaponTierEquipped: true,
-      weaponItem: null, shieldItem: null, unique: null, armor: null,
-      equipItem(def) { Squad.prototype.equipItem.call(this, def); },
+      weaponItem: null, shieldItem: null, trinketItem1: null, trinketItem2: null,
+      equipItem(def, slot) { Squad.prototype.equipItem.call(this, def, slot); },
       unequipItem(slot) { return Squad.prototype.unequipItem.call(this, slot); },
     };
     bag = { [bow.id]: 1 };
     log = () => {}; updateHUD = () => {}; renderInventory = () => {};
     equipFromBag(bow.id);
-    const equipped = { weapon: player.weaponItem && player.weaponItem.id, trinket: player.unique,
+    const equipped = { weapon: player.weaponItem && player.weaponItem.id,
+      trinket1: player.trinketItem1, trinket2: player.trinketItem2,
       baseOn: player.weaponTierEquipped, rows: inventoryItems().length };
     player.equipItem(trinket);
+    bag[trinket2.id] = 1;
+    equipFromBag(trinket2.id);
     bag[shield.id] = 1;
     equipFromBag(shield.id);
     const separate = { weapon: player.weaponItem && player.weaponItem.id,
-      shield: player.shieldItem && player.shieldItem.id, trinket: player.unique && player.unique.id };
+      shield: player.shieldItem && player.shieldItem.id,
+      trinket1: player.trinketItem1 && player.trinketItem1.id,
+      trinket2: player.trinketItem2 && player.trinketItem2.id };
     unequipToBag('shield');
     const shieldRemoved = { shield: player.shieldItem, shieldInBag: bag[shield.id] };
     unequipToBag('weapon');
@@ -464,8 +470,8 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.probe())), {
   before: 16, added: true, after: 16, sameRows: 1, count: 2,
 }, '장착 1개와 같은 ID 가방 1개가 한 칸의 수량 2로 합쳐지지 않았다');
 assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.weaponProbe())), {
-  equipped: { weapon: 'bamboo_bow', trinket: null, baseOn: false, rows: 2 },
-  separate: { weapon: 'bamboo_bow', shield: 'ironwood_shield', trinket: 'old_map' },
+  equipped: { weapon: 'bamboo_bow', trinket1: null, trinket2: null, baseOn: false, rows: 2 },
+  separate: { weapon: 'bamboo_bow', shield: 'ironwood_shield', trinket1: 'old_map', trinket2: 'metal_stamp' },
   shieldRemoved: { shield: null, shieldInBag: 1 },
   removed: { weapon: null, bowInBag: 1, baseOn: false },
   baseBack: { baseOn: true, bowInBag: 1 },
@@ -1032,8 +1038,8 @@ assert(indexSource.includes('js/audio.js?v=20260822-arena1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
 assert(indexSource.includes('style.css?v=20260821-castlezoom1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
-assert(indexSource.includes('js/squad.js?v=20260821-motionfix1'));
-assert(indexSource.includes('js/mob.js?v=20260822-arena1'));
+assert(indexSource.includes('js/squad.js?v=20260822-armor1'));
+assert(indexSource.includes('js/mob.js?v=20260822-armor1'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
 assert(audioSource.includes('primeGameAudioContext();'));
@@ -1117,24 +1123,25 @@ assert(indexSource.includes('style.css?v=20260821-castlezoom1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260822-arena1'));
-assert(indexSource.includes('js/data.js?v=20260822-arena1'));
-assert(indexSource.includes('js/loop.js?v=20260821-tower4gate1'));
+assert(indexSource.includes('tune_defaults.js?v=20260822-armor1'));
+assert(indexSource.includes('item_defs.js?v=20260822-armor1'));
+assert(indexSource.includes('js/data.js?v=20260822-armor1'));
+assert(indexSource.includes('js/loop.js?v=20260822-armor1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/squad.js?v=20260821-motionfix1'));
+assert(indexSource.includes('js/squad.js?v=20260822-armor1'));
 assert(indexSource.includes('js/combat.js?v=20260821-enemyskill1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260822-arena1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
-assert(indexSource.includes('js/mob.js?v=20260822-arena1'));
-assert(indexSource.includes('js/hud.js?v=20260821-slotdrop1'));
+assert(indexSource.includes('js/mob.js?v=20260822-armor1'));
+assert(indexSource.includes('js/hud.js?v=20260822-armor1'));
 assert(indexSource.includes('js/tutorial.js?v=20260821-siegemsg5s1'));
 assert(indexSource.includes('js/audio.js?v=20260822-arena1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
 assert(indexSource.includes('js/raid.js?v=20260820-retreatraid1'));
 assert(indexSource.includes('js/quests.js?v=20260821-tower4gate1'));
-assert(indexSource.includes('js/dungeon.js?v=20260822-arena1'));
+assert(indexSource.includes('js/dungeon.js?v=20260822-armor1'));
 assert(indexSource.includes('js/sites.js?v=20260821-merchant1'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
 assert(!sitesSource.includes('<span class="caravan-label">떠돌이 상단</span>'));
@@ -1149,7 +1156,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
 }
 assert(indexSource.includes('js/npcs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
-assert(indexSource.includes('js/app.js?v=20260821-castlezoom1'));
+assert(indexSource.includes('js/app.js?v=20260822-armor1'));
 assert(indexSource.includes('id="cavalry-advance-btn"'));
 assert(hudSource.includes('function updateCavalryAdvanceBtn()'));
 assert(appSource.includes("player.cavalryAdvance()"));
@@ -1168,7 +1175,6 @@ assert(appSource.includes('function applyPublicMapLabelsOnly()'));
 assert(appSource.includes("sourceLayer === 'poi'"));
 assert(appSource.includes("sourceLayer === 'housenumber'"));
 assert(appSource.includes("map.setLayoutProperty(layer.id, 'visibility', 'none')"));
-assert(indexSource.includes('js/doll.js?v=20260821-slotdrop1'));
 // 지침11 ① — 성 줌 곡선은 TUNE 값을 읽어야 한다(하드코딩 금지).
 assert(appSource.includes('TUNE.CASTLE_ZOOM_EXP'));
 // 지침11 ② — 기준 줌 15.3의 성 크기는 지수와 무관하게 B0로 고정돼야 한다.
@@ -1180,6 +1186,7 @@ assert(appSource.includes('Math.min(6.0, Math.sqrt(castleZoomInBs * Math.min(2.5
 // 지침11 ⑤ — 다른 건물·캐릭터 곡선은 이번 변경과 무관하다.
 assert(appSource.includes('B0 * Math.pow(2, (z - Z0) * 0.35)'));
 assert(appSource.includes('const Z0 = 15.3;'));
+assert(indexSource.includes('js/doll.js?v=20260822-armor1'));
 assert(indexSource.includes('js/power.js?v=20260815-equipslot1'));
 assert(indexSource.includes('js/quick.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260818-singleframe1'));
@@ -1220,11 +1227,21 @@ assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));
 assert(hudSource.includes('(player.weaponItem && player.weaponItem.id === id)'));
-assert(hudSource.includes('(player.unique && player.unique.id === id)'));
-assert(dataSource.includes("const ITEM_CAT_SLOT = { sword: 'weapon', spear: 'weapon', bow: 'weapon', shield: 'shield' };"));
+assert(hudSource.includes('(player.trinketItem1 && player.trinketItem1.id === id)'));
+assert(hudSource.includes('(player.trinketItem2 && player.trinketItem2.id === id)'));
+assert(dataSource.includes("shield: 'shield', helm: 'helm', armor: 'armor'"));
 assert(dataSource.includes("function itemEquipSlot(d) { return ITEM_CAT_SLOT[itemCat(d)] || 'trinket'; }"));
 assert(hudSource.includes("['shield', player.shieldItem]"));
+assert(hudSource.includes("['helm', player.helmItem]"));
+assert(hudSource.includes("['armor', player.armorItem]"));
+assert(hudSource.includes("['trinket1', player.trinketItem1]"));
+assert(hudSource.includes("['trinket2', player.trinketItem2]"));
+assert(hudSource.includes("helm: '투구 장착 중', armor: '갑옷 장착 중'"));
+assert(dollSource.includes("{ key: 'helm',     name: '투구',      live: true }"));
+assert(dollSource.includes("{ key: 'armor',    name: '갑옷',      live: true }"));
 assert(dollSource.includes("use: typeof unequipToBag === 'function' ? (() => unequipToBag('weapon')) : null"));
+assert(appSource.includes('helmItem: player.helmItem, armorItem: player.armorItem'));
+assert(appSource.includes("[s.helmItem, 'helm'], [s.armorItem, 'armor']"));
 assert(dataSource.includes('!sharesEquippedSlot && bagFull()'));
 assert(dataSource.includes('function stashIncompatibleWeaponForType('));
 assert(sitesSource.includes('stashIncompatibleWeaponForType(t)'));
@@ -1232,6 +1249,7 @@ assert(sitesSource.includes('player.weaponItem && player.weaponItem.id === d.id'
 assert.strictEqual((tuneSource.match(/PLAYER_BASE_MOVE_MUL: 2\.925/g) || []).length, 1);
 assert.strictEqual((tuneSource.match(/GINSENG_MOVE_MUL: 4\.55/g) || []).length, 1);
 assert(tuneSource.includes('STAMINA_MAX_SEC: 5'));
+assert(tuneSource.includes('MOB_ATK_MUL: 1.575'));
 assert(tuneSource.includes('DUNGEON_MOB_SPEED_MUL: 2.2'));
 assert(audioSource.includes("leopard: ['audio/sfx/beast_big_claw.mp3']"));
 assert(audioSource.includes("if (attacker.key === 'leopard') return 'leopard';"));
@@ -1280,8 +1298,13 @@ assert(utilSource.includes("el.addEventListener('click', scheduleMapTipHide)"));
 assert(dataSource.includes('const ITEM_TIERS_ON = [1, 3, 6]'));
 assert(dataSource.includes("const ITEM_TIER_LABEL = { 1: '하급', 3: '중급', 6: '상급' }"));
 assert(dataSource.includes('ITEM_TIERS_ON.includes(itemTier(d))'));
-assert.strictEqual(g.items.length, 18);
+assert.strictEqual(g.items.length, 24);
 assert.deepStrictEqual(Array.from(new Set(Array.from(g.items, d => d.tier))).sort((a, b) => a - b), [1, 3, 6]);
+const armorPaths = [
+  'img/item/helm/C_worn_helm.png', 'img/item/helm/B_guard_helm.png', 'img/item/helm/A_general_helm.png',
+  'img/item/armor/C_worn_armor.png', 'img/item/armor/B_guard_armor.png', 'img/item/armor/A_general_armor.png',
+];
+for (const p of armorPaths) assert(fs.existsSync(path.join(__dirname, '..', p)), `갑옷·투구 그림 없음: ${p}`);
 for (const p of new Set(defsSource.match(/img\/item\/[^\"]*\.png/g) || [])) {
   assert(fs.existsSync(path.join(__dirname, '..', p)), `아이템 그림 없음: ${p}`);
 }

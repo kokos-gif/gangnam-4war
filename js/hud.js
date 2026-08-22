@@ -355,8 +355,8 @@ function addTimedItem(key, n) {
   return potionCount(c) - before;
 }
 
-/* ---------- 인벤토리 (부대 정보창 하단 6칸) ----------
- * 슬롯 구성: 갑옷(추후) · 유니크 · 버프템(인삼·육포). 소모품은 클릭하면 사용된다.
+/* ---------- 인벤토리 (부대 정보창 하단) ----------
+ * 장착 구성은 무기·방패·장신구 둘이다. 소모품은 클릭하면 사용된다.
  * 기본 무기는 장착 중에는 위 무기 칸에만 보이고, 벗으면 가방 한 칸으로 내려온다.
  * ⚠ 2026-08-06: 홍삼을 인삼에 합치면서 10칸 → 6칸. 지금 실제로 찰 수 있는 것은
  *   무기·유니크·인삼·육포 넷이고 나머지 둘은 앞으로 채울 자리다(빈 칸이 정상). */
@@ -366,20 +366,25 @@ const INV_SLOTS = (typeof TUNE === 'object' && TUNE.BAG_SLOTS) || 6;
 function inventoryItems() {
   if (!player) return [];
   const list = [];
-  if (player.armor) list.push({ icon: '🛡', name: player.armor.name, kind: '갑옷', desc: player.armor.desc || '' });
-  /* 장착 아이템 — 검·활·창은 무기 칸, 방패는 방패 칸, 나머지는 장신구 칸이다. 그림이 있으면 그림,
+  /* 장착 아이템 — 무기·방패·투구·갑옷은 독립 칸, 나머지는 장신구 두 칸이다. 그림이 있으면 그림,
    * 없으면 이모지. itemStatText·itemPngPath는 data.js에 있어 없는 판에서도 돌게 막는다. */
+  const equippedIds = new Set();
   for (const [equipSlot, u] of [['weapon', player.weaponItem],
                                 ['shield', player.shieldItem],
-                                ['trinket', player.unique]]) {
+                                ['helm', player.helmItem],
+                                ['armor', player.armorItem],
+                                ['trinket1', player.trinketItem1],
+                                ['trinket2', player.trinketItem2]]) {
     if (!u) continue;
     const stat = (typeof itemStatText === 'function' && itemStatText(u.stats)) || '';
-    const bagCopies = typeof bag === 'object' ? (bag[u.id] || 0) : 0;
+    const bagCopies = !equippedIds.has(u.id) && typeof bag === 'object' ? (bag[u.id] || 0) : 0;
+    equippedIds.add(u.id);
     list.push({
       icon: u.icon || '💠',
       png: (typeof itemPngPath === 'function' ? itemPngPath(u) : u.png) || '',
       name: u.name,
-      kind: { weapon: '무기 장착 중', shield: '방패 장착 중', trinket: '장신구 장착 중' }[equipSlot],
+      kind: { weapon: '무기 장착 중', shield: '방패 장착 중', helm: '투구 장착 중', armor: '갑옷 장착 중',
+        trinket1: '장신구 1 장착 중', trinket2: '장신구 2 장착 중' }[equipSlot],
       itemId: u.id, equipped: true, count: 1 + bagCopies,
       desc: (stat || u.desc || '') + (stat ? '\n장착 중 — 이 수치가 지금 부대에 적용되고 있습니다' : '')
         + (bagCopies ? `\n같은 아이템 ${bagCopies}개는 가방에 보관 중` : '')
@@ -420,7 +425,10 @@ function inventoryItems() {
       if (!d || !(bag[id] > 0)) continue;
       if ((player.weaponItem && player.weaponItem.id === id)
           || (player.shieldItem && player.shieldItem.id === id)
-          || (player.unique && player.unique.id === id)) continue; // 장착 1개와 가방 복사본은 위 한 칸에서 합산
+          || (player.helmItem && player.helmItem.id === id)
+          || (player.armorItem && player.armorItem.id === id)
+          || (player.trinketItem1 && player.trinketItem1.id === id)
+          || (player.trinketItem2 && player.trinketItem2.id === id)) continue; // 장착품과 가방 복사본은 위 장착 칸에서 합산
       const ok = typeof itemUsable === 'function' ? itemUsable(d, player.type) : true;
       const why = ok ? '' : (typeof itemWhyNot === 'function' ? itemWhyNot(d, player.type) : '착용 불가');
       const price = typeof itemSellPrice === 'function' ? itemSellPrice(d) : 0;

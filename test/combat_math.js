@@ -877,27 +877,46 @@ near(dummy.defBonus, 0.04, 'equipItem: 방어력');
 near(dummy.critChanceBonus, 0.05, 'equipItem: 치명타 확률');
 near(dummy.critMulBonus, 0.06, 'equipItem: 치명타 피해');
 near(dummy.dodgeBonus, 0.07, 'equipItem: 회피');
-ok(dummy.unique && dummy.unique.id === 'x', 'equipItem 이 장착물 자체도 들고 있어야 한다(HUD·저장이 읽는다)');
+ok(dummy.trinketItem1 && dummy.trinketItem1.id === 'x', '첫 장신구를 장신구 1 칸에 보관해야 한다(HUD·저장이 읽는다)');
+Squad.prototype.equipItem.call(dummy,
+  { id: 'y2', name: '시험도장', cat: 'seal', stats: { atk: 0.02, def: 0.01 } });
+ok(dummy.trinketItem2 && dummy.trinketItem2.id === 'y2', '둘째 장신구는 장신구 2 칸에 들어가야 한다');
+near(dummy.atkBonus, 0.05, '장신구 두 칸의 공격력 수치가 함께 적용된다');
+near(dummy.defBonus, 0.05, '장신구 두 칸의 방어력 수치가 함께 적용된다');
 Squad.prototype.equipItem.call(dummy,
   { id: 'bow', name: '시험활', cat: 'bow', stats: { atkspd: 0.08, critc: 0.03 } });
 ok(dummy.weaponItem && dummy.weaponItem.id === 'bow', '활·검·창은 장신구가 아니라 무기 칸에 들어가야 한다');
-ok(dummy.unique && dummy.unique.id === 'x', '무기 장착이 기존 장신구를 밀어내면 안 된다');
+ok(dummy.trinketItem1 && dummy.trinketItem1.id === 'x' && dummy.trinketItem2 && dummy.trinketItem2.id === 'y2',
+  '무기 장착이 기존 장신구 둘을 밀어내면 안 된다');
 near(dummy.moveBonus, 0.01, '무기와 장신구를 함께 껴도 장신구 이동속도가 유지된다');
 near(dummy.atkSpeedBonus, 0.1, '무기와 장신구의 공격속도 수치가 함께 적용된다');
 Squad.prototype.equipItem.call(dummy,
   { id: 'shield', name: '시험방패', cat: 'shield', stats: { def: 0.28, dodge: 0.09 } });
 ok(dummy.shieldItem && dummy.shieldItem.id === 'shield', '방패는 무기·장신구와 분리된 방패 칸에 들어가야 한다');
-ok(dummy.weaponItem && dummy.weaponItem.id === 'bow' && dummy.unique && dummy.unique.id === 'x',
-  '방패 장착이 기존 무기 또는 장신구를 밀어내면 안 된다');
-near(dummy.defBonus, 0.32, '상급 방패와 장신구의 방어력 수치가 함께 적용된다');
+ok(dummy.weaponItem && dummy.weaponItem.id === 'bow'
+  && dummy.trinketItem1 && dummy.trinketItem1.id === 'x'
+  && dummy.trinketItem2 && dummy.trinketItem2.id === 'y2',
+  '방패 장착이 기존 무기 또는 장신구 둘을 밀어내면 안 된다');
+near(dummy.defBonus, 0.33, '상급 방패와 장신구 둘의 방어력 수치가 함께 적용된다');
 near(dummy.dodgeBonus, 0.16, '상급 방패와 장신구의 회피 수치가 함께 적용된다');
+Squad.prototype.equipItem.call(dummy,
+  { id: 'helm', name: '시험투구', cat: 'helm', stats: { def: 0.02 } });
+Squad.prototype.equipItem.call(dummy,
+  { id: 'armor', name: '시험갑옷', cat: 'armor', stats: { def: 0.04 } });
+ok(dummy.helmItem && dummy.helmItem.id === 'helm', '투구는 독립 투구 칸에 들어가야 한다');
+ok(dummy.armorItem && dummy.armorItem.id === 'armor', '갑옷은 독립 갑옷 칸에 들어가야 한다');
+ok(dummy.weaponItem && dummy.shieldItem && dummy.trinketItem1 && dummy.trinketItem2,
+  '투구·갑옷 장착이 기존 네 부위를 밀어내면 안 된다');
+near(dummy.defBonus, 0.39, '투구·갑옷 방어력이 기존 장비 방어력과 함께 적용된다');
 // 뺐을 때 0 으로 돌아가는가 — '버렸는데 세다' 가 가장 찾기 어려운 버그다
 Squad.prototype.equipItem.call(dummy, null);
 for (const k of ['moveBonus', 'atkSpeedBonus', 'atkBonus', 'defBonus', 'critChanceBonus', 'critMulBonus', 'dodgeBonus'])
   near(dummy[k], 0, `아이템을 빼면 ${k} 가 0 으로 돌아가야 한다`);
-ok(dummy.unique === null, '아이템을 빼면 장착물도 비어야 한다');
+ok(dummy.trinketItem1 === null && dummy.trinketItem2 === null, '아이템 전체 해제 시 장신구 두 칸도 비어야 한다');
 ok(dummy.weaponItem === null, '아이템 전체 해제 시 무기 칸도 비어야 한다');
 ok(dummy.shieldItem === null, '아이템 전체 해제 시 방패 칸도 비어야 한다');
+ok(dummy.helmItem === null, '아이템 전체 해제 시 투구 칸도 비어야 한다');
+ok(dummy.armorItem === null, '아이템 전체 해제 시 갑옷 칸도 비어야 한다');
 // 수치가 없는 아이템도 안전한가 (수치를 아직 안 매긴 아이템이 60개 중 대부분이다)
 Squad.prototype.equipItem.call(dummy, { id: 'y', name: '민검' });
 for (const k of ['moveBonus', 'atkBonus', 'dodgeBonus'])

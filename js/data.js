@@ -420,10 +420,12 @@ for (const d of UNIQUE_ITEMS) ITEM_BY_ID[d.id] = d;
  * ⚠ 병종은 랜덤 배정이고 게임 중에 못 바꾼다. 그래서 전용 계열을 늘리면 그만큼
  *   "내 병종은 쓸 수 없는 아이템"이 늘어난다 — 못 쓰는 것은 팔라고 매입가가 있다. */
 const ITEM_CAT_TYPE = { sword: 'inf', spear: 'spear', bow: 'arc' };
-/* 종류 → 장착 부위. 여기 없는 종류는 공용 장신구 칸(trinket)이다.
+/* 종류 → 장착 부위. 여기 없는 종류는 공용 장신구 계통(trinket)이며 빈 장신구 칸부터 찬다.
  * ⚠ 부위를 늘릴 때는 이 표와 js/doll.js 의 DOLL_SLOTS 를 같이 고친다.
  * 2026-08-21 — 방패는 유통 중인데 장착창 칸이 잠겨 장신구와 충돌했다. */
-const ITEM_CAT_SLOT = { sword: 'weapon', spear: 'weapon', bow: 'weapon', shield: 'shield' };
+const ITEM_CAT_SLOT = {
+  sword: 'weapon', spear: 'weapon', bow: 'weapon', shield: 'shield', helm: 'helm', armor: 'armor',
+};
 /* 이번 시즌엔 안 도는 종류 — 드롭·상점·가방 어디에도 안 나온다.
  * (2026-08-15 사용자 지시: 방패는 개방하고 쌍검·도끼만 보류)
  * 되살리려면 이 집합에서 빼기만 하면 된다 — 그림도 수치도 이미 다 들어와 있다. */
@@ -435,7 +437,7 @@ const ITEM_CAT_OFF = new Set([
   'material', 'etc',
 ]);
 const ITEM_CAT_NAME = {
-  sword: '검', spear: '창', bow: '활', dual: '쌍검', axe: '도끼', shield: '방패',
+  sword: '검', spear: '창', bow: '활', dual: '쌍검', axe: '도끼', shield: '방패', helm: '투구', armor: '갑옷',
   map: '지도', seal: '도장', book: '서적', buff: '버프템', material: '재료', etc: '무명',
 };
 function itemCat(d) { return (d && d.cat) || 'etc'; }
@@ -502,7 +504,10 @@ function bagAdd(id, n = 1) {
   if (!ITEM_BY_ID[id]) return false;
   const sharesEquippedSlot = player && ((player.weaponItem && player.weaponItem.id === id)
     || (player.shieldItem && player.shieldItem.id === id)
-    || (player.unique && player.unique.id === id));
+    || (player.helmItem && player.helmItem.id === id)
+    || (player.armorItem && player.armorItem.id === id)
+    || (player.trinketItem1 && player.trinketItem1.id === id)
+    || (player.trinketItem2 && player.trinketItem2.id === id));
   if (!bag[id] && !sharesEquippedSlot && bagFull()) return false; // 장착 중인 같은 ID도 한 칸에 겹친다
   bag[id] = (bag[id] || 0) + n;
   return true;
@@ -547,7 +552,11 @@ function equipFromBag(id) {
     return;
   }
   const slot = itemEquipSlot(d);
-  const slotKey = slot === 'weapon' ? 'weaponItem' : slot === 'shield' ? 'shieldItem' : 'unique';
+  const targetSlot = slot !== 'trinket' ? slot
+    : !player.trinketItem1 ? 'trinket1' : !player.trinketItem2 ? 'trinket2' : 'trinket1';
+  const slotKey = targetSlot === 'weapon' ? 'weaponItem' : targetSlot === 'shield' ? 'shieldItem'
+    : targetSlot === 'helm' ? 'helmItem' : targetSlot === 'armor' ? 'armorItem'
+      : targetSlot === 'trinket2' ? 'trinketItem2' : 'trinketItem1';
   const had = player[slotKey];
   /* 기본 등급 무기를 가방으로 내리면 새 한 칸이 생긴다. 장착품도 인벤토리 한 칸으로
    * 계속 보이므로 가방이 꽉 찬 상태에서는 교체를 막아 슬롯 상한을 뚫지 않는다. */
@@ -555,9 +564,10 @@ function equipFromBag(id) {
     log('🎒 가방이 가득 차 기존 무기를 벗을 자리가 없습니다', 't-info'); return;
   }
   if (!bagTake(id)) return;
-  player.equipItem(d);
+  player.equipItem(d, targetSlot);
   if (had) bag[had.id] = (bag[had.id] || 0) + 1;
-  const slotName = { weapon: '무기', shield: '방패', trinket: '장신구' }[slot] || '장신구';
+  const slotName = { weapon: '무기', shield: '방패', helm: '투구', armor: '갑옷',
+    trinket1: '장신구 1', trinket2: '장신구 2' }[targetSlot] || '장신구';
   log(`🎽 [${d.name}] ${slotName} 장착 — ${itemStatText(d.stats) || '(수치 없음)'}`
     + (had ? ` · [${had.name}]은(는) 가방으로` : ''), 't-win');
   if (typeof renderInventory === 'function') renderInventory();
@@ -640,10 +650,13 @@ function tickHealOver(gdt) {
 }
 
 /** 장착 해제 — 가방이 꽉 차 있으면 벗지 못한다(벗은 물건이 증발하면 안 된다) */
-function unequipToBag(slot = 'trinket') {
+function unequipToBag(slot = 'trinket1') {
   if (!player) return;
   const d = slot === 'weapon' ? player.weaponItem
-    : slot === 'shield' ? player.shieldItem : player.unique;
+    : slot === 'shield' ? player.shieldItem
+      : slot === 'helm' ? player.helmItem
+        : slot === 'armor' ? player.armorItem
+          : slot === 'trinket2' ? player.trinketItem2 : player.trinketItem1;
   if (d) {
     if (!bagAdd(d.id)) { log('🎒 가방이 가득 차 벗을 자리가 없습니다', 't-info'); return; }
     player.unequipItem(slot);

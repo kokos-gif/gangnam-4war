@@ -8,7 +8,7 @@
  *   MATERIAL_DEFS = 옛 재료 표 호환용. 채집 재료는 FARMING_TYPES가 맡는다.
  *
  * tier = A 6 · B 3 · C 1. 파일명의 A/B/C는 등급 별명이고 게임은 숫자를 읽는다.
- * cat  = 장비 종류. 무기는 병종별 한 칸, shield·seal·map은 공용 장신구 한 칸을 쓴다.
+ * cat  = 장비 종류. 무기는 병종별이며 방패·투구·갑옷은 독립 칸, 나머지는 공용 장신구 칸을 쓴다.
  * row  = 시트 줄 번호 참고값.
  * 즉시형 소모품은 healRate·healInj·revive·maxUp·recruitPct 중 값이 있는 칸만 등록된다.
  */
@@ -32,6 +32,16 @@ window.ITEM_DEFS = [
   { id: "ironwood_shield", name: "금속방패", png: "img/item/shield/C_ironwood_shield.png", tier: 1, cat: "shield", row: 4, stats: { def: 0.05, dodge: 0.02 } },
   { id: "guard_shield", name: "근위대 방패", png: "img/item/shield/B_guard_shield.png", tier: 3, cat: "shield", row: 4, stats: { def: 0.12, dodge: 0.04 } },
   { id: "black_shield", name: "검은방패", png: "img/item/shield/A_black_shield.png", tier: 6, cat: "shield", row: 4, stats: { def: 0.28, dodge: 0.09 } },
+
+  // 투구 — 공용 (2026-08-22 신설. 아이콘은 원본 시트에서 절단)
+  { id: "worn_helm", name: "낡은 투구", png: "img/item/helm/C_worn_helm.png", tier: 1, cat: "helm", row: 0, stats: { def: 0.02 } },
+  { id: "guard_helm", name: "근위 투구", png: "img/item/helm/B_guard_helm.png", tier: 3, cat: "helm", row: 0, stats: { def: 0.03 } },
+  { id: "general_helm", name: "장군 투구", png: "img/item/helm/A_general_helm.png", tier: 6, cat: "helm", row: 0, stats: { def: 0.04 } },
+
+  // 갑옷 — 공용
+  { id: "worn_armor", name: "낡은 갑옷", png: "img/item/armor/C_worn_armor.png", tier: 1, cat: "armor", row: 0, stats: { def: 0.02 } },
+  { id: "guard_armor", name: "근위 갑옷", png: "img/item/armor/B_guard_armor.png", tier: 3, cat: "armor", row: 0, stats: { def: 0.03 } },
+  { id: "general_armor", name: "장군 갑옷", png: "img/item/armor/A_general_armor.png", tier: 6, cat: "armor", row: 0, stats: { def: 0.04 } },
 
   // 인장 — 공용 장신구
   { id: "metal_stamp", name: "쇠도장", png: "img/item/seal/C_metal_stamp.png", tier: 1, cat: "seal", row: 5, stats: { atk: 0.06, def: 0.06 } },

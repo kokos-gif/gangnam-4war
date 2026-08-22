@@ -439,8 +439,9 @@ function initUI() {
       recruitStack: player.recruitStack || 0, recruitPct: player.recruitPct || 0, buck: player.buck || 0,
       // 빠른칸 배치 — 안 넣으면 불러올 때마다 사용자가 잡아 둔 자리가 날아간다
       quickBar: typeof quickBar !== 'undefined' ? quickBar : undefined,
-      armor: player.armor, weaponItem: player.weaponItem,
-      shieldItem: player.shieldItem, unique: player.unique,
+      weaponItem: player.weaponItem, shieldItem: player.shieldItem,
+      helmItem: player.helmItem, armorItem: player.armorItem,
+      trinketItem1: player.trinketItem1, trinketItem2: player.trinketItem2,
       // 학당 영구 연구(병법=이속·진법=공속) — 영구 자산이므로 저장 대상
       tacticsBonus: player.tacticsBonus || 0, formationBonus: player.formationBonus || 0,
       academy: academySnapshot(), // 진행 중 연구(남은 초) — 비용을 선불로 냈으므로 반드시 함께 저장
@@ -495,18 +496,19 @@ function initUI() {
     player.recalcMax();   // 영구 상한 보너스를 복원 직후 반영 (안 하면 다음 상한 변화 때까지 안 먹는다)
     // 병종 체력·고급모병서까지 상한에 반영된 뒤 넣어야 저장 병력이 중간값에서 잘리지 않는다.
     player.troops = Math.min(c.troops, player.maxTroops);
-    player.armor = s.armor || null;
     /* 불러오기는 **표에서 다시 찾아 끼운다** — 저장본의 수치를 그대로 믿지 않는다.
      * 밸런스를 고친 뒤 옛 저장본을 열면 옛 수치가 되살아나는데, 그게 지금 표와 다르다는
      * 것을 아무도 못 본다(툴에서 5 로 바꿨는데 게임은 3 인 상태). 표가 정본이다.
      * 표에서 사라진 아이템이면 조용히 빈손이 된다 — 없는 수치가 남아 있는 것보다 낫다. */
     player.equipItem(null);
     player.weaponTierEquipped = s.weaponTierEquipped !== false;
-    /* 구 저장본은 무기류도 unique에 들어 있다. equipItem이 cat을 보고 새 무기 칸으로
-     * 자동 이관하므로 weaponItem이 없던 저장본도 아이템을 잃지 않는다. */
-    for (const saved of [s.weaponItem, s.shieldItem, s.unique]) {
+    /* 구 저장본의 단일 unique는 장신구 1로 승계한다. 더 오래된 저장본에서 무기류가
+     * unique에 들어 있어도 equipItem이 cat을 보고 무기 칸으로 자동 이관한다. */
+    for (const [saved, slot] of [[s.weaponItem, 'weapon'], [s.shieldItem, 'shield'],
+      [s.helmItem, 'helm'], [s.armorItem, 'armor'],
+      [s.trinketItem1 || s.unique, 'trinket1'], [s.trinketItem2, 'trinket2']]) {
       const def = saved && UNIQUE_ITEMS.find(d => d.id === saved.id);
-      if (def) player.equipItem(def);
+      if (def) player.equipItem(def, slot);
     }
     const stashedWeapon = typeof stashIncompatibleWeaponForType === 'function'
       ? stashIncompatibleWeaponForType(c.type) : null;

@@ -7,20 +7,18 @@
  *
  * ⚠ 사람 그림은 아직 없다. `style.css` 의 `--doll-img` 한 줄에 url 을 넣으면 들어온다
  *   (규격은 그 주석에 적혀 있다). 그림이 없으면 실루엣 자리표시가 뜬다 — 고장이 아니다.
- * ⚠ 지금 **실제로 차는 칸은 셋이다**(무기·방패·장신구). 나머지는 잠긴 칸으로 남는다.
- *   숨기지 않는 이유: 앞으로 뭐가 생기는지 보이는 편이 "빈 칸이 고장인가"보다 낫다.
+ * ⚠ 실제 장착 부위는 무기·투구·갑옷·방패·장신구 둘이다.
  * =================================================================== */
 'use strict';
 
-/* 표 — 부위를 늘리려면 여기 한 줄. `live` 가 false 면 잠긴 칸(자물쇠)이다.
- * ⚠ 이번 시즌 제외된 계통(쌍검·도끼)은 `live: false` 로 자리만 잡아 둔다. */
+/* 표 — 왼쪽 기둥은 앞 절반, 오른쪽 기둥은 뒤 절반이다. */
 const DOLL_SLOTS = [
-  { key: 'weapon',  name: '무기',   live: true },
-  { key: 'helm',    name: '투구',   live: false },
-  { key: 'armor',   name: '갑옷',   live: false },
-  { key: 'shield',  name: '방패',   live: true },
-  { key: 'boots',   name: '신발',   live: false },
-  { key: 'trinket', name: '장신구', live: true },
+  { key: 'weapon',   name: '무기',      live: true },
+  { key: 'helm',     name: '투구',      live: true },
+  { key: 'armor',    name: '갑옷',      live: true },
+  { key: 'shield',   name: '방패',      live: true },
+  { key: 'trinket1', name: '장신구 1', live: true },
+  { key: 'trinket2', name: '장신구 2', live: true },
 ];
 
 /** 칸 하나가 지금 무엇을 담고 있는지 — 여기 한 곳만 보면 된다.
@@ -58,15 +56,26 @@ function dollContent(key) {
       use: typeof unequipToBag === 'function' ? (() => unequipToBag('shield')) : null,
     };
   }
-  if (key === 'trinket' && player.unique) {
-    const u = player.unique;
+  if ((key === 'helm' || key === 'armor') && player[key === 'helm' ? 'helmItem' : 'armorItem']) {
+    const u = player[key === 'helm' ? 'helmItem' : 'armorItem'];
+    return {
+      icon: u.icon || (key === 'helm' ? '🪖' : '🥋'),
+      png: (typeof itemPngPath === 'function' ? itemPngPath(u) : u.png) || '',
+      name: u.name,
+      desc: ((typeof itemStatText === 'function' && itemStatText(u.stats)) || u.desc || '')
+        + (typeof unequipToBag === 'function' ? '\n클릭하면 벗어서 가방으로' : ''),
+      use: typeof unequipToBag === 'function' ? (() => unequipToBag(key)) : null,
+    };
+  }
+  if ((key === 'trinket1' || key === 'trinket2') && player[key === 'trinket2' ? 'trinketItem2' : 'trinketItem1']) {
+    const u = player[key === 'trinket2' ? 'trinketItem2' : 'trinketItem1'];
     return {
       icon: u.icon || '💠',
       png: (typeof itemPngPath === 'function' ? itemPngPath(u) : u.png) || '',
       name: u.name,
       desc: ((typeof itemStatText === 'function' && itemStatText(u.stats)) || u.desc || '')
         + (typeof unequipToBag === 'function' ? '\n클릭하면 벗어서 가방으로' : ''),
-      use: typeof unequipToBag === 'function' ? (() => unequipToBag('trinket')) : null,
+      use: typeof unequipToBag === 'function' ? (() => unequipToBag(key)) : null,
     };
   }
   return null;
@@ -92,13 +101,7 @@ function renderDoll() {
     const cell = document.createElement('div');
     cell.className = 'doll-slot';
     cell.dataset.slot = s.key;
-    if (!s.live) {
-      cell.classList.add('locked');
-      cell.title = `${s.name} — 추후 추가`;
-      const lab = document.createElement('span');
-      lab.className = 'doll-lab'; lab.textContent = s.name;
-      cell.appendChild(lab);
-    } else if (c) {
+    if (c) {
       cell.classList.add('filled');
       cell.title = `${s.name}: ${c.name}\n${c.desc || ''}`;
       if (c.png) {

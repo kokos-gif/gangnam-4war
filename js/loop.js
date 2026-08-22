@@ -222,8 +222,9 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     // 고급모병서로 올린 병력 상한과 '불'도 영구·소지품이라 같이 이관한다
     recruitStack: player.recruitStack || 0, recruitPct: player.recruitPct || 0, buck: player.buck || 0,
     // 장착품도 소지품이다. 새 Squad 생성자가 null로 시작하므로 명시적으로 이관한다.
-    armor: player.armor, weaponItem: player.weaponItem,
-    shieldItem: player.shieldItem, unique: player.unique,
+    weaponItem: player.weaponItem, shieldItem: player.shieldItem,
+    helmItem: player.helmItem, armorItem: player.armorItem,
+    trinketItem1: player.trinketItem1, trinketItem2: player.trinketItem2,
   } : null;
   if (player) {
     endBattlesOf(player); // 주소 변경 중이던 옛 부대가 뒤에서 계속 싸우다 gameOver를 띄우는 유령 전투 방지
@@ -275,11 +276,13 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
   player.troops = Math.min(keep ? keep.troops : startTroops, player.maxTroops);
   player.weaponTier = keep ? keep.weaponTier : 1;
   player.weaponTierEquipped = keep ? keep.weaponTierEquipped !== false : true;
-  player.armor = keep ? keep.armor : null;
   player.equipItem(null);
-  if (keep && keep.weaponItem) player.equipItem(keep.weaponItem);
-  if (keep && keep.shieldItem) player.equipItem(keep.shieldItem);
-  if (keep && keep.unique) player.equipItem(keep.unique);
+  if (keep && keep.weaponItem) player.equipItem(keep.weaponItem, 'weapon');
+  if (keep && keep.shieldItem) player.equipItem(keep.shieldItem, 'shield');
+  if (keep && keep.helmItem) player.equipItem(keep.helmItem, 'helm');
+  if (keep && keep.armorItem) player.equipItem(keep.armorItem, 'armor');
+  if (keep && keep.trinketItem1) player.equipItem(keep.trinketItem1, 'trinket1');
+  if (keep && keep.trinketItem2) player.equipItem(keep.trinketItem2, 'trinket2');
   if (keep) { player.ginseng = keep.ginseng; player.jerky = keep.jerky; }
   if (keep) { player.tacticsBonus = keep.tacticsBonus || 0; player.formationBonus = keep.formationBonus || 0; }
   if (player.elite || player.mounted) player.renderChar();

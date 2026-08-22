@@ -154,11 +154,18 @@ checks++;
       fail('방패가 독립 장착 칸으로 분류되지 않는다', shield ? `실제 ${I.itemEquipSlot(shield)}` : '방패 표본 없음',
         'ITEM_CAT_SLOT에서 shield를 shield 칸으로 연결할 것');
     }
+    for (const [cat, slot, label] of [['helm', 'helm', '투구'], ['armor', 'armor', '갑옷']]) {
+      const sample = I.UNIQUE_ITEMS.find(d => I.itemCat(d) === cat);
+      if (!sample || I.itemEquipSlot(sample) !== slot) {
+        fail(`${label}가 독립 장착 칸으로 분류되지 않는다`, sample ? `실제 ${I.itemEquipSlot(sample)}` : `${label} 표본 없음`,
+          `ITEM_CAT_SLOT에서 ${cat}을 ${slot} 칸으로 연결할 것`);
+      }
+    }
     const dollSlots = loadGameJoined(ITEM_FILES.concat(['js/doll.js']), 'DOLL_SLOTS');
     const liveDollSlots = dollSlots.filter(s => s.live).map(s => s.key);
-    if (JSON.stringify(liveDollSlots) !== JSON.stringify(['weapon', 'shield', 'trinket'])) {
-      fail('장착창의 실사용 칸이 무기·방패·장신구 셋이 아니다', liveDollSlots.join(' · '),
-        'js/doll.js DOLL_SLOTS에서 weapon·shield·trinket만 live:true로 유지할 것');
+    if (JSON.stringify(liveDollSlots) !== JSON.stringify(['weapon', 'helm', 'armor', 'shield', 'trinket1', 'trinket2'])) {
+      fail('장착창의 실사용 칸이 무기·투구·갑옷·방패·장신구 둘이 아니다', liveDollSlots.join(' · '),
+        'js/doll.js DOLL_SLOTS에서 weapon·helm·armor·shield·trinket1·trinket2 순서를 유지할 것');
     }
     // 병종마다 낄 수 있는 물건이 있어야 한다 — 병종은 랜덤 배정이라 '못 쓰는 병종'이 생기면 안 된다
     for (const t of Object.keys(I.TYPES).filter(k => !I.TYPES[k].npc)) {
@@ -238,13 +245,17 @@ checks++;
     fail('주소 변경 전에 기존 플레이어 전투를 끝내지 않는다', '옛 Squad가 battles에 남아 새 판에 gameOver를 띄울 수 있다',
       '새 Squad를 만들기 전에 endBattlesOf(player)를 호출할 것');
   }
-  if (!loop.includes('armor: player.armor, weaponItem: player.weaponItem,')
-      || !loop.includes('shieldItem: player.shieldItem, unique: player.unique')
-      || !loop.includes('if (keep && keep.weaponItem) player.equipItem(keep.weaponItem)')
-      || !loop.includes('if (keep && keep.shieldItem) player.equipItem(keep.shieldItem)')
-      || !loop.includes('if (keep && keep.unique) player.equipItem(keep.unique)')) {
-    fail('주소 변경이 장착품을 이관하지 않는다', '무기·방패·장신구가 가방에도 돌아가지 않고 사라진다',
-      'keep에 armor·weaponItem·shieldItem·unique를 담고 새 Squad에 equipItem으로 복원할 것');
+  if (!loop.includes('weaponItem: player.weaponItem, shieldItem: player.shieldItem,')
+      || !loop.includes('helmItem: player.helmItem, armorItem: player.armorItem,')
+      || !loop.includes('trinketItem1: player.trinketItem1, trinketItem2: player.trinketItem2')
+      || !loop.includes("if (keep && keep.weaponItem) player.equipItem(keep.weaponItem, 'weapon')")
+      || !loop.includes("if (keep && keep.shieldItem) player.equipItem(keep.shieldItem, 'shield')")
+      || !loop.includes("if (keep && keep.helmItem) player.equipItem(keep.helmItem, 'helm')")
+      || !loop.includes("if (keep && keep.armorItem) player.equipItem(keep.armorItem, 'armor')")
+      || !loop.includes("if (keep && keep.trinketItem1) player.equipItem(keep.trinketItem1, 'trinket1')")
+      || !loop.includes("if (keep && keep.trinketItem2) player.equipItem(keep.trinketItem2, 'trinket2')")) {
+    fail('주소 변경이 장착품을 이관하지 않는다', '무기·투구·갑옷·방패·장신구 둘이 가방에도 돌아가지 않고 사라진다',
+      'keep에 장착품 여섯 칸을 담고 새 Squad에 equipItem으로 복원할 것');
   }
   if (!loop.includes("if (!keepStats && typeof quickDefaults === 'function')")) {
     fail('주소 변경이 빠른칸을 초기화한다', '사용자가 배치한 빠른칸이 기본값으로 덮인다',

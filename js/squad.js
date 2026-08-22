@@ -145,6 +145,10 @@ class Squad {
     this.weaponTierEquipped = true;  // 기본 등급 무기도 무기 칸에서 벗어 가방으로 내릴 수 있다
     this.weaponItem = null;          // ITEM_DEFS의 검·활·창 — 장신구와 분리된 무기 칸
     this.shieldItem = null;          // ITEM_DEFS의 방패 — 무기·장신구와 분리된 방패 칸
+    this.helmItem = null;            // ITEM_DEFS의 투구 — 전 병종 공용 투구 칸
+    this.armorItem = null;           // ITEM_DEFS의 갑옷 — 전 병종 공용 갑옷 칸
+    this.trinketItem1 = null;        // ITEM_DEFS의 도장·지도 등 공용 장신구 첫째 칸
+    this.trinketItem2 = null;        // ITEM_DEFS의 도장·지도 등 공용 장신구 둘째 칸
     this.trainUntil = 0;             // 훈련도감 방어 버프 만료(gameTime)
     this.trainDwell = 0;             // 훈련도감 주둔 누적(게임초)
     this.clinicUntil = 0;            // 치료소 공/방 버프 만료(gameTime)
@@ -158,8 +162,6 @@ class Squad {
     this.baseMax = troops;           // 버프 전 최대 병력 (버프 해제 시 복귀 기준)
     this.ginseng = faction === 'player' ? TUNE.START_GINSENG : 0; // 인삼 (이동속도 — 舊 홍삼 흡수)
     this.jerky = faction === 'player' ? TUNE.START_JERKY : 0;     // 육포 (공격속도)
-    this.armor = null;               // 갑옷 (인벤토리 슬롯 — 아이템 추후 등록)
-    this.unique = null;              // 유니크 아이템 (군영 보급 — 추후 지정)
     this.villageUntil = 0;           // 아군 지방성 버프 만료(gameTime) — 공/방 +VILLAGE_BUFF_BONUS
     this.villageDebuffUntil = 0;     // 적국 지방성 디버프 만료(gameTime) — 공/방 -VILLAGE_DEBUFF
     this.recalcMax();                // 병종 체력 배수 반영 (창병 ×1.2 · 궁병 ×0.9)
@@ -368,28 +370,41 @@ class Squad {
    *   여기 하나뿐이라, 표 이름이 바뀌어도 고칠 곳은 이 함수뿐이다.
    * ⚠ **null 을 주면 전부 0 으로 돌아간다.** 뺐는데 수치가 남는 것이 가장 찾기 어려운
    *   버그다(아이템을 버렸는데 세다). 그래서 '해제'를 별도 함수로 두지 않는다. */
-  equipItem(def) {
+  equipItem(def, preferredSlot = '') {
     if (!def) {
       this.weaponItem = null;
       this.shieldItem = null;
-      this.unique = null;
+      this.helmItem = null;
+      this.armorItem = null;
+      this.trinketItem1 = null;
+      this.trinketItem2 = null;
     } else {
       const slot = typeof itemEquipSlot === 'function' ? itemEquipSlot(def) : 'trinket';
       if (slot === 'weapon') { this.weaponItem = def; this.weaponTierEquipped = false; }
       else if (slot === 'shield') this.shieldItem = def;
-      else this.unique = def;
+      else if (slot === 'helm') this.helmItem = def;
+      else if (slot === 'armor') this.armorItem = def;
+      else {
+        const target = preferredSlot === 'trinket2' ? 'trinketItem2'
+          : preferredSlot === 'trinket1' ? 'trinketItem1'
+            : !this.trinketItem1 ? 'trinketItem1' : !this.trinketItem2 ? 'trinketItem2' : 'trinketItem1';
+        this[target] = def;
+      }
     }
     Squad.prototype.refreshItemBonuses.call(this);
   }
   unequipItem(slot) {
-    const key = slot === 'weapon' ? 'weaponItem' : slot === 'shield' ? 'shieldItem' : 'unique';
+    const key = slot === 'weapon' ? 'weaponItem' : slot === 'shield' ? 'shieldItem'
+      : slot === 'helm' ? 'helmItem' : slot === 'armor' ? 'armorItem'
+        : slot === 'trinket2' ? 'trinketItem2' : 'trinketItem1';
     const had = this[key];
     this[key] = null;
     Squad.prototype.refreshItemBonuses.call(this);
     return had;
   }
   refreshItemBonuses() {
-    const defs = [this.weaponItem, this.shieldItem, this.unique].filter(Boolean);
+    const defs = [this.weaponItem, this.shieldItem, this.helmItem, this.armorItem,
+      this.trinketItem1, this.trinketItem2].filter(Boolean);
     const sum = key => defs.reduce((n, d) => n + (((d.stats || {})[key]) || 0), 0);
     this.moveBonus = sum('move');
     this.atkSpeedBonus = sum('atkspd');
