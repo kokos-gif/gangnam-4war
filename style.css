@@ -2699,10 +2699,21 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 /* 기준 = 반포 보병(go_sword). 여기 없는 캐릭터는 전부 기준값 그대로다.
  * 정본은 에셋 툴의 tuning.json 이고 이 블록은 그것의 산출물이다 —
  * 손으로 고쳐도 다음 저장에서 통째로 다시 쓰인다. */
-.unit.f-shu:has(.c-arc.c-cav) { --char-k: 1.56; }  /* 잠실 궁병 기병 */
+.unit.f-shu:has(.c-arc.c-cav) { --char-k: 1.2; }  /* 잠실 궁병 기병 */
+.unit.f-shu:has(.c-spear):not(:has(.c-cav)) { --char-atk-k: 1.05; }  /* 잠실 창병 */
+.unit.f-shu:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill1 { --char-k: 1.45; }  /* 잠실 창병 스킬1 */
+.unit.f-shu:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill2 { --char-k: 1.45; }  /* 잠실 창병 스킬2 */
 .unit.f-jin:has(.c-arc):not(:has(.c-cav)) { --char-atk-k: 0.73; }  /* 대치 궁병 */
 .unit.f-jin:has(.c-spear):not(:has(.c-cav)) { --char-k: 1.05; --char-atk-k: 0.9; }  /* 대치 창병 */
-.unit.f-jin:has(.c-spear.c-cav) { --char-k: 1.65; --char-atk-k: 1.25; }  /* 대치 창병 기병 */
-.unit.f-jin:has(.c-inf.c-cav) { --char-k: 1.68; --char-atk-k: 1.15; }  /* 대치 보병 기병 */
+.unit.f-jin:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill1 { --char-k: 1.6275; }  /* 대치 창병 스킬1 */
+.unit.f-jin:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill2 { --char-k: 1.4175; }  /* 대치 창병 스킬2 */
+.unit.f-jin:has(.c-spear.c-cav) { --char-k: 1.27; --char-atk-k: 1.25; }  /* 대치 창병 기병 */
+.unit.f-jin:has(.c-inf.c-cav) { --char-k: 1.29; --char-atk-k: 1.15; }  /* 대치 보병 기병 */
+.unit:not(.f-jin):not(.f-shu):not(.f-wu):has(.c-spear):not(:has(.c-cav)) { --char-atk-k: 1.1; }  /* 반포 창병 */
+.unit:not(.f-jin):not(.f-shu):not(.f-wu):has(.c-spear):not(:has(.c-cav)) .char-wrap.skill1 { --char-k: 1.5; }  /* 반포 창병 스킬1 */
+.unit:not(.f-jin):not(.f-shu):not(.f-wu):has(.c-spear):not(:has(.c-cav)) .char-wrap.skill2 { --char-k: 1.2; }  /* 반포 창병 스킬2 */
 /* mob:dokkaebi: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+.unit.f-wu:has(.c-spear):not(:has(.c-cav)) { --char-atk-k: 1.25; }  /* 압구정 창병 */
+.unit.f-wu:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill1 { --char-k: 1.6; }  /* 압구정 창병 스킬1 */
+.unit.f-wu:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill2 { --char-k: 1.25; }  /* 압구정 창병 스킬2 */
 /* ===== CMT-CHARTUNE 끝 ===== */
