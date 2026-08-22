@@ -331,8 +331,8 @@ const MOB_PARK_HABITATS = [
   { kingdom: 'jin', name: '대치유수지체육공원', pos: [127.06821, 37.50318] },
 ];
 
-const HEAL_INTERVAL = 10;   // 부상병 1명 회복 주기 (게임초)
-const PERMA_RATE = 0.2;     // 피해 중 영구 손실 비율 (나머지 80%는 부상병)
+const HEAL_INTERVAL = TUNE.HEAL_INTERVAL; // 부상병 1명 회복 주기(게임초)
+const PERMA_RATE = TUNE.PERMA_RATE;       // 피해 중 영구 손실 비율
 
 /* (DEPOT_MUL·DEPOT_DEF_BONUS·DEPOT_BUFF·DEPOT_RADIUS·TRAIN_DEF_BONUS·CLINIC_BONUS 는
  * 2026-08-05 삭제 — 건물 연구표(BUILDING_RESEARCH)가 TUNE 을 직접 읽어 사본이 죽었다.
@@ -1249,7 +1249,7 @@ let lastTs = null;
  *   거기서 좀도둑 경로를 들어내면 부모와 어긋나고, TUNE.MOB_THIEF_* 는 그 파일이 직접 읽어서
  *   지우면 undefined 곱셈으로 번진다. 되살리려면 이 표에 줄을 도로 넣으면 된다. */
 const MOB_TYPES = {
-  wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 1.5, itemTier: 2,
+  wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 2.6, itemTier: 2,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'wolf', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   // 초반 사냥 5종 — 쥐·뱀은 공원, 개구리는 물가, 벌·멧돼지는 시작 링. 수치는 G-8 측정에서 확정.
@@ -1278,10 +1278,10 @@ const MOB_TYPES = {
             sheet: { fam: 'bee', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   // 신규 야수 3종 — 인삼(🌿 이동속도)을 문다. 곰은 드물고 아프다
   // ⚠ 2026-08-06 개편으로 홍삼이 인삼에 흡수돼 옛 redGinseng 수치가 ginseng 으로 옮겨왔다
-  fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 1, itemTier: 2,
+  fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 2.6, gold: 2, ginseng: 1, itemTier: 2,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'fox', vars: [''], atk: [''], boss: [], bossAtk: [] } },
-  bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 2.5, gold: 3, ginseng: 2, weight: 0.5, itemTier: 3,
+  bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 4.2, gold: 3, ginseng: 2, weight: 0.5, itemTier: 3,
             // 에셋 툴(char_make_tool) 시트로 그린다 — 없으면 icon 이모지로 돌아간다.
             // vars = 그 종의 변종들. 스폰할 때 하나를 무작위로 골라 걷기·공격에 같이 쓴다.
             sheet: { fam: 'bear', vars: ['black', 'brown'], atk: ['black', 'brown'], boss: ['black', 'brown'], bossAtk: ['black', 'brown'] } },

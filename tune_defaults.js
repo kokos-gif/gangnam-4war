@@ -30,6 +30,8 @@ const TUNE_DEFAULTS = {
   MOB_HP_GANGSI: 50, MOB_HP_SKELETON: 55,
   STAMINA_MAX_SEC: 5, STAMINA_DRAIN_PER_SEC: 1, STAMINA_REGEN_PER_SEC: 1,
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500, PLAYER_TARGET_LEASH: 300,
+  HEAL_INTERVAL: 10,       // 야전 부상병 1명 회복 주기(게임초)
+  PERMA_RATE: 0.35,        // 2026-08-22 — 0.2는 피해의 80%가 저절로 돌아와 위기감이 없었다
   BATTLE_BREAK_RANGE: 75, // 근접 교전거리의 1.5배 — 멀어지면 유령 교전을 정리
   AI_REACT_AFTER_BATTLE: 0.5, // 전투가 끝난 적이 다시 판단하기까지(초) — 이 값만 짧다. 전체 AI 쿨다운을 줄이면 경로 서버가 폭주한다
   // 협공 피해 — 첫 교전 ×1, 두 번째 ×0.8, 세 번째 이후 ×0.5.
@@ -450,10 +452,10 @@ const TUNE_DEFAULTS = {
   MOB_HP_BANDIT: 30,        // 도적 체력
   BEAST_GOLD: 1,            // 야수 드롭: 금(냥)
   BEAST_GINSENG: 1,         // 야수 드롭: 인삼(개)
-  BEAST_DMG: 1,             // 야수 반격 1타 피해(병력, 방어 배수 적용 전)
+  BEAST_DMG: 1.8,           // 야수 반격 1타 피해(병력, 방어 배수 적용 전)
   BANDIT_GOLD: 3,           // 도적·탈주병 드롭: 금(냥)
   BANDIT_GINSENG: 1,        // 도적·탈주병 드롭: 인삼(개)
-  BANDIT_DMG: 2,            // 도적 반격 1타 피해(병력)
+  BANDIT_DMG: 3.4,          // 도적 반격 1타 피해(병력)
   // 몬스터(요괴 — 돈깨비) 2026-08-18. 야수·도적과 **다른 갈래**라 값도 따로 둔다.
   MOB_HP_DOKKAEBI: 140,     // 2026-08-20 사용자 지시: 돈깨비·돈깨비왕 기본 체력 2배
   MOB_MONSTER_COUNT: 4,     // 돈깨비 순찰 편대 수 — 4국에 편대 1개씩, 편대마다 왕 1 + 수행 2
@@ -469,7 +471,7 @@ const TUNE_DEFAULTS = {
   MOB_LAIR_ITEM_DROP: 0.55, // 소굴 일반몹 장비 드롭률 — 초반 성장 경로라 야외몹보다 높다
   // 우두머리 몹 — 같은 종류의 강화 변종 (우두머리 들개/늑대, 탈주병/도적 우두머리)
   MOB_BOSS_PCT: 0.22,       // 생성 시 우두머리로 나올 확률 (0.22 = 22%)
-  MOB_ATK_MUL: 1.575,       // 2026-08-22 — 1.5에서 5% 상향. 개별 피해값은 그대로다
+  MOB_ATK_MUL: 1.575,       // 2026-08-22 — 돈깨비에도 곱는 전역값이므로 이번 야수·도적 종별 상향에서는 유지
   MOB_DEF_MUL: 1.5,         // 몹 방어력(=체력) 전역 배수
   MOB_BOSS_HP_MUL: 1.5,     // 우두머리 체력 배수 (일괄 1.5배)
   MOB_BOSS_DROP_MUL: 2,     // 우두머리 드롭 배수 — 체력만 늘면 잡을 이유가 없으므로
@@ -536,6 +538,8 @@ const TUNE_GROUPS = [
     ['ARCHER_RANGE', '궁병 사거리', 'm — 근접의 3배. 붙으면 불리하니 쏘고 빠지는 병종이다'],
     ['DUEL_INTERVAL', '결투 간격', '게임초 — 작을수록 전투 빠름'],
     ['DUEL_DAMAGE', '결투 1회 사상자', '명'],
+    ['HEAL_INTERVAL', '야전 부상병 회복 주기', '게임초 — 이 간격마다 1명 복귀'],
+    ['PERMA_RATE', '피해 중 영구 손실 비율', '0.35 = 영구 손실 35% · 나머지는 부상병'],
     ['HIT_FLASH_MS', '피격 흰 플래시', '실시간 ms — 맞은 순간 내부 캐릭터가 밝아지는 시간'],
     ['HIT_KNOCKBACK_PX', '피격 넉백', 'px — 맞은 반대 방향으로 내부 캐릭터만 밀리는 거리'],
     ['HIT_FLOAT_LIMIT_PER_SEC', '피해 숫자 상한', '개/실시간 초 — 플레이어 교전 전체 합계'],

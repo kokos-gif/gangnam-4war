@@ -29,7 +29,8 @@ function finite(v, msg) { ok(Number.isFinite(v), `${msg} — NaN/Infinity 가 �
  * expr 안은 게임과 **같은 렉시컬 스코프**라, 최상위 let(battles)도 여기서 바꿀 수 있다.
  * 이래야 다구리 감쇠처럼 전역 상태를 읽는 함수를 검사할 수 있다. */
 const G = loadGameJoined(COMBAT_FILES, `({
-  TUNE, TYPES, haversine, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
+  TUNE, TYPES, MOB_TYPES, PERMA_RATE, HEAL_INTERVAL,
+  haversine, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
   battleStartTimer,
   nearestBattleFoes, pairedBattleFoes, squadFacesLeft, faceCurrentBattleFoes, spreadBattleCrowds,
   refreshBattleCrowdOffsets, crowdGroupPoint, crowdGroupLngLat, crowdSlotVisualPos,
@@ -260,7 +261,8 @@ const skill1MobG = loadGameJoined(COMBAT_FILES.concat(['js/mob.js']), `({
   },
 })`);
 
-const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
+const { TUNE, TYPES, MOB_TYPES, PERMA_RATE, HEAL_INTERVAL,
+  winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
   battleStartTimer,
   nearestBattleFoes, pairedBattleFoes, squadFacesLeft, faceCurrentBattleFoes, spreadBattleCrowds,
   refreshBattleCrowdOffsets, crowdGroupPoint, addFrontline, frontlineRushOn,
@@ -363,6 +365,16 @@ ok(TUNE.CITY_HP === 175, '타국 지방성 수비군은 기존 500명의 35%인 
 ok(TUNE.SIEGE_FINAL_HP === 112, '최종 성 수비군은 기존 320명의 35%인 112명');
 near(TUNE.CAPTURE_RATE, 0.30, '성 수비군 조정은 영토 점령 속도에 영향을 주지 않는다');
 ok(TUNE.SIEGE_CAPTURE_SEC === 5, '함락 후 점령 지연 5초');
+near(MOB_TYPES.wolf.dmg * TUNE.MOB_ATK_MUL, 4.1, '늑대 1타 피해는 약 4.1명', 0.01);
+near(MOB_TYPES.fox.dmg, 2.6, '여우 개별 반격 피해');
+near(MOB_TYPES.bear.dmg, 4.2, '곰 개별 반격 피해');
+near(TUNE.BEAST_DMG, 1.8, '개별 피해가 없는 야수의 기본 반격 피해');
+near(TUNE.BANDIT_DMG, 3.4, '도적 반격 피해');
+near(TUNE.MOB_ATK_MUL, 1.575, '돈깨비에도 적용되는 몹 전역 공격 배수는 올리지 않는다');
+near(TUNE.PERMA_RATE, 0.35, '피해 중 영구 손실은 35%');
+near(TUNE.HEAL_INTERVAL, 10, '야전 부상병 회복 주기는 10게임초');
+near(PERMA_RATE, TUNE.PERMA_RATE, '영구 손실 비율은 TUNE 값을 읽는다');
+near(HEAL_INTERVAL, TUNE.HEAL_INTERVAL, '야전 회복 주기는 TUNE 값을 읽는다');
 near(playerTargetLeash(), TUNE.PLAYER_TARGET_LEASH, '적 부대·몹 타겟 추격 해제 거리는 TUNE 값을 따른다');
 ok(playerTargetBeyondLeash({ pos: [127.01, 37] }, [127, 37]), '300m 밖 목표는 추격 범위를 벗어난다');
 ok(!playerTargetBeyondLeash({ pos: [127.001, 37] }, [127, 37]), '300m 안 목표는 유지한다');
