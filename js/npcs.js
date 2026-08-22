@@ -130,6 +130,7 @@ const SAGE_FIELDS = SAGE_BUFFS.map(b => b.field);
 let sages = [];        // { kingdom, pos, name, marker, el, to, wait, metAt, talkAt, fleeing }
 let sageBuffUntil = 0; // 지금 걸린 축복의 만료 시각(gameTime). 0 = 없음
 let ambientNpcs = [];  // 2026-08-19: { scope, kingdom?, dong, kind, pos, marker, el, to, wait }
+let npcTalkActor = null; // 2026-08-22 — 열린 주민 대화창을 거리 기준으로 닫기 위한 대상
 
 /* ---------- 근접 대화/나레이션 연결점 ----------
  * 지금은 대사를 만들지 않는다. 영웅·도사 곁에 처음 들어온 순간 `gangnam:narration-request`
@@ -143,6 +144,7 @@ function showNpcNarration(actor, text, record = true) {
   return true;
 }
 function closeNpcTalk() {
+  npcTalkActor = null;
   const panel = document.getElementById('npc-talk');
   if (panel) panel.classList.add('hidden');
 }
@@ -160,7 +162,7 @@ function initNpcTalk() {
   });
 }
 /** 2026-08-22 — 임시 대화창은 단일 진입점으로 두어 이후 디자인 교체가 지급 로직에 닿지 않게 한다. */
-function openNpcTalk({ name, icon, line, giftText = '' }) {
+function openNpcTalk({ actor = null, name, icon, line, giftText = '' }) {
   const spoken = String(line || '').trim();
   if (!spoken) return false;
   if (typeof log === 'function') log(`💬 [${name}] "${spoken}"`, 't-info');
@@ -177,6 +179,7 @@ function openNpcTalk({ name, icon, line, giftText = '' }) {
   body.textContent = spoken;
   gift.textContent = String(giftText || '');
   gift.classList.toggle('hidden', !giftText);
+  npcTalkActor = actor;
   panel.classList.remove('hidden');
   return true;
 }
@@ -503,7 +506,7 @@ function townNpcGiveGift(npc, rng = Math.random) {
 }
 function townNpcTalk(npc, rng = Math.random) {
   if (!player || player.state === 'dead' || !npc || npc.scope !== 'town') return false;
-  const range = Math.max(1, townNpcTune('SAGE_TALK_R', 130));
+  const range = Math.max(1, townNpcTune('TOWN_NPC_TALK_R', 35));
   const d = haversine(player.pos, npc.pos);
   if (d > range) {
     log(`💬 [${npc.name}] 이 너무 멉니다 (${Math.round(d)}m — ${Math.round(range)}m 안으로)`, 't-info');
@@ -519,7 +522,8 @@ function townNpcTalk(npc, rng = Math.random) {
     giftText = townNpcGiveGift(npc, rng).giftText;
   }
   showNpcNarration(npc, line, false);
-  openNpcTalk({ name: npc.name, icon: (TOWN_NPC_KINDS.find(r => r.key === npc.kind) || {}).icon, line, giftText });
+  openNpcTalk({ actor: npc, name: npc.name,
+    icon: (TOWN_NPC_KINDS.find(r => r.key === npc.kind) || {}).icon, line, giftText });
   return true;
 }
 function sageTalk(s) {
@@ -621,6 +625,11 @@ function ambientNpcLandOK(npc, p) {
   return !!dong && guAt(p) === dong;
 }
 function tickAmbientNpcs(gdt) {
+  if (npcTalkActor && player && Array.isArray(npcTalkActor.pos)) {
+    const close = Math.max(1, townNpcTune('TOWN_NPC_TALK_R', 35))
+      * Math.max(1, townNpcTune('TOWN_NPC_TALK_CLOSE_MUL', 1.4));
+    if (player.state === 'dead' || haversine(player.pos, npcTalkActor.pos) > close) closeNpcTalk();
+  }
   if (!ambientNpcs.length) return;
   const step = BASE_SPEED * TUNE.SAGE_SPEED * gdt;
   for (const npc of ambientNpcs) {

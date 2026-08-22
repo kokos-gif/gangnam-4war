@@ -87,6 +87,54 @@ const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/
       updateHUD = oldUpdate; renderInventory = oldRender; gameTime = oldTime;
     }
   },
+  talkDistanceProbe: () => {
+    const oldPlayer = player, oldTime = gameTime, oldAmbient = ambientNpcs, oldActor = npcTalkActor;
+    const oldLog = log, oldFloat = floatText, oldUpdate = updateHUD, oldRender = renderInventory;
+    const oldGet = document.getElementById;
+    const classes = new Set(['hidden']);
+    const classList = {
+      add: name => classes.add(name), remove: name => classes.delete(name),
+      contains: name => classes.has(name),
+      toggle: (name, force) => force ? classes.add(name) : classes.delete(name),
+    };
+    const node = () => ({
+      dataset: {}, classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
+      style: { setProperty() {} }, addEventListener() {}, setAttribute() {}, textContent: '',
+    });
+    const nodes = {
+      'npc-talk': { ...node(), classList },
+      'npc-talk-name': node(), 'npc-talk-portrait': node(), 'npc-talk-body': node(),
+      'npc-talk-gift': node(), 'npc-talk-close': node(), 'npc-talk-thanks': node(),
+    };
+    const origin = [127, 37];
+    const npc = { scope: 'town', kind: 'merchant', name: '행상', pos: origin.slice(), talkAt: -1e9 };
+    try {
+      document.getElementById = id => nodes[id] || null;
+      log = () => {}; floatText = () => ({}); updateHUD = () => {}; renderInventory = () => {};
+      ambientNpcs = []; npcTalkActor = null; gameTime = 1000;
+      player = { type: 'inf', state: 'idle', pos: offsetPoint(origin, 40, 90), gold: 0 };
+      const farReturn = townNpcTalk(npc, () => 0);
+      const far = { returned: farReturn, hidden: classes.has('hidden'), gold: player.gold };
+
+      player.pos = offsetPoint(origin, 20, 90);
+      const nearReturn = townNpcTalk(npc, () => 0);
+      const near = { returned: nearReturn, hidden: classes.has('hidden') };
+
+      player.pos = offsetPoint(origin, 60, 90);
+      tickAmbientNpcs(0);
+      const closedAt60 = classes.has('hidden');
+
+      player.pos = offsetPoint(origin, 20, 90);
+      townNpcTalk(npc, () => 0);
+      player.pos = offsetPoint(origin, 40, 90);
+      tickAmbientNpcs(0);
+      return { far, near, closedAt60, openAt40: !classes.has('hidden') };
+    } finally {
+      player = oldPlayer; gameTime = oldTime; ambientNpcs = oldAmbient; npcTalkActor = oldActor;
+      log = oldLog; floatText = oldFloat; updateHUD = oldUpdate; renderInventory = oldRender;
+      document.getElementById = oldGet;
+    }
+  },
 })`);
 
 assert.deepStrictEqual(Array.from(G.supportRoles), ['canon', 'drum', 'scholar', 'supply']);
@@ -180,6 +228,12 @@ for (const kind of G.townKinds) {
 }
 const cooldown = GiftG.cooldownProbe();
 assert.deepStrictEqual(cooldown.second, cooldown.first, '같은 주민을 연속 클릭했는데 선물이 또 지급됐다');
+const talkDistance = GiftG.talkDistanceProbe();
+assert(!talkDistance.far.returned && talkDistance.far.hidden && talkDistance.far.gold === 0,
+  '40m 밖 주민 대화가 열리거나 선물을 지급했다');
+assert(talkDistance.near.returned && !talkDistance.near.hidden, '20m 주민 대화가 열리지 않았다');
+assert(talkDistance.closedAt60, '열린 주민 대화창이 60m 밖에서 닫히지 않았다');
+assert(talkDistance.openAt40, '35~49m 히스테리시스 구간에서 주민 대화창이 닫혔다');
 
 for (const role of G.supportRoles) {
   for (const color of Object.values(colorByKingdom)) {
