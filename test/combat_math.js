@@ -399,8 +399,20 @@ ok(skill1MobRun.far === 0 && skill1MobRun.logs.some(msg => msg.includes('대상 
 ok(skill1MobRun.locked === 0, '만렙 전 돈깨비 순찰대 공격 제한을 스킬1이 우회한다');
 ok(skill1MobRun.aimed > 0 && skill1MobRun.closer === 0,
   '유효한 클릭 대상보다 가까운 몹을 스킬1이 임의로 우선한다');
-near(TUNE.MP_REGEN, 3, '공력은 게임초당 3 회복');
-near(TUNE.MP_ON_KILL, 10, '플레이어 처치 보상은 스킬 한 발치 공력');
+near(TUNE.MP_REGEN, 1, '공력은 게임초당 1 회복');
+near(TUNE.MP_ON_KILL, 3, '플레이어 처치 보상은 3 공력');
+near(TUNE.MP_START, TUNE.MP_MAX / 2, '새 게임은 최대 공력의 절반으로 시작한다');
+ok(TUNE.MP_ON_KILL < playerSkill1Cost(), '처치 공력 보상이 스킬1 한 발 비용보다 작아야 한다');
+const mpCycleGain = TUNE.MP_REGEN * playerSkill1Cooldown() + TUNE.MP_ON_KILL;
+ok(mpCycleGain < playerSkill1Cost(), '스킬1 쿨다운 중 자연회복+1킬 보상이 한 발 비용보다 작아야 한다');
+let mpCycle = TUNE.MP_START;
+for (let cycle = 1; cycle <= 6; cycle++) {
+  const nextMp = mpCycle - playerSkill1Cost() + mpCycleGain;
+  ok(nextMp < mpCycle, `스킬1 연속 사용 ${cycle}회째 공력이 단조 감소하지 않는다`);
+  mpCycle = nextMp;
+}
+const loopSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'loop.js'), 'utf8');
+ok(loopSource.includes('playerMp = TUNE.MP_START'), '새 게임 공력이 MP_START를 읽지 않는다');
 near(TUNE.START_MP_POTION, 10, '새 게임 시작 공력 물약 지급 수');
 const combatMotionSource = String(Squad.prototype.playCombatMotion);
 ok(combatMotionSource.indexOf('w.classList.add(kind)')
