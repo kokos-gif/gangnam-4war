@@ -229,6 +229,14 @@ checks++;
       fail('아이템 개별 가격을 무시한다', '툴에서 보낸 buy·sell 값이 상점 가격에 반영되지 않음',
         'itemBuyPrice·itemSellPrice가 명시된 0 포함 개별가를 티어 기본가보다 먼저 읽어야 함');
     }
+    /* 2026-08-22 — 같은 상점에서 사고팔아 돈이 늘어나면 안 된다. */
+    const arb = [...(I.POTION_DEFS || []), ...(I.ITEM_POOL || [])]
+      .filter(d => Object.prototype.hasOwnProperty.call(d, 'buy') && Number(d.buy) > 0)
+      .filter(d => I.itemSellPrice(d) > Number(d.buy));
+    if (arb.length) {
+      fail('사고팔면 돈이 는다', arb.map(d => `${d.id}: 구매 ${d.buy}냥 → 매입 ${I.itemSellPrice(d)}냥`).join(' · '),
+        'itemSellPrice가 구매가와 ITEM_SELL_BUY_RATIO를 매입가 상한으로 쓰는지 확인할 것');
+    }
     console.log(`  아이템: 표 ${I.UNIQUE_ITEMS.length}종 · 이번 시즌 ${I.ITEM_POOL.length}종 ·`,
       Object.keys(I.TYPES).filter(k => !I.TYPES[k].npc)
         .map(t => `${I.TYPES[t].name} ${I.ITEM_POOL.filter(d => I.itemUsable(d, t)).length}`).join(' · '),

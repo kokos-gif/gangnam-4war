@@ -515,9 +515,9 @@ ok(html.includes('style.css?v=20260822-troopchatter1')
     && html.includes('js/dungeon.js?v=20260822-armor1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
-  && html.includes('tune_defaults.js?v=20260822-siege1'),
+  && html.includes('tune_defaults.js?v=20260822-itemarb1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260822-siege1')
+ok(html.includes('js/data.js?v=20260822-itemarb1')
   && html.includes('js/audio.js?v=20260822-arena1')
   && html.includes('js/mob.js?v=20260822-npcgift2')
   && html.includes('js/territory.js?v=20260822-siege1')

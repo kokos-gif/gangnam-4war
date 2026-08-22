@@ -170,6 +170,7 @@ const TUNE_DEFAULTS = {
   BOSS_ITEM_T3_RATE: 0.03, BOSS_ITEM_T4_RATE: 0.005, // 옛 T4 0.5% 굴림만 우두머리 상급 당첨선으로 사용
   ITEM_SELL_T1: 5, ITEM_SELL_T2: 12, ITEM_SELL_T3: 30,
   ITEM_SELL_T4: 70, ITEM_SELL_T5: 150, ITEM_SELL_T6: 300,  // 매입가(냥)
+  ITEM_SELL_BUY_RATIO: 0.5, // 매입가 상한 = 구매가 × 이 값. 사고팔아 돈이 늘지 않게 한다
   CARAVAN_ITEM_TIER: 3, CARAVAN_ITEM_PRICE: 50,  // 국제상인이 파는 아이템 티어·값
   CASTLE_ITEM_MAX_TIER: 3, // 성 상점의 비무기 공격·방어 장비 최고 티어
   RECRUIT_MAX_STACK: 5,     // 고급모병서 누적 상한 (5개 = 병력 상한 +25%)
@@ -996,6 +997,7 @@ const TUNE_GROUPS = [
     ['ITEM_SELL_T4', '4티어 매입가', '냥'],
     ['ITEM_SELL_T5', '5티어 매입가', '냥'],
     ['ITEM_SELL_T6', '6티어 매입가', '냥'],
+    ['ITEM_SELL_BUY_RATIO', '매입가 상한 배수', '× 구매가 — 등급표와 낮은 쪽을 쓴다'],
     ['CARAVAN_ITEM_TIER', '떠돌이 판매 티어', '티어 — 떠돌이는 검·창·활만 판매'],
     ['CARAVAN_ITEM_PRICE', '떠돌이 아이템 값', '냥'],
     ['CASTLE_ITEM_MAX_TIER', '성 상점 장비 최고 티어', '티어 — 비무기 공격·방어 장비만 진열'],

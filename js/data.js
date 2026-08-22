@@ -500,7 +500,13 @@ function itemSellPrice(d) {
   const material = !!d && itemCat(d) === 'material' && ITEM_TIERS_ON.includes(itemTier(d));
   if (!itemInPlay(d) && !material) return 0;
   const price = explicitItemPrice(d, 'sell');
-  return price === null ? (TUNE['ITEM_SELL_T' + itemTier(d)] || 0) : price;
+  if (price !== null) return price;
+  const band = TUNE['ITEM_SELL_T' + itemTier(d)] || 0;
+  /* 2026-08-22 — 구매가가 있는 물건은 되팔아 돈이 늘지 않도록 매입가에 상한을 둔다. */
+  const buy = explicitItemPrice(d, 'buy');
+  if (buy === null || buy <= 0) return band;
+  const ratio = typeof TUNE === 'object' ? (TUNE.ITEM_SELL_BUY_RATIO ?? 0.5) : 0.5;
+  return Math.max(0, Math.min(band, Math.floor(buy * ratio)));
 }
 
 /* ── 가방 — id → 개수. 장착 중인 것은 여기 **없다**(끼면 나가고 벗으면 돌아온다). ──
