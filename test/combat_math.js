@@ -201,6 +201,65 @@ const G = loadGameJoined(COMBAT_FILES, `({
   },
 })`);
 
+const skill1MobG = loadGameJoined(COMBAT_FILES.concat(['js/mob.js']), `({
+  skill1MobProbe: () => {
+    const oldPlayer = player, oldMobs = mobs, oldMobTarget = mobTarget;
+    const oldBattles = battles, oldTime = gameTime;
+    const oldCanSpend = globalThis.canSpendMp, oldSpend = globalThis.spendMp;
+    const oldUpdate = globalThis.updateHUD, oldLog = log;
+    const oldFeedback = playPlayerHitFeedback, oldAllowFloat = allowCombatFloat;
+    const result = { near: 0, far: 0, locked: 0, aimed: 0, closer: 0, logs: [] };
+    const origin = [127, 37];
+    const makeMob = (distanceM, extra = {}) => ({
+      pos: offsetPoint(origin, distanceM, 90), hp: 1000, maxHp: 1000,
+      dead: false, isLair: false, el: { querySelector: () => null }, ...extra,
+    });
+    const cast = (list, target = null) => {
+      mobs = list; mobTarget = target; player.skill1ReadyAt = 0;
+      return usePlayerSkill1();
+    };
+    try {
+      globalThis.canSpendMp = () => true;
+      globalThis.spendMp = () => true;
+      globalThis.updateHUD = () => {};
+      log = msg => { result.logs.push(String(msg)); };
+      playPlayerHitFeedback = () => false;
+      allowCombatFloat = () => false;
+      battles = []; gameTime = 10;
+      player = {
+        faction: 'player', kingdom: 'wei', type: 'inf', rankIdx: 0,
+        state: 'idle', pos: origin.slice(), attackTotal: 100, atkMul: 1, critMul: 1,
+        skill1ReadyAt: 0, critRoll: n => ({ dmg: n, crit: false }), skill1() { return true; },
+      };
+
+      const near = makeMob(20);
+      cast([near]);
+      result.near = 1000 - near.hp;
+
+      const far = makeMob(mobEngageRange() + 20);
+      cast([far]);
+      result.far = 1000 - far.hp;
+
+      const locked = makeMob(20, { dokkaebiRaidTeamId: 'locked-team' });
+      cast([locked]);
+      result.locked = 1000 - locked.hp;
+
+      const closer = makeMob(10), aimed = makeMob(25);
+      cast([closer, aimed], aimed);
+      result.aimed = 1000 - aimed.hp;
+      result.closer = 1000 - closer.hp;
+      return result;
+    } finally {
+      player = oldPlayer; mobs = oldMobs; mobTarget = oldMobTarget;
+      battles = oldBattles; gameTime = oldTime;
+      log = oldLog; playPlayerHitFeedback = oldFeedback; allowCombatFloat = oldAllowFloat;
+      if (typeof oldCanSpend === 'undefined') delete globalThis.canSpendMp; else globalThis.canSpendMp = oldCanSpend;
+      if (typeof oldSpend === 'undefined') delete globalThis.spendMp; else globalThis.spendMp = oldSpend;
+      if (typeof oldUpdate === 'undefined') delete globalThis.updateHUD; else globalThis.updateHUD = oldUpdate;
+    }
+  },
+})`);
+
 const { TUNE, TYPES, winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
   battleStartTimer,
   nearestBattleFoes, pairedBattleFoes, squadFacesLeft, faceCurrentBattleFoes, spreadBattleCrowds,
@@ -286,6 +345,13 @@ ok(emptySkillRun.noMp.ok.every(v => v === false) && emptySkillRun.noMp.costs ===
     && emptySkillRun.noMp.motions.every(n => n === 0)
     && emptySkillRun.noMp.readyAt.every(n => n === 0) && emptySkillRun.noMp.until === 0,
   '공력이 부족하면 모션·차감·쿨다운을 모두 시작하지 않는다');
+const skill1MobRun = skill1MobG.skill1MobProbe();
+ok(skill1MobRun.near > 0, '클릭 대상이 없어도 20m 앞 몹에게 스킬1 피해를 주지 못한다');
+ok(skill1MobRun.far === 0 && skill1MobRun.logs.some(msg => msg.includes('대상 없음')),
+  '스킬1이 사거리 밖 몹을 때리거나 대상 없음 피드백을 남기지 않는다');
+ok(skill1MobRun.locked === 0, '만렙 전 돈깨비 순찰대 공격 제한을 스킬1이 우회한다');
+ok(skill1MobRun.aimed > 0 && skill1MobRun.closer === 0,
+  '유효한 클릭 대상보다 가까운 몹을 스킬1이 임의로 우선한다');
 near(TUNE.MP_REGEN, 3, '공력은 게임초당 3 회복');
 near(TUNE.MP_ON_KILL, 10, '플레이어 처치 보상은 스킬 한 발치 공력');
 near(TUNE.START_MP_POTION, 10, '새 게임 시작 공력 물약 지급 수');

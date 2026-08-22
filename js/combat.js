@@ -715,14 +715,16 @@ function playerSkill1Battle() {
       hits.push({ kind: 'squad', foe, battle });
     }
   }
-  /* 몹 교전은 battles에 들어가지 않아 player.state도 battle이 되지 않는다.
-   * 클릭해 추격 중인 몹이 실제 사거리 안에 들어온 경우만 현재 일대일 대상으로 인정한다. */
-  if (typeof mobTarget !== 'undefined' && mobTarget && !mobTarget.dead && !mobTarget.isLair) {
+  /* 2026-08-22 — 클릭 대상이 없거나 풀렸어도 사거리 안의 가장 가까운 공격 가능 몹을 강타한다. */
+  if (typeof mobs !== 'undefined' && Array.isArray(mobs)) {
     const engageRange = typeof mobEngageRange === 'function' ? mobEngageRange() : (TUNE.MOB_HUNT_RADIUS || 150);
-    if (haversine(player.pos, mobTarget.pos) <= engageRange
-        && (typeof playerCanAttackMob !== 'function' || playerCanAttackMob(mobTarget))) {
-      hits.push({ kind: 'mob', foe: mobTarget, battle: null });
-    }
+    const pickable = m => m && !m.dead && !m.isLair
+      && haversine(player.pos, m.pos) <= engageRange
+      && (typeof playerCanAttackMob !== 'function' || playerCanAttackMob(m));
+    const aimed = typeof mobTarget !== 'undefined' && pickable(mobTarget) ? mobTarget : null;
+    const near = aimed || mobs.filter(pickable)
+      .sort((a, b) => haversine(player.pos, a.pos) - haversine(player.pos, b.pos))[0] || null;
+    if (near) hits.push({ kind: 'mob', foe: near, battle: null });
   }
   hits.sort((a, b) => haversine(player.pos, a.foe.pos) - haversine(player.pos, b.foe.pos));
   return hits[0] || null;
