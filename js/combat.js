@@ -1017,6 +1017,12 @@ function onEnemyGone(e, outcome = null) {
     if (player) updateHUD();
     floatText(player ? player.pos : e.pos, `🏆 ${city} 함락! +${loot}냥`, true);
     log(`🏆 ${city} 함락! 수비군 전멸 — +${loot}냥 · ${TUNE.CITY_ATTACK_CD_HOURS}시간 재공격 불가`, 't-win');
+    /* 2026-08-23 — 성을 무너뜨리고 금만 받던 보상에 확정 상급 버프 전리품을 더한다. */
+    if (playerCredit && typeof grantBuffItem === 'function') {
+      const n = Math.max(0, Math.floor(Number(
+        typeof TUNE === 'object' ? (TUNE.CITY_BUFF_ITEMS ?? 2) : 2)));
+      for (let i = 0; i < n; i++) grantBuffItem(player ? player.pos : e.pos, 6, `${city} 함락 전리품`);
+    }
     return;
   }
   // 아군 수비대가 죽은 것은 '전과'가 아니다 — 손실이다 (아군 동에도 수비대가 서므로 여기로 들어온다)
@@ -1045,6 +1051,11 @@ function onEnemyGone(e, outcome = null) {
   if (playerCredit && typeof recordPlayerKill === 'function') {
     recordPlayerKill(e.pos);
     if (typeof rewardPlayerKillMp === 'function') rewardPlayerKillMp();
+  }
+  /* 2026-08-23 — 플레이어가 격파한 부대와 던전 원정대에도 버프 전리품 굴림을 연다. */
+  if (playerCredit && typeof grantBuffItem === 'function' && typeof squadDropTier === 'function') {
+    grantBuffItem(e.pos, squadDropTier(), `적 부대 [${e.name}] 격파`,
+      (typeof TUNE === 'object' ? (TUNE.SQUAD_BUFF_ITEM_DROP ?? 0.2) : 0.2));
   }
   addWarMerit(1);
   log(`🎉 적 부대 [${e.name}] 격파! (전과 +1 · 누적 ${meritText()})`, 't-win');

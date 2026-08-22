@@ -175,12 +175,18 @@ function dungeonGrantTopItem(floor) {
     typeof itemUsable !== 'function' || itemUsable(d, player.type));
   const pick = pool.length ? rand(pool) : null;
   if (!pick) { log(`🏆 ${floor.label} 돌파 — 줄 수 있는 최상급 장비가 없습니다`, 't-info'); return; }
-  if (!bagAdd(pick.id)) {
+  const equipmentAdded = bagAdd(pick.id);
+  if (!equipmentAdded) {
     log(`🎒 가방이 가득 차 [${pick.name}]을(를) 못 받았습니다 — 쓰지 않는 것을 상점에 파세요`, 't-info');
-    return;
+  } else {
+    floatText(player.pos, `✨ ${pick.name}!`, true);
+    log(`🏆 ${floor.label} 돌파 — 확정 전리품 [${pick.name}] 획득 · 가방에서 눌러 장착`, 't-win');
   }
-  floatText(player.pos, `✨ ${pick.name}!`, true);
-  log(`🏆 ${floor.label} 돌파 — 확정 전리품 [${pick.name}] 획득 · 가방에서 눌러 장착`, 't-win');
+  /* 2026-08-23 — 장비 가방이 가득 찬 경우에도 별도 최상층 버프 보상은 지급한다. */
+  if (typeof grantBuffItem === 'function') {
+    const n = Math.max(0, Math.floor(dungeonTune('DUNGEON_TOP_BUFF_ITEMS', 1)));
+    for (let i = 0; i < n; i++) grantBuffItem(player.pos, 6, `${floor.label} 돌파 전리품`);
+  }
   if (typeof renderInventory === 'function') renderInventory();
 }
 

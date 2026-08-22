@@ -171,6 +171,12 @@ const TUNE_DEFAULTS = {
   MOB_RING1_ITEM_DROP: 0.55,// 쥐·개구리·뱀 T1 장비 드롭률 — 임시값, G-8 측정에서 확정
   RECRUIT_BOOK_DROP: 0.15,  // 모병책 별도 드롭률 — 임시값, G-8 측정에서 확정
   BUFF_ITEM_DROP: 0.15,     // 모병책 외 소모품 별도 드롭률 — 임시값, G-8 측정에서 확정
+  SQUAD_BUFF_ITEM_DROP: 0.2,   // 적 부대 격파당 버프템 확률 — 임시값, G-8 측정에서 확정
+  SQUAD_BUFF_T3_RATE: 0.25,    // 그중 중급이 나올 확률
+  SQUAD_BUFF_T6_RATE: 0.05,    // 그중 상급이 나올 확률 (중급보다 먼저 판정한다)
+  CITY_BUFF_ITEMS: 2,          // 성 함락 확정 상급 버프템 개수
+  DUNGEON_TOP_BUFF_ITEMS: 1,   // 던전 최상층 돌파 확정 상급 버프템 개수
+  FARMING_BUFF_ITEM_DROP: 0.08,// 채집 완료당 하급 버프템 확률 (0이면 재료만)
   MOB_ITEM_T2_SHARE: 0,     // 2026-08-18 폐지 — 링1 몹은 순수 하급
   BOSS_ITEM_T3_RATE: 0.03, BOSS_ITEM_T4_RATE: 0.005, // 옛 T4 0.5% 굴림만 우두머리 상급 당첨선으로 사용
   ITEM_SELL_T1: 5, ITEM_SELL_T2: 12, ITEM_SELL_T3: 30,
@@ -645,6 +651,7 @@ const TUNE_GROUPS = [
     ['DUNGEON_FADE_MS', '입퇴장 암전', '실시간 ms — 들어갈 때와 나올 때 각각'],
     ['DUNGEON_MOB_DENSITY', '던전 몹 밀도', '× — 층 표의 기본 배치에 곱함'],
     ['DUNGEON_MOB_SPEED_MUL', '던전 몹 이동 배수', '× — 지상 값 기준. 던전 방이 좁아 지상 속도면 안 움직여 보인다'],
+    ['DUNGEON_TOP_BUFF_ITEMS', '최상층 확정 상급 버프템', '개 — 장비와 별도. 탑 최상층도 같은 키를 쓴다'],
     ['DUNGEON_FAIL_EXIT_OFFSET_M', '실패 배출 거리', 'm — 자기 국 입구 밖쪽'],
     ['DUNGEON_GATE_RADIUS_M', '입구 이용 반경', 'm'],
     ['DUNGEON_WALL_CLEARANCE_M', '벽 앞 여유', 'm — 충돌 지점 전에 멈추는 거리'],
@@ -672,6 +679,7 @@ const TUNE_GROUPS = [
     ['FARMING_HIT_RANGE', '채집 타격 거리', 'm — 궁병은 자기 사거리가 더 길면 그 값을 사용'],
     ['FARMING_DROP_COUNT', '완료당 조각', '개'],
     ['FARMING_RESPAWN', '자원 재생성', '게임초'],
+    ['FARMING_BUFF_ITEM_DROP', '채집 부산물 버프템 확률', '0.08 — 하급만. 0이면 재료 조각만 나온다'],
   ]},
   { cat: 'combat', title: '💥 타격 피드백 4등급', note: '임시값 — G-8 측정에서 확정. 1 일반 · 2 치명타 · 3 격파 · 4 우두머리/장군/성문 격파.', items: [
     ['HIT_FX_STOP_1_MS', '1단 히트스톱', '실시간 ms'],
@@ -1001,6 +1009,10 @@ const TUNE_GROUPS = [
     ['MOB_RING1_ITEM_DROP', '링1 T1 장비 드롭률', '0.55 = 쥐·개구리·뱀 전용 — 임시값, G-8 측정에서 확정'],
     ['RECRUIT_BOOK_DROP', '모병책 별도 드롭률', '0.15 = 장비와 별개로 처치당 15% — 임시값, G-8 측정에서 확정'],
     ['BUFF_ITEM_DROP', '버프템 별도 드롭률', '0.15 = 모병책 제외 소모품 — 임시값, G-8 측정에서 확정'],
+    ['SQUAD_BUFF_ITEM_DROP', '부대 격파 버프템 확률', '0.2 = 적 부대 격파 5번에 1번 — 던전 원정대도 같다'],
+    ['SQUAD_BUFF_T3_RATE', '└ 그중 중급 비율', '0.25'],
+    ['SQUAD_BUFF_T6_RATE', '└ 그중 상급 비율', '0.05 — 중급보다 먼저 판정한다'],
+    ['CITY_BUFF_ITEMS', '성 함락 확정 상급 버프템', '개 — 굴림 없이 확정'],
     ['MOB_ITEM_T2_SHARE', '링1 중급 스냅 굴림', '0 = 폐지(2026-08-18) — 링1은 순수 하급'],
     ['BOSS_ITEM_T3_RATE', '우두머리 3티어 확률', '0.03 = 3% — 우두머리는 나머지 확률로 2티어'],
     ['BOSS_ITEM_T4_RATE', '우두머리 4티어 확률', '0.005 = 0.5%'],

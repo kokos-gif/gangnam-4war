@@ -772,6 +772,34 @@ function addPotion(id, n) {
   return addTimedItem(id, n);
 }
 
+/* 2026-08-23 — 버프템을 몹 처치뿐 아니라 부대 격파·성 함락·던전 최상층·채집에서도 준다.
+ * 굴림·풀 고르기·로그를 한 곳에 모으고, 농부 선물과 같은 기준(cat buff·모병책/공력물약 제외)을 쓴다.
+ * mob.js의 기존 드롭표는 이번 범위에서 바꾸지 않는다. 부모판 호출부는 반드시 typeof로 막는다. */
+function grantBuffItem(pos, tier, sourceLabel, rate = 1, roll = Math.random()) {
+  if (roll >= Math.max(0, Math.min(1, rate))) return false;
+  if (typeof addPotion !== 'function' || typeof POTION_DEFS === 'undefined') return false;
+  const snapped = typeof snapItemTier === 'function' ? snapItemTier(tier) : tier;
+  const pool = POTION_DEFS.filter(d => d.cat === 'buff' && itemTier(d) === snapped
+    && !d.recruitPct && !d.mp && POTION_BY_ID[d.id]);
+  const d = pool.length ? rand(pool) : null;
+  if (!d || addPotion(d.id, 1) < 1) return false;
+  const icon = d.icon || '🧪';
+  if (pos && typeof floatText === 'function') floatText(pos, `${icon} ${d.name}!`, true);
+  log(`${icon} ${sourceLabel} — ${d.name} 획득`, 't-win');
+  if (typeof renderInventory === 'function') renderInventory();
+  return true;
+}
+/** 2026-08-23 — 등급표가 없는 부대·성 전리품을 우두머리 굴림과 같은 세 단계로 고른다. */
+function squadDropTier(roll = Math.random()) {
+  const t6 = Math.max(0, Math.min(1,
+    typeof TUNE === 'object' ? (TUNE.SQUAD_BUFF_T6_RATE ?? 0.05) : 0.05));
+  const t3 = Math.max(0, Math.min(1 - t6,
+    typeof TUNE === 'object' ? (TUNE.SQUAD_BUFF_T3_RATE ?? 0.25) : 0.25));
+  if (roll < t6) return 6;
+  if (roll < t6 + t3) return 3;
+  return 1;
+}
+
 const MED_BUFF = TUNE.MED_BUFF;   // 봇짐 공/방 버프 지속(게임초)
 const MED_BONUS = TUNE.MED_BONUS; // 봇짐 공/방 보너스 (치료소 연구와 **별개**)
 const COIN_GOLD = TUNE.COIN_GOLD;             // 동전 획득 시 소지금

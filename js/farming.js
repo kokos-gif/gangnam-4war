@@ -197,6 +197,10 @@ function hitFarmingNode(node) {
   farmingShowDrop(node);
   farmingFloat(node, `+${dropCount} ${node.type.name}`, true);
   log(`⛏ ${node.type.name} 채집 완료 — 조각 ${dropCount}개가 인벤토리에 들어왔습니다`, 't-win');
+  /* 2026-08-23 — 성공한 채집에서만 낮은 확률로 하급 버프템 부산물을 준다. */
+  if (typeof grantBuffItem === 'function') {
+    grantBuffItem(node.pos, 1, `${node.type.name} 채집`, farmingTune('FARMING_BUFF_ITEM_DROP', 0.08));
+  }
   if (typeof renderInventory === 'function') renderInventory();
   if (typeof updateHUD === 'function') updateHUD();
   return true;

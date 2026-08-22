@@ -106,7 +106,7 @@ const loop = fs.readFileSync(path.join(ROOT, 'js', 'loop.js'), 'utf8');
 const wasd = fs.readFileSync(path.join(ROOT, 'js', 'wasd_move.js'), 'utf8');
 const save = fs.readFileSync(path.join(ROOT, 'js', 'save.js'), 'utf8');
 const farming = fs.readFileSync(path.join(ROOT, 'js', 'farming.js'), 'utf8');
-assert(index.includes('js/farming.js?v=20260820-reviewfix1'));
+assert(index.includes('js/farming.js?v=20260823-buffdrop'));
 assert(index.indexOf('js/territory.js') < index.indexOf('js/farming.js'));
 assert(index.indexOf('js/farming.js') < index.indexOf('js/save.js'));
 assert(css.includes("url('img/farming/metal.png')") && css.includes("url('img/farming/small_metal.png')"));

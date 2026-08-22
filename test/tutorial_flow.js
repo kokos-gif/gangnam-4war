@@ -29,6 +29,8 @@ const raidSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'raid.js'), 
 const questSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'quests.js'), 'utf8');
 const territorySource = fs.readFileSync(path.join(__dirname, '..', 'js', 'territory.js'), 'utf8');
 const sitesSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'sites.js'), 'utf8');
+const dungeonSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'dungeon.js'), 'utf8');
+const farmingSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'farming.js'), 'utf8');
 const npcSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'npcs.js'), 'utf8');
 const diagSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'diag.js'), 'utf8');
 const dollSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'doll.js'), 'utf8');
@@ -1399,14 +1401,14 @@ assert(indexSource.includes('style.css?v=20260823-nochat'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260822-floors1'));
+assert(indexSource.includes('tune_defaults.js?v=20260823-buffdrop'));
 assert(indexSource.includes('item_defs.js?v=20260822-npcgift2'));
-assert(indexSource.includes('js/data.js?v=20260822-floors1'));
+assert(indexSource.includes('js/data.js?v=20260823-buffdrop'));
 assert(indexSource.includes('js/loop.js?v=20260823-nochat'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260822-troopchatter1'));
-assert(indexSource.includes('js/combat.js?v=20260822-mp1'));
+assert(indexSource.includes('js/combat.js?v=20260823-buffdrop'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260822-siege2'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
@@ -1421,7 +1423,8 @@ assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));
 assert(appSource.includes('function activateCavalrySkillTest()'));
 assert(indexSource.includes('js/quests.js?v=20260823-ui4'));
-assert(indexSource.includes('js/dungeon.js?v=20260822-armor1'));
+assert(indexSource.includes('js/dungeon.js?v=20260823-buffdrop'));
+assert(indexSource.includes('js/farming.js?v=20260823-buffdrop'));
 assert(indexSource.includes('js/sites.js?v=20260822-npcgift2'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
 assert(!sitesSource.includes('<span class="caravan-label">떠돌이 상단</span>'));
@@ -1514,7 +1517,7 @@ assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MIN_M ?? 520"));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MAX_M ?? 700"));
 assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, spawnMinM, spawnMaxM)'));
-assert(indexSource.includes('js/combat.js?v=20260822-mp1'));
+assert(indexSource.includes('js/combat.js?v=20260823-buffdrop'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));
@@ -1647,6 +1650,26 @@ assert(!tutorialSource.includes('herbal_medicine'));
 assert(tuneSource.includes('MOB_ITEM_DROP: 0.32') && tuneSource.includes('MOB_RING1_ITEM_DROP: 0.55'));
 assert(tuneSource.includes('MOB_LAIR_ITEM_DROP: 0.55'));
 assert(tuneSource.includes('RECRUIT_BOOK_DROP: 0.15') && tuneSource.includes('BUFF_ITEM_DROP: 0.15'));
+// 2026-08-23 — 몹 밖의 전투·탐험·채집에서도 버프템 지급 경로를 유지한다.
+assert(dataSource.includes('function grantBuffItem('), '공용 버프템 지급 헬퍼가 없다');
+assert(dataSource.includes('function squadDropTier('), '부대 전리품 등급 굴림이 없다');
+assert(combatSource.includes("typeof grantBuffItem === 'function'"),
+  '적 부대 격파에서 버프템이 안 나온다');
+assert(combatSource.includes('CITY_BUFF_ITEMS'), '성 함락 전리품이 없다');
+assert(dungeonSource.includes('DUNGEON_TOP_BUFF_ITEMS'), '던전 최상층 전리품이 없다');
+assert(farmingSource.includes('FARMING_BUFF_ITEM_DROP'), '채집 부산물이 없다');
+assert(!combatSource.includes('function grantBuffItem('),
+  'combat.js는 공유 파일이다 — 헬퍼 본문을 넣지 말 것');
+assert(!/원정대 격파[\s\S]{0,200}grantBuffItem/.test(dungeonSource),
+  '원정대에 버프템을 또 넣었다 — 부대 경로에서 이미 준다');
+{
+  const topDropSource = dungeonSource.slice(dungeonSource.indexOf('function dungeonGrantTopItem('),
+    dungeonSource.indexOf('function dungeonCheckClear('));
+  assert(topDropSource.indexOf('const equipmentAdded = bagAdd') < topDropSource.indexOf('grantBuffItem(player.pos'),
+    '최상층 버프 보상이 장비 지급 경로와 분리되지 않았다');
+  assert(!/if \(!equipmentAdded\)[\s\S]{0,200}\breturn;/.test(topDropSource),
+    '가방이 가득 차면 최상층 버프 보상까지 사라진다');
+}
 assert(styleSource.includes('grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px;'));
 assert(styleSource.includes('overflow-y: auto; overflow-x: hidden;'));
 assert(styleSource.includes('#shop-head { flex: 0 0 auto; }'));

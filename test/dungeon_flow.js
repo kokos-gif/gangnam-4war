@@ -574,12 +574,12 @@ ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-b
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
 ok(html.includes('style.css?v=20260823-nochat')
-    && html.includes('js/dungeon.js?v=20260822-armor1'),
+    && html.includes('js/dungeon.js?v=20260823-buffdrop'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
-  && html.includes('tune_defaults.js?v=20260822-floors1'),
+  && html.includes('tune_defaults.js?v=20260823-buffdrop'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260822-floors1')
+ok(html.includes('js/data.js?v=20260823-buffdrop')
   && html.includes('js/audio.js?v=20260822-arena1')
   && html.includes('js/mob.js?v=20260822-npcgift2')
   && html.includes('js/territory.js?v=20260822-siege2')
