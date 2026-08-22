@@ -1140,7 +1140,11 @@ function spawnHero(k) {
    *   성 스프라이트 안에 파묻혀 선다(실측 2026-08-08: 잠실·대치 대장군이 성과 거리 0m).
    *   그래서 조금 걸어 들어간 자리에서 시작한다. heroAt 도 같은 값이어야 순찰이 안 튄다. */
   const start = r.path ? Math.min(220, r.path.total / 2) : 0;
-  const pos = (r.path ? pointAlong(r.path, start) : (GU_OFFICE[cap] || CAPITAL_POS[cap])).slice();
+  /* 2026-08-22 리뷰 — 자기 본성이 공성 중이면 순찰선이 아니라 성에서 다시 선다.
+   * 순찰선은 국경이라 수 km 밖일 수 있고, 그동안 함락 조건이 안 채워진 채 멈춘다. */
+  const hold = typeof questTourSiegeHoldFor === 'function' ? questTourSiegeHoldFor(k) : null;
+  const pos = hold ? hold.slice()
+    : (r.path ? pointAlong(r.path, start) : (GU_OFFICE[cap] || CAPITAL_POS[cap])).slice();
   const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '장군', TUNE.HERO_TROOPS, k);
   h.hero = true;
   /* 공격력·방어력은 일반 병사의 2배 (TUNE.HERO_ATK_MUL·HERO_DEF_MUL).
@@ -1153,6 +1157,7 @@ function spawnHero(k) {
   h.el.classList.add('hero-unit');
   h.heroAt = start; h.heroDir = 1; h.heroHold = 0; h.heroTo = null; h.heroScan = 0; h.heroTerr = 0;
   h.heroBack = null;
+  if (hold) h.siegeHold = hold.slice();
   h.reveal(true);
   enemies.push(h);
   heroes[k] = h;

@@ -377,6 +377,19 @@ function questTourBeginAssault() {
   return true;
 }
 
+/* 공성 중인 목표 본성의 진영이면 대장군을 묶어 둘 좌표를 준다.
+ * territory.js 의 spawnHero 가 부활 직후 다시 묶는 데 쓴다 — 2026-08-22 리뷰:
+ * 부활한 대장군은 siegeHold 가 없어 순찰로 떠났고, 승리 조건이 매 틱 heroes[k] 를
+ * 다시 읽으므로 공성이 영원히 안 끝났다.
+ * ⚠ 'siege' 단계만 본다. 'march' 는 questTourBeginAssault 가 어차피 걸고,
+ *   'capture' 는 questTourBeginCapture 가 방금 풀어 준 참이라 다시 묶으면 안 된다. */
+function questTourSiegeHoldFor(kingdom) {
+  const t = questTourState.siegeTarget;
+  if (!t || !kingdom || t.kingdom !== kingdom) return null;
+  if (questTourState.siegePhase !== 'siege') return null;
+  return t.pos.slice();
+}
+
 function questTourSiegeVictoryReady() {
   const d = questTourState.siegeDefender;
   if (d && d.state !== 'dead' && d.troops > 0) return false;

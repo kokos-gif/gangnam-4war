@@ -464,6 +464,32 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
   },
 })`);
 
+const siegeHeroRespawnG = loadGameJoined(TERRITORY_FILES.concat(['js/quests.js']), `({
+  probe: () => {
+    playerKingdom = 'wei';
+    player = { state: 'idle', pos: CAPITAL_POS[KINGDOMS.wei.capital].slice() };
+    resetQuestTour();
+    const target = { kingdom: 'shu', capital: KINGDOMS.shu.capital,
+      pos: CAPITAL_POS[KINGDOMS.shu.capital].slice() };
+    questTourState.siegeTarget = target;
+    const offPhases = {};
+    for (const phase of ['march', 'capture', 'none']) {
+      questTourState.siegePhase = phase;
+      offPhases[phase] = questTourSiegeHoldFor(target.kingdom);
+    }
+    questTourState.siegePhase = 'siege';
+    const hold = questTourSiegeHoldFor(target.kingdom);
+    const otherKingdom = questTourSiegeHoldFor('jin');
+    delete heroes[target.kingdom];
+    heroRoute[target.kingdom] = { dongs: [], path: null, sig: 'siege-test', skipped: 0 };
+    enemies = [];
+    spawnHero(target.kingdom);
+    const revived = heroes[target.kingdom];
+    return { targetPos: target.pos.slice(), hold, otherKingdom, offPhases,
+      revivedPos: revived.pos.slice(), revivedHold: revived.siegeHold && revived.siegeHold.slice() };
+  },
+})`);
+
 const contractG = loadGameJoined(LAIR_FILES.concat(['js/quests.js']), `({
   probe: () => {
     player = { gold: 0, rankIdx: 0, state: 'idle', pos: [127, 37.5] };
@@ -635,6 +661,16 @@ assert(questProbe.siegeBegan && questProbe.siegeActive && questProbe.beginPhase 
   '공성 이동이 진군→교전→점령 대기 단계로 이어지지 않았다');
 assert(questProbe.blockedByHero && questProbe.heroHeldAtCapital && questProbe.heroReleased,
   '대장군 필수 처치·성 고정·함락 후 해제가 이어지지 않았다');
+const siegeHeroRespawnProbe = siegeHeroRespawnG.probe();
+assert.deepStrictEqual(Array.from(siegeHeroRespawnProbe.hold), Array.from(siegeHeroRespawnProbe.targetPos),
+  '공성 중 부활 대장군을 묶을 좌표가 목표 본성 좌표가 아니다');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(siegeHeroRespawnProbe.offPhases)),
+  { march: null, capture: null, none: null }, '공성 교전 밖의 단계에서 대장군 고정 좌표를 반환했다');
+assert.strictEqual(siegeHeroRespawnProbe.otherKingdom, null, '공성 목표가 아닌 진영 대장군까지 성에 묶었다');
+assert.deepStrictEqual(Array.from(siegeHeroRespawnProbe.revivedPos), Array.from(siegeHeroRespawnProbe.hold),
+  '부활한 적 대장군이 공성 중인 성에서 다시 서지 않았다');
+assert.deepStrictEqual(Array.from(siegeHeroRespawnProbe.revivedHold), Array.from(siegeHeroRespawnProbe.hold),
+  '부활한 적 대장군에게 공성 고정 좌표가 다시 붙지 않았다');
 assert(questProbe.goldAfterBegin === 57 && questProbe.stepAfterBegin === 5
     && !questProbe.completedAfterBegin[5], '공성 진군을 누른 순간 6단계 완료·보상을 미리 주면 안 된다');
 assert(questProbe.moved && questProbe.moved.icon === '🏯'
@@ -1320,7 +1356,7 @@ assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260822-troopchatter1'));
 assert(indexSource.includes('js/combat.js?v=20260822-mp1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260822-siege1'));
+assert(indexSource.includes('js/territory.js?v=20260822-siege2'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260822-npcgift2'));
 assert(indexSource.includes('js/hud.js?v=20260822-cavalrystable1'));
@@ -1332,7 +1368,7 @@ assert(indexSource.includes('id="cavalry-test-row"'));
 assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));
 assert(appSource.includes('function activateCavalrySkillTest()'));
-assert(indexSource.includes('js/quests.js?v=20260822-siege1'));
+assert(indexSource.includes('js/quests.js?v=20260822-siege2'));
 assert(indexSource.includes('js/dungeon.js?v=20260822-armor1'));
 assert(indexSource.includes('js/sites.js?v=20260822-npcgift2'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
