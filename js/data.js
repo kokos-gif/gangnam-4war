@@ -1078,13 +1078,45 @@ const DUNGEON_FLOORS = {
     walls: DUNGEON_B2_WALL_RECTS.map(r => dungeonWallRect(DUNGEON_B2_BBOX, r, DUNGEON_B2_IMAGE_SIZE)),
     fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
     upTo: 'B1', upStairsPx: [836, 150], arrivalPx: [836, 250], stairsPx: [836, 718],
-    stairsLocked: '지하 3층은 다음 업데이트에서 열립니다',
+    downTo: 'B3',
     mobs: [
       { key: 'gangsi', spots: [[255, 220], [255, 720]] },
       { key: 'skeleton', spots: [[1420, 220], [1420, 720]] },
     ],
     mobPowerMul: 1.3,
     expeditionPx: [],
+  },
+  B3: {
+    no: 3, label: '지하 3층', image: 'img/dungeon/d_map_2F.webp',
+    imageSize: DUNGEON_B2_IMAGE_SIZE, bbox: DUNGEON_B2_BBOX,
+    walls: DUNGEON_B2_WALL_RECTS.map(r => dungeonWallRect(DUNGEON_B2_BBOX, r, DUNGEON_B2_IMAGE_SIZE)),
+    fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
+    /* 2026-08-22 — 기존 지하 지도를 재사용하되 계단을 대각선 반대편에 놓아 층 이동을 구분한다. */
+    upTo: 'B2', upStairsPx: [300, 150], arrivalPx: [300, 250], stairsPx: [1380, 760],
+    downTo: 'B4',
+    mobs: [
+      { key: 'gangsi', spots: [[620, 250], [1050, 700]] },
+      { key: 'ghoul', spots: [[430, 620], [900, 300], [1240, 480]] },
+    ],
+    mobPowerMul: TUNE.DUNGEON_B3_POWER_MUL,
+    expeditionPx: [],
+  },
+  B4: {
+    no: 4, label: '지하 4층', image: 'img/dungeon/d_map_2F.webp',
+    imageSize: DUNGEON_B2_IMAGE_SIZE, bbox: DUNGEON_B2_BBOX,
+    walls: DUNGEON_B2_WALL_RECTS.map(r => dungeonWallRect(DUNGEON_B2_BBOX, r, DUNGEON_B2_IMAGE_SIZE)),
+    fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
+    /* 2026-08-22 — 지하 최심층은 몹 전멸 뒤 원정대까지 정리해야 지상으로 떨어진다. */
+    upTo: 'B3', upStairsPx: [1380, 180], arrivalPx: [1380, 280],
+    mobs: [
+      { key: 'ghoul', spots: [[300, 300], [300, 680]] },
+      { key: 'wraith', spots: [[760, 200], [760, 760], [1150, 480]] },
+      { key: 'skeleton', spots: [[540, 480], [980, 300]] },
+    ],
+    mobPowerMul: TUNE.DUNGEON_B4_POWER_MUL,
+    clearNeedsMobs: true,
+    expeditionPx: [[760, 480]], expeditionCount: 1,
+    topDrop: true,
   },
   T1: {
     no: 1, label: '탑던전 1층', image: 'img/dungeon/t_map.webp',

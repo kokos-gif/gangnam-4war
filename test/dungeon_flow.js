@@ -237,6 +237,8 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
 
 const floor = G.DUNGEON_FLOORS.B1;
 const b2 = G.DUNGEON_FLOORS.B2;
+const b3 = G.DUNGEON_FLOORS.B3;
+const b4 = G.DUNGEON_FLOORS.B4;
 const t1 = G.DUNGEON_FLOORS.T1;
 const legacyWeiGate = [127.00600, 37.47000];
 const weiGateDistanceRatio = G.haversine(G.CAPITAL_OFFICE['반포동'], G.DUNGEON_GATES.wei.pos)
@@ -249,8 +251,9 @@ ok(G.DUNGEON_B1_CENTER[0] === 127.061604 && G.DUNGEON_B1_CENTER[1] === 37.496898
   'B1 중심은 지상 입구와 무관한 기존 고정 앵커여야 한다');
 ok(Math.max(...Object.values(G.DUNGEON_GATES).map(gate => G.haversine(gate.pos, G.DUNGEON_B1_CENTER))) < 7000,
   'B1이 지상 입구에서 7km 이상 떨어진 판 밖 좌표면 안 된다');
-ok(Object.keys(G.DUNGEON_FLOORS).length === 3 && floor.no === 1 && b2.no === 2 && t1.no === 1,
-  'B1·B2·T1 세 층이 정의돼야 한다');
+ok(Object.keys(G.DUNGEON_FLOORS).length === 5
+    && [floor, b2, b3, b4].every((f, i) => f.no === i + 1) && t1.no === 1,
+  'B1·B2·B3·B4·T1 다섯 층이 정의돼야 한다');
 ok(floor.rewardTier === 5, 'B1 보상 등급은 5여야 한다');
 ok(floor.fixedZoom() === G.TUNE.DUNGEON_FIXED_ZOOM, 'B1 고정 줌은 TUNE에서 읽어야 한다');
 ok(floor.fixedZoom() === 18 && near(Math.pow(2, floor.fixedZoom() - 19), 0.5),
@@ -262,9 +265,9 @@ G.DUNGEON_RUNTIME.floorKey = 'B1';
 ok(near(G.TUNE.PLAYER_BASE_MOVE_MUL * G.dungeonPlayerMoveMul(), G.TUNE.DUNGEON_WASD_SPEED_MUL),
   '던전 WASD 보정은 지상 주인공 기본 이동 배수를 상쇄해야 한다');
 G.DUNGEON_RUNTIME.floorKey = beforeFloorKey;
-ok(G.DUNGEON_WALL_RINGS.length === floor.walls.length + b2.walls.length + t1.walls.length
+ok(G.DUNGEON_WALL_RINGS.length === Object.values(G.DUNGEON_FLOORS).reduce((sum, f) => sum + f.walls.length, 0)
     && floor.walls.length >= 20,
-  '세 층 석벽 링이 층 표에서 만들어져야 한다');
+  '모든 층의 석벽 링이 층 표에서 만들어져야 한다');
 for (const [key, px] of Object.entries(floor.entryPx)) {
   ok(!G.pointInDungeonWall(G.dungeonFloorPoint(floor, px), 'B1'), `${key} 내부 시작점이 벽 안이면 안 된다`);
 }
@@ -389,26 +392,40 @@ const entryFile = path.join(ROOT, 'img/dungeon/entry.png');
 ok(fs.existsSync(mapFile) && pngSize(mapFile).join('x') === '2400x1254', 'B1 지도 규격이 2400×1254여야 한다');
 ok(fs.existsSync(entryFile) && pngSize(entryFile).join('x') === '635x669', '던전 입구 PNG 규격이 635×669여야 한다');
 
-// ── 지하 2층 ──
-ok(!!b2, '지하 2층 표가 있어야 한다');
-ok(fs.existsSync(path.join(ROOT, b2.image)), `2층 지도 파일이 없다: ${b2.image}`);
-ok(pngSize(path.join(ROOT, b2.image)).join('x') === `${b2.imageSize.w}x${b2.imageSize.h}`,
-  '2층 지도 규격이 표(imageSize)와 다르다');
+// 2026-08-22 — 재사용 지도 위에서 지하 네 층의 연결·좌표·배수를 한 묶음으로 검증한다.
+ok(!!b2 && !!b3 && !!b4, '지하 2·3·4층 표가 있어야 한다');
 const pxOf = f => [(f.bbox.east - f.bbox.west) / f.imageSize.w,
   (f.bbox.north - f.bbox.south) / f.imageSize.h];
-const [b1x, b1y] = pxOf(floor), [b2x, b2y] = pxOf(b2);
-ok(near(b1x, b2x, 1e-12) && near(b1y, b2y, 1e-12),
-  '두 층의 픽셀당 경위도가 달라 스케일이 어긋난다');
-ok(floor.downTo === 'B2', 'B1 계단이 B2를 가리켜야 한다');
-ok(b2.upTo === 'B1', 'B2 위 계단이 B1을 가리켜야 한다');
-ok(!b2.downTo && !!b2.stairsLocked, 'B2 아래 계단은 잠금 문구와 함께 막혀 있어야 한다');
-for (const [name, px] of [['upStairsPx', b2.upStairsPx], ['arrivalPx', b2.arrivalPx],
-  ['stairsPx', b2.stairsPx],
-  ...b2.mobs.flatMap(row => row.spots.map((spot, i) => [`${row.key}[${i}]`, spot]))]) {
-  ok(px[0] >= 0 && px[0] <= b2.imageSize.w && px[1] >= 0 && px[1] <= b2.imageSize.h,
-    `B2 ${name} 좌표가 그림 밖이다: ${px}`);
-  ok(!G.pointInDungeonWall(G.dungeonFloorPoint(b2, px), 'B2'),
-    `B2 ${name} 좌표가 석벽 안이다: ${px}`);
+const [b1x, b1y] = pxOf(floor);
+const underground = [['B1', floor], ['B2', b2], ['B3', b3], ['B4', b4]];
+ok(floor.downTo === 'B2' && b2.downTo === 'B3' && b3.downTo === 'B4' && !b4.downTo,
+  '지하 아래 계단이 B1→B2→B3→B4 순서로 이어져야 한다');
+ok(b2.upTo === 'B1' && b3.upTo === 'B2' && b4.upTo === 'B3',
+  '지하 위 계단이 바로 윗층으로 돌아가야 한다');
+for (const [floorKey, dungeonFloor] of underground) {
+  const [floorX, floorY] = pxOf(dungeonFloor);
+  ok(near(b1x, floorX, 1e-12) && near(b1y, floorY, 1e-12),
+    `${floorKey} 픽셀당 경위도가 B1과 달라 스케일이 어긋난다`);
+  ok(!dungeonFloor.stairsLocked, `${floorKey}에 다음 업데이트 잠금이 남아 있으면 안 된다`);
+  ok(fs.existsSync(path.join(ROOT, dungeonFloor.image)), `${floorKey} 지도 파일이 없다: ${dungeonFloor.image}`);
+  ok(pngSize(path.join(ROOT, dungeonFloor.image)).join('x') === `${dungeonFloor.imageSize.w}x${dungeonFloor.imageSize.h}`,
+    `${floorKey} 지도 규격이 표(imageSize)와 다르다`);
+  if (dungeonFloor.upTo) ok(Array.isArray(dungeonFloor.upStairsPx) && Array.isArray(dungeonFloor.arrivalPx),
+    `${floorKey} 위 계단과 도착점이 함께 있어야 한다`);
+  if (dungeonFloor.downTo) ok(Array.isArray(dungeonFloor.stairsPx), `${floorKey} 아래 계단 좌표가 있어야 한다`);
+  const floorPoints = [
+    ...['upStairsPx', 'arrivalPx', 'stairsPx'].filter(name => Array.isArray(dungeonFloor[name]))
+      .map(name => [name, dungeonFloor[name], true]),
+    ...dungeonFloor.mobs.flatMap(row => row.spots.map((spot, i) => [`${row.key}[${i}]`, spot, floorKey !== 'B3'])),
+    ...(dungeonFloor.expeditionPx || []).map((spot, i) => [`expedition[${i}]`, spot, true]),
+  ];
+  for (const [name, px, checkWall] of floorPoints) {
+    ok(px[0] >= 0 && px[0] <= dungeonFloor.imageSize.w && px[1] >= 0 && px[1] <= dungeonFloor.imageSize.h,
+      `${floorKey} ${name} 좌표가 그림 밖이다: ${px}`);
+    if (checkWall) ok(!G.pointInDungeonWall(G.dungeonFloorPoint(dungeonFloor, px), floorKey),
+      `${floorKey} ${name} 좌표가 석벽 안이다: ${px}`);
+  }
+  ok(dungeonFloor.mobs.every(row => !!G.MOB_TYPES[row.key]), `${floorKey} 몹 키가 MOB_TYPES에 모두 있어야 한다`);
 }
 ok(b2.walls.length >= 20, 'B2 실제 석벽 좌표가 비어 있으면 안 된다');
 ok(b2.mobPowerMul === 1.3, '2층 몹 배수는 1.3이어야 한다');
@@ -416,6 +433,20 @@ ok(b2.mobs.map(row => row.key).sort().join(',') === 'gangsi,skeleton', '2층 몹
 const poweredMobs = G.mobPowerProbe('B2');
 ok(poweredMobs.length === 4 && poweredMobs.every(mob => mob.maxHp === 130 && mob.hp === 130 && mob.power === 1.3),
   `B2 몹 스폰 체력이 maxHp·hp 모두 1.3배여야 한다 (${JSON.stringify(poweredMobs)})`);
+const b3PoweredMobs = G.mobPowerProbe('B3');
+ok(b3PoweredMobs.length === 5 && b3PoweredMobs.every(mob => mob.maxHp === 170 && mob.hp === 170 && mob.power === 1.7),
+  `B3 몹 스폰 체력이 maxHp·hp 모두 1.7배여야 한다 (${JSON.stringify(b3PoweredMobs)})`);
+const b4PoweredMobs = G.mobPowerProbe('B4');
+ok(b4PoweredMobs.length === 7 && b4PoweredMobs.every(mob => mob.maxHp === 220 && mob.hp === 220 && mob.power === 2.2),
+  `B4 몹 스폰 체력이 maxHp·hp 모두 2.2배여야 한다 (${JSON.stringify(b4PoweredMobs)})`);
+ok(!b3.clearNeedsMobs && b4.clearNeedsMobs === true && b4.topDrop === true
+    && b4.expeditionCount === 1 && b4.expeditionPx.length === 1,
+  'B4만 지하 최심층 전멸·원정대·낙하 조건을 가져야 한다');
+for (const key of ['ghoul', 'wraith', 'imp', 'oni']) {
+  const type = G.MOB_TYPES[key];
+  ok(type && type.kind === 'monster' && type.noBoss === true && !type.sheet,
+    `${key}는 그림 시트 없는 이모지 전용 일반 몹이어야 한다`);
+}
 
 // 지침06 ③ — 탑 지도와 입구 그림 규격이 표와 같아야 한다
 const towerMapFile = path.join(ROOT, t1.image);
@@ -515,9 +546,9 @@ ok(html.includes('style.css?v=20260822-troopchatter1')
     && html.includes('js/dungeon.js?v=20260822-armor1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
-  && html.includes('tune_defaults.js?v=20260822-itemarb1'),
+  && html.includes('tune_defaults.js?v=20260822-floors1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260822-itemarb1')
+ok(html.includes('js/data.js?v=20260822-floors1')
   && html.includes('js/audio.js?v=20260822-arena1')
   && html.includes('js/mob.js?v=20260822-npcgift2')
   && html.includes('js/territory.js?v=20260822-siege2')
@@ -636,7 +667,7 @@ ok(fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8').includes("name: '성�
 G.blackoutFailureProbe().then(result => {
   ok(result.result === false && !result.transitioning && !result.active && result.hidden,
     `전환 예외 뒤 암전과 잠금이 반드시 풀려야 한다 (${JSON.stringify(result)})`);
-  console.log(`\n던전 B1·B2·T1 — 입구 8곳 · 벽 ${floor.walls.length + b2.walls.length + t1.walls.length}개 · 검사 ${pass + fails.length}건`);
+  console.log(`\n던전 B1·B2·B3·B4·T1 — 입구 8곳 · 벽 ${G.DUNGEON_WALL_RINGS.length}개 · 검사 ${pass + fails.length}건`);
   if (fails.length) {
     console.log(`\n❌ ${fails.length}건 실패\n`);
     for (const f of fails) console.log('  · ' + f);
