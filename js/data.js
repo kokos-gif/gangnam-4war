@@ -1125,9 +1125,8 @@ const DUNGEON_FLOORS = {
     fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
     /* 어느 국 입구로 들어와도 성문 앞 같은 계단 아래에서 시작한다. */
     entryPx: { tower_wei: [660, 430], tower_wu: [660, 430], tower_shu: [660, 430], tower_jin: [660, 430] },
-    /* 오른쪽 위로 오르는 계단 — 2층은 아직 없다. upward:true 면 화살표를 위쪽으로 그린다. */
-    stairsPx: [900, 540], upward: true,
-    stairsLocked: '탑 2층은 다음 업데이트에서 열립니다',
+    /* 2026-08-22 — 오른쪽 위 계단을 T2에 연결하고 upward 표시는 탑의 상승 방향을 유지한다. */
+    stairsPx: [900, 540], upward: true, downTo: 'T2',
     mobs: [
       /* 2026-08-21 — 던전용 도깨비 일곱을 벽 밖 광장 둘레에 최소 60m 간격으로 펼친다. */
       { key: 'dokkaebi', spots: [[270, 600], [270, 850], [575, 965], [880, 850], [880, 600], [430, 450]] },
@@ -1140,6 +1139,42 @@ const DUNGEON_FLOORS = {
     expeditionStrengthMul: TUNE.TOWER_EXPEDITION_STRENGTH_MUL,
     expeditionCount: TUNE.TOWER_EXPEDITION_COUNT,
     expeditionPx: [[350, 700], [790, 700], [570, 880]],
+  },
+  T2: {
+    no: 2, label: '탑던전 2층', image: 'img/dungeon/t_map.webp',
+    imageSize: TOWER_T1_IMAGE_SIZE, bbox: TOWER_T1_BBOX,
+    walls: TOWER_T1_WALL_RECTS.map(r => dungeonWallRect(TOWER_T1_BBOX, r, TOWER_T1_IMAGE_SIZE)),
+    fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
+    /* 2026-08-22 — 탑도 층 번호가 커지는 방향을 downTo로 처리하는 기존 전환 계약을 따른다. */
+    upTo: 'T1', upStairsPx: [900, 540], arrivalPx: [820, 600],
+    stairsPx: [280, 540], upward: true, downTo: 'T3',
+    mobs: [
+      { key: 'dokkaebi', spots: [[330, 620], [330, 860], [575, 950], [820, 860], [820, 620]] },
+      { key: 'imp', spots: [[470, 500], [690, 500], [575, 720]] },
+    ],
+    mobPowerMul: TUNE.TOWER_T2_POWER_MUL,
+    /* 2026-08-22 — 통과층은 보상이 없어 전멸 조건을 두지 않고 다음 계단을 바로 유지한다. */
+    expeditionPx: [],
+  },
+  T3: {
+    no: 3, label: '탑던전 3층', image: 'img/dungeon/t_map.webp',
+    imageSize: TOWER_T1_IMAGE_SIZE, bbox: TOWER_T1_BBOX,
+    walls: TOWER_T1_WALL_RECTS.map(r => dungeonWallRect(TOWER_T1_BBOX, r, TOWER_T1_IMAGE_SIZE)),
+    fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
+    /* 2026-08-22 — 꼭대기는 다음 계단을 만들지 않고 위층 복귀점만 둔다. */
+    upTo: 'T2', upStairsPx: [280, 540], arrivalPx: [360, 600],
+    mobs: [
+      { key: 'dokkaebi', spots: [[575, 950]], boss: true },
+      { key: 'oni', spots: [[330, 620], [820, 620], [470, 860], [690, 860]] },
+      { key: 'imp', spots: [[575, 480]] },
+    ],
+    mobPowerMul: TUNE.TOWER_T3_POWER_MUL,
+    clearNeedsMobs: true,
+    /* 2026-08-22 — 탑 정체성을 유지하도록 꼭대기에도 T1과 같은 세뇌군 규칙을 쓴다. */
+    expeditionKingdom: 'jin', expeditionNameFmt: k => `세뇌된 ${k}군`,
+    expeditionStrengthMul: TUNE.TOWER_EXPEDITION_STRENGTH_MUL,
+    expeditionCount: TUNE.TOWER_EXPEDITION_COUNT,
+    expeditionPx: [[400, 700], [750, 700], [575, 860]],
     topDrop: true,
   },
 };

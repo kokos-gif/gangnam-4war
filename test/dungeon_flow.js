@@ -206,7 +206,7 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
       DUNGEON_RUNTIME.enteredGateKey = beforeGate;
     }
   },
-  towerExpeditionProbe: kingdom => {
+  towerExpeditionProbe: (kingdom, floorKey = 'T1') => {
     const beforePlayerKingdom = playerKingdom;
     const beforeEnemies = enemies;
     const beforeExpeditions = DUNGEON_RUNTIME.expeditions;
@@ -216,12 +216,12 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
       playerKingdom = kingdom;
       enemies = [];
       DUNGEON_RUNTIME.expeditions = [];
-      DUNGEON_RUNTIME.floorKey = 'T1';
+      DUNGEON_RUNTIME.floorKey = floorKey;
       Squad = function(_side, _type, _pos, name, troops, unitKingdom) {
         this.name = name; this.troops = troops; this.kingdom = unitKingdom; this.state = 'idle';
         this.el = { classList: { add() {} } };
       };
-      dungeonSpawnExpeditions(DUNGEON_FLOORS.T1);
+      dungeonSpawnExpeditions(DUNGEON_FLOORS[floorKey]);
       return DUNGEON_RUNTIME.expeditions.map(e => ({
         name: e.name, troops: e.troops, kingdom: e.kingdom,
       }));
@@ -240,6 +240,8 @@ const b2 = G.DUNGEON_FLOORS.B2;
 const b3 = G.DUNGEON_FLOORS.B3;
 const b4 = G.DUNGEON_FLOORS.B4;
 const t1 = G.DUNGEON_FLOORS.T1;
+const t2 = G.DUNGEON_FLOORS.T2;
+const t3 = G.DUNGEON_FLOORS.T3;
 const legacyWeiGate = [127.00600, 37.47000];
 const weiGateDistanceRatio = G.haversine(G.CAPITAL_OFFICE['반포동'], G.DUNGEON_GATES.wei.pos)
   / G.haversine(G.CAPITAL_OFFICE['반포동'], legacyWeiGate);
@@ -251,9 +253,10 @@ ok(G.DUNGEON_B1_CENTER[0] === 127.061604 && G.DUNGEON_B1_CENTER[1] === 37.496898
   'B1 중심은 지상 입구와 무관한 기존 고정 앵커여야 한다');
 ok(Math.max(...Object.values(G.DUNGEON_GATES).map(gate => G.haversine(gate.pos, G.DUNGEON_B1_CENTER))) < 7000,
   'B1이 지상 입구에서 7km 이상 떨어진 판 밖 좌표면 안 된다');
-ok(Object.keys(G.DUNGEON_FLOORS).length === 5
-    && [floor, b2, b3, b4].every((f, i) => f.no === i + 1) && t1.no === 1,
-  'B1·B2·B3·B4·T1 다섯 층이 정의돼야 한다');
+ok(Object.keys(G.DUNGEON_FLOORS).length === 7
+    && [floor, b2, b3, b4].every((f, i) => f.no === i + 1)
+    && [t1, t2, t3].every((f, i) => f.no === i + 1),
+  'B1·B2·B3·B4·T1·T2·T3 일곱 층이 정의돼야 한다');
 ok(floor.rewardTier === 5, 'B1 보상 등급은 5여야 한다');
 ok(floor.fixedZoom() === G.TUNE.DUNGEON_FIXED_ZOOM, 'B1 고정 줌은 TUNE에서 읽어야 한다');
 ok(floor.fixedZoom() === 18 && near(Math.pow(2, floor.fixedZoom() - 19), 0.5),
@@ -448,29 +451,40 @@ for (const key of ['ghoul', 'wraith', 'imp', 'oni']) {
     `${key}는 그림 시트 없는 이모지 전용 일반 몹이어야 한다`);
 }
 
-// 지침06 ③ — 탑 지도와 입구 그림 규격이 표와 같아야 한다
+// 2026-08-22 — 재사용 지도 위에서 탑 세 층의 연결·좌표·전투·보상 계약을 함께 검증한다.
 const towerMapFile = path.join(ROOT, t1.image);
 const towerEntryFile = path.join(ROOT, G.TOWER_GATES.shu.art);
 ok(fs.existsSync(towerMapFile) && pngSize(towerMapFile).join('x') === '1124x1110',
   '탑던전 지도 규격이 1124×1110이어야 한다');
 ok(fs.existsSync(towerEntryFile) && pngSize(towerEntryFile).join('x') === '518x635',
   '탑던전 입구 그림 규격이 518×635여야 한다');
-// 지침06 ④ — 픽셀당 경위도가 B1과 같아야 한다(물리 스케일 일치)
-const [t1x, t1y] = pxOf(t1);
-ok(near(b1x, t1x, 1e-12) && near(b1y, t1y, 1e-12),
-  '탑던전과 B1의 픽셀당 경위도가 달라 물리 스케일이 어긋난다');
-// 지침06 ⑤ — 입구·계단·몹·세뇌군 배치점은 그림 안이고 석벽 밖이어야 한다
-const towerPoints = [
-  ...Object.entries(t1.entryPx).map(([name, px]) => [`entry:${name}`, px]),
-  ['stairsPx', t1.stairsPx],
-  ...t1.mobs.flatMap(row => row.spots.map((spot, i) => [`${row.key}[${i}]`, spot])),
-  ...t1.expeditionPx.map((px, i) => [`expedition[${i}]`, px]),
-];
-for (const [name, px] of towerPoints) {
-  ok(px[0] >= 0 && px[0] <= t1.imageSize.w && px[1] >= 0 && px[1] <= t1.imageSize.h,
-    `T1 ${name} 좌표가 그림 밖이다: ${px}`);
-  ok(!G.pointInDungeonWall(G.dungeonFloorPoint(t1, px), 'T1'),
-    `T1 ${name} 좌표가 석벽 안이다: ${px}`);
+const towerFloors = [['T1', t1], ['T2', t2], ['T3', t3]];
+ok(t1.downTo === 'T2' && t2.downTo === 'T3' && !t3.downTo,
+  '탑 다음 계단이 T1→T2→T3 순서로 이어져야 한다');
+ok(t2.upTo === 'T1' && t3.upTo === 'T2', '탑 위 계단이 바로 아랫층으로 돌아가야 한다');
+for (const [floorKey, towerFloor] of towerFloors) {
+  const [towerX, towerY] = pxOf(towerFloor);
+  ok(near(b1x, towerX, 1e-12) && near(b1y, towerY, 1e-12),
+    `${floorKey} 픽셀당 경위도가 B1과 달라 물리 스케일이 어긋난다`);
+  ok(!towerFloor.stairsLocked, `${floorKey}에 다음 업데이트 잠금이 남아 있으면 안 된다`);
+  ok(fs.existsSync(path.join(ROOT, towerFloor.image)), `${floorKey} 지도 파일이 없다: ${towerFloor.image}`);
+  if (towerFloor.upTo) ok(Array.isArray(towerFloor.upStairsPx) && Array.isArray(towerFloor.arrivalPx),
+    `${floorKey} 위 계단과 도착점이 함께 있어야 한다`);
+  if (towerFloor.downTo) ok(Array.isArray(towerFloor.stairsPx), `${floorKey} 다음 계단 좌표가 있어야 한다`);
+  const towerPoints = [
+    ...Object.entries(towerFloor.entryPx || {}).map(([name, px]) => [`entry:${name}`, px]),
+    ...['upStairsPx', 'arrivalPx', 'stairsPx'].filter(name => Array.isArray(towerFloor[name]))
+      .map(name => [name, towerFloor[name]]),
+    ...towerFloor.mobs.flatMap(row => row.spots.map((spot, i) => [`${row.key}[${i}]`, spot])),
+    ...(towerFloor.expeditionPx || []).map((px, i) => [`expedition[${i}]`, px]),
+  ];
+  for (const [name, px] of towerPoints) {
+    ok(px[0] >= 0 && px[0] <= towerFloor.imageSize.w && px[1] >= 0 && px[1] <= towerFloor.imageSize.h,
+      `${floorKey} ${name} 좌표가 그림 밖이다: ${px}`);
+    ok(!G.pointInDungeonWall(G.dungeonFloorPoint(towerFloor, px), floorKey),
+      `${floorKey} ${name} 좌표가 석벽 안이다: ${px}`);
+  }
+  ok(towerFloor.mobs.every(row => !!G.MOB_TYPES[row.key]), `${floorKey} 몹 키가 MOB_TYPES에 모두 있어야 한다`);
 }
 const towerMobSpots = t1.mobs.flatMap(row => row.spots);
 G.DUNGEON_RUNTIME.floorKey = 'T1';
@@ -481,25 +495,42 @@ for (let i = 0; i < towerMobSpots.length; i++) for (let j = i + 1; j < towerMobS
     `탑 몹 배치가 ${Math.round(distance)}m로 너무 가깝다: ${towerMobSpots[i]}↔${towerMobSpots[j]}`);
 }
 G.DUNGEON_RUNTIME.floorKey = beforeFloorKey;
-// 지침06 ⑥ — 보상은 최상급 드롭이지 무기 등급 개방이 아니다
-ok(t1.topDrop === true && t1.rewardTier === undefined,
-  '탑던전 보상은 최상급 드롭이어야 하고 rewardTier를 쓰면 안 된다');
+ok(!t1.topDrop && t3.topDrop === true && t3.rewardTier === undefined,
+  '탑 최상급 드롭은 T1에서 빠지고 꼭대기 T3에만 있어야 한다');
 ok(t1.clearNeedsMobs === true && t1.mobs.every(row => row.boss !== true),
-  '탑던전은 도깨비 전멸을 요구하되 필드용 BOSS/BIG을 스폰하면 안 된다');
+  'T1은 도깨비 전멸을 요구하되 왕 몹을 스폰하면 안 된다');
+ok(!t2.clearNeedsMobs && t3.clearNeedsMobs === true,
+  '통과층 T2에는 전멸 조건이 없고 보상층 T3에만 있어야 한다');
 const towerMobs = G.mobPowerProbe('T1');
 ok(towerMobs.length === 7 && towerMobs.filter(mob => mob.boss).length === 0
-    && towerMobs.every(mob => mob.maxHp === 150 && mob.hp === 150),
+    && towerMobs.every(mob => mob.maxHp === 150 && mob.hp === 150 && mob.power === 1.5),
   `탑던전은 1.5배 던전용 돈깨비 7마리를 스폰해야 한다 (${JSON.stringify(towerMobs)})`);
-// 지침06 ⑦ — 세뇌군은 한 국이고, 그 국이 내 국이면 다른 국으로 돌아가야 한다
-const towerForWei = G.towerExpeditionProbe('wei');
-const towerForJin = G.towerExpeditionProbe('jin');
-ok(towerForWei.length === G.TUNE.TOWER_EXPEDITION_COUNT
-    && towerForWei.every(e => e.kingdom === 'jin' && e.name === '세뇌된 대치군'
-      && e.troops === Math.round(G.TUNE.ROAM_ENEMY_TROOPS * G.TUNE.TOWER_EXPEDITION_STRENGTH_MUL)),
-  `반포 플레이어에게는 대치 세뇌군만 나와야 한다 (${JSON.stringify(towerForWei)})`);
-ok(towerForJin.length === G.TUNE.TOWER_EXPEDITION_COUNT
-    && towerForJin.every(e => e.kingdom !== 'jin'),
-  `대치 플레이어에게 자기 국 세뇌군이 나오면 안 된다 (${JSON.stringify(towerForJin)})`);
+const tower2Mobs = G.mobPowerProbe('T2');
+ok(tower2Mobs.length === 8 && tower2Mobs.every(mob => mob.maxHp === 200 && mob.hp === 200 && mob.power === 2),
+  `T2 몹 스폰 체력이 maxHp·hp 모두 2배여야 한다 (${JSON.stringify(tower2Mobs)})`);
+const tower3Mobs = G.mobPowerProbe('T3');
+ok(tower3Mobs.length === 6 && tower3Mobs.filter(mob => mob.boss).length === 1
+    && tower3Mobs.every(mob => mob.maxHp === 260 && mob.hp === 260 && mob.power === 2.6),
+  `T3 몹은 왕 하나를 포함해 체력이 maxHp·hp 모두 2.6배여야 한다 (${JSON.stringify(tower3Mobs)})`);
+const bossRows = Object.entries(G.DUNGEON_FLOORS).flatMap(([floorKey, dungeonFloor]) =>
+  (dungeonFloor.mobs || []).filter(row => row.boss === true).map(row => [floorKey, row.key]));
+ok(bossRows.length === 1 && bossRows[0][0] === 'T3' && bossRows[0][1] === 'dokkaebi',
+  `boss:true는 T3 돈깨비왕 한 자리만 써야 한다 (${JSON.stringify(bossRows)})`);
+const topDropFloors = Object.entries(G.DUNGEON_FLOORS).filter(([, dungeonFloor]) => dungeonFloor.topDrop);
+ok(topDropFloors.map(([key]) => key).sort().join(',') === 'B4,T3'
+    && topDropFloors.every(([, dungeonFloor]) => (dungeonFloor.expeditionPx || []).length > 0),
+  '최심층 B4·T3만 원정대가 있는 topDrop 보상층이어야 한다');
+for (const floorKey of ['T1', 'T3']) {
+  const towerForWei = G.towerExpeditionProbe('wei', floorKey);
+  const towerForJin = G.towerExpeditionProbe('jin', floorKey);
+  ok(towerForWei.length === G.TUNE.TOWER_EXPEDITION_COUNT
+      && towerForWei.every(e => e.kingdom === 'jin' && e.name === '세뇌된 대치군'
+        && e.troops === Math.round(G.TUNE.ROAM_ENEMY_TROOPS * G.TUNE.TOWER_EXPEDITION_STRENGTH_MUL)),
+    `${floorKey}에서 반포 플레이어에게는 대치 세뇌군만 나와야 한다 (${JSON.stringify(towerForWei)})`);
+  ok(towerForJin.length === G.TUNE.TOWER_EXPEDITION_COUNT
+      && towerForJin.every(e => e.kingdom !== 'jin'),
+    `${floorKey}에서 대치 플레이어에게 자기 국 세뇌군이 나오면 안 된다 (${JSON.stringify(towerForJin)})`);
+}
 const dungeonMobSheets = {
   dokkaebi: ['', 'fat', 'red'],
   gangsi: ['', 'fat', 'red'],
@@ -525,7 +556,7 @@ for (const [key, variants] of Object.entries(dungeonMobSheets)) {
   });
 }
 ok((t1.mobs || []).filter(row => row.key === 'dokkaebi').every(row => !row.boss),
-  '던전 돈깨비 목록에 필드용 BOSS/BIG이 들어가면 안 된다');
+  'T1 돈깨비 목록에 왕 몹이 들어가면 안 된다');
 
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
@@ -667,7 +698,7 @@ ok(fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8').includes("name: '성�
 G.blackoutFailureProbe().then(result => {
   ok(result.result === false && !result.transitioning && !result.active && result.hidden,
     `전환 예외 뒤 암전과 잠금이 반드시 풀려야 한다 (${JSON.stringify(result)})`);
-  console.log(`\n던전 B1·B2·B3·B4·T1 — 입구 8곳 · 벽 ${G.DUNGEON_WALL_RINGS.length}개 · 검사 ${pass + fails.length}건`);
+  console.log(`\n던전 B1·B2·B3·B4·T1·T2·T3 — 입구 8곳 · 벽 ${G.DUNGEON_WALL_RINGS.length}개 · 검사 ${pass + fails.length}건`);
   if (fails.length) {
     console.log(`\n❌ ${fails.length}건 실패\n`);
     for (const f of fails) console.log('  · ' + f);
