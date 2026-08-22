@@ -10,6 +10,8 @@ const ROOT = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'img/ui/wide_frames/frame-themes.css'), 'utf8');
 const source = fs.readFileSync(path.join(ROOT, 'js/wide_frame_theme.js'), 'utf8');
+const mainCss = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+const sitesSource = fs.readFileSync(path.join(ROOT, 'js/sites.js'), 'utf8');
 
 assert(!html.includes('data-wide-frame-theme'), '폐기한 3종 테마 선택 버튼이 남았습니다');
 assert(!html.includes('정보창 테마'), '폐기한 테마 선택 문구가 남았습니다');
@@ -40,6 +42,35 @@ for (const selector of ['#hud', '#menu-pop', '#tutorial-overlay > .tutorial-box'
 assert(!source.includes("'#tutorial-guide'"), '#tutorial-guide 는 액자 대상이 아닙니다');
 assert(!source.includes("'.frame-theme-row'"), '폐기한 테마 행이 프레임 대상에 남았습니다');
 assert(!source.includes("'#start-overlay"), '인트로 화면에 프레임이 연결됨');
+
+const renderShopSource = sitesSource.slice(sitesSource.indexOf('function renderShop()'),
+  sitesSource.indexOf('function buyUniqueItem('));
+const shopIconSource = sitesSource.slice(sitesSource.indexOf('function shopIconHTML('),
+  sitesSource.indexOf('function renderShop()'));
+assert(sitesSource.includes('function shopIconHTML(def, fallback)'), '상점 PNG/이모지 공용 헬퍼가 없다');
+assert.strictEqual((renderShopSource.match(/\$\{shopIconHTML\(/g) || []).length, 5,
+  '상점의 구매·판매 아이템 다섯 갈래가 PNG 헬퍼를 함께 쓰지 않는다');
+assert(!renderShopSource.includes('<span class="shop-icon">'), '상점 아이템 행에 하드코딩 이모지가 남았다');
+const shopIconContext = { itemPngPath: def => def.png || `img/item/${def.id}.png` };
+vm.runInNewContext(`${shopIconSource}; result = {
+  fallback: shopIconHTML({ id: 'weapon', icon: '⚔' }, '💠'),
+  png: shopIconHTML({ id: 'potion', png: 'img/item/potion.png' }, '🧪')
+};`, shopIconContext);
+assert(shopIconContext.result.fallback.includes('<span class="shop-icon">⚔</span>')
+    && !shopIconContext.result.fallback.includes('<img'),
+  'png 없는 무기 파생 객체가 존재하지 않는 자동 경로를 만들어 이모지 폴백을 잃었다');
+assert(shopIconContext.result.png.includes('<img class="shop-icon shop-png"'),
+  'png가 있는 아이템이 상점 그림으로 렌더되지 않는다');
+assert(mainCss.includes('.shop-png { width: 34px; height: 34px; object-fit: contain; }'),
+  '상점 PNG 크기·비율 규칙이 없다');
+const shopCss = (mainCss.match(/#shop\s*\{([^}]+)\}/) || [])[1] || '';
+const shopItemsCss = (mainCss.match(/#shop-items\s*\{([^}]+)\}/) || [])[1] || '';
+assert(shopCss.includes('max-height: calc(100vh - 40px)') && shopCss.includes('display: flex'),
+  '상점 패널이 화면 높이 안에서 머리 고정 flex 레이아웃을 쓰지 않는다');
+assert(shopItemsCss.includes('overflow-y: auto')
+    && shopItemsCss.includes('repeat(auto-fill, minmax(280px, 1fr))'),
+  '상점 목록이 세로 스크롤 가능한 가로 다열 레이아웃이 아니다');
+assert(mainCss.includes('#shop-head { flex: 0 0 auto; }'), '상점 닫기 버튼이 있는 머리줄이 스크롤에 밀릴 수 있다');
 
 class FakeClassList {
   constructor() { this.values = new Set(); }

@@ -132,7 +132,7 @@ checks++;
 checks++;
 {
   const { ITEM_FILES } = require('./_load.js');
-  const I = loadGameJoined(ITEM_FILES, `({ UNIQUE_ITEMS, ITEM_POOL, ITEM_TIERS_ON, itemsOfTier, itemUsable,
+  const I = loadGameJoined(ITEM_FILES, `({ UNIQUE_ITEMS, POTION_DEFS, ITEM_POOL, ITEM_TIERS_ON, itemsOfTier, itemUsable,
     itemBuyPrice, itemSellPrice, itemTierLabel, snapItemTier,
     ITEM_CAT_TYPE, ITEM_CAT_SLOT, ITEM_CAT_OFF, itemTier, itemCat, itemEquipSlot, TYPES, TUNE })`);
   if (!I.UNIQUE_ITEMS.length) {
@@ -148,6 +148,11 @@ checks++;
     if (noCat.length) {
       fail('아이템에 종류가 없다', `${noCat.length}종 (예: ${noCat.slice(0, 3).map(d => d.id).join(' ')})`,
         '툴의 CATS 에 그 이름을 받는 낱말이 없다 — 낱말을 추가하고 다시 내보낼 것');
+    }
+    const missingPotionPng = I.POTION_DEFS.filter(d => !d.png || !fs.existsSync(path.join(ROOT, d.png)));
+    if (missingPotionPng.length) {
+      fail('소모품 그림 파일이 없다', missingPotionPng.map(d => `${d.id}: ${d.png || 'png 없음'}`).join(' · '),
+        'item_defs.js POTION_DEFS의 png를 실제 img/item/buff 파일 경로와 맞출 것');
     }
     const shield = I.UNIQUE_ITEMS.find(d => I.itemCat(d) === 'shield');
     if (!shield || I.itemEquipSlot(shield) !== 'shield') {

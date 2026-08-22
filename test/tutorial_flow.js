@@ -463,7 +463,7 @@ assert.deepStrictEqual(Array.from(g.weapons.inf), ['worn_dagger', 'sharp_sword',
 assert.deepStrictEqual(Array.from(g.weapons.arc), ['bamboo_bow', 'horn_bow', 'gold_bow']);
 assert.deepStrictEqual(Array.from(g.weapons.spear), ['iron_spear', 'general_spear', 'hwando']);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.potionProbe())),
-  { registered: 18, pct: 0.25, effect: '빈 병력의 25% 현지 모병' });
+  { registered: 21, pct: 0.25, effect: '빈 병력의 25% 현지 모병' });
 const strength = stackG.potionStrengthProbe();
 assert.strictEqual(strength.afterWeak.v, 0.55);
 assert.strictEqual(strength.afterWeak.id, 'black_ginseng');
@@ -474,6 +474,9 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.mpProbe())), {
   zero: { gained: 0, mp: 95 }, capped: { gained: 5, mp: 100 },
 });
 const potionDefs = Object.values(g.potions);
+assert.strictEqual(g.potions.herbal_drink.axis, 'critc');
+assert.strictEqual(g.potions.premium_herbal_drink.axis, 'dodge');
+assert.strictEqual(g.potions.premium_herbal_pill.axis, 'dodge');
 const instantPotionKeys = ['healRate', 'healInj', 'revive', 'maxUp', 'recruitPct', 'mp'];
 assert.strictEqual(potionDefs.filter(d => !d.axis && !instantPotionKeys.some(k => d[k])).length, 0,
   '축도 즉시효과도 없어 registerPotions가 버리는 버프템이 있다');
@@ -1148,7 +1151,9 @@ assert.strictEqual((squadSource.match(/if \(this\.combatMotionTimer\) return fal
 assert(combatSource.includes("sq.type === 'inf' || sq.type === 'spear' || sq.type === 'arc'"));
 assert(combatSource.includes('player.skill1ReadyAt = gameTime + playerSkill1Cooldown()'));
 assert(combatSource.includes('player.critRoll(playerSkill1Damage(player, hit.foe))'));
-assert(combatSource.includes("hits.push({ kind: 'mob', foe: mobTarget, battle: null })"));
+assert(combatSource.includes('const pickable = m => m && !m.dead && !m.isLair'));
+assert(combatSource.includes("const aimed = typeof mobTarget !== 'undefined' && pickable(mobTarget) ? mobTarget : null"));
+assert(combatSource.includes("hits.push({ kind: 'mob', foe: near, battle: null })"));
 assert(combatSource.includes('player.critRoll(playerSkill1MobDamage(player))'));
 assert(combatSource.includes('damageMob(hit.foe, c.dmg, c.crit, shownDamage)'));
 assert(combatSource.includes('function playerSkill2Targets()'));
@@ -1429,7 +1434,9 @@ assert(!tutorialSource.includes('herbal_medicine'));
 assert(tuneSource.includes('MOB_ITEM_DROP: 0.32') && tuneSource.includes('MOB_RING1_ITEM_DROP: 0.55'));
 assert(tuneSource.includes('MOB_LAIR_ITEM_DROP: 0.55'));
 assert(tuneSource.includes('RECRUIT_BOOK_DROP: 0.15') && tuneSource.includes('BUFF_ITEM_DROP: 0.15'));
-assert(styleSource.includes('#shop-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }'));
+assert(styleSource.includes('grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px;'));
+assert(styleSource.includes('overflow-y: auto; overflow-x: hidden;'));
+assert(styleSource.includes('#shop-head { flex: 0 0 auto; }'));
 assert(styleSource.includes('.shop-tier { white-space: nowrap; }'));
 assert(styleSource.includes('.shop-sep { grid-column: 1 / -1;'));
 assert(styleSource.includes('.unit.p-enemy:not(.ally-unit), .mob-marker'));

@@ -71,6 +71,11 @@ window.POTION_DEFS = [
   { id: "low_rice_ball", name: "저급 주먹밥", png: "img/item/buff/etc/low_rice_ball.png", cat: "buff", tier: 1, axis: "atk", v: 0.12, dur: 30, stack: 3, hold: 5, buy: 12 },
   { id: "premium_animal_meat", name: "상급 동물고기", png: "img/item/buff/etc/premium_animal_meat.png", cat: "buff", tier: 6, axis: "atk", v: 0.55, dur: 30, stack: 3, hold: 5, buy: 80 },
 
+  // 탕약·환약 — 기존 복숭아와 축·티어가 겹치지 않는 치명타·회피 보완
+  { id: "herbal_drink", name: "탕약", png: "img/item/buff/drug/herbal_drink.png", cat: "buff", tier: 1, axis: "critc", v: 0.06, dur: 30, stack: 3, hold: 5, buy: 12 },
+  { id: "premium_herbal_drink", name: "고급 탕약물", png: "img/item/buff/drug/premium_herbal_drink.png", cat: "buff", tier: 3, axis: "dodge", v: 0.10, dur: 30, stack: 3, hold: 5, buy: 35 },
+  { id: "premium_herbal_pill", name: "고급 환약", png: "img/item/buff/drug/premium_herbal_pill.png", cat: "buff", tier: 6, axis: "dodge", v: 0.16, dur: 30, stack: 3, hold: 5, buy: 80 },
+
   // 인삼
   { id: "black_ginseng", name: "흑삼", png: "img/item/buff/ginseng/black_ginseng.png", cat: "buff", tier: 6, axis: "move", v: 0.55, dur: 30, stack: 3, hold: 5, buy: 80 },
   { id: "high_quality_ginseng", name: "상급 인삼", png: "img/item/buff/ginseng/high_quality_ginseng.png", cat: "buff", tier: 3, axis: "move", v: 0.30, dur: 30, stack: 3, hold: 5, buy: 35 },

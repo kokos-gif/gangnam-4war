@@ -103,6 +103,14 @@ function activeShop() {
   if (st && onOwnLand(st.pos || player.pos)) return { kind: 'trade', title: tradeName(st.name), tier: TRADE_TIER };
   return null;
 }
+/* 상점 아이콘 — 그림이 있으면 그림, 없으면 이모지. 가방(hud.js)과 같은 규칙이다. */
+function shopIconHTML(def, fallback) {
+  const png = def && def.png
+    ? (typeof itemPngPath === 'function' ? itemPngPath(def) : def.png)
+    : '';
+  if (png) return '<img class="shop-icon shop-png" src="' + png + '" alt="" loading="lazy">';
+  return '<span class="shop-icon">' + ((def && def.icon) || fallback || '💠') + '</span>';
+}
 function renderShop() {
   const shop = activeShop();
   document.getElementById('gold-amt').textContent = player ? player.gold : 0;
@@ -118,7 +126,7 @@ function renderShop() {
     const row = document.createElement('div');
     row.className = 'shop-item' + (mine ? '' : ' dim');
     row.innerHTML = `
-      <span class="shop-icon">${it.icon}</span>
+      ${shopIconHTML(it, it.icon)}
       <span class="shop-info"><b>${it.name}</b><small>${it.desc}</small></span>
       <button class="shop-buy" data-id="${it.id}" ${canBuy ? '' : 'disabled'}>
         ${owned ? (player.weaponTier > shop.tier ? '상위 등급 보유' : '보유중') : mine ? it.price + '냥' : '병종 불일치'}
@@ -140,7 +148,7 @@ function renderShop() {
       const row = document.createElement('div');
       row.className = 'shop-item' + (mine ? '' : ' dim');
       row.innerHTML = `
-        <span class="shop-icon">💠</span>
+        ${shopIconHTML(d, '💠')}
         <span class="shop-info"><b>${d.name}</b><small>${itemStatText(d.stats) || ''} · <span class="shop-tier">${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)}</span></small></span>
         <button class="shop-buy-item" data-id="${d.id}" ${canBuy ? '' : 'disabled'}>
           ${!mine ? itemWhyNot(d, player.type) : have ? '장착 중' : !price ? '판매 안 함' : bagFull() ? '가방 가득' : price + '냥'}
@@ -169,7 +177,7 @@ function renderShop() {
         const row = document.createElement('div');
         row.className = 'shop-item';
         row.innerHTML = `
-          <span class="shop-icon">${d.icon || '🧪'}</span>
+          ${shopIconHTML(d, '🧪')}
           <span class="shop-info"><b>${d.name}</b><small>${potionEffectText(c)} · <span class="shop-tier">${itemTierLabel(d)}</span>${cap ? ` · ${held}/${cap}개` : ''}</small></span>
           <button class="shop-buy-potion" data-id="${d.id}" ${canBuy ? '' : 'disabled'}>
             ${!price ? '판매 안 함' : full ? '더 못 지님' : price + '냥'}
@@ -189,7 +197,7 @@ function renderShop() {
       const row = document.createElement('div');
       row.className = 'shop-item';
       row.innerHTML = `
-        <span class="shop-icon">🏰</span>
+        ${shopIconHTML(d, '🏰')}
         <span class="shop-info"><b>${d.name}</b><small>${itemStatText(d.stats) || ''} · <span class="shop-tier">${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)}</span></small></span>
         <button class="shop-buy-item" data-id="${d.id}" ${canBuy ? '' : 'disabled'}>
           ${!price ? '판매 안 함' : !room ? '가방 가득' : price + '냥'}
@@ -210,7 +218,7 @@ function renderShop() {
         const row = document.createElement('div');
         row.className = 'shop-item';
         row.innerHTML = `
-          <span class="shop-icon">${d.icon || '💠'}</span>
+          ${shopIconHTML(d, '💠')}
           <span class="shop-info"><b>${d.name}</b><small><span class="shop-tier">${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)}</span> · ${n}개 보유</small></span>
           <button class="shop-sell" data-id="${d.id}">${price}냥에 팔기</button>`;
         box.appendChild(row);

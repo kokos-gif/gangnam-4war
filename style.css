@@ -969,9 +969,18 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 .dungeon-inside-exit small, .dungeon-stairs small { font-size: 9px; margin-top: 3px; white-space: nowrap; }
 .dungeon-expedition .char-wrap { filter: drop-shadow(0 0 7px #f0b23d) drop-shadow(0 4px 4px #000); }
 #building { /* 학당 창과 같은 모양 — 아래 선택자들에 함께 얹는다 */ }
-#shop, #armory, #academy, #building {
+#armory, #academy, #building {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
   z-index: 900; width: 380px;
+  background: var(--hanji);
+  border-radius: 4px; outline: 2px solid var(--ink); outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px var(--gilt), 0 12px 40px rgba(0,0,0,.45);
+  color: var(--ink); font-size: var(--fs-sm);
+}
+#shop {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  z-index: 900; width: min(940px, calc(100vw - 40px)); max-height: calc(100vh - 40px);
+  display: flex; flex-direction: column;
   background: var(--hanji);
   border-radius: 4px; outline: 2px solid var(--ink); outline-offset: -2px;
   box-shadow: inset 0 0 0 3px var(--gilt), 0 12px 40px rgba(0,0,0,.45);
@@ -983,6 +992,7 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
   font-family: var(--font-display);
   border-bottom: 1px solid rgba(47,38,26,.25); letter-spacing: 1px;
 }
+#shop-head { flex: 0 0 auto; }
 #shop-close, #armory-close, #academy-close { cursor: pointer; opacity: .7; }
 #shop-close:hover, #armory-close:hover, #academy-close:hover,
 #building-close:hover { opacity: 1; color: var(--danju); }
@@ -990,16 +1000,21 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 #building-mode { font-weight: 600; color: var(--ink-soft); font-size: var(--fs-sm); margin-left: 6px; }
 #shop-sub { padding: 4px 14px 0; font-size: var(--fs-xs); color: var(--ink-soft); }
 #shop-gold, #armory-goldrow, #academy-goldrow, #building-goldrow { padding: 4px 14px 8px; font-weight: 700; color: #7a5a24; }
+#shop-sub, #shop-gold { flex: 0 0 auto; }
 #shop-items, #armory-items, #academy-items, #building-items { padding: 0 10px 12px; }
-#shop-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#shop-items {
+  display: grid; flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px;
+}
 #shop-items .shop-item { margin-top: 0; }
 .shop-item {
-  display: flex; align-items: center; gap: 10px; padding: 9px 8px; margin-top: 6px;
+  display: flex; align-items: center; gap: 12px; padding: 9px 8px; margin-top: 6px;
   background: rgba(47,38,26,.06); border: 1px solid rgba(47,38,26,.18); border-radius: 4px;
 }
 .shop-item:hover { border-color: var(--gilt); background: rgba(201,164,92,.16); }
 .shop-item.dim { opacity: .45; }
 .shop-icon { font-size: 22px; }
+.shop-png { width: 34px; height: 34px; object-fit: contain; }
 .shop-info { flex: 1; display: flex; flex-direction: column; }
 .shop-info small { color: var(--ink-soft); font-size: var(--fs-xs); }
 .shop-tier { white-space: nowrap; }
