@@ -18,4 +18,5 @@
     paint();
   };
   wire('ticker-toggle', 'panel-ticker');
+  wire('quest-toggle', 'quest-tour');
 })();

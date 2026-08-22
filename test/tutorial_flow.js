@@ -1237,8 +1237,18 @@ assert(!styleSource.includes('.quest-contract-marker { animation:'));
 // 2026-08-23 — 훈련 건너뛰기 버튼은 빠른칸을 덮지 않고 같은 크기로 옆에 서야 한다.
 assert(styleSource.includes('right: calc(50% + var(--dock-half) + 6px)'),
   '[훈련 건너뛰기]가 빠른칸 왼쪽으로 안 옮겨졌다');
-assert(!/\.tutorial-battle-skip\s*\{[^}]*left:\s*50%/.test(styleSource),
+const battleSkipBase = styleSource.slice(
+  styleSource.indexOf('.tutorial-battle-skip {'),
+  styleSource.indexOf('}', styleSource.indexOf('.tutorial-battle-skip {')) + 1,
+);
+assert(!/left:\s*50%/.test(battleSkipBase),
   '[훈련 건너뛰기]가 아직 화면 정중앙이라 빠른칸을 가린다');
+const narrowSkipCss = styleSource.slice(
+  styleSource.lastIndexOf('@media (max-width: 980px)'),
+  styleSource.indexOf('/* ===== 장착창', styleSource.lastIndexOf('@media (max-width: 980px)')),
+);
+assert(/\.tutorial-battle-skip\s*\{[^}]*left:\s*50%/.test(narrowSkipCss),
+  '980px 아래에서 훈련 건너뛰기가 하단 가운데 알약으로 돌아오지 않는다');
 assert(styleSource.includes('word-break: keep-all'), '건너뛰기 글자가 58px 폭에서 잘린다');
 // 2026-08-23 — 시작·엔딩의 정적 제목과 런타임 제목이 새 게임 이름으로 일치해야 한다.
 assert(!indexSource.includes('강남 4국 대장전'), 'index.html에 옛 이름이 남았다');
@@ -1482,7 +1492,7 @@ assert(appSource.includes('const Z0 = 15.3;'));
 assert(indexSource.includes('js/doll.js?v=20260822-armor1'));
 assert(indexSource.includes('js/power.js?v=20260815-equipslot1'));
 assert(indexSource.includes('js/quick.js?v=20260823-ui4'));
-assert(indexSource.includes('js/uimenu.js?v=20260823-nochat'));
+assert(indexSource.includes('js/uimenu.js?v=20260823-narrow'));
 assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260823-narrow'));
 assert(indexSource.includes('js/wide_frame_theme.js?v=20260823-nochat'));
 assert(tuneSource.includes('CAPTURE_RATE: 0.30'));

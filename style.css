@@ -2549,7 +2549,7 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
   font-size: var(--fs-xs); color: var(--ink-soft); line-height: 1.6;
   border-top: 1px solid rgba(47,38,26,.18); margin-top: 8px; padding-top: 8px;
 }
-#panel-ticker.off { display: none; }
+#panel-ticker.off, #quest-tour.off { display: none; }
 
 /* ===== 상단 중앙 스킬·빠른 아이템 8칸 (4칸 × 2줄) =====
  * 윗줄 스킬 1·2·3·4는 자동 등록한다. 아랫줄만 가방에서 아이템을 끌어다 놓는다.

@@ -13,6 +13,7 @@ const source = fs.readFileSync(path.join(ROOT, 'js/wide_frame_theme.js'), 'utf8'
 const mainCss = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
 const sitesSource = fs.readFileSync(path.join(ROOT, 'js/sites.js'), 'utf8');
 const territorySource = fs.readFileSync(path.join(ROOT, 'js/territory.js'), 'utf8');
+const menuSource = fs.readFileSync(path.join(ROOT, 'js/uimenu.js'), 'utf8');
 
 // 2026-08-23 — 빠른칸 실제 폭과 건너뛰기 위치가 같은 CSS 계산을 써야 한다.
 assert(mainCss.includes('--hud-right: calc(12px + var(--panel-w))'), '상단 UI 단일 출처가 없다');
@@ -28,6 +29,17 @@ assert(!/#action-dock\.game-ui-frame\s*\{[^}]*padding:\s*14px/.test(css),
 assert(mainCss.includes('@media (max-width: 1100px)'), '퀘스트창 우하단 전환이 없다');
 assert(mainCss.includes('@media (max-width: 980px)'), '빠른칸 좌측 정렬 전환이 없다');
 assert(mainCss.includes('max-height: calc(100vh - 24px)'), 'HUD 가 화면 밖으로 넘친다');
+assert(mainCss.includes('#panel-ticker.off, #quest-tour.off'), '퀘스트 표시 토글 규칙이 없다');
+assert(html.includes('id="quest-toggle"'), '퀘스트 표시 버튼이 없다');
+assert(menuSource.includes("wire('quest-toggle', 'quest-tour')"), '퀘스트 토글이 안 배선됐다');
+{
+  const viewStart = html.indexOf('<div id="view-btns"');
+  const questStart = html.indexOf('<section id="quest-tour"', viewStart);
+  const questEnd = html.indexOf('</section>', questStart);
+  const viewEnd = html.indexOf('</div>', questEnd);
+  assert(viewStart >= 0 && questStart > viewStart && questEnd > questStart && viewEnd > questEnd,
+    '퀘스트창이 #view-btns 밖으로 옮겨졌다 — 여닫이가 놓친다');
+}
 
 assert(!html.includes('data-wide-frame-theme'), '폐기한 3종 테마 선택 버튼이 남았습니다');
 assert(!html.includes('정보창 테마'), '폐기한 테마 선택 문구가 남았습니다');
