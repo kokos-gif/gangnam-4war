@@ -259,6 +259,7 @@ class Squad {
       * (this.buffOn('train') ? 1 + bVal('train', 'combat') : 1)   // 훈련도감 전투훈련 (신설)
       * (this.sageAtk || 1)                                        // 도사 축복 (npcs.js — 없는 판은 undefined→1)
       * (this.heroAtk || 1)                                        // 대장군 (territory.js spawnHero — 없는 판은 undefined→1)
+      * (this.arcStillMul || 1)                                    // 2026-08-22 — 강남 전용 궁병 틱 값이며 부모판은 undefined→1
       * (typeMod(this.type).atk || 1)                               // 병종 공격 배수 (없는 판은 undefined→1)
       * this.itemMul(this.atkBonus)                                // 장착 아이템
       * this.potionMul('atk')                                      // 복용 중인 물약

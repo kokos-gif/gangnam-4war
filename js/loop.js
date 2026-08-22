@@ -67,6 +67,34 @@ function resetGamePause() {
   lastTs = null;
   syncPauseUI();
 }
+/* 2026-08-22 — 궁병은 사거리 밖 말뚝딜이 최적이어서, 지리 좌표로 제자리 시간을 센다.
+ * 화면 픽셀은 줌·회전에 따라 바뀌므로 상태로 저장하지 않는다. */
+function resetArcherStationaryState(unit = player) {
+  if (!unit) return;
+  unit.arcAnchor = unit.type === 'arc' && Array.isArray(unit.pos) ? unit.pos.slice() : null;
+  unit.arcStillSec = 0;
+  unit.arcStillMul = 1;
+}
+function tickArcherStationary(gdt) {
+  if (!player) return;
+  if (player.type !== 'arc' || !Array.isArray(player.pos)) {
+    resetArcherStationaryState(player);
+    return;
+  }
+  const resetM = typeof TUNE === 'object' ? (TUNE.ARC_STATIONARY_RESET_M ?? 25) : 25;
+  const graceSec = typeof TUNE === 'object' ? (TUNE.ARC_STATIONARY_SEC ?? 3) : 3;
+  const penaltyMul = typeof TUNE === 'object' ? (TUNE.ARC_STATIONARY_ATK_MUL ?? 0.55) : 0.55;
+  if (!Array.isArray(player.arcAnchor)) {
+    resetArcherStationaryState(player);
+    return;
+  }
+  if (haversine(player.arcAnchor, player.pos) >= resetM) {
+    resetArcherStationaryState(player);
+    return;
+  }
+  player.arcStillSec = Math.max(0, (player.arcStillSec || 0) + Math.max(0, gdt || 0));
+  player.arcStillMul = player.arcStillSec >= graceSec ? penaltyMul : 1;
+}
 function tick() {
   if (!running || gamePaused) return;
   const t0 = performance.now();
@@ -82,6 +110,7 @@ function tick() {
     gameTime += gdt;
     if (player) {
       player.tick(gdt);
+      tickArcherStationary(gdt);
       if (!tutorial) {
         player.tickHeal(gdt);
         player.tickDepot(gdt);
@@ -251,6 +280,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
   const myType = keep ? keep.type : (chosenType || (TEST_ARCHER_ONLY ? 'arc' : rand(Object.keys(TYPES).filter(x => !TYPES[x].npc))));
   // 이름도 '백인대'를 뺀 짧은 형태로 — 적 부대(`제12 반포보병`)와 같은 규칙이다
   player = new Squad('player', myType, pos, `아군 ${TYPES[myType].name}`, keep ? keep.maxT : startTroops);
+  resetArcherStationaryState(player);
   player.rankIdx = keep ? keep.rankIdx : 0;
   player.rank = keep ? keep.rank : RANKS[0].name;
   player.elite = keep ? keep.elite : false;

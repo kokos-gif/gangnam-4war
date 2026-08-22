@@ -261,6 +261,33 @@ const skill1MobG = loadGameJoined(COMBAT_FILES.concat(['js/mob.js']), `({
   },
 })`);
 
+const archerStationaryG = loadGameJoined(COMBAT_FILES.concat(['js/hud.js', 'js/loop.js']), `({
+  TUNE,
+  stationaryProbe: () => {
+    const oldPlayer = player;
+    try {
+      player = { type: 'arc', pos: [127, 37.5] };
+      resetArcherStationaryState(player);
+      tickArcherStationary(TUNE.ARC_STATIONARY_SEC - 0.1);
+      const before = player.arcStillMul;
+      tickArcherStationary(0.1);
+      const penalized = player.arcStillMul;
+      player.pos = offsetPoint(player.pos, TUNE.ARC_STATIONARY_RESET_M + 0.1, 90);
+      tickArcherStationary(0.01);
+      const moved = { mul: player.arcStillMul, sec: player.arcStillSec };
+      player.type = 'inf'; player.arcStillMul = 0.1; player.arcStillSec = 999;
+      tickArcherStationary(1);
+      const inf = player.arcStillMul;
+      player.type = 'spear'; player.arcStillMul = 0.1; player.arcStillSec = 999;
+      tickArcherStationary(1);
+      const spear = player.arcStillMul;
+      return { before, penalized, moved, inf, spear };
+    } finally {
+      player = oldPlayer;
+    }
+  },
+})`);
+
 const { TUNE, TYPES, MOB_TYPES, PERMA_RATE, HEAL_INTERVAL,
   winProb, duel, duelHitDamage, gangMul, gangDmg, relation, canStartAiPair,
   battleStartTimer,
@@ -279,6 +306,22 @@ const COMBAT_TYPES = Object.keys(TYPES).filter(t => !TYPES[t].npc); // 영웅은
 near(Object.getOwnPropertyDescriptor(Squad.prototype, 'attackTotal').get.call({ troops: 90, atkMul: 1.22 }),
   110, '화면 공격력 총합은 병력 × atkMul');
 near(rollCombatShownDamage(100, 1, () => 0), 90, '화면 타격 하한은 공격력 -10%');
+const stationary = archerStationaryG.stationaryProbe();
+near(stationary.before, 1, '궁병 제자리 유예 중에는 원래 공격력');
+near(stationary.penalized, TUNE.ARC_STATIONARY_ATK_MUL, '궁병은 제자리 유예 뒤 공격 배수가 내려간다');
+near(stationary.moved.mul, 1, '궁병이 기준 거리만큼 움직이면 즉시 원래 공격력');
+near(stationary.moved.sec, 0, '궁병 이동 시 제자리 누적 시간이 초기화된다');
+near(stationary.inf, 1, '보병은 제자리 사격 페널티를 받지 않는다');
+near(stationary.spear, 1, '창병은 제자리 사격 페널티를 받지 않는다');
+const stationaryAtkGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'atkMul').get;
+const stationaryAtkUnit = {
+  faction: 'enemy', type: 'arc', elite: false, mounted: false,
+  weapon: { atk: 1 }, clinicOn: false, medOn: false, buffOn: () => false,
+  itemMul: () => 1, potionMul: () => 1, villageMul: 1,
+};
+const stationaryAtkBase = stationaryAtkGet.call({ ...stationaryAtkUnit, arcStillMul: 1 });
+near(stationaryAtkGet.call({ ...stationaryAtkUnit, arcStillMul: TUNE.ARC_STATIONARY_ATK_MUL }) / stationaryAtkBase,
+  TUNE.ARC_STATIONARY_ATK_MUL, '제자리 사격 배수가 실제 공격력 계산에 한 번 적용된다');
 near(rollCombatShownDamage(100, 1, () => 0.5), 100, '화면 타격 중앙값은 공격력과 같다');
 near(rollCombatShownDamage(100, 1, () => 1), 110, '화면 타격 상한은 공격력 +10%');
 near(rollCombatShownDamage(100, 2, () => 0.5), 200, '치명타 화면 숫자는 기존 치명타 배율을 반영한다');
