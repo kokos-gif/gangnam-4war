@@ -114,7 +114,10 @@ function dokkaebiRaidSpawnMembers(team) {
   }
   const spawned = [];
   for (const spec of specs) {
-    const mob = spawnMob('monster', 'dokkaebi', { boss: spec.boss, pos: spec.pos });
+    // 2026-08-21 — 필드는 왕 BOSS와 좌우 BIG만 쓰고, 최근 등록된 3종과 크기 보정은 던전에 남긴다.
+    const mob = spawnMob('monster', 'dokkaebi', {
+      boss: spec.boss, pos: spec.pos, sheetVariant: 'big', sheetHasAtk: true, useTypeLook: false,
+    });
     if (!mob) continue;
     mob.dokkaebiRaidTeamId = team.id;
     mob.dokkaebiRaidRole = spec.role;

@@ -441,15 +441,24 @@ for (const [name, px] of towerPoints) {
   ok(!G.pointInDungeonWall(G.dungeonFloorPoint(t1, px), 'T1'),
     `T1 ${name} 좌표가 석벽 안이다: ${px}`);
 }
+const towerMobSpots = t1.mobs.flatMap(row => row.spots);
+G.DUNGEON_RUNTIME.floorKey = 'T1';
+for (let i = 0; i < towerMobSpots.length; i++) for (let j = i + 1; j < towerMobSpots.length; j++) {
+  const distance = G.haversine(G.dungeonFloorPoint(t1, towerMobSpots[i]),
+    G.dungeonFloorPoint(t1, towerMobSpots[j]));
+  ok(distance >= 60,
+    `탑 몹 배치가 ${Math.round(distance)}m로 너무 가깝다: ${towerMobSpots[i]}↔${towerMobSpots[j]}`);
+}
+G.DUNGEON_RUNTIME.floorKey = beforeFloorKey;
 // 지침06 ⑥ — 보상은 최상급 드롭이지 무기 등급 개방이 아니다
 ok(t1.topDrop === true && t1.rewardTier === undefined,
   '탑던전 보상은 최상급 드롭이어야 하고 rewardTier를 쓰면 안 된다');
-ok(t1.clearNeedsMobs === true && t1.mobs.some(row => row.boss === true),
-  '탑던전은 도깨비 전멸과 도깨비왕 스폰을 요구해야 한다');
+ok(t1.clearNeedsMobs === true && t1.mobs.every(row => row.boss !== true),
+  '탑던전은 도깨비 전멸을 요구하되 필드용 BOSS/BIG을 스폰하면 안 된다');
 const towerMobs = G.mobPowerProbe('T1');
-ok(towerMobs.length === 7 && towerMobs.filter(mob => mob.boss).length === 1
+ok(towerMobs.length === 7 && towerMobs.filter(mob => mob.boss).length === 0
     && towerMobs.every(mob => mob.maxHp === 150 && mob.hp === 150),
-  `탑던전은 1.5배 돈깨비 6마리·돈깨비왕 1마리를 스폰해야 한다 (${JSON.stringify(towerMobs)})`);
+  `탑던전은 1.5배 던전용 돈깨비 7마리를 스폰해야 한다 (${JSON.stringify(towerMobs)})`);
 // 지침06 ⑦ — 세뇌군은 한 국이고, 그 국이 내 국이면 다른 국으로 돌아가야 한다
 const towerForWei = G.towerExpeditionProbe('wei');
 const towerForJin = G.towerExpeditionProbe('jin');
@@ -461,6 +470,7 @@ ok(towerForJin.length === G.TUNE.TOWER_EXPEDITION_COUNT
     && towerForJin.every(e => e.kingdom !== 'jin'),
   `대치 플레이어에게 자기 국 세뇌군이 나오면 안 된다 (${JSON.stringify(towerForJin)})`);
 const dungeonMobSheets = {
+  dokkaebi: ['', 'fat', 'red'],
   gangsi: ['', 'fat', 'red'],
   skeleton: ['', 'axe', 'bow'],
 };
@@ -483,6 +493,8 @@ for (const [key, variants] of Object.entries(dungeonMobSheets)) {
       `${stem} 시트가 걷기 8칸·공격 4칸 규격이어야 한다`);
   });
 }
+ok((t1.mobs || []).filter(row => row.key === 'dokkaebi').every(row => !row.boss),
+  '던전 돈깨비 목록에 필드용 BOSS/BIG이 들어가면 안 된다');
 
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
@@ -513,6 +525,17 @@ ok(html.includes('js/data.js?v=20260822-npcgift2')
   && html.includes('js/quests.js?v=20260822-npcgift2'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
 ok(serverSource.includes("'.webp': 'image/webp'"), '던전 WebP 지도를 정적 서버가 올바른 MIME으로 서빙해야 한다');
+ok(mobSource.includes('(TUNE.MOB_HUNT_RADIUS || 60) * 0.5')
+    && mobSource.includes('dokkaebiRaidCombatTarget')
+    && mobSource.includes('mob.chaseSlot = null'),
+  '몹 추격 산개는 교전 반경 절반 상한·편대 대형 보존·귀환 슬롯 초기화를 지켜야 한다');
+ok(html.includes('id="cavalry-test-row"') && html.includes('id="cavalry-test-btn"')
+    && html.includes('js/app.js?v=20260822-npcgift2')
+    && appSource.includes('function activateCavalrySkillTest()')
+    && appSource.includes('player.rankIdx = RANKS.length - 1')
+    && appSource.includes('player.mounted = true')
+    && appSource.includes('player.skill4ReadyAt = 0'),
+  '설정창 임시 기병 테스트 버튼이 만렙 전직·스킬 쿨다운 초기화에 연결돼야 한다');
 ok(wasdSource.includes("typeof dungeonPlayerMoveMul === 'function'")
   && wasdSource.includes('player.tickVel(dt * timescale * dungeonMul)'),
   '던전 이동 보정이 WASD 위치 적분에 실제로 연결돼야 한다');

@@ -1087,8 +1087,9 @@ const DUNGEON_FLOORS = {
     stairsPx: [900, 540], upward: true,
     stairsLocked: '탑 2층은 다음 업데이트에서 열립니다',
     mobs: [
-      { key: 'dokkaebi', spots: [[300, 600], [320, 820], [560, 930], [820, 820], [860, 600], [430, 500]] },
-      { key: 'dokkaebi', spots: [[580, 690]], boss: true },
+      /* 2026-08-21 — 던전용 도깨비 일곱을 벽 밖 광장 둘레에 최소 60m 간격으로 펼친다. */
+      { key: 'dokkaebi', spots: [[270, 600], [270, 850], [575, 965], [880, 850], [880, 600], [430, 450]] },
+      { key: 'dokkaebi', spots: [[580, 690]] },
     ],
     mobPowerMul: TUNE.TOWER_MOB_POWER_MUL,
     clearNeedsMobs: true,
@@ -1306,7 +1307,9 @@ const MOB_TYPES = {
   dokkaebi: { name: '돈깨비', boss: '돈깨비왕', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI', png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
-            sheet: { fam: 'dokkaebi', vars: ['', 'fat', 'red'], atk: ['', 'fat', 'red'], boss: ['big'], bossAtk: ['big'] } },
+            sheet: { fam: 'dokkaebi', vars: ['', 'fat', 'red'], atk: ['', 'fat', 'red'], boss: ['big'], bossAtk: ['big'] },
+            // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
+            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
   // 2026-08-20 — 강시·해골 기본형과 변형 2종씩, 걷기·공격 시트 12개를 배선했다.
   gangsi:   { name: '강시', icon: '🧟', kind: 'monster', hp: 'MOB_HP_GANGSI', noBoss: true, png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다

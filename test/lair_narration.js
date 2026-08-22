@@ -129,9 +129,16 @@ const G = loadGameJoined(LAIR_FILES, `({
         .filter(m => m.dokkaebiRaidRole === 'escort')
         .every(m => Math.abs(haversine(player.pos, m.target)
           - TUNE.DOKKAEBI_RAID_COMBAT_GAP_M) < 1));
+      const fieldSheets = members.every(m => {
+        const html = m.el && m.el.innerHTML ? m.el.innerHTML : '';
+        return m.dokkaebiRaidRole === 'boss'
+          ? html.includes('boss_big_dokkaebi_walking_sheet_A.png')
+          : html.includes('/big_dokkaebi_walking_sheet_A.png') && !html.includes('boss_big_dokkaebi');
+      });
+      const dungeonLookExcluded = members.every(m => !/--mob-(?:boss-)?h:|--mob-walk:|--mob-atk-k:/.test(m.el.innerHTML));
       return { teamCount: teams.length, memberCount: members.length, composition, routeCoversFour, distinctStarts,
         wuCapitalDistance: haversine(dokkaebiRaidAnchor('wu'), DONG_CENTER[KINGDOMS.wu.capital]),
-        grouped, patrolSpread, combatSpread, roleScale, overallScale,
+        grouped, patrolSpread, combatSpread, roleScale, overallScale, fieldSheets, dungeonLookExcluded,
         noGenericRespawn: members.every(m => m.noGenericRespawn),
         bossStronger: members.filter(m => m.boss).every(b => members.filter(m => !m.boss)
           .every(e => b.maxHp > e.maxHp)) };
@@ -265,7 +272,8 @@ const DropG = loadGameJoined(ITEM_FILES.concat([
     const oldRender = globalThis.renderInventory;
     let renders = 0;
     try {
-      player = { type, pos: [127, 37.5], weaponItem: null, shieldItem: null, unique: null, armor: null };
+      player = { type, pos: [127, 37.5], weaponItem: null, shieldItem: null,
+        trinketItem1: null, trinketItem2: null };
       bag = {};
       log = () => {};
       floatText = () => ({});
@@ -446,6 +454,8 @@ ok(dokkaebiPatrol.wuCapitalDistance < 1,
   `압구정 돈깨비 거점이 압구정동 중심에서 벗어났다 (${dokkaebiPatrol.wuCapitalDistance.toFixed(1)}m)`);
 ok(dokkaebiPatrol.patrolSpread && dokkaebiPatrol.combatSpread && dokkaebiPatrol.roleScale,
   '돈깨비 왕과 좌우 수행이 순찰·전투 진형 또는 70% 수행 크기를 지키지 않는다');
+ok(dokkaebiPatrol.fieldSheets && dokkaebiPatrol.dungeonLookExcluded,
+  '필드 돈깨비가 BOSS 왕·BIG 수행 전용 시트가 아니거나 던전 크기 보정을 사용한다');
 ok(dokkaebiPatrol.overallScale && G.TUNE.DOKKAEBI_RAID_SIZE_MUL === 1.3,
   '돈깨비 편대 전체 표시 크기가 기존 대비 130%가 아니다');
 ok(dokkaebiPatrol.noGenericRespawn && dokkaebiPatrol.bossStronger,

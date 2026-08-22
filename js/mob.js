@@ -110,7 +110,7 @@ function banditFightActive() {
   return mobs.some(m => m.kind === 'bandit' && mobInFight(m));
 }
 
-function mobIconHTML(t, boss) {
+function mobIconHTML(t, boss, visualOptions = null) {
   /* 시트가 있는 종은 걷기 8칸 + 반격 4칸으로 그린다 (에셋 툴 char_make_tool 산출물).
    * 파일 이름 규칙은 툴의 config.game_sheet_rel 과 **같은 계약**이다 —
    *   img/sheet/mob/{종}/[boss_]{변종}_{종}_{walking|atk}_sheet_A.png
@@ -118,6 +118,7 @@ function mobIconHTML(t, boss) {
    * 재생 규칙은 style.css 의 .mob-png.sheet8 — 셋 중 하나만 빠져도 조용히 이모지로 돌아간다. */
   if (t.sheet) {
     const s = t.sheet;
+    const visual = visualOptions && typeof visualOptions === 'object' ? visualOptions : {};
     /* 목록은 전부 **실제로 있는 파일**의 변종 이름이다(에셋 툴 pipeline/wire.py 가 적는다).
      *   vars/atk 일반 걷기·공격 변종 · boss/bossAtk 우두머리 걷기·공격 변종
      * 이름 규칙은 툴의 config.game_sheet_rel 과 같은 계약이다:
@@ -129,11 +130,12 @@ function mobIconHTML(t, boss) {
     const has = (k, v) => Array.isArray(s[k]) && s[k].includes(v);
     const regularPool = Array.isArray(s.vars) ? s.vars : [];
     const bossPool = Array.isArray(s.boss) ? s.boss : [];
+    const forcedVariant = typeof visual.sheetVariant === 'string' ? visual.sheetVariant : null;
     // 2026-08-21 — 왕 전용 변형이 있으면 일반 목록과 섞지 않아 수행원이 왕 외형을 쓰지 않게 한다.
     const pool = boss && bossPool.length ? bossPool : regularPool;
-    if (!pool.length) return `<span class="mob-emoji">${t.icon}</span>`;
+    if (forcedVariant === null && !pool.length) return `<span class="mob-emoji">${t.icon}</span>`;
     // 변종(흑곰·불곰…)은 **한 번만** 뽑아 걷기·공격에 같이 쓴다. 두 번 뽑으면 때릴 때 색이 바뀐다
-    const v = pool[Math.floor(Math.random() * pool.length)];
+    const v = forcedVariant === null ? pool[Math.floor(Math.random() * pool.length)] : forcedVariant;
     // 우두머리 그림이 없는 변종은 일반 그림을 쓴다 — CSS 가 --mob-boss-h 로 크게 그리므로
     // 화면에선 '큰 도적' 으로 제대로 보인다(빈 칸보다 훨씬 낫다).
     const useBoss = boss && has('boss', v);
@@ -143,13 +145,15 @@ function mobIconHTML(t, boss) {
     // ⚠ 공격 시트가 없으면 --mob-sheet-atk 을 **아예 안 꽂는다**. 빈 값이라도 꽂으면 변수가
     //   '정의됨'이 되어 style.css 의 폴백 var(--mob-sheet-atk, var(--mob-sheet-walk)) 가
     //   원리상 발동하지 못하고, 반격하는 순간 404 로 몹이 통째로 사라진다.
-    const atk = has(useBoss ? 'bossAtk' : 'atk', v) ? `--mob-sheet-atk:url('${p('atk')}')` : '';
+    const hasAtk = forcedVariant !== null && typeof visual.sheetHasAtk === 'boolean'
+      ? visual.sheetHasAtk : has(useBoss ? 'bossAtk' : 'atk', v);
+    const atk = hasAtk ? `--mob-sheet-atk:url('${p('atk')}')` : '';
     /* 에셋 툴(char_make_tool)의 캐릭터 보정 — 종마다 크기·걷기 주기가 다를 수 있다.
      * 왜 여기서 꽂나: 이 요소의 클래스는 `mob-{부류}`(beast/human)라 **CSS 로는 종을 못 가른다**
      *   (늑대와 곰이 같은 클래스다). 그림을 이미 인라인으로 꽂고 있으니 같은 자리에 얹는다.
      * 값은 완성된 px·s 다(배수가 아니다) — 여기서는 곱할 상대(:root 숫자)를 읽을 수 없다.
      * 없으면 아무것도 안 꽂는다 → :root 의 전역값 그대로다. */
-    const lk = t.look || {};
+    const lk = visual.useTypeLook === false ? {} : (t.look || {});
     const sz = useBoss ? lk.bossH : lk.h, wk = useBoss ? (lk.bossWalk ?? lk.walk) : lk.walk;
     const look = [sz ? `--mob-${useBoss ? 'boss-' : ''}h:${sz}px` : '',
                   wk ? `--mob-walk:${wk}s` : '',
@@ -292,7 +296,7 @@ function spawnMob(kind, forcedKey = null, options = null) {
   const el = document.createElement('div');
   el.className = `mob-marker mob-${kind}` + (boss ? ' mob-boss' : '');
   // 애니메이션·스케일은 반드시 내부 래퍼에만 (헌법 1조: 마커 루트 transform 금지)
-  el.innerHTML = `<div class="mob-inner">${mobIconHTML(t, boss)}</div>`
+  el.innerHTML = `<div class="mob-inner">${mobIconHTML(t, boss, spawnOptions)}</div>`
     + `<div class="mob-hp"><i></i></div><span class="mob-label">${boss ? '👑' : ''}${name}</span>`;
   const mob = {
     key, type: t, kind, name, boss, lairId, pos: pos.slice(), home: pos.slice(), target: null, el, dead: false,
@@ -492,11 +496,18 @@ function mobLootDrop(mob, flees) {
   const hasBag = typeof bagAdd === 'function' && typeof itemsOfTier === 'function';
   if (!hasBag) {
     if (!(flees || mob.boss)) return;
-    const had = player.unique;                     // 갈아 끼우는 것이라 **버려지는 것**을 말해 줘야 한다
-    player.equipItem(rand(UNIQUE_ITEMS));          // 수치까지 같이 들어간다(그냥 대입하면 그림만 바뀐다)
-    floatText(player.pos, `✨ ${player.unique.name}!`, true);
-    log(`✨ ${mob.name} 전리품 [${player.unique.name}] 획득! ${(typeof itemStatText === 'function' && itemStatText(player.unique.stats)) || '(수치 없음)'}`
-      + (had && had.id !== player.unique.id ? ` — [${had.name}] 을 대신 내려놓았다` : ''), 't-win');
+    const drop = rand(UNIQUE_ITEMS);
+    const slot = typeof itemEquipSlot === 'function' ? itemEquipSlot(drop) : 'trinket';
+    const targetSlot = slot !== 'trinket' ? slot
+      : !player.trinketItem1 ? 'trinket1' : !player.trinketItem2 ? 'trinket2' : 'trinket1';
+    const key = targetSlot === 'weapon' ? 'weaponItem' : targetSlot === 'shield' ? 'shieldItem'
+      : targetSlot === 'trinket2' ? 'trinketItem2' : 'trinketItem1';
+    const had = player[key];                       // 갈아 끼우는 것이라 **버려지는 것**을 말해 줘야 한다
+    player.equipItem(drop, targetSlot);            // 수치까지 같이 들어간다(그냥 대입하면 그림만 바뀐다)
+    const gained = player[key];
+    floatText(player.pos, `✨ ${gained.name}!`, true);
+    log(`✨ ${mob.name} 전리품 [${gained.name}] 획득! ${(typeof itemStatText === 'function' && itemStatText(gained.stats)) || '(수치 없음)'}`
+      + (had && had.id !== gained.id ? ` — [${had.name}] 을 대신 내려놓았다` : ''), 't-win');
     renderInventory();
     return;
   }
@@ -635,6 +646,19 @@ function tickMobFight(gdt, dt) {
     if (waitsForHit && !killed) mob.aggro = true;
   }
 }
+/* 2026-08-21 — 일반 몹들이 플레이어 좌표 한 점에 겹치지 않도록 처음 접근 방향을 유지한다.
+ * 새 튜닝 키가 없는 부모판에서는 반경 0으로 옛 추격을 그대로 쓴다. */
+function mobChaseSpot(mob) {
+  const want = mobTune('MOB_CHASE_SPREAD_M', 0);
+  const cap = Math.max(0, (TUNE.MOB_HUNT_RADIUS || 60) * 0.5);
+  const gap = Math.min(want, cap);
+  if (!(gap > 0)) return player.pos.slice();
+  if (mob.chaseSlot == null) {
+    mob.chaseSlot = bearingBetween(player.pos, mob.pos) + (Math.random() * 40 - 20);
+  }
+  return offsetPoint(player.pos, gap, mob.chaseSlot);
+}
+
 /* 몹의 물기 — 화난(aggro) 몹은 내가 딴 데를 보고 있어도 사거리 안이면 문다.
  * (예전엔 mobTarget일 때만 반격 → 얻어맞고 쫓아온 늑대가 붙어서 구경만 하던 논리 공백)
  * 좀도둑처럼 피해 0인 종류는 아예 안 때린다 (관리자 패널 '0=반격 없음') */
@@ -715,7 +739,7 @@ function tickMobs(gdt, dt) {
     // 추격 이탈: 제자리에서 너무 멀어졌거나 상대가 사라지면 포기하고 귀환 (도망꾼은 해당 없음)
     if (mob.aggro && !mob.continuousRaidId && !flees
         && (haversine(mob.home, mob.pos) > TUNE.MOB_LEASH || toPlayer > TUNE.MOB_LEASH)) {
-      mob.aggro = false; mob.target = mob.home.slice();
+      mob.aggro = false; mob.chaseSlot = null; mob.target = mob.home.slice();
       if (mobTarget === mob) mobTarget = null;
     }
     const typeSpeed = Math.max(0, mobStat(mob.type, mob.kind, 'speedMul', 1));
@@ -731,7 +755,7 @@ function tickMobs(gdt, dt) {
       step = chaseStep * typeSpeed;
       mob.target = mob.dokkaebiRaidTeamId && typeof dokkaebiRaidCombatTarget === 'function'
         ? (dokkaebiRaidCombatTarget(mob) || player.pos.slice())
-        : player.pos.slice();  // 편대 몹은 좌우 대형, 일반 몹은 플레이어에게 붙는다
+        : mobChaseSpot(mob);  // 편대 몹은 대형을 지키고 일반 몹은 플레이어 둘레로 산개한다
     } else if (mob.dokkaebiRaidTeamId && typeof dokkaebiRaidMemberTarget === 'function') {
       mob.target = dokkaebiRaidMemberTarget(mob) || mob.home.slice();
       step = BASE_SPEED * mobTune('DOKKAEBI_RAID_PATROL_SPEED_MUL', 0.35) * gdt;
