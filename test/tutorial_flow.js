@@ -1232,6 +1232,12 @@ assert(indexSource.includes('id="siege-ending-close"'));
 assert(styleSource.includes('.quest-contract-inner'));
 assert(styleSource.includes('animation: questContractPulse var(--quest-contract-pulse, 900ms)'));
 assert(!styleSource.includes('.quest-contract-marker { animation:'));
+// 2026-08-23 — 훈련 건너뛰기 버튼은 빠른칸을 덮지 않고 같은 크기로 옆에 서야 한다.
+assert(styleSource.includes('right: calc(50% + var(--dock-half) + 6px)'),
+  '[훈련 건너뛰기]가 빠른칸 왼쪽으로 안 옮겨졌다');
+assert(!/\.tutorial-battle-skip\s*\{[^}]*left:\s*50%/.test(styleSource),
+  '[훈련 건너뛰기]가 아직 화면 정중앙이라 빠른칸을 가린다');
+assert(styleSource.includes('word-break: keep-all'), '건너뛰기 글자가 58px 폭에서 잘린다');
 assert(hudSource.includes("typeof updateKillStreakHUD === 'function'"));
 assert(streakSource.includes('function recordPlayerKill(pos, now = gameTime)'));
 assert(streakSource.includes('function bestKillStreak()'));
@@ -1280,7 +1286,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260822-arena1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260822-troopchatter1'));
+assert(indexSource.includes('style.css?v=20260823-ui4'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260822-troopchatter1'));
 assert(indexSource.includes('js/mob.js?v=20260822-npcgift2'));
@@ -1375,7 +1381,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260822-troopchatter1'));
+assert(indexSource.includes('style.css?v=20260823-ui4'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));

@@ -573,7 +573,7 @@ const sitesLairsSource = fs.readFileSync(path.join(ROOT, 'js/sites_lairs.js'), '
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260822-troopchatter1')
+ok(html.includes('style.css?v=20260823-ui4')
     && html.includes('js/dungeon.js?v=20260822-armor1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')

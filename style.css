@@ -2279,10 +2279,20 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 #tutorial-siege-message-next:hover, #tutorial-siege-message-next:focus-visible {
   outline: 2px solid #f7d177; outline-offset: 2px; background: #744d28;
 }
+/* 2026-08-23 — 화면 중앙 버튼이 빠른칸 윗변을 덮어 강타 단축키를 가렸다.
+ * 빠른칸 변수를 따라 같은 크기로 왼쪽에 세우고 좁은 창에서는 오른쪽으로 넘긴다. */
 .tutorial-battle-skip {
-  position: fixed; top: 12px; left: 50%; z-index: 1300; transform: translateX(-50%);
-  padding: 7px 12px; border: 1px solid rgba(255,255,255,.35); border-radius: 8px;
+  --dock-half: calc((var(--q-cols) * var(--q-size) + (var(--q-cols) - 1) * 5px + 18px) / 2);
+  position: fixed; z-index: 1300;
+  top: 39px;
+  left: auto; right: calc(50% + var(--dock-half) + 6px);
+  transform: none;
+  width: var(--q-size); height: var(--q-size);
+  display: flex; align-items: center; justify-content: center;
+  padding: 4px; border: 1px solid rgba(255,255,255,.35); border-radius: 8px;
   color: #fff; background: rgba(17,24,39,.72); cursor: pointer;
+  font-size: 11px; font-weight: 800; line-height: 1.2;
+  text-align: center; white-space: normal; word-break: keep-all;
 }
 .tutorial-victory {
   position: fixed; top: 18%; left: 50%; z-index: 1400; transform: translateX(-50%);
@@ -2336,6 +2346,11 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
   display: block; font-size: 13px; color: #ffd8d2;
 }
 .tutorial-mode .unit.tutorial-click-through { pointer-events: none; }
+
+/* 2026-08-23 — 좁은 창에서는 왼쪽 HUD를 피해 빠른칸 오른쪽에 세운다. */
+@media (max-width: 1120px) {
+  .tutorial-battle-skip { right: auto; left: calc(50% + var(--dock-half) + 6px); }
+}
 
 @media (max-width: 600px) {
   .tutorial-box { padding: 22px 16px; }
