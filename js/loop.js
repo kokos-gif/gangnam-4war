@@ -516,6 +516,7 @@ function revivePlayer() {
     log(`💸 던전 재정비 비용으로 보유 금 ${lostGold}냥을 잃었습니다.`, 't-info');
   }
 
+  if (typeof questTourSiegeReset === 'function') questTourSiegeReset('부대 재정비');
   running = true;
   lastTs = null;
   if (!loopTimer) startLoop();

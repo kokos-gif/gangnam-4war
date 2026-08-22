@@ -411,7 +411,7 @@ const TUNE_DEFAULTS = {
   QUEST_TOUR_REWARD_ACADEMY: 12,
   QUEST_TOUR_REWARD_CONTRACT: 15,
   QUEST_TOUR_REWARD_SAGE: 12,
-  QUEST_TOUR_REWARD_SIEGE: 20,
+  QUEST_TOUR_REWARD_SIEGE: 200,
   QUEST_TOUR_CONTRACT_COUNT: 3,
   QUEST_TOUR_CONTRACT_RING_MAX: 2,
   QUEST_TOUR_CONTRACT_RADIUS_M: 1800,
@@ -426,6 +426,8 @@ const TUNE_DEFAULTS = {
   SIEGE_WARP_M: 420,          // 공성 버튼 순간이동 도착 거리(성에서 · 우리 본성 쪽)
   SIEGE_ALLY_SQUADS: 6,       // 아군 원군 부대 수 — 0이면 혼자 친다
   SIEGE_ALLY_TROOPS: 100,     // 원군 부대당 병력
+  SIEGE_RESET_ON_DEATH: 1,    // 1이면 주인공 이탈 시 공성을 초기화하고 다시 연다
+  SIEGE_CAPITAL_LOCK: 1,      // 1이면 라이벌 본성을 플레이어 일반 점령으로 못 먹는다
   MOB_BEAST_COUNT: 12,      // 유지할 야수 수 — 기존 9 대비 약 33% 증가
   MOB_BANDIT_COUNT: 5,      // 유지할 도적·탈주병 수 — 기존 4 대비 약 25%, 전체 몹은 약 31% 증가
   MOB_MERIT: 0.25,          // 소굴 몹 1명당 전과 — 적 부대는 1, 몹 40명은 전과 10
@@ -1065,6 +1067,8 @@ const TUNE_GROUPS = [
     ['SIEGE_WARP_M', '공성 순간이동 도착 거리', 'm — 성에서 우리 본성 쪽으로'],
     ['SIEGE_ALLY_SQUADS', '아군 원군 부대 수', '부대 — 보→궁→창 순환 · 0이면 혼자'],
     ['SIEGE_ALLY_TROOPS', '원군 부대당 병력', '명'],
+    ['SIEGE_RESET_ON_DEATH', '이탈 시 공성 초기화', '0=끔 · 1=수비군·원군 재소환 후 재도전'],
+    ['SIEGE_CAPITAL_LOCK', '라이벌 본성 일반 점령 금지', '0=끔 · 1=공성으로만'],
   ]},
   { cat: 'mob', title: '🐺 몹 · 동물 (기존 야수)', note: '⚠ 여우·곰·표범의 체력·드롭·출현빈도는 data.js의 MOB_TYPES에 직접 박혀 있어 여기서 조절되지 않는다(개체별 편차를 표 한 줄로 두려는 설계 — mobStat 참조). 신규 4종은 위 시작 사냥 링에서 별도 조절한다. 아래 값은 늑대와 기존 야수 공통 기본값이다. ⚠ 들개는 2026-08-08에 표에서 뺐다 — 아래 들개 체력은 지금 아무 데도 안 쓰인다(되살릴 때를 위해 남겨 둔 값).', items: [
     ['MOB_BEAST_COUNT', '기존 야수 수', '마리 — 늑대·여우·곰·표범'],

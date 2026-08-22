@@ -556,7 +556,14 @@ function tickCapture(gdt, dt) {
       if (k !== st.owner && w > atkW) { atkK = k; atkW = w; }
     }
     const defW = pres[st.owner] || 0;
-    if (atkK && atkW > defW) {
+    /* 2026-08-22 — 라이벌 본성은 체크리스트 공성으로만 점령하게 일반 점령도를 막는다. */
+    const capLocked = atkK === playerKingdom && typeof questTourCapitalLocked === 'function'
+      && questTourCapitalLocked(name);
+    if (capLocked && !st.capLockedLogged) {
+      st.capLockedLogged = true;
+      log(`🏯 ${dongShort(name)}성은 정면 공성으로만 함락할 수 있습니다 — 퀘스트의 [공성으로 이동]`, 't-info');
+    }
+    if (atkK && atkW > defW && !capLocked) {
       // 점령도는 공격 진영의 성과다. 공격자가 바뀌면 앞 진영이 쌓은 진행도를 승계하지 않는다.
       if (st.attacker !== atkK) { st.attacker = atkK; st.progress = 0; }
       st.progress += (atkW - defW) * CAPTURE_RATE * gdt;
@@ -596,7 +603,7 @@ function captureGu(name, k) {
   const st = guState[name];
   const prev = st.owner;
   st.owner = k; guOwner[name] = k;
-  st.progress = 0; st.attacker = null; st.frontlineAdded = false;
+  st.progress = 0; st.attacker = null; st.frontlineAdded = false; st.capLockedLogged = false;
   updateGuPaint();
   updateLegend();
   updateCapitalLabels();

@@ -264,6 +264,13 @@ function questTourSiegeTargetName() {
   const t = questTourSiegeTarget();
   return t ? `${t.capital.replace(/동$/, '')}성` : '적 본성';
 }
+function questTourCapitalLocked(guName) {
+  if (questTourTune('SIEGE_CAPITAL_LOCK', 1) < 1) return false;
+  if (questTourState.completed[5]) return false;
+  const rk = typeof RIVAL_KINGDOM === 'object' ? RIVAL_KINGDOM[playerKingdom] : null;
+  const info = rk && typeof KINGDOMS === 'object' ? KINGDOMS[rk] : null;
+  return !!(info && info.capital === guName);
+}
 function questTourAllyName(i) {
   const k = KINGDOMS[playerKingdom] ? KINGDOMS[playerKingdom].label.split(' ')[0] : '아군';
   return `${k} 원군 제${i + 1}대`;
@@ -398,6 +405,48 @@ function questTourBeginCapture() {
   if (hero) hero.siegeHold = null;
   questTourClearAllies();
   if (typeof log === 'function') log('🚩 원군이 본대로 복귀합니다', 't-info');
+  questTourRender(true);
+  return true;
+}
+
+function questTourSiegeReset(reason) {
+  if (questTourTune('SIEGE_RESET_ON_DEATH', 1) < 1) return false;
+  if (!questTourState.siegeStarted || questTourState.completed[5]) return false;
+  if (!['march', 'siege', 'capture'].includes(questTourState.siegePhase)) return false;
+  const t = questTourState.siegeTarget;
+  questTourClearAllies();
+  const d = questTourState.siegeDefender;
+  if (d) {
+    if (typeof endBattlesOf === 'function') endBattlesOf(d);
+    d.state = 'dead';
+    d.marker.remove();
+    d.shadowMarker.remove();
+    const i = enemies.indexOf(d);
+    if (i >= 0) enemies.splice(i, 1);
+    if (t && typeof cityDefenders === 'object' && cityDefenders[t.capital] === d) {
+      delete cityDefenders[t.capital];
+    }
+  }
+  const hero = t && typeof heroes === 'object' ? heroes[t.kingdom] : null;
+  if (hero) {
+    hero.siegeHold = null;
+    if (hero.state !== 'dead') {
+      hero.injured = 0;
+      hero.permaLost = 0;
+      if (typeof hero.recalcMax === 'function') hero.recalcMax();
+      hero.troops = hero.maxTroops;
+      if (typeof hero.renderGauge === 'function') hero.renderGauge();
+    }
+  }
+  questTourState.siegeStarted = false;
+  questTourState.siegeTarget = null;
+  questTourState.siegePhase = 'none';
+  questTourState.siegeDefender = null;
+  questTourState.siegeCaptureAt = 0;
+  questTourState.siegeHomeBearing = 0;
+  if (typeof log === 'function') {
+    log(`🏯 공성이 무산되었습니다 (${reason}) — 다시 도전할 수 있습니다`, 't-info');
+  }
   questTourRender(true);
   return true;
 }
