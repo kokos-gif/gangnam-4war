@@ -1004,7 +1004,10 @@ function onEnemyGone(e, outcome = null) {
     const city = e.cityDefender;
     delete cityDefenders[city];
     cityAttackCd[city] = Date.now() + TUNE.CITY_ATTACK_CD_HOURS * 3600 * 1000;
-    if (playerCredit && typeof recordPlayerKill === 'function') recordPlayerKill(e.pos);
+    if (playerCredit && typeof recordPlayerKill === 'function') {
+      recordPlayerKill(e.pos);
+      if (typeof rewardPlayerKillMp === 'function') rewardPlayerKillMp();
+    }
     const baseLoot = Math.round(TUNE.VILLAGE_GOLD * 5);
     const rewardLoot = playerCredit && typeof killStreakGoldAmount === 'function'
       ? killStreakGoldAmount(baseLoot) : baseLoot;
@@ -1037,7 +1040,10 @@ function onEnemyGone(e, outcome = null) {
     }
     return;
   }
-  if (playerCredit && typeof recordPlayerKill === 'function') recordPlayerKill(e.pos);
+  if (playerCredit && typeof recordPlayerKill === 'function') {
+    recordPlayerKill(e.pos);
+    if (typeof rewardPlayerKillMp === 'function') rewardPlayerKillMp();
+  }
   addWarMerit(1);
   log(`🎉 적 부대 [${e.name}] 격파! (전과 +1 · 누적 ${meritText()})`, 't-win');
   floatText(player ? player.pos : e.pos, '승리!', true);

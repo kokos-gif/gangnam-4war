@@ -55,28 +55,28 @@ window.ITEM_DEFS = [
 ];
 
 window.POTION_DEFS = [
-  // 약재
-  { id: "herbal_drink", name: "보약", png: "img/item/buff/drug/herbal_drink.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
-  { id: "premium_herbal_drink", name: "고급 보약", png: "img/item/buff/drug/premium_herbal_drink.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
-  { id: "premium_herbal_pill", name: "고급 환약", png: "img/item/buff/drug/premium_herbal_pill.png", cat: "buff", tier: 3, axis: null, v: 0, dur: 30, stack: 3, hold: 5, revive: 10 },
+  // 공력 물약 — 그림은 img/item/buff/potion/ 에 같은 파일명으로 나중에 넣는다
+  { id: "mp_potion_s", name: "공력 물약 (소)", png: "img/item/buff/potion/mp_potion_s.png", icon: "🧪", cat: "buff", tier: 1, axis: null, v: 0, hold: 5, mp: 20, buy: 12 },
+  { id: "mp_potion_m", name: "공력 물약 (중)", png: "img/item/buff/potion/mp_potion_m.png", icon: "🧪", cat: "buff", tier: 3, axis: null, v: 0, hold: 5, mp: 40, buy: 35 },
+  { id: "mp_potion_l", name: "공력 물약 (대)", png: "img/item/buff/potion/mp_potion_l.png", icon: "🧪", cat: "buff", tier: 6, axis: null, v: 0, hold: 5, mp: 70, buy: 80 },
 
   // 기타 먹거리
-  { id: "assorted_nuts", name: "모듬 견과류", png: "img/item/buff/etc/assorted_nuts.png", cat: "buff", tier: 3, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
-  { id: "dried_rockfish", name: "건조 우럭", png: "img/item/buff/etc/dried_rockfish.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
-  { id: "ginseng_soup", name: "인삼탕", png: "img/item/buff/etc/ginseng_soup.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "assorted_nuts", name: "모듬 견과류", png: "img/item/buff/etc/assorted_nuts.png", cat: "buff", tier: 1, axis: "atkspd", v: 0.15, dur: 30, stack: 3, hold: 5, buy: 12 },
+  { id: "dried_rockfish", name: "건조 우럭", png: "img/item/buff/etc/dried_rockfish.png", cat: "buff", tier: 3, axis: "atkspd", v: 0.30, dur: 30, stack: 3, hold: 5, buy: 35 },
+  { id: "ginseng_soup", name: "인삼탕", png: "img/item/buff/etc/ginseng_soup.png", cat: "buff", tier: 1, axis: "move", v: 0.15, dur: 30, stack: 3, hold: 5, buy: 12 },
   { id: "herbal_decoction", name: "고급 탕약", png: "img/item/buff/etc/herbal_decoction.png", cat: "buff", tier: 3, axis: null, v: 0, dur: 10, stack: 3, hold: 5, healRate: 3 },
-  { id: "low_rice_ball", name: "저급 주먹밥", png: "img/item/buff/etc/low_rice_ball.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
-  { id: "premium_animal_meat", name: "상급 동물고기", png: "img/item/buff/etc/premium_animal_meat.png", cat: "buff", tier: 3, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "low_rice_ball", name: "저급 주먹밥", png: "img/item/buff/etc/low_rice_ball.png", cat: "buff", tier: 1, axis: "atk", v: 0.12, dur: 30, stack: 3, hold: 5, buy: 12 },
+  { id: "premium_animal_meat", name: "상급 동물고기", png: "img/item/buff/etc/premium_animal_meat.png", cat: "buff", tier: 6, axis: "atk", v: 0.55, dur: 30, stack: 3, hold: 5, buy: 80 },
 
   // 인삼
-  { id: "black_ginseng", name: "흑삼", png: "img/item/buff/ginseng/black_ginseng.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
-  { id: "high_quality_ginseng", name: "상급 인삼", png: "img/item/buff/ginseng/high_quality_ginseng.png", cat: "buff", tier: 3, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
-  { id: "high_quality_red_ginseng", name: "상급 홍삼", png: "img/item/buff/ginseng/high_quality_red_ginseng.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "black_ginseng", name: "흑삼", png: "img/item/buff/ginseng/black_ginseng.png", cat: "buff", tier: 6, axis: "move", v: 0.55, dur: 30, stack: 3, hold: 5, buy: 80 },
+  { id: "high_quality_ginseng", name: "상급 인삼", png: "img/item/buff/ginseng/high_quality_ginseng.png", cat: "buff", tier: 3, axis: "move", v: 0.30, dur: 30, stack: 3, hold: 5, buy: 35 },
+  { id: "high_quality_red_ginseng", name: "상급 홍삼", png: "img/item/buff/ginseng/high_quality_red_ginseng.png", cat: "buff", tier: 6, axis: "atkspd", v: 0.55, dur: 30, stack: 3, hold: 5, buy: 80 },
 
   // 복숭아
-  { id: "dried_peach", name: "마른 복숭아", png: "img/item/buff/peach/dried_peach.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
-  { id: "fresh_peaches", name: "싱싱한 복숭아", png: "img/item/buff/peach/fresh_peaches.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
-  { id: "nectarine", name: "천도 복숭아", png: "img/item/buff/peach/nectarine.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 30, stack: 3, hold: 5 },
+  { id: "dried_peach", name: "마른 복숭아", png: "img/item/buff/peach/dried_peach.png", cat: "buff", tier: 1, axis: "dodge", v: 0.06, dur: 30, stack: 3, hold: 5, buy: 12 },
+  { id: "fresh_peaches", name: "싱싱한 복숭아", png: "img/item/buff/peach/fresh_peaches.png", cat: "buff", tier: 3, axis: "critc", v: 0.08, dur: 30, stack: 3, hold: 5, buy: 35 },
+  { id: "nectarine", name: "천도 복숭아", png: "img/item/buff/peach/nectarine.png", cat: "buff", tier: 6, axis: "critm", v: 0.50, dur: 30, stack: 3, hold: 5, buy: 80 },
 
   // IDC 모병책 — 빠진 병력의 비율을 현지에서 즉시 충원
   { id: "recruit_book_c", name: "모병책 (하급)", png: "img/item/IDC_BOOK/C_farmers_secret_book.png", cat: "buff", tier: 1, axis: null, v: 0, dur: 0, stack: 1, hold: 5, recruitPct: 0.25 },

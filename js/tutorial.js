@@ -27,7 +27,7 @@ const TUTORIAL_HERO_TROOPS = 150;
 const TUTORIAL_HERO_DUEL_FRONT_M = 205;
 const TUTORIAL_HERO_DUEL_HALF_GAP_M = 34;
 const TUTORIAL_GUIDE_SEC = 10;
-const TUTORIAL_QUICK_KEYS = ['ginseng', 'jerky', 'recruit_book_c', 'herbal_decoction', 'premium_herbal_pill'];
+const TUTORIAL_QUICK_KEYS = ['ginseng', 'jerky', 'recruit_book_c', 'mp_potion_s', 'herbal_decoction'];
 const TUTORIAL_TYPE_CAT = { inf: 'sword', arc: 'bow', spear: 'spear' };
 const TUTORIAL_KINGDOM = 'wu';
 const TUTORIAL_BATTLES = { wu: { target: '잠실동', enemy: 'shu' } };
@@ -341,7 +341,7 @@ function tutorialPopulateBattle(options) {
   player.sageDef = 1.3;
   player.ginseng = 5;
   player.jerky = 5;
-  potionBag = { herbal_decoction: 2, premium_herbal_pill: 1 };
+  potionBag = { herbal_decoction: 2, mp_potion_s: 1 };
   if (typeof addPotion !== 'function' || addPotion('recruit_book_c', 3) < 1) potionBag.recruit_book_c = 3;
   quickBar = new Array(QUICK_SLOTS).fill(null);
   TUTORIAL_QUICK_KEYS.slice(0, QUICK_ITEM_KEYS.length).forEach((key, i) => {
@@ -437,8 +437,8 @@ const TUTORIAL_GUIDES = [
   { id: 'heal', title: 'R · 모병책', text: '병력이 빠지면 R을 눌러 빈 자리의 25%를 그 자리에서 모병합니다.', quick: 2, needsInjury: true },
   { id: 'bag', title: '가방', text: '부대 탭을 열면 장비와 물약을 관리할 수 있습니다.', selector: '.ptab[data-tab="unit"]' },
   { id: 'equip', title: '무기 교체', text: '가방의 무기를 한 번 누르면 설명, 더블클릭하면 장착합니다.', itemTier: 2 },
-  { id: 'decoction', title: 'T · 고급 탕약', text: '고급 탕약은 10초 동안 매초 부상병 3명을 복귀시킵니다.', quick: 3 },
-  { id: 'pill', title: '빠른칸 교체 · 고급 환약', text: '가방의 고급 환약을 T칸으로 끌어 교체한 뒤 사용하세요. 병력 10명을 보충하며 받을 효과가 없으면 소모되지 않습니다.', quick: 3, itemKey: 'premium_herbal_pill' },
+  { id: 'mp', title: 'T · 공력 물약', text: '공력 물약 (소)는 공력 20을 즉시 회복합니다. 이미 가득 차 있으면 소모되지 않습니다.', quick: 3 },
+  { id: 'decoction', title: '빠른칸 교체 · 고급 탕약', text: '가방의 고급 탕약을 T칸으로 끌어 교체하세요. 10초 동안 매초 부상병 3명을 복귀시킵니다.', quick: 3, itemKey: 'herbal_decoction' },
 ];
 
 function tutorialClearPulse() {
@@ -480,8 +480,8 @@ function tutorialAdvanceGuide(action, detail) {
     || (step.id === 'heal' && action === 'quick' && detail === 'recruit_book_c')
     || (step.id === 'bag' && action === 'bag')
     || (step.id === 'equip' && action === 'equip')
-    || (step.id === 'decoction' && action === 'quick' && detail === 'herbal_decoction')
-    || (step.id === 'pill' && action === 'quick' && detail === 'premium_herbal_pill');
+    || (step.id === 'mp' && action === 'quick' && detail === 'mp_potion_s')
+    || (step.id === 'decoction' && action === 'quick' && detail === 'herbal_decoction');
   if (!matches) return;
   tutorialNextGuide();
 }

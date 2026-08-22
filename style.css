@@ -2339,6 +2339,7 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
   content: '🔒'; position: absolute; left: 1px; top: 0; font-size: 10px; line-height: 1.3;
 }
 .inv-icon { font-size: 30px; line-height: 1; }
+.item-image-fallback::before { content: var(--item-fallback-icon, '🧪'); }
 /* 아이템 그림칸 — 128x128 정사각(에셋 툴 계약)을 실제 칸 크기에 비례시킨다. contain 이라 안 잘린다. */
 .inv-png { width: 92%; height: 92%; object-fit: contain; display: block; }
 .inv-count {

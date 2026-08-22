@@ -161,6 +161,8 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
   offsetPoint, haversine,
   items: UNIQUE_ITEMS.map(d => ({ id: d.id, tier: d.tier, cat: d.cat, png: d.png })),
   potions: Object.fromEntries(POTION_DEFS.map(p => [p.id, p])),
+  potionAxes: { mul: POTION_MUL_AXES.slice(), add: POTION_ADD_AXES.slice() },
+  potionMulMax: TUNE.POTION_MUL_MAX,
   heroType: TYPES.hero,
   heroNames: HERO_NAME,
   constants: { hero: TUTORIAL_HERO_TROOPS, force: TUTORIAL_FORCE_RETREAT_SEC, max: TUTORIAL_MAX_SEC,
@@ -229,6 +231,40 @@ const stackG = loadGameJoined(ITEM_FILES.concat(['js/hud.js']), `({
     const registered = registerPotions();
     const c = TIMED_ITEMS.recruit_book_c;
     return { registered, pct: c && c.inst && c.inst.recruitPct, effect: c && potionEffectText(c) };
+  },
+  potionStrengthProbe: () => {
+    registerPotions();
+    POTION_ON = {};
+    const weak = TIMED_ITEMS.ginseng_soup, strong = TIMED_ITEMS.black_ginseng;
+    const now = Date.now();
+    strong.set(now + 10000);
+    weak.set(now + 20000);
+    const afterWeak = { ...POTION_ON.move };
+    weak.set(0);
+    return { afterWeak, afterWeakEnd: { ...POTION_ON.move } };
+  },
+  mpProbe: () => {
+    registerPotions();
+    player = { state: 'idle', pos: [127, 37.5], renderGauge() {} };
+    log = () => {}; floatText = () => ({}); updateHUD = () => {}; renderInventory = () => {};
+    potionBag = { mp_potion_s: 2 };
+    playerMp = 90;
+    useTimedItem('mp_potion_s');
+    const afterUse = { mp: playerMp, count: potionBag.mp_potion_s };
+    useTimedItem('mp_potion_s');
+    const atFull = { mp: playerMp, count: potionBag.mp_potion_s };
+    playerMp = 95;
+    const oldReward = TUNE.MP_ON_KILL;
+    TUNE.MP_ON_KILL = 0;
+    const zero = { gained: rewardPlayerKillMp(), mp: playerMp };
+    TUNE.MP_ON_KILL = oldReward;
+    const capped = { gained: rewardPlayerKillMp(), mp: playerMp };
+    const result = {
+      ids: ['mp_potion_s', 'mp_potion_m', 'mp_potion_l'].map(id => !!TIMED_ITEMS[id]),
+      effect: potionEffectText(TIMED_ITEMS.mp_potion_l), afterUse, atFull, zero, capped,
+    };
+    potionBag = {}; POTION_ON = {}; playerMp = TUNE.MP_START;
+    return result;
   },
   recruitProbe: (troops, injured, permaLost) => {
     registerPotions();
@@ -421,13 +457,38 @@ assert.strictEqual(g.attackArc.length, 13);
 assert.strictEqual(g.defendArc.length, 14);
 assert(Math.max(...g.attackArc) - Math.min(...g.attackArc) >= 200);
 assert.deepStrictEqual(Array.from(g.quick), [
-  'ginseng', 'jerky', 'recruit_book_c', 'herbal_decoction', 'premium_herbal_pill',
+  'ginseng', 'jerky', 'recruit_book_c', 'mp_potion_s', 'herbal_decoction',
 ]);
 assert.deepStrictEqual(Array.from(g.weapons.inf), ['worn_dagger', 'sharp_sword', 'king_sword']);
 assert.deepStrictEqual(Array.from(g.weapons.arc), ['bamboo_bow', 'horn_bow', 'gold_bow']);
 assert.deepStrictEqual(Array.from(g.weapons.spear), ['iron_spear', 'general_spear', 'hwando']);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.potionProbe())),
-  { registered: 5, pct: 0.25, effect: '빈 병력의 25% 현지 모병' });
+  { registered: 18, pct: 0.25, effect: '빈 병력의 25% 현지 모병' });
+const strength = stackG.potionStrengthProbe();
+assert.strictEqual(strength.afterWeak.v, 0.55);
+assert.strictEqual(strength.afterWeak.id, 'black_ginseng');
+assert.strictEqual(strength.afterWeakEnd.id, 'black_ginseng');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.mpProbe())), {
+  ids: [true, true, true], effect: '공력 70 회복',
+  afterUse: { mp: 100, count: 1 }, atFull: { mp: 100, count: 1 },
+  zero: { gained: 0, mp: 95 }, capped: { gained: 5, mp: 100 },
+});
+const potionDefs = Object.values(g.potions);
+const instantPotionKeys = ['healRate', 'healInj', 'revive', 'maxUp', 'recruitPct', 'mp'];
+assert.strictEqual(potionDefs.filter(d => !d.axis && !instantPotionKeys.some(k => d[k])).length, 0,
+  '축도 즉시효과도 없어 registerPotions가 버리는 버프템이 있다');
+for (const d of potionDefs) {
+  if (!d.axis) continue;
+  assert(g.potionAxes.mul.includes(d.axis) || g.potionAxes.add.includes(d.axis), `${d.name}의 효과 축이 없다`);
+  assert(Number(d.v) > 0 && Number(d.v) <= g.potionMulMax, `${d.name}의 효과 값이 범위를 벗어났다`);
+  if (g.potionAxes.mul.includes(d.axis)) assert(Number(d.v) <= 0.55, `${d.name}이 지속형 기준 상한을 넘었다`);
+}
+for (const axis of new Set(potionDefs.filter(d => d.axis).map(d => d.axis))) {
+  const ladder = potionDefs.filter(d => d.axis === axis).sort((a, b) => a.tier - b.tier);
+  for (let i = 1; i < ladder.length; i++) {
+    assert(Number(ladder[i].v) > Number(ladder[i - 1].v), `${axis}축 등급 사다리가 역전됐다`);
+  }
+}
 assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.recruitProbe(60, 7, 33))),
   { used: true, troops: 70, injured: 0, permaLost: 30 });
 assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.recruitProbe(100, 0, 0))),
@@ -1036,10 +1097,10 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260822-arena1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260821-castlezoom1'));
+assert(indexSource.includes('style.css?v=20260822-mp1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260822-armor1'));
-assert(indexSource.includes('js/mob.js?v=20260822-armor1'));
+assert(indexSource.includes('js/mob.js?v=20260822-mp1'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
 assert(audioSource.includes('primeGameAudioContext();'));
@@ -1091,7 +1152,8 @@ assert(hudSource.includes('Digit3: 3, Numpad3: 3, Digit4: 4, Numpad4: 4'));
 assert(hudSource.includes('KeyQ: 0, KeyE: 1, KeyR: 2, KeyT: 3'));
 assert(!tutorialSource.includes('function tutorialHotkey'));
 assert(tutorialSource.includes('Q/E/R/T는 빠른칸 아이템, 숫자 1/2/3/4는 스킬을 사용합니다.'));
-assert(tutorialSource.includes("title: 'T · 고급 탕약'"));
+assert(tutorialSource.includes("title: 'T · 공력 물약'"));
+assert(tutorialSource.includes("title: '빠른칸 교체 · 고급 탕약'"));
 assert(tutorialSource.includes('function tutorialResetRuntimeState()'));
 assert(tutorialSource.includes('function tutorialBattleParticipant(s)'));
 assert(combatSource.includes('!combatParticipantAllowed(a) || !combatParticipantAllowed(b)'));
@@ -1119,30 +1181,30 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260821-castlezoom1'));
+assert(indexSource.includes('style.css?v=20260822-mp1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260822-armor1'));
-assert(indexSource.includes('item_defs.js?v=20260822-armor1'));
-assert(indexSource.includes('js/data.js?v=20260822-armor1'));
+assert(indexSource.includes('tune_defaults.js?v=20260822-mp1'));
+assert(indexSource.includes('item_defs.js?v=20260822-mp1'));
+assert(indexSource.includes('js/data.js?v=20260822-mp1'));
 assert(indexSource.includes('js/loop.js?v=20260822-armor1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260822-armor1'));
-assert(indexSource.includes('js/combat.js?v=20260821-enemyskill1'));
+assert(indexSource.includes('js/combat.js?v=20260822-mp1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260822-herogate1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
-assert(indexSource.includes('js/mob.js?v=20260822-armor1'));
-assert(indexSource.includes('js/hud.js?v=20260822-armor1'));
-assert(indexSource.includes('js/tutorial.js?v=20260821-siegemsg5s1'));
+assert(indexSource.includes('js/mob.js?v=20260822-mp1'));
+assert(indexSource.includes('js/hud.js?v=20260822-mp1'));
+assert(indexSource.includes('js/tutorial.js?v=20260822-mp1'));
 assert(indexSource.includes('js/audio.js?v=20260822-arena1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
 assert(indexSource.includes('js/raid.js?v=20260820-retreatraid1'));
 assert(indexSource.includes('js/quests.js?v=20260821-tower4gate1'));
 assert(indexSource.includes('js/dungeon.js?v=20260822-armor1'));
-assert(indexSource.includes('js/sites.js?v=20260821-merchant1'));
+assert(indexSource.includes('js/sites.js?v=20260822-mp1'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
 assert(!sitesSource.includes('<span class="caravan-label">떠돌이 상단</span>'));
 assert(styleSource.includes("url('img/sheet/npc/town/npc_camel_big_walking_sheet_A.png')"));
@@ -1188,7 +1250,7 @@ assert(appSource.includes('B0 * Math.pow(2, (z - Z0) * 0.35)'));
 assert(appSource.includes('const Z0 = 15.3;'));
 assert(indexSource.includes('js/doll.js?v=20260822-armor1'));
 assert(indexSource.includes('js/power.js?v=20260815-equipslot1'));
-assert(indexSource.includes('js/quick.js?v=20260820-reviewfix1'));
+assert(indexSource.includes('js/quick.js?v=20260822-mp1'));
 assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260818-singleframe1'));
 assert(indexSource.includes('js/wide_frame_theme.js?v=20260818-singleframe1'));
 assert(tuneSource.includes('CAPTURE_RATE: 0.30'));
@@ -1223,7 +1285,7 @@ assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MIN_M ?? 520"));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MAX_M ?? 700"));
 assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, spawnMinM, spawnMaxM)'));
-assert(indexSource.includes('js/combat.js?v=20260821-enemyskill1'));
+assert(indexSource.includes('js/combat.js?v=20260822-mp1'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));
@@ -1311,7 +1373,27 @@ for (const p of new Set(defsSource.match(/img\/item\/[^\"]*\.png/g) || [])) {
 }
 for (const m of defsSource.matchAll(/tier:\s*(\d+)/g)) assert([1, 3, 6].includes(Number(m[1])));
 assert(defsSource.includes('사람이 손으로 관리한다'));
-assert(hudSource.includes('recruitPct: d.recruitPct'));
+assert(hudSource.includes('recruitPct: d.recruitPct') && hudSource.includes('mp: d.mp || 0'));
+assert(hudSource.includes('inst.recruitPct || inst.mp'));
+assert(hudSource.includes('const strong = cur && cur.until > Date.now() && (cur.v || 0) > (d.v || 0)'));
+assert(hudSource.includes("if (POTION_ON[axis] && POTION_ON[axis].id === d.id) delete POTION_ON[axis]"));
+assert(hudSource.includes('if (!axis && !hasInst) continue;'));
+assert(dataSource.includes('addMp(i.mp)'));
+assert(dataSource.includes('if (i.revive)'));
+assert.strictEqual(potionDefs.filter(d => d.revive).length, 0, 'revive 효과는 사용자 결정 전 다른 아이템으로 옮기면 안 된다');
+assert(sitesSource.includes("{ trade: [1, 3], caravan: [3, 6], world: [6] }[shop.kind]"));
+assert(sitesSource.includes('function buyPotionItem(id)'));
+assert(!/potionTiers[\s\S]{0,200}castle/.test(sitesSource));
+{
+  const fn = sitesSource.slice(sitesSource.indexOf('function buyPotionItem(id)'));
+  assert(fn.indexOf('addPotion(id, 1)') < fn.indexOf('player.gold -= price'));
+}
+assert(hudSource.includes("wireItemImageFallback(im, it.icon, 'inv-icon')"));
+assert(quickSource.includes("wireItemImageFallback(im, c.icon, 'q-icon')"));
+assert(styleSource.includes(".item-image-fallback::before { content: var(--item-fallback-icon, '🧪'); }"));
+assert.strictEqual((mobSource.match(/rewardPlayerKillMp\(\)/g) || []).length, 1);
+assert.strictEqual((combatSource.match(/rewardPlayerKillMp\(\)/g) || []).length, 2);
+assert(tuneSource.includes('MP_REGEN: 3') && tuneSource.includes('MP_ON_KILL: 10'));
 assert(dataSource.includes('permaLost = Math.max(0, player.permaLost'));
 assert(mobSource.includes('addPotion(') && mobSource.includes('RECRUIT_BOOK_DROP'));
 assert(!tutorialSource.includes('herbal_medicine'));
@@ -1362,7 +1444,7 @@ assert(appSource.includes('stashIncompatibleWeaponForType(c.type)'));
 assert(tutorialSource.includes('TUTORIAL_QUICK_KEYS.slice(0, QUICK_ITEM_KEYS.length)'));
 assert(tutorialSource.includes('tutorialObjectiveEngaged'));
 assert.strictEqual((tutorialSource.match(/tutorialObjectiveEngaged/g) || []).length >= 3, true);
-assert(tutorialSource.includes("quick: 3, itemKey: 'premium_herbal_pill'"));
+assert(tutorialSource.includes("quick: 3, itemKey: 'herbal_decoction'"));
 assert(hudSource.includes('const pulseKey = it.itemId || it.qkey'));
 assert(styleSource.includes('height: min(620px, calc(100vh - 390px))'));
 assert(styleSource.includes('.inv-png { width: 92%; height: 92%;'));
@@ -1386,7 +1468,9 @@ assert.strictEqual(g.potions.recruit_book_b.recruitPct, 0.50);
 assert.strictEqual(g.potions.recruit_book_a.recruitPct, 1.00);
 assert.strictEqual(g.potions.herbal_decoction.healRate, 3);
 assert.strictEqual(g.potions.herbal_decoction.dur, 10);
-assert.strictEqual(g.potions.premium_herbal_pill.revive, 10);
+assert.strictEqual(g.potions.mp_potion_s.mp, 20);
+assert.strictEqual(g.potions.mp_potion_m.mp, 40);
+assert.strictEqual(g.potions.mp_potion_l.mp, 70);
 
 const iconIds = Array.from(iconSource.matchAll(/'([a-z]+)'/g), m => m[1])
   .filter((id, i, all) => all.indexOf(id) === i && fs.existsSync(path.join(__dirname, '..', 'img', 'ui', 'icons', `${id}.png`)));

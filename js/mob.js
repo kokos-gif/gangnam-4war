@@ -378,7 +378,10 @@ function damageMob(mob, n, crit = false, shownDamage = null) {
 function killMob(mob) {
   const K = MOB_KIND[mob.kind];
   if (typeof noteContinuousRaidCombat === 'function') noteContinuousRaidCombat();
-  if (typeof recordPlayerKill === 'function') recordPlayerKill(mob.pos);
+  if (typeof recordPlayerKill === 'function') {
+    recordPlayerKill(mob.pos);
+    if (typeof rewardPlayerKillMp === 'function') rewardPlayerKillMp();
+  }
   const baseGold = mobDrop(mob, 'gold');
   const rewardGold = typeof killStreakGoldAmount === 'function' ? killStreakGoldAmount(baseGold) : baseGold;
   const gold = addGold(rewardGold);

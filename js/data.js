@@ -631,6 +631,12 @@ function applyInstantPotion(c) {
       out.push(`현지 모병 ${n}명 합류`);
     }
   }
+  if (i.mp && typeof addMp === 'function') {
+    const before = playerMp;
+    addMp(i.mp);
+    const gained = Math.max(0, playerMp - before);
+    if (gained > 0) out.push(`공력 ${gained} 회복`);
+  }
   if (!out.length) {
     log(`${c.icon} ${c.name} — 지금은 아무 효과도 없습니다 (아껴 둡니다)`, 't-info');
     return false;
@@ -733,6 +739,7 @@ function potionEffectText(c) {
     if (i.revive) out.push(`병력 ${i.revive}명 보충`);
     if (i.maxUp) out.push(`병력 상한 +${i.maxUp}% (영구)`);
     if (i.recruitPct) out.push(`빈 병력의 ${Math.round(i.recruitPct * 100)}% 현지 모병`);
+    if (i.mp) out.push(`공력 ${i.mp} 회복`);
     return out.join(' · ') || '효과 없음';
   }
   const v = typeof c.mul === 'string' ? TUNE[c.mul] : c.mul;

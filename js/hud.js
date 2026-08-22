@@ -149,6 +149,14 @@ function spendMp(n) {
   return true;
 }
 function addMp(n) { playerMp = Math.max(0, Math.min(mpMax(), playerMp + n)); }
+/** 플레이어 처치 보상 공력 — 키가 없는 부모판에서는 0이라 옛 동작 그대로다. */
+function rewardPlayerKillMp() {
+  const raw = typeof TUNE === 'object' ? (TUNE.MP_ON_KILL ?? 0) : 0;
+  const reward = Number.isFinite(Number(raw)) ? Math.max(0, Number(raw)) : 0;
+  const before = playerMp;
+  if (reward > 0) addMp(reward);
+  return playerMp - before;
+}
 
 /* ==================== 버프 4칸 (프로필 바 아래) ====================
  * 축 하나 = 칸 하나. 새 축이 생기면 **이 표에 한 줄만** 넣으면 칸·툴팁·켜짐표시가 따라온다
@@ -284,12 +292,12 @@ function registerPotions() {
   for (const d of POTION_DEFS) {
     if (TIMED_ITEMS[d.id]) continue;                  // 손으로 쓴 줄이 이긴다(인삼·육포 보호)
     const axis = d.axis;
-    /* 즉시형(부상병 회복·사망자 복구·병력 상한·현지 모병)은 **켤 축이 없다** — 축이 없다고 버리면
+    /* 즉시형(부상병 회복·사망자 복구·병력 상한·현지 모병·공력 회복)은 **켤 축이 없다** — 축이 없다고 버리면
      * 표에 등록한 탕약·모병책이 게임에서 조용히 사라진다(2026-08-08 신설).
      * ⚠ 이 키들이 없는 판(부모)에서는 전부 undefined → inst 가 거짓이라 옛 동작 그대로다. */
     const inst = { healRate: d.healRate || 0, healInj: d.healInj || 0, revive: d.revive || 0,
-      maxUp: d.maxUp || 0, recruitPct: d.recruitPct || 0 };
-    const hasInst = !!(inst.healRate || inst.healInj || inst.revive || inst.maxUp || inst.recruitPct);
+      maxUp: d.maxUp || 0, recruitPct: d.recruitPct || 0, mp: d.mp || 0 };
+    const hasInst = !!(inst.healRate || inst.healInj || inst.revive || inst.maxUp || inst.recruitPct || inst.mp);
     if (!axis && !hasInst) continue;                  // 축도 즉시효과도 없으면 아무 일도 못 한다
     const mulAxis = POTION_MUL_AXES.includes(axis);
     TIMED_ITEMS[d.id] = {
@@ -298,7 +306,16 @@ function registerPotions() {
       // 값은 TUNE 키가 아니라 **표에 적힌 숫자**다 — tval 이 둘 다 읽는다
       mul: d.v, dur: d.dur, stack: d.stack, max: d.hold, inst: hasInst ? inst : null,
       get: () => (axis && POTION_ON[axis] && POTION_ON[axis].id === d.id) ? POTION_ON[axis].until : 0,
-      set: v => { if (!axis) return; if (v) POTION_ON[axis] = { until: v, v: d.v, id: d.id }; else delete POTION_ON[axis]; },
+      /* 2026-08-22 — 같은 축을 다시 먹으면 시간은 잇고, 더 센 효과는 약한 물약에 덮이지 않게 한다. */
+      set: v => {
+        if (!axis) return;
+        if (!v) { if (POTION_ON[axis] && POTION_ON[axis].id === d.id) delete POTION_ON[axis]; return; }
+        const cur = POTION_ON[axis];
+        const strong = cur && cur.until > Date.now() && (cur.v || 0) > (d.v || 0);
+        POTION_ON[axis] = strong
+          ? { until: Math.max(cur.until, v), v: cur.v, id: cur.id }
+          : { until: v, v: d.v, id: d.id };
+      },
     };
     n++;
   }
@@ -446,6 +463,16 @@ function inventoryItems() {
   return list;
 }
 let invSig = ''; // 마지막으로 그린 인벤 내용 — 안 바뀌었으면 DOM 을 다시 쓰지 않는다
+/** 그림이 아직 없거나 경로가 잘못돼도 깨진 아이콘 대신 원래 이모지를 남긴다. */
+function wireItemImageFallback(im, icon, className) {
+  im.addEventListener('error', () => {
+    const fallback = document.createElement('span');
+    fallback.className = `${className} item-image-fallback`;
+    fallback.style.setProperty('--item-fallback-icon', JSON.stringify(icon || '🧪'));
+    fallback.setAttribute('aria-label', '아이템 그림 없음');
+    im.replaceWith(fallback);
+  }, { once: true });
+}
 function renderInventory() {
   const grid = document.getElementById('inv-grid');
   if (!grid) return;
@@ -492,6 +519,7 @@ function renderInventory() {
       } else if (it.png) {
         const im = document.createElement('img');
         im.className = 'inv-icon inv-png'; im.src = it.png; im.alt = it.name;
+        wireItemImageFallback(im, it.icon, 'inv-icon');
         slot.appendChild(im);
       } else {
         const ic = document.createElement('span');

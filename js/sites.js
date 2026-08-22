@@ -148,6 +148,36 @@ function renderShop() {
       box.appendChild(row);
     }
   }
+  /* ── 버프템·회복약 — 무역상 1·3등급 · 국제상인 3·6등급 · 국제무역상 6등급 ──
+   * 2026-08-22 — 장비와 달리 potionBag 으로 들어가며, 실제 효과가 등록된 것만 판다. */
+  const potionTiers = { trade: [1, 3], caravan: [3, 6], world: [6] }[shop.kind];
+  if (potionTiers && typeof POTION_DEFS !== 'undefined') {
+    const stock = POTION_DEFS.filter(d => potionTiers.includes(itemTier(d))
+      && typeof TIMED_ITEMS === 'object' && TIMED_ITEMS[d.id]);
+    if (stock.length) {
+      const head = document.createElement('div');
+      head.className = 'shop-sep';
+      head.textContent = '🧪 버프템·회복약';
+      box.appendChild(head);
+      for (const d of stock) {
+        const c = TIMED_ITEMS[d.id];
+        const price = itemBuyPrice(d);
+        const held = typeof potionCount === 'function' ? potionCount(c) : 0;
+        const cap = typeof tval === 'function' ? (tval(c, 'max') || 0) : 0;
+        const full = cap > 0 && held >= cap;
+        const canBuy = player && price > 0 && player.gold >= price && !full;
+        const row = document.createElement('div');
+        row.className = 'shop-item';
+        row.innerHTML = `
+          <span class="shop-icon">${d.icon || '🧪'}</span>
+          <span class="shop-info"><b>${d.name}</b><small>${potionEffectText(c)} · ${itemTierLabel(d)}${cap ? ` · ${held}/${cap}개` : ''}</small></span>
+          <button class="shop-buy-potion" data-id="${d.id}" ${canBuy ? '' : 'disabled'}>
+            ${!price ? '판매 안 함' : full ? '더 못 지님' : price + '냥'}
+          </button>`;
+        box.appendChild(row);
+      }
+    }
+  }
   /* ── 모든 성 상점 — 하급·중급 비무기 공격·방어 장비 ──
    * 현재 아이템 규격에는 체력 키가 없어 방어력이 생존 축을 맡는다. 그래서 방패·도장처럼
    * atk/def가 있는 공용 장비만 진열하고 검·창·활은 기존 무역상에 남긴다. */
@@ -193,6 +223,9 @@ function renderShop() {
   box.querySelectorAll('.shop-buy-item:not([disabled])').forEach(b => {
     b.addEventListener('click', () => buyUniqueItem(b.dataset.id));
   });
+  box.querySelectorAll('.shop-buy-potion:not([disabled])').forEach(b => {
+    b.addEventListener('click', () => buyPotionItem(b.dataset.id));
+  });
   box.querySelectorAll('.shop-sell').forEach(b => {
     b.addEventListener('click', () => sellUniqueItem(b.dataset.id));
   });
@@ -214,6 +247,25 @@ function buyUniqueItem(id) {
   log(`${shop.kind === 'castle' ? '🏰' : '💠'} [${d.name}] 구매! ${itemStatText(d.stats) || ''} — 가방에서 눌러 장착 (남은 돈 ${player.gold}냥)`, 't-win');
   floatText(player.pos, `${shop.kind === 'castle' ? '🏰' : '💠'} ${d.name}!`, true);
   renderShop(); updateHUD(); renderInventory();
+}
+/** 버프템을 산다 — 장비와 달리 potionBag 으로 간다(addPotion 이 상한까지 알아서 자른다). */
+function buyPotionItem(id) {
+  const shop = activeShop();
+  const d = typeof POTION_BY_ID === 'object' ? POTION_BY_ID[id] : null;
+  if (!shop || !d || !player) return;
+  const potionTiers = { trade: [1, 3], caravan: [3, 6], world: [6] }[shop.kind];
+  if (!potionTiers || !potionTiers.includes(itemTier(d))) return;
+  const price = itemBuyPrice(d);
+  if (!(price > 0) || player.gold < price) return;
+  if (typeof addPotion !== 'function' || addPotion(id, 1) < 1) {
+    log(`${TRADE_ICON} [${d.name}]을(를) 더 지닐 수 없습니다`, 't-info');
+    return;
+  }
+  player.gold -= price;
+  log(`${TRADE_ICON} [${d.name}] 구매 — ${price}냥`, 't-win');
+  updateHUD();
+  if (typeof renderInventory === 'function') renderInventory();
+  renderShop();
 }
 /** 가방의 아이템을 판다 — 한 번에 한 개. 장착 중인 것은 애초에 목록에 없다. */
 function sellUniqueItem(id) {

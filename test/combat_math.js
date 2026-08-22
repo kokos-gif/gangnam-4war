@@ -286,7 +286,8 @@ ok(emptySkillRun.noMp.ok.every(v => v === false) && emptySkillRun.noMp.costs ===
     && emptySkillRun.noMp.motions.every(n => n === 0)
     && emptySkillRun.noMp.readyAt.every(n => n === 0) && emptySkillRun.noMp.until === 0,
   '공력이 부족하면 모션·차감·쿨다운을 모두 시작하지 않는다');
-near(TUNE.MP_REGEN, 1, '공력은 게임초당 1 회복');
+near(TUNE.MP_REGEN, 3, '공력은 게임초당 3 회복');
+near(TUNE.MP_ON_KILL, 10, '플레이어 처치 보상은 스킬 한 발치 공력');
 ok(TUNE.SIEGE_FINAL_HP > 0 && TUNE.SIEGE_FINAL_HP < TUNE.CITY_HP,
   `SIEGE_FINAL_HP(${TUNE.SIEGE_FINAL_HP})는 지방성 CITY_HP(${TUNE.CITY_HP})보다 작아야 한다 — 데모 분량 기준`);
 ok(TUNE.SIEGE_CAPTURE_SEC === 5, '함락 후 점령 지연 5초');

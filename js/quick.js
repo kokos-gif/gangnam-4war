@@ -148,6 +148,7 @@ function renderQuick() {
       if (c.png) {
         const im = document.createElement('img');
         im.className = 'q-png'; im.src = c.png; im.alt = c.name;
+        if (typeof wireItemImageFallback === 'function') wireItemImageFallback(im, c.icon, 'q-icon');
         cell.appendChild(im);
       } else {
         const ic = document.createElement('span');
