@@ -421,6 +421,7 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     commandMove = (dest, icon) => { moved = { dest, icon }; };
     const siegeBegan = questTourBeginSiege();
     const warpDistance = haversine(player.pos, target.pos);
+    const alliesAtSpawn = questTourState.allies.slice();
     commandMove = originalCommandMove;
     const siegeActive = siegeTravelActive();
     const beginPhase = questTourState.siegePhase;
@@ -439,6 +440,7 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     defender.state = 'dead'; defender.troops = 0;
     tickQuestTour();
     const capturePhase = questTourState.siegePhase;
+    const alliesAfterCapture = questTourState.allies.length;
     let captured = null;
     globalThis.captureGu = (name, kingdom) => { captured = { name, kingdom }; };
     gameTime = questTourState.siegeCaptureAt;
@@ -448,6 +450,8 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
       stepBeforeSiege, step: questTourState.step, siegePhase: questTourState.siegePhase,
       completed: questTourState.completed.slice(), goldBeforeSiege, gold: player.gold, target,
       rivalSymmetric, rivalKeys, rivalTarget, fallbackTarget, jumped, warpDistance,
+      alliesAtSpawn: alliesAtSpawn.map(s => ({ kingdom: s.kingdom, type: s.type, siegeAlly: s.siegeAlly })),
+      alliesAfterCapture,
       siegeBegan, siegeActive, beginPhase, goldAfterBegin, stepAfterBegin, completedAfterBegin,
       assaultPhase, capturePhase, defenderCity: defender.cityDefender,
       captured, moved };
@@ -590,6 +594,12 @@ assert(questProbe.moved && questProbe.moved.icon === '🏯'
   '공성 이동이 선택한 적 주요거점을 기존 이동 명령에 넘기지 않았다');
 assert(questProbe.jumped && Math.abs(questProbe.warpDistance - 420) < 1,
   '공성 순간이동 도착점이 성에서 420m 떨어지지 않았다');
+assert.strictEqual(questProbe.alliesAtSpawn.length, 6, '공성 순간이동과 함께 원군 6부대가 소환되지 않았다');
+assert(questProbe.alliesAtSpawn.every(s => s.kingdom === 'wei' && s.siegeAlly),
+  '공성 원군이 플레이어 진영 아군으로 생성되지 않았다');
+assert.deepStrictEqual(Array.from(questProbe.alliesAtSpawn, s => s.type),
+  ['inf', 'arc', 'spear', 'inf', 'arc', 'spear']);
+assert.strictEqual(questProbe.alliesAfterCapture, 0, '함락과 함께 공성 원군이 퇴장하지 않았다');
 assert(questProbe.defenderCity === questProbe.target.capital
     && questProbe.captured && questProbe.captured.name === questProbe.target.capital
     && questProbe.captured.kingdom === 'wei', '성 수비군 표식 또는 5초 뒤 주요거점 소유권 이전이 끊겼다');

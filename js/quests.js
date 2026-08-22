@@ -35,6 +35,8 @@ const questTourState = {
   siegePhase: 'none',
   siegeDefender: null,
   siegeCaptureAt: 0,
+  allies: [],
+  siegeHomeBearing: 0,
   renderSig: '',
 };
 
@@ -262,6 +264,40 @@ function questTourSiegeTargetName() {
   const t = questTourSiegeTarget();
   return t ? `${t.capital.replace(/동$/, '')}성` : '적 본성';
 }
+function questTourAllyName(i) {
+  const k = KINGDOMS[playerKingdom] ? KINGDOMS[playerKingdom].label.split(' ')[0] : '아군';
+  return `${k} 원군 제${i + 1}대`;
+}
+function questTourSpawnAllies(target, homeBearing, warpM) {
+  questTourClearAllies();
+  const n = Math.max(0, Math.round(questTourTune('SIEGE_ALLY_SQUADS', 6)));
+  const troops = Math.max(1, Math.round(questTourTune('SIEGE_ALLY_TROOPS', 100)));
+  const kinds = ['inf', 'arc', 'spear'];
+  for (let i = 0; i < n; i++) {
+    const arc = n > 1 ? -50 + (100 * i / (n - 1)) : 0;
+    const pos = offsetPoint(target.pos, warpM + (i % 2) * 40, homeBearing + arc);
+    const s = new Squad('enemy', kinds[i % kinds.length], pos,
+      questTourAllyName(i), troops, playerKingdom);
+    s.siegeAlly = true;
+    s.revealed = true;
+    s.renderChar();
+    enemies.push(s);
+    questTourState.allies.push(s);
+  }
+  if (n && typeof log === 'function') log(`🚩 원군 ${n}개 부대가 합류했습니다`, 't-win');
+}
+function questTourClearAllies() {
+  for (const s of questTourState.allies) {
+    if (!s) continue;
+    if (typeof endBattlesOf === 'function') endBattlesOf(s);
+    s.state = 'dead';
+    s.marker.remove();
+    s.shadowMarker.remove();
+    const i = enemies.indexOf(s);
+    if (i >= 0) enemies.splice(i, 1);
+  }
+  questTourState.allies = [];
+}
 function questTourBeginSiege() {
   if (!questTourCanSiege()) return false;
   const target = questTourSiegeTarget();
@@ -297,6 +333,8 @@ function questTourBeginSiege() {
   if (typeof drawPlayerRoute === 'function') drawPlayerRoute(null);
   if (typeof clearTargetRing === 'function') clearTargetRing();
   if (map && typeof map.jumpTo === 'function') map.jumpTo({ center: player.pos });
+
+  questTourSpawnAllies(target, homeBearing, warpM);
 
   const castle = `${target.capital.replace(/동$/, '')}성`;
   if (typeof log === 'function') {
@@ -356,6 +394,8 @@ function questTourBeginCapture() {
   const castle = `${t.capital.replace(/동$/, '')}성`;
   if (typeof floatText === 'function') floatText(t.pos, `🏯 ${castle} 함락!`, true);
   if (typeof log === 'function') log(`🏯 ${castle} 함락! 적군이 물러납니다`, 't-win');
+  questTourClearAllies();
+  if (typeof log === 'function') log('🚩 원군이 본대로 복귀합니다', 't-info');
   questTourRender(true);
   return true;
 }
@@ -388,6 +428,7 @@ function questTourHideEnding() {
 
 function resetQuestTour() {
   questTourClearContract();
+  questTourClearAllies();
   questTourHideEnding();
   questTourState.active = false;
   questTourState.step = 0;
@@ -400,6 +441,8 @@ function resetQuestTour() {
   questTourState.siegePhase = 'none';
   questTourState.siegeDefender = null;
   questTourState.siegeCaptureAt = 0;
+  questTourState.allies = [];
+  questTourState.siegeHomeBearing = 0;
   questTourState.renderSig = '';
   questTourRender(true);
 }
