@@ -50,8 +50,10 @@ function questTourRankReady() {
     && player.rankIdx >= RANKS.length - 1);
 }
 function questTourCanSiege() {
-  return !!(questTourState.active && questTourState.step === 5 && !questTourState.siegeStarted
+  /* 2026-08-22 — 공성 자물쇠는 특임대와 기병 조건만 남긴다. */
+  return !!(questTourState.active && !questTourState.siegeStarted
     && questTourRankReady() && player && player.mounted
+    && player.state !== 'battle'
     && !(typeof dungeonActive === 'function' && dungeonActive())
     && !['dead', 'retreat', 'ferry'].includes(player.state));
 }
@@ -84,30 +86,32 @@ function questTourRender(force = false) {
   if (!visible) return;
   const rankReady = questTourRankReady();
   const mounted = !!(player && player.mounted);
+  const battling = !!(player && player.state === 'battle');
   const sig = [questTourState.step, questTourState.completed.join(''), rankReady, mounted,
     questTourState.siegeStarted, questTourState.siegePhase, questTourState.contractDefeated,
-    questTourState.contractMembers.size].join('|');
+    questTourState.contractMembers.size, battling].join('|');
   if (!force && sig === questTourState.renderSig) return;
   questTourState.renderSig = sig;
   list.innerHTML = QUEST_TOUR_OBJECTIVES.map((label, i) => {
     const done = questTourState.completed[i];
-    const current = !done && questTourState.step === i;
-    const locked = !done && !current;
-    const count = i === 3 && current
+    const count = i === 3 && !done
       ? ` <small>${questTourState.contractDefeated}/${questTourContractGoal()}</small>` : '';
-    return `<li class="${done ? 'done' : current ? 'current' : 'locked'}">`
-      + `<span>${done ? '✓' : current ? '◆' : '·'}</span>${label}${count}`
+    return `<li class="${done ? 'done' : ''}">`
+      + `<span>${done ? '✓' : '·'}</span>${label}${count}`
       + `<em>+${questTourReward(i)}냥</em></li>`;
   }).join('');
-  btn.classList.toggle('hidden', !rankReady);
+  btn.classList.remove('hidden');
   btn.disabled = !questTourCanSiege();
   const phaseLabels = { march: '공성 진군 중', siege: '본성 교전 중', capture: '점령 확정 중' };
   btn.textContent = phaseLabels[questTourState.siegePhase]
-    || (questTourState.siegeStarted ? '본성 함락 완료' : '[공성으로 이동]');
-  if (questTourState.step < 5) btn.title = '앞 목표부터 순서대로 완료하세요';
-  else if (!rankReady) btn.title = '특임대 달성 뒤 열립니다';
-  else if (!mounted) btn.title = '기마훈련소에서 [기병으로 전직]을 눌러야 열립니다';
-  else btn.title = '가장 가까운 적 본성으로 진군해 공격합니다';
+    || (questTourState.completed[5] ? '본성 함락 완료' : '[공성으로 이동]');
+  const need = [];
+  if (!rankReady) need.push('특임대');
+  if (!mounted) need.push('기병 전직');
+  if (battling) need.push('교전 종료');
+  btn.title = questTourState.completed[5] ? '이미 적 본성을 함락했습니다'
+    : need.length ? `남은 조건: ${need.join(' · ')}`
+    : `${questTourSiegeTargetName()}으로 순간이동해 공성을 시작합니다`;
 }
 
 function questTourAward(index) {
@@ -123,12 +127,13 @@ function questTourAward(index) {
   }
 }
 function questTourComplete(index) {
-  if (!questTourState.active || index !== questTourState.step || questTourState.completed[index]) return false;
+  /* 2026-08-22 — 앞 목표를 건너뛰어도 완료를 인정하고 step 은 완료 개수로만 쓴다. */
+  if (!questTourState.active || !(index >= 0 && index < QUEST_TOUR_OBJECTIVES.length)
+      || questTourState.completed[index]) return false;
   questTourState.completed[index] = true;
-  questTourState.step = index + 1;
+  questTourState.step = questTourState.completed.filter(Boolean).length;
   if (index === 3) questTourClearContract();
   questTourAward(index);
-  if (index === 2) questTourEnsureContract(true);
   questTourRender(true);
   if (typeof updateHUD === 'function') updateHUD();
   return true;
@@ -191,7 +196,7 @@ function questTourClearContract() {
   questTourState.contractMarker = null;
 }
 function questTourEnsureContract(force = false) {
-  if (!questTourState.active || questTourState.step !== 3 || !player || typeof mobs === 'undefined') return false;
+  if (!questTourState.active || questTourState.completed[3] || !player || typeof mobs === 'undefined') return false;
   if (!force && gameTime < questTourState.contractRetryAt) return false;
   questTourState.contractRetryAt = gameTime
     + Math.max(0, questTourTune('QUEST_TOUR_CONTRACT_RETRY_SEC', 2));
@@ -212,7 +217,7 @@ function questTourEnsureContract(force = false) {
   return picked.length > 0;
 }
 function questTourMobDefeated(mob) {
-  if (!mob || !questTourState.contractMembers.has(mob) || questTourState.step !== 3) return false;
+  if (!mob || !questTourState.contractMembers.has(mob) || questTourState.completed[3]) return false;
   questTourState.contractMembers.delete(mob);
   questTourUnmarkMob(mob);
   questTourState.contractDefeated++;
@@ -240,6 +245,10 @@ function questTourNearestEnemyCapital(from = player && player.pos) {
     .filter(x => x.owner !== playerKingdom)
     .sort((a, b) => haversine(from, a.pos) - haversine(from, b.pos));
   return candidates[0] || null;
+}
+function questTourSiegeTargetName() {
+  const t = questTourNearestEnemyCapital();
+  return t ? `${t.capital.replace(/동$/, '')}성` : '적 본성';
 }
 function questTourBeginSiege() {
   if (!questTourCanSiege()) return false;
@@ -367,7 +376,7 @@ function startQuestTour() {
 }
 function tickQuestTour() {
   if (!questTourState.active) return;
-  if (questTourState.step === 3) {
+  if (!questTourState.completed[3]) {
     questTourEnsureContract();
     questTourRefreshContractMarker();
   }

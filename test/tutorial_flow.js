@@ -387,12 +387,19 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     resetQuestTour();
     startQuestTour();
     const outOfOrder = questTourEvent('weapon');
-    const ordered = ['capture', 'weapon', 'academy', 'contract', 'sage'].map(questTourEvent);
+    resetQuestTour();
+    player.gold = 0;
+    startQuestTour();
     const beforeRank = questTourCanSiege();
     player.rankIdx = RANKS.length - 1;
     const afterRank = questTourCanSiege();
     player.mounted = true;
     const afterMounted = questTourCanSiege();
+    const stepAtUnlock = questTourState.step;
+    player.state = 'battle';
+    const duringBattle = questTourCanSiege();
+    player.state = 'idle';
+    const ordered = ['capture', 'academy', 'sage', 'weapon', 'contract'].map(questTourEvent);
     const target = questTourNearestEnemyCapital(player.pos);
     const goldBeforeSiege = player.gold;
     const stepBeforeSiege = questTourState.step;
@@ -423,7 +430,7 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     gameTime = questTourState.siegeCaptureAt;
     tickQuestTour();
     commandAttack = originalCommandAttack;
-    return { outOfOrder, ordered, beforeRank, afterRank, afterMounted,
+    return { outOfOrder, ordered, beforeRank, afterRank, afterMounted, stepAtUnlock, duringBattle,
       stepBeforeSiege, step: questTourState.step, siegePhase: questTourState.siegePhase,
       completed: questTourState.completed.slice(), goldBeforeSiege, gold: player.gold, target,
       siegeBegan, siegeActive, beginPhase, goldAfterBegin, stepAfterBegin, completedAfterBegin,
@@ -443,6 +450,7 @@ const contractG = loadGameJoined(LAIR_FILES.concat(['js/quests.js']), `({
     mobs = [make(1, 100), make(2, 200), make(2, 300), make(3, 400),
       make(1, 500, { continuousRaidId: 7 })];
     resetQuestTour(); startQuestTour();
+    tickQuestTour();
     ['capture', 'weapon', 'academy'].forEach(questTourEvent);
     const marked = [...questTourState.contractMembers];
     const raidCanStealMarked = marked.some(continuousRaidCandidate);
@@ -542,13 +550,15 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.weaponProbe())), {
   typeGuard: { stashed: 'bamboo_bow', weapon: null, bowInBag: 1, baseOn: true },
 }, '활·검·창의 무기 칸 장착·해제 또는 장신구 분리가 끊겼다');
 const questProbe = questG.probe();
-assert.strictEqual(questProbe.outOfOrder, false, '밈 투어가 순서를 건너뛰었다');
+assert.strictEqual(questProbe.outOfOrder, true, '순서를 건너뛴 완료가 인정되지 않았다');
 assert(questProbe.ordered.every(Boolean) && questProbe.stepBeforeSiege === 5,
-  '점령→무기→학당→표시 무리→거사 진행이 순서대로 이어지지 않았다');
+  '뒤섞은 다섯 목표가 모두 완료 개수에 반영되지 않았다');
 assert.strictEqual(questProbe.goldBeforeSiege, 57, '앞 5단계 임시 TUNE 보상 합계가 실제 금에 반영되지 않았다');
 assert.strictEqual(questProbe.beforeRank, false, '특임대 전인데 공성 이동이 열렸다');
 assert.strictEqual(questProbe.afterRank, false, '특임대여도 기병 전직 전에는 공성 이동이 열리면 안 된다');
 assert.strictEqual(questProbe.afterMounted, true, '특임대·기병 조건을 갖춘 뒤 공성 이동이 열리지 않았다');
+assert.strictEqual(questProbe.stepAtUnlock, 0, '공성 개방이 체크리스트 완료 개수에 다시 묶였다');
+assert.strictEqual(questProbe.duringBattle, false, '교전 중 공성 이동이 무료 도주기로 열렸다');
 assert(questProbe.target && questProbe.target.kingdom !== 'wei', '가장 가까운 적 주요거점을 고르지 못했다');
 assert(questProbe.siegeBegan && questProbe.siegeActive && questProbe.beginPhase === 'march'
     && questProbe.assaultPhase === 'siege' && questProbe.capturePhase === 'capture',
@@ -1033,6 +1043,7 @@ assert(diagSource.includes("u.querySelector('.unit-inner') || u"));
 assert(questSource.includes("const QUEST_TOUR_EVENTS = ['capture', 'weapon', 'academy', 'contract', 'sage', 'siege']"));
 assert(questSource.includes("player.rankIdx >= RANKS.length - 1"));
 assert(questSource.includes('player.mounted'));
+assert(!questSource.includes('index !== questTourState.step'));
 assert(!/questTourBeginSiege[\s\S]{0,400}questTourEvent\('siege'\)/.test(questSource));
 assert(questSource.includes('cityDefender'));
 assert(!questSource.includes('gameOver('));
@@ -1229,7 +1240,7 @@ assert(indexSource.includes('id="cavalry-test-row"'));
 assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));
 assert(appSource.includes('function activateCavalrySkillTest()'));
-assert(indexSource.includes('js/quests.js?v=20260822-cavalrystable1'));
+assert(indexSource.includes('js/quests.js?v=20260822-siege1'));
 assert(indexSource.includes('js/dungeon.js?v=20260822-armor1'));
 assert(indexSource.includes('js/sites.js?v=20260822-npcgift2'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
