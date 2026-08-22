@@ -1243,6 +1243,15 @@ assert(!indexSource.includes('강남 4국 대장전'), 'index.html에 옛 이름
 assert(!questSource.includes('강남 4국 대장전'), 'quests.js에 옛 이름이 남았다');
 assert(indexSource.includes('본성 함락 — 강남 4국지'), '엔딩 기본 제목이 안 바뀌었다');
 assert(questSource.includes('함락 — 강남 4국지'), '엔딩 실제 제목이 안 바뀌었다');
+// 2026-08-23 — 새 게임은 T에 공력 물약을 두고 등록 뒤에 기본 빠른칸을 만든다.
+assert(quickSource.includes("const QUICK_DEFAULT_KEYS = ['ginseng', 'jerky', null, 'mp_potion_s']"),
+  '본게임 기본 단축키에 공력 물약이 없다');
+assert(loopSource.indexOf('registerPotions()') < loopSource.indexOf('quickDefaults()'),
+  'registerPotions가 quickDefaults보다 뒤면 T 칸이 조용히 빈다');
+// 2026-08-23 — 계약 문구는 맥박치는 원을 건드리지 않고 원 위 라벨에 표시한다.
+assert(styleSource.includes('bottom: calc(100% + 3px)'), '계약 마커 글자가 아직 원 안이다');
+assert(styleSource.includes('animation: questContractPulse var(--quest-contract-pulse, 900ms)'),
+  '계약 마커 맥박이 사라졌다');
 assert(hudSource.includes("typeof updateKillStreakHUD === 'function'"));
 assert(streakSource.includes('function recordPlayerKill(pos, now = gameTime)'));
 assert(streakSource.includes('function bestKillStreak()'));
@@ -1469,7 +1478,7 @@ assert(appSource.includes('B0 * Math.pow(2, (z - Z0) * 0.35)'));
 assert(appSource.includes('const Z0 = 15.3;'));
 assert(indexSource.includes('js/doll.js?v=20260822-armor1'));
 assert(indexSource.includes('js/power.js?v=20260815-equipslot1'));
-assert(indexSource.includes('js/quick.js?v=20260822-mp1'));
+assert(indexSource.includes('js/quick.js?v=20260823-ui4'));
 assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260818-singleframe1'));
 assert(indexSource.includes('js/wide_frame_theme.js?v=20260818-singleframe1'));
 assert(tuneSource.includes('CAPTURE_RATE: 0.30'));

@@ -1203,14 +1203,21 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 /* 계약 마커 루트는 MapLibre 위치 transform 전용. 맥박은 내부 래퍼에만 건다. */
 .quest-contract-marker { pointer-events: none; z-index: 45; }
 .quest-contract-inner {
+  position: relative;
   width: var(--quest-contract-size, 52px); height: var(--quest-contract-size, 52px);
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   border: 2px dashed #ffd35a; border-radius: 50%; background: rgba(80, 49, 8, .72);
   color: #fff6cf; filter: drop-shadow(0 0 6px rgba(255, 199, 55, .9));
   animation: questContractPulse var(--quest-contract-pulse, 900ms) ease-in-out infinite;
 }
-.quest-contract-inner b { font-size: 18px; line-height: 1; }
-.quest-contract-inner span { font-size: 9px; font-weight: 800; white-space: nowrap; }
+/* 2026-08-23 — 원보다 넓은 계약 문구가 안의 아이콘을 덮어 원 위 라벨로 분리한다. */
+.quest-contract-inner b { font-size: 24px; line-height: 1; }
+.quest-contract-inner span {
+  position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%);
+  padding: 1px 6px; border-radius: 7px;
+  background: rgba(80, 49, 8, .92); border: 1px solid rgba(255, 211, 90, .75);
+  font-size: 10px; font-weight: 800; white-space: nowrap;
+}
 @keyframes questContractPulse {
   0%, 100% { transform: scale(.92); opacity: .78; }
   50% { transform: scale(1.08); opacity: 1; }
@@ -2282,7 +2289,8 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 /* 2026-08-23 — 화면 중앙 버튼이 빠른칸 윗변을 덮어 강타 단축키를 가렸다.
  * 빠른칸 변수를 따라 같은 크기로 왼쪽에 세우고 좁은 창에서는 오른쪽으로 넘긴다. */
 .tutorial-battle-skip {
-  --dock-half: calc((var(--q-cols) * var(--q-size) + (var(--q-cols) - 1) * 5px + 18px) / 2);
+  /* 2026-08-23 — 액자형 도크의 좌우 14px 패딩과 1px 테두리를 실제 폭 계산에 포함한다. */
+  --dock-half: calc((var(--q-cols) * var(--q-size) + (var(--q-cols) - 1) * 5px + 30px) / 2);
   position: fixed; z-index: 1300;
   top: 39px;
   left: auto; right: calc(50% + var(--dock-half) + 6px);

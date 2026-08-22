@@ -18,13 +18,15 @@ const QUICK_SLOTS = QUICK_SKILL_SLOTS + QUICK_ITEM_KEYS.length;
 /** 윗줄은 스킬 예약칸이라 null, 아랫줄만 TIMED_ITEMS 열쇠를 저장한다. */
 let quickBar = new Array(QUICK_SLOTS).fill(null);
 
-/** 처음 시작할 때 기본으로 올려 두는 것 — 손으로 쓴 두 줄(인삼·육포)만.
- *  ⚠ 툴에서 등록한 물약을 여기 자동으로 넣지 않는다. 그러면 물약이 늘어날 때마다
- *    사용자가 잡아 둔 자리가 밀린다 — 자리는 사용자 것이다. */
+/** 2026-08-23 — 튜토리얼에서 배운 T 공력 물약이 본게임에서도 같은 자리에 있어야 한다.
+ *  R은 본게임에서 모병책을 주지 않으므로 사용자용 빈칸으로 남긴다.
+ *  물약 표 전체를 자동 배치하지 않아 새 물약이 생겨도 사용자가 잡은 자리를 보존한다. */
+const QUICK_DEFAULT_KEYS = ['ginseng', 'jerky', null, 'mp_potion_s'];
 function quickDefaults() {
   quickBar = new Array(QUICK_SLOTS).fill(null);
-  const seed = ['ginseng', 'jerky'].filter(k => typeof TIMED_ITEMS === 'object' && TIMED_ITEMS[k]);
-  seed.forEach((k, i) => { quickBar[QUICK_ITEM_START + i] = k; });
+  QUICK_DEFAULT_KEYS.slice(0, QUICK_ITEM_KEYS.length).forEach((k, i) => {
+    if (k && typeof TIMED_ITEMS === 'object' && TIMED_ITEMS[k]) quickBar[QUICK_ITEM_START + i] = k;
+  });
 }
 /** 세이브에서 되살린다. 옛 10칸 저장본은 유효 아이템을 순서대로 아랫줄에 이관한다. */
 function quickRestore(arr) {
