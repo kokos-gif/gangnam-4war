@@ -85,6 +85,11 @@ assert(territorySource.includes('class="stable-advance-btn hidden"')
 const stableButtonCss = (mainCss.match(/\.stable-marker \.stable-advance-btn\s*\{([^}]+)\}/) || [])[1] || '';
 assert(stableButtonCss.includes('pointer-events: auto') && stableButtonCss.includes('cursor: pointer'),
   '기마훈련소 전직 버튼이 마커의 클릭 차단 규칙을 풀지 못했다');
+const troopBubbleCss = (mainCss.match(/\.troop-bubble\s*\{([^}]+)\}/) || [])[1] || '';
+assert(troopBubbleCss.includes('pointer-events: none') && troopBubbleCss.includes('z-index: 8'),
+  '병사 말풍선이 부대 조작을 막거나 이름표 아래로 깔릴 수 있다');
+assert(mainCss.includes('.troop-bubble::after') && mainCss.includes('.far-zoom .unit .troop-bubble'),
+  '병사 말풍선 꼬리 또는 원거리 줌 숨김 규칙이 없다');
 
 const sellPotionSource = sitesSource.slice(sitesSource.indexOf('function sellPotionItem('),
   sitesSource.indexOf('function buyItem('));

@@ -296,6 +296,9 @@ const TUNE_DEFAULTS = {
   ENEMY_RETREAT_GONE_SEC: 5, // 적 부대가 퇴각 모션을 보인 뒤 사라질 때까지(게임초)
   REVIVE_PANEL_DELAY_MS: 350,   // 퇴각·전멸 확정 뒤 부활 안내가 뜨기까지(실시간 ms)
   MAP_TIP_CLICK_HIDE_MS: 1200,  // 지도 설명 패널을 클릭한 뒤 자동으로 숨기는 시간(실시간 ms)
+  TROOP_CHATTER_CD: 45,         // 같은 아군 부대의 다음 발화 판정까지(게임초)
+  TROOP_CHATTER_CHANCE: 0.25,   // 쿨다운이 지난 뒤 판정당 발화 확률
+  TROOP_CHATTER_MS: 2600,       // 병사 말풍선 표시 시간(실시간 ms)
   /* 인삼(🌿) — 이동속도만 올린다. 2026-08-06 개편으로 홍삼(🫚)을 흡수했다.
    * ⚠ 옛 인삼의 '배속(timescale)' 효과는 폐지됐다. 배속 상태는 메뉴 버튼만 관리한다 —
    *   아이템이 세상 전체의 시간을 건드리면 다른 모든 지속시간이 같이 왜곡됐다.
@@ -617,6 +620,11 @@ const TUNE_GROUPS = [
     ['STAMINA_MAX_SEC', '기본 스태미너', '실시간 초 — 아이템·연구 확장 전 기본 최대치'],
     ['STAMINA_DRAIN_PER_SEC', '질주 소모', '실시간 초당 스태미너'],
     ['STAMINA_REGEN_PER_SEC', '스태미너 회복', '실시간 초당 — 질주하지 않을 때'],
+  ]},
+  { cat: 'world', title: '💬 아군 병사 말풍선', items: [
+    ['TROOP_CHATTER_CD', '발화 판정 간격', '게임초 — 같은 부대가 다음 대사를 판정하기까지'],
+    ['TROOP_CHATTER_CHANCE', '발화 확률', '0.25 = 판정 한 번당 25%'],
+    ['TROOP_CHATTER_MS', '말풍선 표시 시간', '실시간 ms — 배속과 무관'],
   ]},
   { cat: 'world', title: '🕳 던전 · 지하 1층', note: '임시값 — B1 동선과 전투 영상 측정 후 G-8에서 확정.', items: [
     ['DUNGEON_EXPEDITION_STRENGTH_MUL', '원정대 강도', '× — 지상 야전부대 병력 기준'],

@@ -219,6 +219,8 @@ const TYPES = {
    *   combat.js 적 스폰 2곳 · loop.js 플레이어 배정 · sites.js 전환 상점). */
   hero:  { name: '장군', eliteName: '장군', mountName: '장군', icon: '🏵', beats: null, npc: true },
 };
+// 2026-08-22 — 실제 병사 대사는 나중에 교체한다. 지금은 말풍선·생성기 연결을 확인할 사극체 폴백만 둔다.
+const TROOP_CHATTER_LINES = ['오늘도 힘냅시다', '장군, 명만 내리십시오', '이 정도 길은 아무것도 아닙니다'];
 /* 진영별 영웅 — 이름은 지역명만 쓴다(아파트 실명·상표 금지: 헌법).
  * 그림은 여기가 아니라 style.css 의 --hero-sheet 가 .f-{진영} 으로 고른다
  * (병사와 같은 방식 — JS 가 파일 이름을 들면 나중에 아트를 갈 때 두 곳을 고쳐야 한다).

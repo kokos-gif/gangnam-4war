@@ -91,6 +91,48 @@ const G = loadGameJoined(COMBAT_FILES, `({
       else globalThis.updateHUD = oldUpdate;
     }
   },
+  troopChatterProbe: () => {
+    const oldRandom = Math.random, oldTime = gameTime;
+    const oldCustomEvent = globalThis.CustomEvent, oldDispatch = document.dispatchEvent;
+    const classes = new Set(['hidden']);
+    const bubble = {
+      textContent: '',
+      classList: {
+        add(name) { classes.add(name); }, remove(name) { classes.delete(name); },
+        contains(name) { return classes.has(name); },
+      },
+    };
+    const unit = {
+      faction: 'player', state: 'idle', name: '시험 부대', kingdom: 'wei', type: 'inf', mounted: false,
+      troopChatterAt: 0, troopBubbleUntil: 0,
+      el: { querySelector: selector => selector === '.troop-bubble' ? bubble : null },
+      hideTroopBubble: Squad.prototype.hideTroopBubble,
+      showTroopChatter: Squad.prototype.showTroopChatter,
+      requestTroopChatter: Squad.prototype.requestTroopChatter,
+    };
+    let eventName = null;
+    try {
+      Math.random = () => 0;
+      globalThis.CustomEvent = function(type, init) { this.type = type; this.detail = init.detail; };
+      document.dispatchEvent = event => { eventName = event.type; };
+      gameTime = TUNE.TROOP_CHATTER_CD;
+      Squad.prototype.tickTroopChatter.call(unit);
+      const fallback = { eventName, text: bubble.textContent, visible: !classes.has('hidden') };
+      unit.state = 'battle';
+      Squad.prototype.tickTroopChatter.call(unit);
+      const battleHidden = classes.has('hidden') && bubble.textContent === '';
+      unit.state = 'moving'; gameTime += TUNE.TROOP_CHATTER_CD;
+      document.dispatchEvent = event => { eventName = event.type; event.detail.speak('생성기 시험 대사'); };
+      Squad.prototype.tickTroopChatter.call(unit);
+      return { fallback, battleHidden, generated: bubble.textContent, eventName };
+    } finally {
+      Math.random = oldRandom; gameTime = oldTime;
+      if (typeof oldCustomEvent === 'undefined') delete globalThis.CustomEvent;
+      else globalThis.CustomEvent = oldCustomEvent;
+      if (typeof oldDispatch === 'undefined') delete document.dispatchEvent;
+      else document.dispatchEvent = oldDispatch;
+    }
+  },
   streakProbe: () => {
     resetKillStreak(); gameTime = 100;
     const rows = [];
@@ -1272,6 +1314,13 @@ ok(skillFeedback.every(result => result.flash === 0)
 const cavalry = cavalryAdvanceProbe();
 ok(cavalry.ok && cavalry.mounted && cavalry.rendered === 1,
   '기마훈련소의 명시적 기병 전직이 전직과 외형 갱신을 함께 하지 못했다');
+const chatter = G.troopChatterProbe();
+ok(chatter.fallback.eventName === 'gangnam:troop-chatter'
+    && chatter.fallback.text === '오늘도 힘냅시다' && chatter.fallback.visible,
+  '병사 말풍선 이벤트가 생성기 없는 상태에서 테스트 대사로 폴백하지 못했다');
+ok(chatter.battleHidden, '전투에 들어간 병사의 기존 말풍선이 즉시 숨지 않았다');
+ok(chatter.generated === '생성기 시험 대사' && chatter.eventName === 'gangnam:troop-chatter',
+  '외부 대사 생성기가 detail.speak(text)로 병사 말풍선을 채우지 못했다');
 ok(TUNE.MOB_HP_DOKKAEBI === 140 && TUNE.MONSTER_DMG === 8 && TUNE.MOB_MONSTER_COUNT === 4,
   '돈깨비 체력·공격력 2배 또는 4국 순찰 편대 수가 설정값과 다르다');
 

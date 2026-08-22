@@ -132,6 +132,8 @@ class Squad {
     this.healTimer = 0;
     this.elite = false;              // 특임대(전직) 여부
     this.mounted = false;            // 기병 전직 여부 (기마훈련소)
+    this.troopChatterAt = 0;         // 다음 병사 발화 판정의 기준 시각(게임초)
+    this.troopBubbleUntil = 0;       // 현재 말풍선 만료 시각(실시간 ms)
     this.attackTarget = null;        // 좌클릭 타겟팅 대상
     this.retreatGrace = 0;           // 임의 후퇴 직후 재교전 유예(게임초)
     this.retreatGoneAt = 0;          // 적 퇴각 소멸 시각(gameTime)
@@ -479,6 +481,7 @@ class Squad {
     el.innerHTML = `
       <div class="unit-inner">
         ${this.faction === 'player' ? '<img class="player-position-marker" src="img/ui/marker.png" alt="" aria-hidden="true" draggable="false">' : ''}
+        ${this.faction === 'player' ? '<div class="troop-bubble hidden" aria-live="polite"></div>' : ''}
         <div class="battle-pair-ring" aria-hidden="true"></div>
         <div class="name-tag"></div>
         <div class="gauge"><div class="gauge-fill"></div><div class="troops-label"></div></div>
@@ -697,7 +700,54 @@ class Squad {
     if (this.state === 'moving') this.state = 'idle';
     if (this.faction === 'player') drawPlayerRoute(null);
   }
+  hideTroopBubble() {
+    const bubble = this.el && this.el.querySelector('.troop-bubble');
+    if (bubble) { bubble.textContent = ''; bubble.classList.add('hidden'); }
+    this.troopBubbleUntil = 0;
+  }
+  showTroopChatter(text) {
+    if (this.faction !== 'player' || !['idle', 'moving'].includes(this.state)) return false;
+    const bubble = this.el && this.el.querySelector('.troop-bubble');
+    const line = String(text || '').trim().slice(0, 80);
+    if (!bubble || !line) return false;
+    bubble.textContent = line;
+    bubble.classList.remove('hidden');
+    const ms = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.TROOP_CHATTER_MS ?? 2600) : 2600));
+    this.troopBubbleUntil = Date.now() + ms;
+    return true;
+  }
+  requestTroopChatter() {
+    let spoken = false;
+    const detail = {
+      version: 1,
+      reason: this.state === 'moving' ? 'march' : 'idle',
+      speaker: { name: this.name, kingdom: this.kingdom || null, type: this.type, mounted: !!this.mounted },
+      speak: text => { spoken = this.showTroopChatter(text) || spoken; },
+    };
+    // 2026-08-22 — 나중에 생성기를 붙이면 이 이벤트만 받으면 된다. 아래 배열은 그때도 폴백으로 남는다.
+    if (typeof CustomEvent === 'function' && typeof document !== 'undefined'
+        && typeof document.dispatchEvent === 'function') {
+      document.dispatchEvent(new CustomEvent('gangnam:troop-chatter', { detail }));
+    }
+    const lines = typeof TROOP_CHATTER_LINES !== 'undefined' ? TROOP_CHATTER_LINES : [];
+    if (!spoken && lines.length) detail.speak(lines[Math.floor(Math.random() * lines.length)]);
+    return spoken;
+  }
+  tickTroopChatter() {
+    if (this.faction !== 'player') return;
+    if (this.troopBubbleUntil && Date.now() >= this.troopBubbleUntil) this.hideTroopBubble();
+    if (!['idle', 'moving'].includes(this.state)) { this.hideTroopBubble(); return; }
+    const nowGameSec = typeof gameTime === 'number' ? gameTime : 0;
+    const cdGameSec = Math.max(0,
+      Number(typeof TUNE === 'object' ? (TUNE.TROOP_CHATTER_CD ?? 45) : 45));
+    if (nowGameSec - this.troopChatterAt < cdGameSec) return;
+    this.troopChatterAt = nowGameSec;
+    const chance = Math.max(0, Math.min(1,
+      Number(typeof TUNE === 'object' ? (TUNE.TROOP_CHATTER_CHANCE ?? 0.25) : 0.25)));
+    if (Math.random() < chance) this.requestTroopChatter();
+  }
   tick(gdt) { // gdt: 게임시간 dt(초)
+    if (this.faction === 'player') this.tickTroopChatter();
     if (this.state === 'dead') return;
     /* 2026-08-21 — 퇴각 경로가 외부 입력이나 늦은 응답으로 사라지면 즉시 정리한다.
      * 튜토리얼 퇴각은 path 없이 전용 틱이 좌표를 옮기므로 제외한다. */
