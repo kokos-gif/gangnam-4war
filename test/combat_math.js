@@ -16,6 +16,8 @@
  * ⚠ 게임 파일은 한 글자도 안 고친다. 로드 방법은 test/_load.js 참조.
  * =================================================================== */
 'use strict';
+const fs = require('fs');
+const path = require('path');
 const { loadGameJoined, COMBAT_FILES } = require('./_load.js');
 
 /* ---------- 아주 작은 검사 도구 (프레임워크를 안 쓴다 — 의존성 0 유지) ---------- */
@@ -908,6 +910,20 @@ ok(!canStartAiPair(busyAi, { state: 'battle', kingdom: 'third' }), '이미 교�
 setBattles([]);
 ok(TUNE.ENGAGE_RANGE === 50 && TUNE.ARCHER_RANGE === 150,
   '근접 50m·궁병 150m 사거리 계약이 어긋났다');
+const engageRangeGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'engageRange').get;
+near(engageRangeGet.call({ type: 'inf', mounted: true }), 80,
+  '기병 보병의 일반 교전 사거리는 80m');
+near(engageRangeGet.call({ type: 'spear', mounted: true }), 80,
+  '기병 창병의 일반 교전 사거리는 80m');
+near(engageRangeGet.call({ type: 'arc', mounted: true }), TUNE.ARCHER_RANGE,
+  '기병 궁병은 고유 사거리 150m를 유지한다');
+near(engageRangeGet.call({ type: 'inf', mounted: false }), TUNE.ENGAGE_RANGE,
+  '도보 보병의 일반 교전 사거리는 그대로 50m');
+const wasdSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'wasd_move.js'), 'utf8');
+ok(/mountMul[\s\S]{0,180}CAV_ATK_RANGE_MUL[\s\S]{0,180}melee \* mountMul/.test(wasdSource),
+  'WASD 근접 사거리에 기병 배수가 연결되지 않았다');
+ok(/if \(!unit \|\| unit\.type !== 'arc'\) return melee \* mountMul;[\s\S]{0,180}unit\.engageRange/.test(wasdSource),
+  'WASD 마궁수에 기병 배수가 중복 적용된다');
 ok(TUNE.WASD_ATK_RANGE === 50 && TUNE.WASD_ATK_ARC >= 180 && TUNE.WASD_ATK_CD === 0.45,
   'WASD 좌클릭 50m·최소 180도·0.45초 계약이 어긋났다');
 // 2026-08-21 — 의도(180도 이상)와 별개로 현재 합의값 300이 조용히 움직이지 않게 잠근다.

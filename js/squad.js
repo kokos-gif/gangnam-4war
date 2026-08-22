@@ -462,7 +462,13 @@ class Squad {
     return n;
   }
   get retreatThreshold() { return Math.ceil(this.maxTroops * 0.3); }
-  get engageRange() { return TYPES[this.type].range || ENGAGE_RANGE; }
+  get engageRange() {
+    const base = TYPES[this.type].range || ENGAGE_RANGE;
+    const cavRangeMul = typeof TUNE === 'object' ? (TUNE.CAV_ATK_RANGE_MUL ?? 1) : 1;
+    // 2026-08-22 — 마궁수는 고유 사거리를 유지하고, 키 없는 부모판은 1배로 지나간다.
+    const mul = this.mounted && cavRangeMul > 1 ? cavRangeMul : 1;
+    return this.type === 'arc' ? base : base * mul;
+  }
 
   buildMarker() {
     const el = document.createElement('div');

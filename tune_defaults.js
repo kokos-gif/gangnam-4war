@@ -82,6 +82,7 @@ const TUNE_DEFAULTS = {
   CROWD_SPREAD_MAX: 2,
   // 전직·기병
   ELITE_MUL: 1.25, MOUNT_ATK_BONUS: 0.3, MOUNT_SPEED_MUL: 5 / 3,
+  CAV_ATK_RANGE_MUL: 1.6, // 2026-08-22 — 기병 근접 리치를 보행 병종보다 길게 한다(궁병 제외)
   // 무기 8등급 (검·활·창 셋트) — 공격 배수
   WEAPON_T1_ATK: 1.00, WEAPON_T2_ATK: 1.08, WEAPON_T3_ATK: 1.15, WEAPON_T4_ATK: 1.22,
   WEAPON_T5_ATK: 1.30, WEAPON_T6_ATK: 1.40, WEAPON_T7_ATK: 1.52, WEAPON_T8_ATK: 1.65,
@@ -741,6 +742,7 @@ const TUNE_GROUPS = [
     ['ELITE_MUL', '특임대 공/방 배수', '×(공·방 각각)'],
     ['MOUNT_ATK_BONUS', '기병 공격 보너스', '0.3 = +30%'],
     ['MOUNT_SPEED_MUL', '기병 이동 배수', '×'],
+    ['CAV_ATK_RANGE_MUL', '기병 근접 사거리 배수', '× — 보병·창병에만 적용. 1.6이면 50m → 80m'],
   ]},
   { cat: 'terr', title: '🏵 영웅 (진영당 1)', items: [
     ['HERO_TROOPS', '영웅 병력', '명'],

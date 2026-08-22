@@ -277,7 +277,8 @@
   function wasdAttackRange(sq = null) {
     const unit = sq || (typeof player !== 'undefined' ? player : null);
     const melee = Math.max(0, tune('WASD_ATK_RANGE', 50));
-    if (!unit || unit.type !== 'arc') return melee;
+    const mountMul = unit && unit.mounted ? Math.max(1, tune('CAV_ATK_RANGE_MUL', 1)) : 1;
+    if (!unit || unit.type !== 'arc') return melee * mountMul;
     const unitRange = Number(unit.engageRange);
     return Number.isFinite(unitRange) && unitRange > 0
       ? unitRange : Math.max(0, tune('ARCHER_RANGE', 150));
