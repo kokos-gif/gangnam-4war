@@ -508,7 +508,7 @@ ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
 ok(html.includes('js/data.js?v=20260822-armor1')
   && html.includes('js/audio.js?v=20260822-arena1')
   && html.includes('js/mob.js?v=20260822-armor1')
-  && html.includes('js/territory.js?v=20260822-arena1')
+  && html.includes('js/territory.js?v=20260822-herogate1')
   && html.includes('js/loop.js?v=20260822-armor1')
   && html.includes('js/quests.js?v=20260821-tower4gate1'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');

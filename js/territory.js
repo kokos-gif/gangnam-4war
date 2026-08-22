@@ -1150,6 +1150,7 @@ function spawnCapitalHero(k) {
   if (!pos) return null;
   const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '장군', TUNE.HERO_TROOPS, k);
   h.questHero = true;
+  h.hero = true; // 2026-08-22: enemies의 야전 AI 대신 주요거점 순찰 AI만 사용한다.
   h.heroAtk = TUNE.HERO_ATK_MUL;
   h.heroDef = TUNE.HERO_DEF_MUL;
   h.el.classList.add('hero-unit', 'quest-hero');
