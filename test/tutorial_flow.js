@@ -405,6 +405,13 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     const rivalKeys = Object.keys(RIVAL_KINGDOM).sort();
     const target = questTourSiegeTarget();
     const rivalTarget = target && target.capital;
+    globalThis.guOwner = { [KINGDOMS.shu.capital]: 'jin' };
+    const thirdPartyTarget = questTourSiegeTarget();
+    globalThis.guOwner = {};
+    const emptyOwnerTarget = questTourSiegeTarget();
+    globalThis.guOwner = { [KINGDOMS.shu.capital]: playerKingdom,
+      [KINGDOMS.wu.capital]: 'jin' };
+    const thirdPartyNearest = questTourNearestEnemyCapital(CAPITAL_POS[KINGDOMS.wu.capital]);
     globalThis.guOwner = { [KINGDOMS.shu.capital]: playerKingdom };
     const fallbackTarget = questTourSiegeTarget();
     globalThis.guOwner = { [KINGDOMS.shu.capital]: 'shu' };
@@ -455,7 +462,8 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     return { outOfOrder, ordered, beforeRank, afterRank, afterMounted, stepAtUnlock, duringBattle,
       stepBeforeSiege, step: questTourState.step, siegePhase: questTourState.siegePhase,
       completed: questTourState.completed.slice(), goldBeforeSiege, gold: player.gold, target,
-      rivalSymmetric, rivalKeys, rivalTarget, fallbackTarget, jumped, warpDistance,
+      rivalSymmetric, rivalKeys, rivalTarget, thirdPartyTarget, emptyOwnerTarget,
+      thirdPartyNearest, fallbackTarget, jumped, warpDistance,
       alliesAtSpawn: alliesAtSpawn.map(s => ({ kingdom: s.kingdom, type: s.type, siegeAlly: s.siegeAlly })),
       alliesAfterCapture, blockedByHero, heroHeldAtCapital, heroReleased,
       siegeBegan, siegeActive, beginPhase, goldAfterBegin, stepAfterBegin, completedAfterBegin,
@@ -662,6 +670,14 @@ assert(questProbe.target && questProbe.target.kingdom !== 'wei', '가장 가까�
 assert(questProbe.rivalSymmetric, '라이벌 진영 표가 대칭이 아니다');
 assert.deepStrictEqual(Array.from(questProbe.rivalKeys), ['jin', 'shu', 'wei', 'wu']);
 assert.strictEqual(questProbe.rivalTarget, '잠실동', '반포의 공성 목표가 잠실 본성으로 고정되지 않았다');
+assert(questProbe.thirdPartyTarget && questProbe.thirdPartyTarget.kingdom === 'jin'
+    && questProbe.thirdPartyTarget.capital === '잠실동' && questProbe.thirdPartyTarget.owner === 'jin',
+  '제3국이 차지한 라이벌 본성의 수비 진영을 실제 소유국으로 읽지 않았다');
+assert(questProbe.emptyOwnerTarget && questProbe.emptyOwnerTarget.kingdom === 'shu',
+  '본성 소유권 표가 비어 있을 때 원래 진영 폴백이 사라졌다');
+assert(questProbe.thirdPartyNearest && questProbe.thirdPartyNearest.kingdom === 'jin'
+    && questProbe.thirdPartyNearest.capital === '압구정동',
+  '대체 공성 목표도 제3국의 실제 소유 진영을 수비 진영으로 쓰지 않았다');
 assert(questProbe.fallbackTarget && questProbe.fallbackTarget.capital !== '잠실동',
   '라이벌 본성이 우리 땅일 때 다른 적 본성으로 물러나지 않았다');
 assert(questProbe.siegeBegan && questProbe.siegeActive && questProbe.beginPhase === 'march'

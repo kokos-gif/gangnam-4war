@@ -240,10 +240,14 @@ function questTourMobRemoved(mob) {
 
 function questTourNearestEnemyCapital(from = player && player.pos) {
   if (!Array.isArray(from) || typeof KINGDOMS === 'undefined' || typeof CAPITAL_POS === 'undefined') return null;
+  /* 2026-08-22 리뷰 — 수비 진영은 원래 주인이 아니라 지금 그 성을 가진 진영이다.
+   * 제3국이 먼저 뺏은 성에 옛 주인의 수비군·대장군을 세우면 안 된다. */
   const candidates = Object.entries(KINGDOMS).filter(([k, info]) => k !== 'neutral' && k !== playerKingdom
       && info && info.capital && Array.isArray(CAPITAL_POS[info.capital]))
-    .map(([k, info]) => ({ kingdom: k, capital: info.capital, pos: CAPITAL_POS[info.capital].slice(),
-      owner: typeof guOwner === 'object' ? guOwner[info.capital] : k }))
+    .map(([k, info]) => {
+      const owner = (typeof guOwner === 'object' ? guOwner[info.capital] : null) || k;
+      return { kingdom: owner, capital: info.capital, pos: CAPITAL_POS[info.capital].slice(), owner };
+    })
     .filter(x => x.owner !== playerKingdom)
     .sort((a, b) => haversine(from, a.pos) - haversine(from, b.pos));
   return candidates[0] || null;
@@ -253,9 +257,9 @@ function questTourRivalCapital() {
   const info = rk && typeof KINGDOMS === 'object' ? KINGDOMS[rk] : null;
   const cap = info && info.capital;
   if (!cap || !Array.isArray(CAPITAL_POS[cap])) return null;
-  const owner = typeof guOwner === 'object' ? guOwner[cap] : rk;
+  const owner = (typeof guOwner === 'object' ? guOwner[cap] : null) || rk;
   if (owner === playerKingdom) return null;
-  return { kingdom: rk, capital: cap, pos: CAPITAL_POS[cap].slice(), owner };
+  return { kingdom: owner, capital: cap, pos: CAPITAL_POS[cap].slice(), owner };
 }
 function questTourSiegeTarget() {
   return questTourRivalCapital() || questTourNearestEnemyCapital();
