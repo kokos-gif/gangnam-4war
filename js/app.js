@@ -295,7 +295,7 @@ function initUI() {
     nationStarting = true;
     const short = KINGDOMS[k].label.split(' ')[0];
     const cap = KINGDOMS[k].capital;
-    const g = { name: `${short} 주요거점`, pos: (CAPITAL_POS[cap] || GU_OFFICE[cap]).slice(), kingdom: k };
+    const g = { name: `${short} 본성`, pos: (CAPITAL_POS[cap] || GU_OFFICE[cap]).slice(), kingdom: k };
     try {
       localStorage.setItem('mainKingdom_v1', k);
       localStorage.setItem('lastAddr', JSON.stringify(g));

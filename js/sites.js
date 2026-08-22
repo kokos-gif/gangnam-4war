@@ -141,7 +141,7 @@ function renderShop() {
       row.className = 'shop-item' + (mine ? '' : ' dim');
       row.innerHTML = `
         <span class="shop-icon">💠</span>
-        <span class="shop-info"><b>${d.name}</b><small>${itemStatText(d.stats) || ''} · ${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)}</small></span>
+        <span class="shop-info"><b>${d.name}</b><small>${itemStatText(d.stats) || ''} · <span class="shop-tier">${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)}</span></small></span>
         <button class="shop-buy-item" data-id="${d.id}" ${canBuy ? '' : 'disabled'}>
           ${!mine ? itemWhyNot(d, player.type) : have ? '장착 중' : !price ? '판매 안 함' : bagFull() ? '가방 가득' : price + '냥'}
         </button>`;
@@ -170,7 +170,7 @@ function renderShop() {
         row.className = 'shop-item';
         row.innerHTML = `
           <span class="shop-icon">${d.icon || '🧪'}</span>
-          <span class="shop-info"><b>${d.name}</b><small>${potionEffectText(c)} · ${itemTierLabel(d)}${cap ? ` · ${held}/${cap}개` : ''}</small></span>
+          <span class="shop-info"><b>${d.name}</b><small>${potionEffectText(c)} · <span class="shop-tier">${itemTierLabel(d)}</span>${cap ? ` · ${held}/${cap}개` : ''}</small></span>
           <button class="shop-buy-potion" data-id="${d.id}" ${canBuy ? '' : 'disabled'}>
             ${!price ? '판매 안 함' : full ? '더 못 지님' : price + '냥'}
           </button>`;
@@ -190,7 +190,7 @@ function renderShop() {
       row.className = 'shop-item';
       row.innerHTML = `
         <span class="shop-icon">🏰</span>
-        <span class="shop-info"><b>${d.name}</b><small>${itemStatText(d.stats) || ''} · ${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)}</small></span>
+        <span class="shop-info"><b>${d.name}</b><small>${itemStatText(d.stats) || ''} · <span class="shop-tier">${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)}</span></small></span>
         <button class="shop-buy-item" data-id="${d.id}" ${canBuy ? '' : 'disabled'}>
           ${!price ? '판매 안 함' : !room ? '가방 가득' : price + '냥'}
         </button>`;
@@ -210,8 +210,8 @@ function renderShop() {
         const row = document.createElement('div');
         row.className = 'shop-item';
         row.innerHTML = `
-          <span class="shop-icon">💠</span>
-          <span class="shop-info"><b>${d.name}</b><small>${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)} · ${n}개 보유</small></span>
+          <span class="shop-icon">${d.icon || '💠'}</span>
+          <span class="shop-info"><b>${d.name}</b><small><span class="shop-tier">${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)}</span> · ${n}개 보유</small></span>
           <button class="shop-sell" data-id="${d.id}">${price}냥에 팔기</button>`;
         box.appendChild(row);
       }

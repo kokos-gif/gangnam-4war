@@ -156,9 +156,10 @@ const TUNE_DEFAULTS = {
    * ⚠ 아이템의 **티어·종류는 여기 없다** — 사람이 관리하는 item_defs.js 표가 맡는다.
    *   여기 있는 것은 "그 티어를 얼마에 사고 얼마나 자주 떨어뜨리나" 뿐이다. */
   BAG_SLOTS: 16,            // 인벤토리 칸 — 무기·장착품·소모품까지 **다 합쳐** 이 안에서 센다
-  MOB_ITEM_DROP: 0.2,       // 일반 몹 처치당 장비 드롭 확률
-  MOB_RING1_ITEM_DROP: 0.4, // 쥐·개구리·뱀 T1 장비 드롭률 — 임시값, G-8 측정에서 확정
-  RECRUIT_BOOK_DROP: 0.08,  // 모병책 별도 드롭률 — 임시값, G-8 측정에서 확정
+  MOB_ITEM_DROP: 0.32,      // 일반 몹 처치당 장비 드롭 확률 — 임시값, G-8 측정에서 확정
+  MOB_RING1_ITEM_DROP: 0.55,// 쥐·개구리·뱀 T1 장비 드롭률 — 임시값, G-8 측정에서 확정
+  RECRUIT_BOOK_DROP: 0.15,  // 모병책 별도 드롭률 — 임시값, G-8 측정에서 확정
+  BUFF_ITEM_DROP: 0.15,     // 모병책 외 소모품 별도 드롭률 — 임시값, G-8 측정에서 확정
   MOB_ITEM_T2_SHARE: 0,     // 2026-08-18 폐지 — 링1 몹은 순수 하급
   BOSS_ITEM_T3_RATE: 0.03, BOSS_ITEM_T4_RATE: 0.005, // 옛 T4 0.5% 굴림만 우두머리 상급 당첨선으로 사용
   ITEM_SELL_T1: 5, ITEM_SELL_T2: 12, ITEM_SELL_T3: 30,
@@ -237,6 +238,10 @@ const TUNE_DEFAULTS = {
   HERO_DEF_MUL: 2,
   TOWN_PER_DONG: 1,         // 2026-08-19: 동별 마을사람 수, 0이면 전역 배치를 끈다
   AMBIENT_NPC_MIN_GAP: 140, // 2026-08-20: 특정 권역의 주민 겹침 완화 — 임시값, G-8 측정에서 확정
+  TOWN_NPC_TALK_CD: 180,    // 2026-08-22 — 주민 연속 클릭으로 선물을 쌓지 못하게 개체별로 잠근다.
+  NPC_GIFT_MID_RATE: 0.25,  // 2026-08-22 — 주민은 초반 성장선이라 하급 위주이며 상급은 주지 않는다.
+  NPC_GOLD_MIN: 1,          // 2026-08-22 — 행상 군자금도 관리자 화면에서 범위를 조절한다.
+  NPC_GOLD_MAX: 3,
   /* 도사 (2026-08-07) — 진영당 2명. **싸우지 않는다**(부대가 아니라 지도 위 인물이다).
    * 아군 도사에게 다가가면 무작위 축복 하나, 말을 걸면 노잣돈. 적국 도사는 달아나 못 잡는다.
    * ⚠ 축복 배수는 squad.js 가 TUNE 을 직접 읽지 않는다 — js/npcs.js 가 계산해 넣는다(0-diff 보호). */
@@ -310,6 +315,7 @@ const TUNE_DEFAULTS = {
   /* 공력(🔵 파란 바) — 네 스킬이 최대 공력의 일정 비율을 spendMp()로 소모한다. */
   MP_MAX: 100,              // 공력 최대치
   MP_START: 100,            // 시작 공력 (새 게임)
+  START_MP_POTION: 10,      // 새 게임 시작 시 공력 물약 (소) 지급 수
   MP_REGEN: 3,              // 회복 속도 (게임초당) — 임시값, G-8 측정에서 확정
   MP_ON_KILL: 10,           // 플레이어 처치당 회복 — 스킬 한 발치 임시값, G-8 측정에서 확정
   SKILL1_MP_COST: 0.1,      // 스킬1 공력 비용 — 최대 공력의 비율
@@ -457,7 +463,7 @@ const TUNE_DEFAULTS = {
   DOKKAEBI_RAID_ESCORT_SCALE: 0.7, DOKKAEBI_RAID_ARRIVAL_M: 10,      // 수행은 왕의 70%
   DOKKAEBI_RAID_SIZE_MUL: 1.3, DOKKAEBI_RAID_TOP_ITEM_RATE: 0.1,    // 편대 전체 표시 130% · 최상급 드롭 10%
   DOKKAEBI_RAID_PAUSE_SEC: 30, DOKKAEBI_RAID_RESPAWN_SEC: 900,
-  MOB_LAIR_ITEM_DROP: 0.4,  // 소굴 일반몹 장비 드롭률 — 초반 성장 경로라 야외몹(20%)보다 높다
+  MOB_LAIR_ITEM_DROP: 0.55, // 소굴 일반몹 장비 드롭률 — 초반 성장 경로라 야외몹보다 높다
   // 우두머리 몹 — 같은 종류의 강화 변종 (우두머리 들개/늑대, 탈주병/도적 우두머리)
   MOB_BOSS_PCT: 0.22,       // 생성 시 우두머리로 나올 확률 (0.22 = 22%)
   MOB_ATK_MUL: 1.575,       // 2026-08-22 — 1.5에서 5% 상향. 개별 피해값은 그대로다
@@ -692,6 +698,7 @@ const TUNE_GROUPS = [
   { cat: 'combat', title: '🔵 공력 (스킬 자원)', items: [
     ['MP_MAX', '공력 최대치', '스킬을 쓰는 데 드는 자원 — 보병 스킬1은 최대치의 10% 소모'],
     ['MP_START', '시작 공력', '새 게임 시작 시'],
+    ['START_MP_POTION', '시작 공력 물약', '개 — 공력 물약 (소), 소지 상한 10개'],
     ['MP_REGEN', '회복 속도', '게임초당 — 3이면 100까지 약 33초'],
     ['MP_ON_KILL', '처치 보상', '몹·적 부대 처치당 공력 — 0이면 보상 없음'],
     ['SKILL1_MP_COST', '스킬1 공력 비용', '최대 공력 비율 — 0.1이면 최대치의 10%'],
@@ -750,6 +757,10 @@ const TUNE_GROUPS = [
   { cat: 'terr', title: '🏘 비전투 NPC', items: [
     ['TOWN_PER_DONG', '동별 마을사람 수', '명 — 0이면 마을사람 없음'],
     ['AMBIENT_NPC_MIN_GAP', '비전투 NPC 등장 최소 간격', 'm — 가능한 범위에서 도사·주민끼리 띄움'],
+    ['TOWN_NPC_TALK_CD', '같은 주민 재대화 대기', '게임초 — 주민 1명마다 따로 적용'],
+    ['NPC_GIFT_MID_RATE', '주민 중급 선물 확률', '0.25 = 25% — 나머지는 하급'],
+    ['NPC_GOLD_MIN', '행상 군자금 최소', '냥'],
+    ['NPC_GOLD_MAX', '행상 군자금 최대', '냥'],
   ]},
   { cat: 'terr', title: '🧙 도사', items: [  // 제목에 수를 박지 않는다 — SAGE_PER_KINGDOM 이 노브다
     ['SAGE_PER_KINGDOM', '진영당 도사 수', '명 — 0이면 도사 없음'],
@@ -942,9 +953,10 @@ const TUNE_GROUPS = [
   ]},
   { cat: 'item', title: '🎒 아이템 · 가방/드롭/매입', note: '⚠ 아이템의 티어·종류·수치는 사람이 관리하는 item_defs.js 표에 있다. 여기는 "그것을 얼마나 자주 떨어뜨리고 얼마에 사고파는가" 만 정한다.', items: [
     ['BAG_SLOTS', '인벤토리 칸', '칸 — 무기·장착품·소모품을 다 합쳐 센다'],
-    ['MOB_ITEM_DROP', '야외 몹 장비 드롭률', '0.2 = 처치 5번에 한 번'],
-    ['MOB_RING1_ITEM_DROP', '링1 T1 장비 드롭률', '0.4 = 쥐·개구리·뱀 전용 — 임시값, G-8 측정에서 확정'],
-    ['RECRUIT_BOOK_DROP', '모병책 별도 드롭률', '0.08 = 장비와 별개로 처치당 8% — 임시값, G-8 측정에서 확정'],
+    ['MOB_ITEM_DROP', '야외 몹 장비 드롭률', '0.32 = 처치당 32% — 임시값, G-8 측정에서 확정'],
+    ['MOB_RING1_ITEM_DROP', '링1 T1 장비 드롭률', '0.55 = 쥐·개구리·뱀 전용 — 임시값, G-8 측정에서 확정'],
+    ['RECRUIT_BOOK_DROP', '모병책 별도 드롭률', '0.15 = 장비와 별개로 처치당 15% — 임시값, G-8 측정에서 확정'],
+    ['BUFF_ITEM_DROP', '버프템 별도 드롭률', '0.15 = 모병책 제외 소모품 — 임시값, G-8 측정에서 확정'],
     ['MOB_ITEM_T2_SHARE', '링1 중급 스냅 굴림', '0 = 폐지(2026-08-18) — 링1은 순수 하급'],
     ['BOSS_ITEM_T3_RATE', '우두머리 3티어 확률', '0.03 = 3% — 우두머리는 나머지 확률로 2티어'],
     ['BOSS_ITEM_T4_RATE', '우두머리 4티어 확률', '0.005 = 0.5%'],
@@ -1007,11 +1019,11 @@ const TUNE_GROUPS = [
   ]},
   { cat: 'world', title: '📋 밈 투어 체크리스트', note: '임시값 — G-8 측정에서 확정. 진행은 저장하지 않는 15분 데모 세션 전용이다.', items: [
     ['QUEST_TOUR_REWARD_CAPTURE', '첫 동 점령 보상', '냥'],
-    ['QUEST_TOUR_REWARD_WEAPON', '무기 매수 보상', '냥'],
+    ['QUEST_TOUR_REWARD_WEAPON', '무기 구입 보상', '냥'],
     ['QUEST_TOUR_REWARD_ACADEMY', '학당 연구 보상', '냥'],
     ['QUEST_TOUR_REWARD_CONTRACT', '표시 무리 소탕 보상', '냥'],
-    ['QUEST_TOUR_REWARD_SAGE', '거사 호재 보상', '냥'],
-    ['QUEST_TOUR_REWARD_SIEGE', '주요거점 함락 보상', '냥'],
+    ['QUEST_TOUR_REWARD_SAGE', '거사 강화 보상', '냥'],
+    ['QUEST_TOUR_REWARD_SIEGE', '본성 함락 보상', '냥'],
     ['QUEST_TOUR_CONTRACT_COUNT', '계약 물량 규모', '마리'],
     ['QUEST_TOUR_CONTRACT_RING_MAX', '계약 허용 바깥 링', '2=링1·2까지만'],
     ['QUEST_TOUR_CONTRACT_RADIUS_M', '계약 물량 검색 반경', 'm — 시작 사냥 링1·2'],
@@ -1063,7 +1075,7 @@ const TUNE_GROUPS = [
     ['BANDIT_GOLD', '도적 드롭 금', '냥'],
     ['BANDIT_GINSENG', '도적 드롭 인삼', '개'],
     ['BANDIT_DMG', '도적 반격 피해', '명/1타 (0=무손실)'],
-    ['MOB_LAIR_ITEM_DROP', '소굴 일반몹 장비 드롭률', '0.4 = 처치 2.5번에 한 번'],
+    ['MOB_LAIR_ITEM_DROP', '소굴 일반몹 장비 드롭률', '0.55 = 처치당 55% — 임시값, G-8 측정에서 확정'],
   ]},
   { cat: 'mob', title: '⚙ 몹 · 공통 규칙 (배치·교전)', items: [
     ['MOB_SPAWN_MIN', '생성 최소 반경', 'm'],

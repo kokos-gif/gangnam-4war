@@ -3,11 +3,12 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { loadGameJoined, TERRITORY_FILES, ROOT } = require('./_load');
+const { loadGameJoined, TERRITORY_FILES, ITEM_FILES, ROOT } = require('./_load');
 
 const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
   TUNE, NPC_LOOKS, KINGDOMS, guAt, nearHanRiver, haversine,
   supportNpcArtOf, townNpcArtOf, blockAmbientNpcMapClick,
+  openNpcTalkSource: String(openNpcTalk),
   supportRoles: SUPPORT_NPC_ROLES.map(r => r.key),
   townKinds: TOWN_NPC_KINDS.map(r => r.key),
   spawnAmbientSource: String(spawnAmbientNpc),
@@ -35,6 +36,56 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
       }
     }
     return bad.slice(0, 10);
+  },
+})`);
+
+const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/territory.js', 'js/npcs.js']), `({
+  giftKinds: { ...TOWN_NPC_GIFT_KIND },
+  giftTierProbe: roll => townNpcGiftTier(() => roll),
+  potionPoolProbe: (kind, tier) => townNpcPotionPool(kind, tier).map(d => ({ id: d.id, tier: itemTier(d), recruit: !!d.recruitPct, mp: !!d.mp })),
+  smithPoolProbe: (tier, type) => townNpcSmithPool(tier, type).map(d => ({ id: d.id, tier: itemTier(d), usable: itemUsable(d, type) })),
+  rawMeatProbe: () => {
+    const d = ITEM_BY_ID.raw_meat;
+    return { exists: !!d, slot: itemEquipSlot(d), usable: itemUsable(d, 'inf'), price: itemSellPrice(d),
+      icon: d && d.icon, png: itemPngPath(d) };
+  },
+  giftProbe: (kind, type = 'inf', rolls = [0.9, 0]) => {
+    const oldPlayer = player, oldBag = bag, oldPotionBag = potionBag, oldLog = log, oldFloat = floatText;
+    const oldUpdate = updateHUD, oldRender = renderInventory, oldSlots = TUNE.BAG_SLOTS;
+    let i = 0;
+    try {
+      player = { type, state: 'idle', pos: [127, 37.5], gold: 0, ginseng: 0, jerky: 0,
+        weaponItem: null, shieldItem: null, helmItem: null, armorItem: null, trinketItem1: null, trinketItem2: null };
+      bag = {}; potionBag = {}; TUNE.BAG_SLOTS = 99;
+      log = () => {}; floatText = () => ({}); updateHUD = () => {}; renderInventory = () => {};
+      registerPotions();
+      const result = townNpcGiveGift({ kind, name: kind, pos: player.pos }, () => rolls[i++] ?? 0);
+      return { result, bag: { ...bag }, potions: { ...potionBag }, gold: player.gold,
+        itemUsable: result.itemId && ITEM_BY_ID[result.itemId] ? itemUsable(ITEM_BY_ID[result.itemId], type) : null };
+    } finally {
+      player = oldPlayer; bag = oldBag; potionBag = oldPotionBag; log = oldLog; floatText = oldFloat;
+      updateHUD = oldUpdate; renderInventory = oldRender; TUNE.BAG_SLOTS = oldSlots;
+    }
+  },
+  cooldownProbe: () => {
+    const oldPlayer = player, oldBag = potionBag, oldLog = log, oldFloat = floatText;
+    const oldUpdate = updateHUD, oldRender = renderInventory, oldTime = gameTime;
+    let i = 0;
+    try {
+      player = { type: 'inf', state: 'idle', pos: [127, 37.5], gold: 0, ginseng: 0, jerky: 0,
+        weaponItem: null, shieldItem: null, helmItem: null, armorItem: null, trinketItem1: null, trinketItem2: null };
+      potionBag = {}; log = () => {}; floatText = () => ({}); updateHUD = () => {}; renderInventory = () => {};
+      registerPotions(); gameTime = 1000;
+      const npc = { scope: 'town', kind: 'porter', name: '봇짐꾼', pos: player.pos.slice(), talkAt: -1e9 };
+      const rng = () => [0, 0.9, 0, 0][i++] ?? 0;
+      townNpcTalk(npc, rng);
+      const first = { ...potionBag };
+      townNpcTalk(npc, rng);
+      return { first, second: { ...potionBag }, talkAt: npc.talkAt };
+    } finally {
+      player = oldPlayer; potionBag = oldBag; log = oldLog; floatText = oldFloat;
+      updateHUD = oldUpdate; renderInventory = oldRender; gameTime = oldTime;
+    }
   },
 })`);
 
@@ -93,11 +144,42 @@ assert.strictEqual(off.filter(n => n.scope === 'town').length, 0);
 let clickStops = 0;
 G.blockAmbientNpcMapClick({ stopPropagation() { clickStops++; } });
 assert.strictEqual(clickStops, 1, '비전투 NPC 클릭이 지도 이동으로 버블링된다');
-assert(G.spawnAmbientSource.includes("addEventListener('click', blockAmbientNpcMapClick)"),
+assert(G.spawnAmbientSource.includes('blockAmbientNpcMapClick(ev, npc)'),
   '비전투 NPC 마커에 지도 클릭 차단기가 연결되지 않았다');
-assert(!G.spawnAmbientSource.includes('sageTalk') && !G.spawnAmbientSource.includes('commandMove'),
-  '비전투 NPC 클릭에 대화나 이동 기능이 연결됐다');
+assert(G.spawnAmbientSource.includes("scope === 'town'") || String(G.blockAmbientNpcMapClick).includes("scope === 'town'"),
+  '마을사람 클릭이 주민 대화로 연결되지 않았다');
+assert(!G.spawnAmbientSource.includes('commandMove'), '비전투 NPC 클릭에 이동 기능이 연결됐다');
 assert(!G.spawnAmbientSource.includes('sage-ally'), '마을사람에 아군 표시가 연결됐다');
+
+assert.deepStrictEqual(Object.keys(GiftG.giftKinds).sort(), Array.from(G.townKinds).sort(),
+  '마을사람 8종 중 선물 종류가 빠졌다');
+assert.deepStrictEqual([GiftG.giftTierProbe(0), GiftG.giftTierProbe(0.25)], [3, 1],
+  '주민 선물의 중급 확률 경계가 틀렸다');
+for (const type of ['inf', 'arc', 'spear']) {
+  for (const tier of [1, 3]) {
+    const pool = GiftG.smithPoolProbe(tier, type);
+    assert(pool.length > 0 && pool.every(d => d.tier === tier && d.usable),
+      `${type} 병종의 ${tier}등급 대장장이 선물에 장착 불가 아이템이 섞였다`);
+  }
+  assert.deepStrictEqual(Array.from(GiftG.smithPoolProbe(6, type)), [], '대장장이가 상급 장비를 선물한다');
+}
+for (const kind of ['farmer', 'peach', 'mp']) {
+  const pool = [1, 3].flatMap(tier => Array.from(GiftG.potionPoolProbe(kind, tier)));
+  assert(pool.length > 0 && pool.every(d => [1, 3].includes(d.tier)), `${kind} 주민 선물에 상급이 섞였다`);
+  if (kind === 'farmer') assert(pool.every(d => !d.recruit && !d.mp), '농부가 모병책이나 공력 물약을 준다');
+}
+const meat = GiftG.rawMeatProbe();
+assert(meat.exists && meat.slot === null && !meat.usable && meat.price > 0 && meat.icon === '🥩',
+  '생고기가 장착 불가·판매 가능 재료로 배선되지 않았다');
+assert(!fs.existsSync(path.join(ROOT, meat.png)) && G.openNpcTalkSource.includes("--npc-talk-icon"),
+  '그림 없는 주민 선물의 이모지 폴백이나 대화 초상화 아이콘 배선이 없다');
+for (const kind of G.townKinds) {
+  const gift = GiftG.giftProbe(kind);
+  assert(gift.result.success, `${kind} 주민 선물 지급이 실패했다: ${gift.result.giftText}`);
+  if (kind === 'smith') assert(gift.itemUsable, '대장장이 선물이 플레이어 병종과 맞지 않는다');
+}
+const cooldown = GiftG.cooldownProbe();
+assert.deepStrictEqual(cooldown.second, cooldown.first, '같은 주민을 연속 클릭했는데 선물이 또 지급됐다');
 
 for (const role of G.supportRoles) {
   for (const color of Object.values(colorByKingdom)) {
@@ -115,6 +197,9 @@ for (const key of ['aux-canon', 'aux-drum', 'aux-scholar', 'aux-supply',
 }
 
 const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+assert(html.includes('id="npc-talk"') && html.includes('id="npc-talk-portrait"') && html.includes('id="npc-talk-thanks"'));
+assert(css.includes('#npc-talk-portrait::before') && css.includes('#npc-talk-actions button'));
 assert(css.includes('.unit .char-wrap, .sage-marker .char-wrap, .ambient-npc-marker .char-wrap'));
 assert(css.includes('.unit.walking .char-png.c-npc'));
 assert(css.includes('.ambient-npc-marker.walking .char-png.c-npc'));

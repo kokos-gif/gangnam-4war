@@ -431,14 +431,12 @@ function tutorialPopulateBattle(options) {
 }
 
 const TUTORIAL_GUIDES = [
-  { id: 'attack', title: '공성 목표', text: '붉은 표시의 적 영웅을 공격하시오.', enemy: true, objective: true },
-  { id: 'ginseng', title: 'Q · 인삼', text: '인삼은 이동속도를 ×4.55로 높입니다. 전선 급행과는 별개이며 지속시간은 최대 5분까지 누적됩니다.', quick: 0 },
-  { id: 'jerky', title: 'E · 육포', text: '육포는 공격속도를 ×1.5로 높이며 지속시간이 누적됩니다.', quick: 1 },
-  { id: 'heal', title: 'R · 모병책', text: '병력이 빠지면 R을 눌러 빈 자리의 25%를 그 자리에서 모병합니다.', quick: 2, needsInjury: true },
+  { id: 'attack', title: '공성 목표', text: '붉은 표시의 적 영웅을 공격하세요.', enemy: true, objective: true },
+  { id: 'ginseng', title: 'Q · 인삼', text: '인삼을 먹으면 한동안 이동이 훨씬 빨라집니다. E 육포는 같은 방식으로 공격이 빨라집니다.', quick: 0 },
+  { id: 'heal', title: 'R · 모병책', text: '병력이 줄면 R — 빠진 병력 일부를 그 자리에서 바로 다시 모읍니다.', quick: 2, needsInjury: true },
   { id: 'bag', title: '가방', text: '부대 탭을 열면 장비와 물약을 관리할 수 있습니다.', selector: '.ptab[data-tab="unit"]' },
-  { id: 'equip', title: '무기 교체', text: '가방의 무기를 한 번 누르면 설명, 더블클릭하면 장착합니다.', itemTier: 2 },
-  { id: 'mp', title: 'T · 공력 물약', text: '공력 물약 (소)는 공력 20을 즉시 회복합니다. 이미 가득 차 있으면 소모되지 않습니다.', quick: 3 },
-  { id: 'decoction', title: '빠른칸 교체 · 고급 탕약', text: '가방의 고급 탕약을 T칸으로 끌어 교체하세요. 10초 동안 매초 부상병 3명을 복귀시킵니다.', quick: 3, itemKey: 'herbal_decoction' },
+  { id: 'equip', title: '무기 교체', text: '가방의 무기를 한 번 누르면 설명, 두 번 누르면 장착합니다.', itemTier: 2 },
+  { id: 'mp', title: 'T · 공력 물약', text: '공력이 부족하면 T — 물약이 공력을 즉시 채웁니다. 가득 차 있으면 소모되지 않습니다.', quick: 3 },
 ];
 
 function tutorialClearPulse() {
@@ -476,12 +474,10 @@ function tutorialAdvanceGuide(action, detail) {
   if (!step) return;
   const matches = step.id === action
     || (step.id === 'ginseng' && action === 'quick' && detail === 'ginseng')
-    || (step.id === 'jerky' && action === 'quick' && detail === 'jerky')
     || (step.id === 'heal' && action === 'quick' && detail === 'recruit_book_c')
     || (step.id === 'bag' && action === 'bag')
     || (step.id === 'equip' && action === 'equip')
-    || (step.id === 'mp' && action === 'quick' && detail === 'mp_potion_s')
-    || (step.id === 'decoction' && action === 'quick' && detail === 'herbal_decoction');
+    || (step.id === 'mp' && action === 'quick' && detail === 'mp_potion_s');
   if (!matches) return;
   tutorialNextGuide();
 }
@@ -746,7 +742,7 @@ const TUTORIAL_SUMMARY_CARDS = [
     text: (typeof wasdMode === 'function' && wasdMode())
       ? 'W·A·S·D 로 이동하고(Shift 질주) 좌클릭으로 공격합니다. 앞쪽 부채꼴 안의 적은 한 번에 맞습니다. 적을 아군 가까이 유인하면 주변 아군이 함께 싸웁니다.'
       : '지도를 눌러 이동하고 적 부대를 눌러 공격합니다. 적을 아군 가까이 유인하면 주변 아군이 함께 싸웁니다.' },
-  { id: 'tutorial-items', title: '아이템·상점·장비', text: '가방에서 장비를 교체하고 소모품을 빠른칸에 배치할 수 있습니다. Q/E/R/T는 빠른칸 아이템, 숫자 1/2/3/4는 스킬을 사용합니다.' },
+  { id: 'tutorial-items', title: '아이템·상점·장비', text: '가방에서 장비를 교체하고 소모품을 빠른칸에 배치할 수 있습니다. 가방의 소모품을 빠른칸으로 끌어 놓으면 칸이 바뀝니다. Q/E/R/T는 빠른칸 아이템, 숫자 1/2/3/4는 스킬을 사용합니다.' },
   { id: 'tutorial-save', title: '저장과 목표', text: '메뉴에서 캐릭터와 재산을 저장할 수 있습니다. 성을 확보하고 전과를 쌓아 강남의 대장 자리를 노리세요.' },
 ];
 function tutorialRenderSummary() {

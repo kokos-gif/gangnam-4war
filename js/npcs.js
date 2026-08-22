@@ -62,6 +62,57 @@ const TOWN_NPC_KINDS = [
   { key: 'fisher',   name: '어부',      icon: '🎣' },
   { key: 'butcher',  name: '푸주한',    icon: '🔪' },
 ];
+const TOWN_NPC_GIFT_KIND = Object.freeze({
+  farmer: 'buff', farmwife: 'peach', porter: 'mp', maiden: 'mp',
+  merchant: 'gold', smith: 'equipment', fisher: 'fish', butcher: 'meat',
+});
+const TOWN_NPC_LINES = Object.freeze({
+  farmer: [
+    '올해는 볕이 좋았소. 이거라도 가져가시오.',
+    '밭일에는 때가 있듯 싸움에도 때가 있는 법이오.',
+    '먼 길을 가려거든 기운부터 챙기시오.',
+  ],
+  farmwife: [
+    '우리 밭 복숭아요. 장군께 드리리다.',
+    '길에서 허기지거든 이걸 드시오.',
+    '작은 정성이오. 부디 사양하지 마시오.',
+  ],
+  porter: [
+    '짐이 무거워 하나 덜었소. 받아 두시오.',
+    '산길을 넘으려면 기운을 아껴 써야 하오.',
+    '내 짐보다 장군의 앞길이 더 무겁겠구려.',
+  ],
+  maiden: [
+    '무운을 빕니다. 부디 몸 성히 돌아오소서.',
+    '이 물약이 위급할 때 도움이 되길 바랍니다.',
+    '마을 사람들의 마음이라 여기고 받아 주소서.',
+  ],
+  merchant: [
+    '장사치도 나라 걱정은 하오. 군자금에 보태시오.',
+    '큰돈은 아니나 빈손보다는 나을 것이오.',
+    '길에서 번 돈을 길을 지키는 이에게 돌려드리오.',
+  ],
+  smith: [
+    '쇠는 두들겨야 단단해지오. 이것도 그렇소.',
+    '손에 맞는 물건을 골랐으니 한번 써 보시오.',
+    '좋은 장비는 목숨을 한 번 더 지켜 주는 법이오.',
+  ],
+  fisher: [
+    '오늘 물이 좋았소. 한 마리 가져가시오.',
+    '말려 두었으니 먼 길에도 상하지 않을 것이오.',
+    '강바람이 거세니 든든히 먹고 가시오.',
+  ],
+  butcher: [
+    '고기 한 점 없이 어찌 싸우겠소.',
+    '힘쓸 일이 많아 보이니 든든히 챙겨 가시오.',
+    '방금 손질한 것이니 값은 나중에 생각하시오.',
+  ],
+});
+const TOWN_NPC_WAIT_LINES = [
+  '아까 드리지 않았소. 잠시 뒤에 다시 오시오.',
+  '내어 드릴 것을 다시 마련하고 있소.',
+  '서두르지 마시오. 때가 되면 또 나누리다.',
+];
 function townNpcArtOf(kind) {
   if (!TOWN_NPC_KINDS.some(r => r.key === kind)) return null;
   return { walk: `url('${TOWN_NPC_SHEET_DIR}npc_${kind}_walking_sheet_A.png')` };
@@ -89,6 +140,44 @@ function showNpcNarration(actor, text, record = true) {
   if (!actor || !line) return false;
   floatText(actor.pos, `💬 ${line}`);
   if (record) log(`💬 [${actor.name}] "${line}"`, 't-info');
+  return true;
+}
+function closeNpcTalk() {
+  const panel = document.getElementById('npc-talk');
+  if (panel) panel.classList.add('hidden');
+}
+function initNpcTalk() {
+  const panel = document.getElementById('npc-talk');
+  if (!panel || panel.dataset.bound === '1') return;
+  panel.dataset.bound = '1';
+  const close = () => closeNpcTalk();
+  const x = document.getElementById('npc-talk-close');
+  const thanks = document.getElementById('npc-talk-thanks');
+  if (x) x.addEventListener('click', close);
+  if (thanks) thanks.addEventListener('click', close);
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && !panel.classList.contains('hidden')) close();
+  });
+}
+/** 2026-08-22 — 임시 대화창은 단일 진입점으로 두어 이후 디자인 교체가 지급 로직에 닿지 않게 한다. */
+function openNpcTalk({ name, icon, line, giftText = '' }) {
+  const spoken = String(line || '').trim();
+  if (!spoken) return false;
+  if (typeof log === 'function') log(`💬 [${name}] "${spoken}"`, 't-info');
+  initNpcTalk();
+  const panel = document.getElementById('npc-talk');
+  const nameEl = document.getElementById('npc-talk-name');
+  const portrait = document.getElementById('npc-talk-portrait');
+  const body = document.getElementById('npc-talk-body');
+  const gift = document.getElementById('npc-talk-gift');
+  if (!panel || !nameEl || !portrait || !body || !gift) return false;
+  nameEl.textContent = name || '마을 주민';
+  portrait.style.setProperty('--npc-talk-icon', JSON.stringify(icon || '👤'));
+  if (typeof portrait.setAttribute === 'function') portrait.setAttribute('aria-label', `${name || '마을 주민'} 초상화`);
+  body.textContent = spoken;
+  gift.textContent = String(giftText || '');
+  gift.classList.toggle('hidden', !giftText);
+  panel.classList.remove('hidden');
   return true;
 }
 function requestNpcNarration(actor, role, reason = 'near') {
@@ -242,9 +331,10 @@ function townNpcSpot(dong, roleKey = '') {
   if (!center) return null;
   return spreadAmbientNpcSpot(dong, center, 60, 60 + TUNE.SAGE_STEP, `${dong}:${roleKey}`);
 }
-/** 2026-08-19: 비전투 NPC 클릭이 지도 이동 명령으로 버블링되지 않게 입력만 삼킨다. */
-function blockAmbientNpcMapClick(ev) {
+/** 2026-08-22: 지도 이동은 계속 막되 마을 주민 클릭에는 대화를 연결한다. */
+function blockAmbientNpcMapClick(ev, npc = null) {
   if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+  if (npc && npc.scope === 'town') townNpcTalk(npc);
 }
 function spawnAmbientNpc({ scope, kingdom = null, dong, role }) {
   const pos = scope === 'support' ? supportNpcSpot(kingdom, role && role.key) : townNpcSpot(dong, role && role.key);
@@ -267,10 +357,10 @@ function spawnAmbientNpc({ scope, kingdom = null, dong, role }) {
   if (art) el.style.setProperty('--npc-sheet', art.walk);
   const npc = {
     scope, kingdom, dong, kind: role.key, name: role.name, pos: pos.slice(), el,
-    to: null, wait: Math.random() * TUNE.SAGE_PAUSE,
+    to: null, wait: Math.random() * TUNE.SAGE_PAUSE, talkAt: -1e9,
   };
   el.querySelector('.name-tag').textContent = npc.name;
-  el.addEventListener('click', blockAmbientNpcMapClick);
+  el.addEventListener('click', ev => blockAmbientNpcMapClick(ev, npc));
   npc.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(npc.pos).addTo(map);
   ambientNpcs.push(npc);
   return npc;
@@ -294,6 +384,7 @@ function spawnAllAmbientNpcs() {
 function clearAmbientNpcs() {
   for (const npc of ambientNpcs) npc.marker.remove();
   ambientNpcs = [];
+  closeNpcTalk();
 }
 function spawnAllSages() {
   clearSages();
@@ -349,6 +440,88 @@ function tickSageBuff() { // 만료 처리 — 여기가 축복이 꺼지는 **�
 }
 
 /* ---------- 말 걸기 (클릭) ---------- */
+function townNpcTune(key, fallback) {
+  const raw = typeof TUNE === 'object' ? (TUNE[key] ?? fallback) : fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : fallback;
+}
+function townNpcPick(pool, rng = Math.random) {
+  return pool.length ? pool[Math.min(pool.length - 1, Math.floor(Math.max(0, rng()) * pool.length))] : null;
+}
+function townNpcGiftTier(rng = Math.random) {
+  const rate = Math.max(0, Math.min(1, townNpcTune('NPC_GIFT_MID_RATE', 0.25)));
+  return rng() < rate ? 3 : 1;
+}
+function townNpcPotionPool(kind, tier) {
+  if (typeof POTION_DEFS === 'undefined') return [];
+  if (kind === 'farmer') return POTION_DEFS.filter(d => d.cat === 'buff' && itemTier(d) === tier && !d.recruitPct && !d.mp);
+  const ids = kind === 'peach' ? ['dried_peach', 'fresh_peaches'] : ['mp_potion_s', 'mp_potion_m'];
+  return ids.map(id => POTION_BY_ID[id]).filter(d => d && itemTier(d) === tier);
+}
+function townNpcSmithPool(tier, type) {
+  if (![1, 3].includes(tier) || typeof UNIQUE_ITEMS === 'undefined') return [];
+  /* 2026-08-22 — 공용 장비만 남기면 선물 폭이 좁아지므로 병종 무기도 허용하되 상점과 같은 호환 판정을 통과시킨다. */
+  return UNIQUE_ITEMS.filter(d => itemTier(d) === tier && itemUsable(d, type));
+}
+function townNpcGiftResult(npc, d, usePotion, icon) {
+  if (!d) return { success: false, itemId: null, giftText: '선물을 준비하지 못했습니다.' };
+  const added = usePotion ? addPotion(d.id, 1) > 0 : bagAdd(d.id, 1);
+  if (!added) return { success: false, itemId: d.id, giftText: '🎒 짐이 가득 찼습니다.' };
+  const itemIcon = icon || d.icon || '🎁';
+  return { success: true, itemId: d.id, giftText: `${itemIcon} ${d.name}${josa(d.name, '을', '를')} 받았습니다.` };
+}
+function townNpcGiveGift(npc, rng = Math.random) {
+  const kind = TOWN_NPC_GIFT_KIND[npc.kind];
+  let result = { success: false, itemId: null, giftText: '선물을 준비하지 못했습니다.' };
+  if (kind === 'gold') {
+    const lo = Math.round(townNpcTune('NPC_GOLD_MIN', 1));
+    const hi = Math.max(lo, Math.round(townNpcTune('NPC_GOLD_MAX', 3)));
+    const roll = Math.min(0.999999999, Math.max(0, rng()));
+    const gold = lo + Math.floor(roll * (hi - lo + 1));
+    player.gold += gold;
+    result = { success: true, itemId: null, gold, giftText: `🪙 군자금 ${gold}냥을 받았습니다.` };
+  } else if (kind === 'fish') {
+    result = townNpcGiftResult(npc, POTION_BY_ID.dried_rockfish, true, '🐟');
+  } else if (kind === 'meat') {
+    result = townNpcGiftResult(npc, ITEM_BY_ID.raw_meat, false, '🥩');
+  } else {
+    const tier = townNpcGiftTier(rng);
+    const pool = kind === 'equipment' ? townNpcSmithPool(tier, player.type) : townNpcPotionPool(kind, tier);
+    result = townNpcGiftResult(npc, townNpcPick(pool, rng), kind !== 'equipment',
+      kind === 'peach' ? '🍑' : kind === 'mp' ? '🧪' : kind === 'equipment' ? '🛡' : '🎁');
+    result.tier = tier;
+  }
+  if (result.success) {
+    log(`🎁 [${npc.name}] ${result.giftText}`, 't-win');
+    floatText(player.pos, result.gold ? `+${result.gold}냥` : result.giftText.replace(/ 받았습니다\.$/, ''), true);
+    if (typeof updateHUD === 'function') updateHUD();
+    if (typeof renderInventory === 'function') renderInventory();
+  } else {
+    log(`🎒 [${npc.name}] ${result.giftText}`, 't-info');
+  }
+  return result;
+}
+function townNpcTalk(npc, rng = Math.random) {
+  if (!player || player.state === 'dead' || !npc || npc.scope !== 'town') return false;
+  const range = Math.max(1, townNpcTune('SAGE_TALK_R', 130));
+  const d = haversine(player.pos, npc.pos);
+  if (d > range) {
+    log(`💬 [${npc.name}] 이 너무 멉니다 (${Math.round(d)}m — ${Math.round(range)}m 안으로)`, 't-info');
+    return false;
+  }
+  const cd = Math.max(0, townNpcTune('TOWN_NPC_TALK_CD', 180));
+  const cooling = gameTime - npc.talkAt < cd;
+  const lines = cooling ? TOWN_NPC_WAIT_LINES : (TOWN_NPC_LINES[npc.kind] || ['…']);
+  const line = townNpcPick(lines, rng) || '…';
+  let giftText = '';
+  if (!cooling) {
+    npc.talkAt = gameTime;
+    giftText = townNpcGiveGift(npc, rng).giftText;
+  }
+  showNpcNarration(npc, line, false);
+  openNpcTalk({ name: npc.name, icon: (TOWN_NPC_KINDS.find(r => r.key === npc.kind) || {}).icon, line, giftText });
+  return true;
+}
 function sageTalk(s) {
   if (!player || player.state === 'dead') return;
   const d = haversine(player.pos, s.pos);

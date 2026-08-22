@@ -7,12 +7,12 @@
 'use strict';
 
 const QUEST_TOUR_OBJECTIVES = [
-  '첫 동 물건 잡기',
-  '장터에서 무기 매수',
-  '학당 연구 상장',
-  '표시 물량 전량 정리',
-  '거사에게 회복·호재 받기',
-  '적 주요거점 함락',
+  '첫 동 점령하기',
+  '장터에서 무기 사기',
+  '학당 연구 1건 완료',
+  '표시된 적 부대 모두 처치',
+  '거사에게 회복·강화 받기',
+  '적 본성 함락',
 ];
 const QUEST_TOUR_EVENTS = ['capture', 'weapon', 'academy', 'contract', 'sage', 'siege'];
 const QUEST_TOUR_REWARD_KEYS = [
@@ -101,13 +101,13 @@ function questTourRender(force = false) {
   }).join('');
   btn.classList.toggle('hidden', !rankReady);
   btn.disabled = !questTourCanSiege();
-  const phaseLabels = { march: '공성 진군 중', siege: '주요거점 교전 중', capture: '점령 확정 중' };
+  const phaseLabels = { march: '공성 진군 중', siege: '본성 교전 중', capture: '점령 확정 중' };
   btn.textContent = phaseLabels[questTourState.siegePhase]
-    || (questTourState.siegeStarted ? '주요거점 함락 완료' : '[공성으로 이동]');
-  if (questTourState.step < 5) btn.title = '앞선 호재부터 순서대로 완료하세요';
+    || (questTourState.siegeStarted ? '본성 함락 완료' : '[공성으로 이동]');
+  if (questTourState.step < 5) btn.title = '앞 목표부터 순서대로 완료하세요';
   else if (!rankReady) btn.title = '특임대 달성 뒤 열립니다';
   else if (!mounted) btn.title = '기마훈련소에서 [기마대전진]으로 기병 전직해야 열립니다';
-  else btn.title = '가장 가까운 적 주요거점으로 진군해 성을 칩니다';
+  else btn.title = '가장 가까운 적 본성으로 진군해 공격합니다';
 }
 
 function questTourAward(index) {
@@ -119,7 +119,7 @@ function questTourAward(index) {
     log(`📋 밈 투어 ${index + 1}/${QUEST_TOUR_OBJECTIVES.length} 완료 — ${QUEST_TOUR_OBJECTIVES[index]} · +${received}냥`, 't-win');
   }
   if (player && typeof floatText === 'function' && typeof map !== 'undefined' && map) {
-    floatText(player.pos, `📋 호재 +${received}냥`, true);
+    floatText(player.pos, `📋 보상 +${received}냥`, true);
   }
 }
 function questTourComplete(index) {
@@ -168,7 +168,7 @@ function questTourRefreshContractMarker() {
     el.style.setProperty('--quest-contract-size', `${Math.max(1, questTourTune('QUEST_TOUR_MARKER_SIZE_PX', 52))}px`);
     el.style.setProperty('--quest-contract-pulse', `${Math.max(1, questTourTune('QUEST_TOUR_MARKER_PULSE_MS', 900))}ms`);
     // MapLibre가 위치 transform을 쓰는 루트는 정지시키고, 맥박 연출은 내부 래퍼만 담당한다.
-    el.innerHTML = '<div class="quest-contract-inner"><b>📋</b><span>표시 물량 <i class="quest-contract-count"></i></span></div>';
+    el.innerHTML = '<div class="quest-contract-inner"><b>📋</b><span>남은 적 부대 <i class="quest-contract-count"></i></span></div>';
     questTourState.contractMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
       .setLngLat(pos).addTo(map);
   } else {
@@ -245,7 +245,7 @@ function questTourBeginSiege() {
   if (!questTourCanSiege()) return false;
   const target = questTourNearestEnemyCapital();
   if (!target) {
-    if (typeof log === 'function') log('🏯 진군할 적 주요거점이 없습니다', 't-info');
+    if (typeof log === 'function') log('🏯 진군할 적 본성이 없습니다', 't-info');
     return false;
   }
   questTourState.siegeStarted = true;
@@ -320,7 +320,7 @@ function questTourShowEnding() {
   const title = document.getElementById('siege-ending-title');
   const card = document.getElementById('siege-ending-card');
   if (title) title.textContent = `${castle} 함락 — 강남 4국 대장전`;
-  if (card) card.textContent = '정규대에서 시작해 특임대로 올라서고, 장비를 갖추고, 기병으로 전직해 적의 주요거점을 함락했습니다. 이 땅은 이제 아군 영토입니다. 남은 세 나라가 아직 지도 위에 있습니다.';
+  if (card) card.textContent = '정규대에서 시작해 특임대로 올라서고, 장비를 갖추고, 기병으로 전직해 적의 본성을 함락했습니다. 이 땅은 이제 아군 영토입니다. 남은 세 나라가 아직 지도 위에 있습니다.';
   if (root) root.classList.remove('hidden');
   const myTower = typeof towerGateOf === 'function' ? towerGateOf(playerKingdom) : null;
   if (typeof log === 'function' && myTower) {

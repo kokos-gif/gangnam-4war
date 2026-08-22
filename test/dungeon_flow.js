@@ -499,18 +499,18 @@ const sitesLairsSource = fs.readFileSync(path.join(ROOT, 'js/sites_lairs.js'), '
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260822-mp1')
+ok(html.includes('style.css?v=20260822-npcgift2')
     && html.includes('js/dungeon.js?v=20260822-armor1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
-  && html.includes('tune_defaults.js?v=20260822-mp1'),
+  && html.includes('tune_defaults.js?v=20260822-npcgift2'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260822-mp1')
+ok(html.includes('js/data.js?v=20260822-npcgift2')
   && html.includes('js/audio.js?v=20260822-arena1')
-  && html.includes('js/mob.js?v=20260822-mp1')
-  && html.includes('js/territory.js?v=20260822-herogate1')
-  && html.includes('js/loop.js?v=20260822-armor1')
-  && html.includes('js/quests.js?v=20260821-tower4gate1'),
+  && html.includes('js/mob.js?v=20260822-npcgift2')
+  && html.includes('js/territory.js?v=20260822-npcgift2')
+  && html.includes('js/loop.js?v=20260822-npcgift2')
+  && html.includes('js/quests.js?v=20260822-npcgift2'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
 ok(serverSource.includes("'.webp': 'image/webp'"), '던전 WebP 지도를 정적 서버가 올바른 MIME으로 서빙해야 한다');
 ok(wasdSource.includes("typeof dungeonPlayerMoveMul === 'function'")

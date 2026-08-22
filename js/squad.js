@@ -602,6 +602,9 @@ class Squad {
   playCombatMotion(kind, targetPos, duration, targetSquad = null) {
     const w = this.el.querySelector('.char-wrap');
     if (!w) return;
+    w.classList.remove('strike', 'skill1', 'skill2', 'skill3', 'skill4');
+    void w.offsetWidth; // 리플로우로 애니메이션 재시작
+    w.classList.add(kind);
     // 대상 방향으로 몸 돌리기
     if (targetPos) {
       let left;
@@ -617,9 +620,6 @@ class Squad {
       }
       this.el.classList.toggle('flip', left);
     }
-    w.classList.remove('strike', 'skill1', 'skill2', 'skill3', 'skill4');
-    void w.offsetWidth; // 리플로우로 애니메이션 재시작
-    w.classList.add(kind);
     if (this.combatMotionTimer) clearTimeout(this.combatMotionTimer);
     /* 2026-08-21 — hit-stop은 CSS 애니메이션 시계를 멈추지만 setTimeout은 계속 간다.
      * 멈춘 만큼 기다리지 않으면 강한 타격일수록 공격 시트가 일찍 잘려 걷기 첫 칸으로 튄다. */
@@ -923,7 +923,7 @@ class Squad {
       const d = (bVal('train', 'stamina') * 100).toFixed(1), a = (bVal('train', 'combat') * 100).toFixed(1);
       floatText(this.pos, `방어 +${d}% 공격 +${a}%!`, true);
       log(`🏟️ [${guShort(atCamp)} 훈련도감 · ${trainPlace(atCamp)}] 훈련 완료! ${Math.round(TRAIN_BUFF / 60)}분간`
-        + ` 방어 +${d}% · 공격 +${a}% · 치명타 +${(bVal('train', 'tactics') * 100).toFixed(0)}%p`, 't-win');
+        + ` 방어 +${d}% · 공격 +${a}% · 치명타 +${(bVal('train', 'tactics') * 100).toFixed(0)}%`, 't-win');
     }
   }
   tickClinic(gdt) { // 치료소(종합병원): 즉시 부상병 치료 + 10초 주둔 시 공/방 +10% (플레이어 전용)

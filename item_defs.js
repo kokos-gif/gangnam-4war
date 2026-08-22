@@ -52,11 +52,14 @@ window.ITEM_DEFS = [
   { id: "old_map", name: "낡은 지도", png: "img/item/map/C_old_map.png", tier: 1, cat: "map", row: 1, stats: { move: 0.08, dodge: 0.04 } },
   { id: "general_map", name: "장군의 지도", png: "img/item/map/B_general_map.png", tier: 3, cat: "map", row: 1, stats: { move: 0.16, dodge: 0.08 } },
   { id: "taesu_map", name: "태수의 지도", png: "img/item/map/A_taesu_map.png", tier: 6, cat: "map", row: 1, stats: { move: 0.32, dodge: 0.16 } },
+
+  // 2026-08-22 — 주민 선물 생고기는 장착·드롭 풀에서 빼고 상점 매입만 허용한다.
+  { id: "raw_meat", name: "생고기", png: "img/item/material/raw_meat.png", icon: "🥩", tier: 1, cat: "material", sell: 5 },
 ];
 
 window.POTION_DEFS = [
   // 공력 물약 — 그림은 img/item/buff/potion/ 에 같은 파일명으로 나중에 넣는다
-  { id: "mp_potion_s", name: "공력 물약 (소)", png: "img/item/buff/potion/mp_potion_s.png", icon: "🧪", cat: "buff", tier: 1, axis: null, v: 0, hold: 5, mp: 20, buy: 12 },
+  { id: "mp_potion_s", name: "공력 물약 (소)", png: "img/item/buff/potion/mp_potion_s.png", icon: "🧪", cat: "buff", tier: 1, axis: null, v: 0, hold: 10, mp: 20, buy: 12 },
   { id: "mp_potion_m", name: "공력 물약 (중)", png: "img/item/buff/potion/mp_potion_m.png", icon: "🧪", cat: "buff", tier: 3, axis: null, v: 0, hold: 5, mp: 40, buy: 35 },
   { id: "mp_potion_l", name: "공력 물약 (대)", png: "img/item/buff/potion/mp_potion_l.png", icon: "🧪", cat: "buff", tier: 6, axis: null, v: 0, hold: 5, mp: 70, buy: 80 },
 

@@ -77,7 +77,7 @@ function updateHUD() {
    *   칩은 옛 '+30%'·'+10%' 를 그대로 말하고 있었다 — 밸런스를 잘못 읽게 하는 종류다.
    *   조건도 buffOn 으로 통일한다(옛 조건은 지속형 전용이라 범위·영구형에선 안 떴다). */
   if (player.buffOn('train')) typeTxt += ` 🛡+${pctOf(bVal('train', 'stamina'))}`
-    + ` ⚔+${pctOf(bVal('train', 'combat'))} 💥+${(bVal('train', 'tactics') * 100).toFixed(0)}%p`;
+    + ` ⚔+${pctOf(bVal('train', 'combat'))} 💥+${(bVal('train', 'tactics') * 100).toFixed(0)}%`;
   if (player.clinicOn) typeTxt += ` 🏥+${pctOf(bVal('clinic', 'book'))}`;
   if (player.medOn) typeTxt += ` 🎒+${Math.round(MED_BONUS * 100)}%`;
   if (player.villageOn) typeTxt += ` 🏯+${Math.round(TUNE.VILLAGE_BUFF_BONUS * 100)}% ${Math.ceil((player.villageUntil - gameTime) / 60)}분`;
@@ -200,7 +200,7 @@ const BUFF_SLOTS = [
     key: 'crit', icon: '💥', name: '치명',
     sources: () => {
       const s = [];
-      if (player && player.buffOn('train')) s.push(`🏫 진법훈련 +${(bVal('train', 'tactics') * 100).toFixed(0)}%p`);
+      if (player && player.buffOn('train')) s.push(`🏫 진법훈련 +${(bVal('train', 'tactics') * 100).toFixed(0)}%`);
       return s;
     },
   },
@@ -450,7 +450,7 @@ function inventoryItems() {
       const why = ok ? '' : (typeof itemWhyNot === 'function' ? itemWhyNot(d, player.type) : '착용 불가');
       const price = typeof itemSellPrice === 'function' ? itemSellPrice(d) : 0;
       list.push({
-        icon: '💠', png: (typeof itemPngPath === 'function' ? itemPngPath(d) : d.png) || '',
+        icon: d.icon || '💠', png: (typeof itemPngPath === 'function' ? itemPngPath(d) : d.png) || '',
         name: d.name, kind: ok ? '가방' : why, itemId: id, count: bag[id], locked: !ok,
         desc: ((typeof itemStatText === 'function' && itemStatText(d.stats)) || '')
           + (ok ? '\n더블클릭하면 장착합니다' : `\n${why} — 낄 수 없습니다 (상점에 팔 수 있습니다)`)

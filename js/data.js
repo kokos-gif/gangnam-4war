@@ -383,9 +383,9 @@ const ITEM_STATS = [
   ['atkspd', '공격속도', '%'],
   ['atk',    '공격력',   '%'],
   ['def',    '방어력',   '%'],
-  ['critc',  '치명타 확률', '%p'],
-  ['critm',  '치명타 피해', '%p'],
-  ['dodge',  '회피',     '%p'],
+  ['critc',  '치명타 확률', '%'],
+  ['critm',  '치명타 피해', '%'],
+  ['dodge',  '회피',     '%'],
 ];
 const UNIQUE_ITEMS = (typeof window !== 'undefined' && Array.isArray(window.ITEM_DEFS))
   ? window.ITEM_DEFS.filter(d => d && d.id) : [];
@@ -455,7 +455,10 @@ function snapItemTier(t) {
 /* 화면 표기 — 유통이 세 단이 된 마당에 숫자 티어는 헷갈리므로 등급명으로 보여 준다. */
 const ITEM_TIER_LABEL = { 1: '하급', 3: '중급', 6: '상급' };
 function itemTierLabel(d) { return ITEM_TIER_LABEL[itemTier(d)] || `${itemTier(d)}티어`; }
-function itemEquipSlot(d) { return ITEM_CAT_SLOT[itemCat(d)] || 'trinket'; }
+function itemEquipSlot(d) {
+  const cat = itemCat(d);
+  return cat === 'material' ? null : (ITEM_CAT_SLOT[cat] || 'trinket');
+}
 function itemInPlay(d) {
   return !!d && ITEM_TIERS_ON.includes(itemTier(d)) && !ITEM_CAT_OFF.has(itemCat(d));
 }
@@ -467,6 +470,7 @@ function itemUsable(d, type) {
 }
 /** 못 끼는 이유 한 줄 — 화면에 그대로 쓴다(왜 안 되는지 안 알려주면 고장으로 보인다) */
 function itemWhyNot(d, type) {
+  if (itemCat(d) === 'material') return '재료 · 장착 불가';
   const need = ITEM_CAT_TYPE[itemCat(d)];
   if (!need || need === type) return '';
   return `${TYPES[need].name} 전용`;
@@ -487,7 +491,8 @@ function itemBuyPrice(d) {
 }
 /** 상점 매입가(플레이어 판매가). 개별가가 없으면 기존 티어별 기본가를 쓴다. */
 function itemSellPrice(d) {
-  if (!itemInPlay(d)) return 0;
+  const material = !!d && itemCat(d) === 'material' && ITEM_TIERS_ON.includes(itemTier(d));
+  if (!itemInPlay(d) && !material) return 0;
   const price = explicitItemPrice(d, 'sell');
   return price === null ? (TUNE['ITEM_SELL_T' + itemTier(d)] || 0) : price;
 }
@@ -745,7 +750,7 @@ function potionEffectText(c) {
   const v = typeof c.mul === 'string' ? TUNE[c.mul] : c.mul;
   if (c.potionAxis) {                       // item_defs 소모품 — 장착과 같은 % 단위
     const n = Math.round(v * 1000) / 10;
-    return `${c.axis} +${n}${POTION_MUL_AXES.includes(c.potionAxis) ? '%' : '%p'}`;
+    return `${c.axis} +${n}%`;
   }
   return `${c.axis} ×${v}`;                 // 인삼·육포는 옛 배수 표기 그대로
 }

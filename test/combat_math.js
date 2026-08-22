@@ -288,6 +288,11 @@ ok(emptySkillRun.noMp.ok.every(v => v === false) && emptySkillRun.noMp.costs ===
   '공력이 부족하면 모션·차감·쿨다운을 모두 시작하지 않는다');
 near(TUNE.MP_REGEN, 3, '공력은 게임초당 3 회복');
 near(TUNE.MP_ON_KILL, 10, '플레이어 처치 보상은 스킬 한 발치 공력');
+near(TUNE.START_MP_POTION, 10, '새 게임 시작 공력 물약 지급 수');
+const combatMotionSource = String(Squad.prototype.playCombatMotion);
+ok(combatMotionSource.indexOf('w.classList.add(kind)')
+    < combatMotionSource.indexOf("this.el.classList.toggle('flip', left)"),
+  '첫 공격 방향 전환은 공격 클래스가 붙은 뒤 적용되어야 한다');
 ok(TUNE.SIEGE_FINAL_HP > 0 && TUNE.SIEGE_FINAL_HP < TUNE.CITY_HP,
   `SIEGE_FINAL_HP(${TUNE.SIEGE_FINAL_HP})는 지방성 CITY_HP(${TUNE.CITY_HP})보다 작아야 한다 — 데모 분량 기준`);
 ok(TUNE.SIEGE_CAPTURE_SEC === 5, '함락 후 점령 지연 5초');

@@ -22,8 +22,8 @@ function isCapitalGu(guName) {
 }
 function capitalLabelText(key, k) {
   return guFaction(k.capital) === key
-    ? `${k.label} 주요거점 · ${k.capital}`
-    : `${guShort(k.capital)}성 (주요거점 탈락)`;
+    ? `${k.label} 본성 · ${k.capital}`
+    : `${guShort(k.capital)}성 (본성 함락)`;
 }
 function updateCapitalLabels() {
   for (const [key, k] of Object.entries(KINGDOMS)) {
@@ -309,7 +309,7 @@ async function loadKingdomLayers() {
       });
       addTip(doorEl, () => {
         const K = KINGDOMS[guFaction(name)];
-        const cap = isCapitalGu(name) ? ' · 주요거점' : '';
+        const cap = isCapitalGu(name) ? ' · 본성' : '';
         const shop = guFaction(name) === playerKingdom ? '성문 클릭 → 가까우면 상점' : '적 성 상점 이용 불가';
         if (isAlly(name)) {
           const real = DONG_ALIAS[name] ? ` (${name})` : ''; // 별칭 쓰는 곳은 실제 법정동명 병기
@@ -344,7 +344,7 @@ async function loadKingdomLayers() {
         bindResearch(tc, 'train', trainPos(name));
         addTip(tc, () => `🏟️ ${guShort(name)} 훈련도감 (${trainPlace(name)})\n`
           + `${TRAIN_DWELL}초 주둔 → 방어 +${pctOf(bVal('train', 'stamina'))} · 공격 +${pctOf(bVal('train', 'combat'))}`
-          + ` · 치명타 +${(bVal('train', 'tactics') * 100).toFixed(0)}%p\n클릭 → 연구창`, trainPos(name));
+          + ` · 치명타 +${(bVal('train', 'tactics') * 100).toFixed(0)}%\n클릭 → 연구창`, trainPos(name));
       }
       // 치료소 마커 (종합병원) — 실좌표 있는 동에만
       if (CLINIC_POS[name]) {
@@ -393,7 +393,7 @@ async function loadKingdomLayers() {
       el.innerHTML = `<span class="crown">👑</span><span class="capital-text">${capitalLabelText(key, k)}</span>`;
       capitalLabels[key] = el.querySelector('.capital-text');
       new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(CAPITAL_POS[k.capital]).addTo(map);
-      addTip(el, () => `👑 ${capitalLabelText(key, k)}\n"${k.slogan}"\n함락 시 원래 자리의 이름만 주요거점 탈락으로 바뀝니다`, CAPITAL_POS[k.capital]);
+      addTip(el, () => `👑 ${capitalLabelText(key, k)}\n"${k.slogan}"\n함락 시 원래 자리의 이름만 본성 함락으로 바뀝니다`, CAPITAL_POS[k.capital]);
     }
     updateCapitalLabels();
     // 기마훈련소 마커 (각 진영 수도 공원) — 특임대 전직 시 기병 (item 시트 행2, 진영별)
@@ -600,7 +600,7 @@ function captureGu(name, k) {
   const kn = KINGDOMS[k].label.split(' ')[0];
   const pn = KINGDOMS[prev] ? KINGDOMS[prev].label.split(' ')[0] : '?';
   if (isCapitalGu(name)) {
-    log(`🔥🔥 주요거점 함락!! ${kn}군이 ${pn}의 주요거점 ${name}를 점령했습니다!!`, 't-siege');
+    log(`🔥🔥 본성 함락!! ${kn}군이 ${pn}의 본성 ${name}를 점령했습니다!!`, 't-siege');
   } else {
     log(`🚩 ${kn}군이 ${name}를 점령! (${pn} → ${kn})`, 't-siege');
   }

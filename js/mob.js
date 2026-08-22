@@ -462,6 +462,22 @@ function mobRecruitBookDrop(mob, tier, roll = Math.random()) {
   if (typeof renderInventory === 'function') renderInventory();
   return true;
 }
+/** 장비·모병책과 별도 굴림인 소모품. 몹과 같은 유통 등급에서 모병책만 제외한다. */
+function mobBuffItemDrop(mob, tier, roll = Math.random()) {
+  const rate = Math.max(0, Math.min(1, mobTune('BUFF_ITEM_DROP', 0.15)));
+  if (!mob || roll >= rate || typeof addPotion !== 'function'
+      || typeof POTION_DEFS === 'undefined') return false;
+  const snapped = snapItemTier(tier);
+  const pool = POTION_DEFS.filter(d => itemTier(d) === snapped && !d.recruitPct
+    && typeof POTION_BY_ID === 'object' && POTION_BY_ID[d.id]);
+  const d = pool.length ? rand(pool) : null;
+  if (!d || addPotion(d.id, 1) < 1) return false;
+  const icon = d.icon || '🧪';
+  floatText(mob.pos, `${icon} ${d.name}!`, true);
+  log(`${icon} [${mob.type.name}] ${d.name} 획득`, 't-win');
+  if (typeof renderInventory === 'function') renderInventory();
+  return true;
+}
 /* [아이템 확장 지점] 좀도둑·우두머리 전리품 — UNIQUE_ITEMS에 등록만 하면 여기서 지급된다.
  * 군영 '소환창' 계통(tryUniqueDrop)과는 일부러 분리 — 서로의 기회를 잡아먹지 않게. */
 function mobLootDrop(mob, flees) {
@@ -511,6 +527,7 @@ function mobLootDrop(mob, flees) {
     tier = normalMobItemTier(mob);
   }
   mobRecruitBookDrop(mob, tier);                     // 장비 가방·드롭 성공과 무관한 별도 굴림
+  mobBuffItemDrop(mob, tier);                        // 모병책과도 겹치지 않는 소모품 별도 굴림
   const renderGuaranteedDrop = () => {
     if (guaranteedDropAdded && typeof renderInventory === 'function') renderInventory();
   };

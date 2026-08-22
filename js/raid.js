@@ -183,7 +183,7 @@ function tickDokkaebiRaidPatrol() {
 }
 
 const CONTINUOUS_RAID_SPEAKER = '포모장군';
-const CONTINUOUS_RAID_WARNING = '지금 안 치면 늦는다! 매수세가 몰려온다!';
+const CONTINUOUS_RAID_WARNING = '지금 안 치면 늦는다! 적이 몰려온다!';
 
 const continuousRaidState = {
   phase: 'idle',       // idle → warning → active → cooldown

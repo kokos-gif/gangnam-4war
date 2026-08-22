@@ -906,6 +906,35 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 }
 #dungeon-enter { background: linear-gradient(#f2c35e, #b67820); }
 
+#npc-talk {
+  position: absolute; top: 18%; left: 50%; transform: translateX(-50%);
+  z-index: 950; width: min(390px, calc(100vw - 32px)); padding-bottom: 12px;
+  background: var(--hanji); color: var(--ink); border-radius: 6px;
+  outline: 2px solid var(--ink); outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px var(--gilt), 0 10px 32px rgba(0,0,0,.42);
+}
+#npc-talk-head {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; border-bottom: 1px solid rgba(47,38,26,.25);
+  font: 900 var(--fs-lg) var(--font-display); letter-spacing: 1px;
+}
+#npc-talk-close { border: 0; background: transparent; color: var(--ink); cursor: pointer; font-size: var(--fs-md); }
+#npc-talk-content { display: grid; grid-template-columns: 68px 1fr; gap: 12px; align-items: center; padding: 14px; }
+#npc-talk-portrait {
+  display: grid; place-items: center; width: 64px; height: 64px;
+  border: 1px solid rgba(47,38,26,.35); border-radius: 5px; background: rgba(255,255,255,.28);
+  font: 36px/1 "Segoe UI Emoji", "Apple Color Emoji", sans-serif;
+}
+#npc-talk-portrait::before { content: var(--npc-talk-icon, "👤"); }
+#npc-talk-copy { min-width: 0; }
+#npc-talk-body { margin: 0; font-weight: 800; line-height: 1.55; overflow-wrap: anywhere; }
+#npc-talk-gift { margin: 8px 0 0; color: #7d3d0b; font-weight: 900; line-height: 1.4; }
+#npc-talk-actions { display: flex; justify-content: flex-end; padding: 0 14px; }
+#npc-talk-actions button {
+  padding: 7px 15px; border: 1px solid #8e6828; border-radius: 5px; cursor: pointer;
+  background: linear-gradient(#f2c35e, #b67820); color: var(--ink); font-weight: 800;
+}
+
 /* ===== 던전 B1 ===== */
 .dungeon-gate {
   display: flex; flex-direction: column; align-items: center; cursor: pointer;
@@ -962,6 +991,8 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 #shop-sub { padding: 4px 14px 0; font-size: var(--fs-xs); color: var(--ink-soft); }
 #shop-gold, #armory-goldrow, #academy-goldrow, #building-goldrow { padding: 4px 14px 8px; font-weight: 700; color: #7a5a24; }
 #shop-items, #armory-items, #academy-items, #building-items { padding: 0 10px 12px; }
+#shop-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#shop-items .shop-item { margin-top: 0; }
 .shop-item {
   display: flex; align-items: center; gap: 10px; padding: 9px 8px; margin-top: 6px;
   background: rgba(47,38,26,.06); border: 1px solid rgba(47,38,26,.18); border-radius: 4px;
@@ -971,6 +1002,7 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 .shop-icon { font-size: 22px; }
 .shop-info { flex: 1; display: flex; flex-direction: column; }
 .shop-info small { color: var(--ink-soft); font-size: var(--fs-xs); }
+.shop-tier { white-space: nowrap; }
 .shop-buy {
   padding: 7px 12px; font-size: var(--fs-sm); font-weight: 800; cursor: pointer;
   background: linear-gradient(180deg, #8a6a2f, #6b4f1e); color: #ffe9b8;
@@ -990,7 +1022,7 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
   border: 1px solid #6fbd85; border-radius: 4px; white-space: nowrap; }
 .shop-sell:hover { filter: brightness(1.25); }
 /* 사기 목록과 팔기 목록을 가르는 줄 — 없으면 둘이 한 덩어리로 읽힌다 */
-.shop-sep { margin: 8px 0 4px; padding-top: 7px; font-size: var(--fs-xs); font-weight: 800;
+.shop-sep { grid-column: 1 / -1; margin: 8px 0 4px; padding-top: 7px; font-size: var(--fs-xs); font-weight: 800;
   color: #7a5a24; border-top: 1px solid rgba(201,164,92,.55); }
 
 /* ===== 나룻배 / 나루터 ===== */
@@ -2234,6 +2266,7 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
   .kingdom-grid, .type-grid { grid-template-columns: 1fr; }
   .tutorial-skip { position: static; display: block; margin: 12px 0 0 auto; }
   .tutorial-guide { --tutorial-guide-top: 54px; }
+  #shop-items { grid-template-columns: 1fr; }
 }
 .unit .name-tag {
   margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;

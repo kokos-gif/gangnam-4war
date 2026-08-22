@@ -256,6 +256,7 @@ const G = loadGameJoined(LAIR_FILES, `({
 })`);
 
 const DropG = loadGameJoined(ITEM_FILES.concat([
+  'js/hud.js',
   'js/water.js', 'js/territory.js', 'js/sites_lairs.js', 'js/npcs.js', 'js/mob.js', 'js/raid.js',
 ]), `({
   bossWeaponDropProbe: type => {
@@ -278,6 +279,27 @@ const DropG = loadGameJoined(ITEM_FILES.concat([
         valid: !!(d && itemEquipSlot(d) === 'weapon' && itemUsable(d, type)) };
     } finally {
       player = oldPlayer; bag = oldBag; log = oldLog; floatText = oldFloatText; Math.random = oldRandom;
+      if (hadRender) globalThis.renderInventory = oldRender; else delete globalThis.renderInventory;
+    }
+  },
+  buffDropProbe: (tier, roll, random) => {
+    const oldPlayer = player, oldBag = potionBag, oldLog = log, oldFloatText = floatText;
+    const oldRandom = Math.random, hadRender = Object.prototype.hasOwnProperty.call(globalThis, 'renderInventory');
+    const oldRender = globalThis.renderInventory;
+    try {
+      player = { type: 'inf', pos: [127, 37.5] };
+      potionBag = {};
+      log = () => {};
+      floatText = () => ({});
+      Math.random = () => random;
+      globalThis.renderInventory = () => {};
+      registerPotions();
+      const dropped = mobBuffItemDrop({ name: '시험 몹', type: { name: '시험 몹' }, pos: player.pos }, tier, roll);
+      const ids = Object.keys(potionBag).filter(id => potionBag[id] > 0);
+      const d = ids.length === 1 ? POTION_BY_ID[ids[0]] : null;
+      return { dropped, count: ids.length, tier: d ? itemTier(d) : 0, recruit: !!(d && d.recruitPct) };
+    } finally {
+      player = oldPlayer; potionBag = oldBag; log = oldLog; floatText = oldFloatText; Math.random = oldRandom;
       if (hadRender) globalThis.renderInventory = oldRender; else delete globalThis.renderInventory;
     }
   },
@@ -440,6 +462,13 @@ for (const type of ['inf', 'arc', 'spear']) {
   ok(drop.count === 1 && drop.renders === 1 && drop.valid,
     `돈깨비왕 확정 상급 무기가 ${type} 병종용으로 한 번 지급·갱신되지 않는다`);
 }
+for (const tier of [1, 3, 6]) {
+  const drop = DropG.buffDropProbe(tier, 0, 0);
+  ok(drop.dropped && drop.count === 1 && drop.tier === tier && !drop.recruit,
+    `${tier}등급 몹의 별도 소모품 굴림이 같은 등급 비모병 소모품을 지급하지 않는다`);
+}
+ok(!DropG.buffDropProbe(1, G.TUNE.BUFF_ITEM_DROP, 0).dropped,
+  '별도 소모품 드롭 확률 상한 경계에서 지급된다');
 ok(G.mobLairLife(() => 0) === G.TUNE.MOB_LAIR_LIFE_MIN, '소굴 최소 수명 경계가 틀렸다');
 ok(G.mobLairLife(() => 1) === G.TUNE.MOB_LAIR_LIFE_MAX, '소굴 최대 수명 경계가 틀렸다');
 const life = G.lifecycleProbe();
