@@ -301,9 +301,14 @@ function spawnMob(kind, forcedKey = null, options = null) {
   el.addEventListener('click', ev => { ev.stopPropagation(); huntMob(mob); });
   mob.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(pos).addTo(map);
   // 전투를 가리지 않도록 지도 정보창은 이름과 현재 남은 수만 한 줄로 제한한다.
-  addTip(el, () => `${name} · ${Math.max(0, Math.ceil(mob.hp))}명`);
+  addTip(el, () => `${name} · ${mobCountLabel(mob)}`);
   mobs.push(mob);
   return mob;
+}
+/* 2026-08-21 — 여우·늑대·도깨비에게 '명'은 안 맞는다. 사람(도적)만 병력 단위를 쓴다. */
+function mobCountLabel(mob) {
+  const n = Math.max(0, Math.ceil(mob.hp));
+  return mob.kind === 'bandit' ? `${n}명` : `HP ${n}`;
 }
 /* 드롭량 — 우두머리는 배수 적용. 개체별 오버라이드 우선(mobStat), 없는 항목은 0 */
 function mobDrop(mob, what) {

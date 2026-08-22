@@ -1012,6 +1012,7 @@ function tickPatrol(gdt) {
 const heroes = {};        // 진영 키 → 지역 순찰 영웅 Squad
 const capitalHeroes = {}; // 진영 키 → 주요거점 주변 순찰 퀘스트 영웅
 const heroRespawn = {};   // 진영 키 → 부활 예정 시각(gameTime)
+const capitalHeroRespawn = {}; // 진영 키 → 주요거점 영웅 부활 예정 시각(gameTime)
 const heroRoute = {};     // 진영 키 → { dongs, path, sig, skipped }
 let heroSigCd = 0;        // 영토 변화 재확인 주기(실시간 초) — 매 프레임 52동을 훑지 않게
 
@@ -1140,11 +1141,10 @@ function spawnCapitalHero(k) {
   if (!pos) return null;
   const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '장군', TUNE.HERO_TROOPS, k);
   h.questHero = true;
+  h.heroAtk = TUNE.HERO_ATK_MUL;
+  h.heroDef = TUNE.HERO_DEF_MUL;
   h.el.classList.add('hero-unit', 'quest-hero');
   h.el.classList.remove('enemy-unit');
-  const gauge = h.el.querySelector('.gauge'), troops = h.el.querySelector('.troops-label');
-  if (gauge) gauge.classList.add('hidden');
-  if (troops) troops.classList.add('hidden');
   const tag = h.el.querySelector('.name-tag');
   if (tag) tag.textContent = `[${KINGDOMS[k].label.split(' ')[0]}-영웅]`;
   h.el.addEventListener('click', ev => {
@@ -1153,6 +1153,7 @@ function spawnCapitalHero(k) {
   }, true);
   h.questTo = null;
   h.questHold = 2 + Math.random() * 4;
+  enemies.push(h);   // 이게 없으면 tryStartBattles가 영영 못 본다
   capitalHeroes[k] = h;
   return h;
 }
@@ -1163,6 +1164,7 @@ function clearCapitalHeroes() {
     if (h && h.shadowMarker) h.shadowMarker.remove();
     delete capitalHeroes[k];
   }
+  Object.keys(capitalHeroRespawn).forEach(k => delete capitalHeroRespawn[k]);
 }
 function spawnAllHeroes() {
   for (const k of Object.keys(KINGDOMS)) {
@@ -1172,9 +1174,11 @@ function spawnAllHeroes() {
   }
 }
 
-/* 퀘스트 영웅은 전투·지역 지원에 참가하지 않고 주요거점 동 안에서만 짧게 순찰한다. */
+/* 주요거점 영웅은 지역 지원에는 참가하지 않고 주요거점 동 안에서만 짧게 순찰한다. */
 function tickCapitalHero(k, h, gdt) {
   if (!h || h.state === 'dead') return;
+  // 교전·퇴각 중에는 전투 코드가 주인이다 — 순찰이 stop()과 싸우면 제자리에서 떤다.
+  if (h.state === 'battle' || h.state === 'retreat') { h.questTo = null; h.questHold = TUNE.HERO_HOLD; return; }
   if (typeof tickNpcNarration === 'function') tickNpcNarration(h, 'hero');
   if (h.questHold > 0) {
     h.questHold -= gdt;
@@ -1268,7 +1272,17 @@ function tickHero(gdt, dt) {
   for (const k of Object.keys(KINGDOMS)) {
     if (k === 'neutral' || !KINGDOMS[k].capital) continue;
     const questHero = capitalHeroes[k];
-    tickCapitalHero(k, questHero, gdt);
+    if (!questHero || questHero.state === 'dead') {
+      if (!capitalHeroRespawn[k]) capitalHeroRespawn[k] = gameTime + TUNE.HERO_RESPAWN;
+      else if (gameTime >= capitalHeroRespawn[k]) {
+        delete capitalHeroRespawn[k];
+        delete capitalHeroes[k];
+        spawnCapitalHero(k);
+      }
+    } else {
+      delete capitalHeroRespawn[k];
+      tickCapitalHero(k, questHero, gdt);
+    }
     const h = heroes[k];
 
     // ---- 전멸 → 부활 ----

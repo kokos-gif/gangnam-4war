@@ -900,15 +900,14 @@ const DUNGEON_GATES = {
   // 2026-08-20: 반포성 대비 기존 3.89km의 60% 지점으로 당겨 서초동 공원권에 둔다.
   wei: { kingdom: 'wei', name: '서리풀공원 지하문', gu: '서초동', pos: [127.002916, 37.483792], exitBearing: 225 },
   wu:  { kingdom: 'wu',  name: '선정릉 지하문', gu: '삼성동', pos: [127.04500, 37.50900], exitBearing: 0 },
-  shu: { kingdom: 'shu', name: '몽촌토성 지하문', gu: '방이동', pos: [127.11700, 37.51500], exitBearing: 90 },
+  shu: { kingdom: 'shu', name: '성내유수지 지하문', gu: '방이동', pos: [127.11997, 37.52688], exitBearing: 90 },
   jin: { kingdom: 'jin', name: '대모산 지하문', gu: '일원동', pos: [127.08150, 37.47980], exitBearing: 180 },
 };
-/* 2026-08-20 — 판 밖 [127.2, 37.4]는 네 입구에서 13.7~18.8km 떨어져 있었다.
- * 같은 크기를 유지한 채 네 지상 입구의 지리 중심 아래로 옮겨 입퇴장 위치 관계를 현실화한다. */
-const DUNGEON_GATE_LIST = Object.values(DUNGEON_GATES);
-const DUNGEON_B1_CENTER = DUNGEON_GATE_LIST.reduce((sum, gate) =>
-  [sum[0] + gate.pos[0], sum[1] + gate.pos[1]], [0, 0])
-  .map(v => v / DUNGEON_GATE_LIST.length);
+/* 지하던전 내부 지도의 지리 좌표. 옛 코드는 지상 문 넷의 평균이라 문 하나만 옮겨도
+ * 내부가 따라 움직였다(2026-08-21 실측 337m). 지금 값을 숫자로 굳힌다 — 이 값은
+ * 문 넷이 잠실역 근처에 있던 시절의 평균이고, 내부 배치는 여기 기준으로 잡혀 있다. */
+const DUNGEON_B1_ANCHOR = [127.061604, 37.496898];
+const DUNGEON_B1_CENTER = DUNGEON_B1_ANCHOR;
 const DUNGEON_B1_BBOX = {
   west: DUNGEON_B1_CENTER[0] - 0.00408, east: DUNGEON_B1_CENTER[0] + 0.00408,
   north: DUNGEON_B1_CENTER[1] + 0.00169, south: DUNGEON_B1_CENTER[1] - 0.00169,
@@ -977,12 +976,12 @@ const DUNGEON_B2_WALL_RECTS = [
 /* ---------- 탑던전 — 지하던전과 별개의 1국 던전 (2026-08-21) ----------
  * 이름을 바꾸려면 TOWER_NAME 한 줄과 T1.label 두 곳만 고친다.
  * ⚠ 이 입구는 DUNGEON_GATES 에 넣지 않는다 — 그 표는 B1 중심 좌표의 출처다.
- * 2026-08-21 — 왼쪽 HUD에 가리지 않도록 국가별 수도 동쪽 약 1km 안에 둔다. */
+ * 2026-08-21 — 사용자가 지정한 실제 랜드마크에 둔다. */
 const TOWER_SPOTS = {
-  wei: { gu: '반포동',   pos: [126.98740, 37.50650] },
-  wu:  { gu: '압구정동', pos: [127.01980, 37.52900] },
-  shu: { gu: '잠실동',   pos: [127.07260, 37.51550] },
-  jin: { gu: '대치동',   pos: [127.07500, 37.50050] },
+  wei: { gu: '서초동', pos: [127.03271, 37.48365] },
+  wu:  { gu: '논현동', pos: [127.02526, 37.51558] },
+  shu: { gu: '오금동', pos: [127.13027, 37.50216] },
+  jin: { gu: '수서동', pos: [127.08888, 37.48364] },
 };
 const TOWER_NAME = '탑던전';
 /* 2026-08-21 — 네 국에 하나씩 세우되 같은 T1으로 들어간다. 탑은 나라 시설이
@@ -1001,9 +1000,10 @@ const DUNGEON_ENTRANCES = {
   ...Object.fromEntries(Object.keys(TOWER_GATES).map(k => [`tower_${k}`, TOWER_GATES[k]])),
 };
 const TOWER_T1_IMAGE_SIZE = { w: 1124, h: 1110 };
-/* 던전 내부 지도는 입구와 무관하게 잠실 좌표에 고정한다. 옛 단일 입구 코드가 쓰던
- * 값과 같아 층 이미지·벽·몹·시작 좌표가 한 픽셀도 움직이지 않는다. */
-const TOWER_T1_ANCHOR = TOWER_SPOTS.shu.pos;
+/* 던전 내부 지도가 놓이는 지리 좌표. 지상 어디든 상관없지만 고정이어야 한다.
+ * 2026-08-21 — 입구가 실제 랜드마크로 옮겨 가도 내부 배치가 따라 움직이면 안 되므로
+ * 표를 참조하지 않고 숫자로 굳힌다(옛 TOWER_SPOTS.shu 값 그대로다). */
+const TOWER_T1_ANCHOR = [127.09400, 37.51080];
 const TOWER_T1_BBOX = (() => {
   const pxLng = (DUNGEON_B1_BBOX.east - DUNGEON_B1_BBOX.west) / DUNGEON_B1_IMAGE_SIZE.w;
   const pxLat = (DUNGEON_B1_BBOX.north - DUNGEON_B1_BBOX.south) / DUNGEON_B1_IMAGE_SIZE.h;

@@ -10,7 +10,7 @@ function ok(cond, msg) { if (cond) pass++; else fails.push(msg); }
 function near(a, b, eps = 1e-9) { return Math.abs(a - b) <= eps; }
 
 const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
-  DUNGEON_GATES, DUNGEON_ENTRANCES, TOWER_GATES, TOWER_SPOTS, TOWER_T1_BBOX, DUNGEON_FLOORS,
+  DUNGEON_GATES, DUNGEON_ENTRANCES, TOWER_GATES, TOWER_SPOTS, TOWER_T1_ANCHOR, TOWER_T1_BBOX, DUNGEON_FLOORS,
   DUNGEON_B1_CENTER, DUNGEON_WALL_RINGS, DUNGEON_RUNTIME, MOB_TYPES, TUNE,
   dungeonFloorPoint, dungeonFloorAt, pointInDungeonWall, pointInHanRiver, clampMoveBeforeHan,
   dungeonPlayerMoveMul, haversine, guAt, guFaction, CAPITAL_OFFICE, CAPITAL_POS, GU_OFFICE,
@@ -243,10 +243,8 @@ ok(near(weiGateDistanceRatio, 0.6, 0.01)
     && G.DUNGEON_GATES.wei.gu === '서초동'
     && G.DUNGEON_GATES.wei.name === '서리풀공원 지하문',
   `반포 던전 입구가 공원권의 기존 거리 60% 지점이 아니다 (${(weiGateDistanceRatio * 100).toFixed(1)}%)`);
-const gateCenter = Object.values(G.DUNGEON_GATES).reduce((sum, gate) =>
-  [sum[0] + gate.pos[0], sum[1] + gate.pos[1]], [0, 0]).map(v => v / Object.keys(G.DUNGEON_GATES).length);
-ok(G.haversine(G.DUNGEON_B1_CENTER, gateCenter) < 0.1,
-  'B1 중심은 네 지상 입구의 지리 중심과 일치해야 한다');
+ok(G.DUNGEON_B1_CENTER[0] === 127.061604 && G.DUNGEON_B1_CENTER[1] === 37.496898,
+  'B1 중심은 지상 입구와 무관한 기존 고정 앵커여야 한다');
 ok(Math.max(...Object.values(G.DUNGEON_GATES).map(gate => G.haversine(gate.pos, G.DUNGEON_B1_CENTER))) < 7000,
   'B1이 지상 입구에서 7km 이상 떨어진 판 밖 좌표면 안 된다');
 ok(Object.keys(G.DUNGEON_FLOORS).length === 3 && floor.no === 1 && b2.no === 2 && t1.no === 1,
@@ -322,8 +320,6 @@ for (const [key, spot] of Object.entries(G.TOWER_SPOTS)) {
   ok(G.guFaction(spot.gu) === key, `${key} 탑이 자기 진영 영토에 있지 않다`);
   ok(!G.pointInHanRiver(spot.pos), `${key} 탑이 한강 위에 있다`);
   ok(towerOccupied.every(p => G.haversine(p, spot.pos) > 320), `${key} 탑이 기존 주요지와 겹친다`);
-  ok(G.haversine(G.CAPITAL_POS[spot.gu], spot.pos) <= 1200,
-    `${key} 탑이 수도에서 1.2km보다 멀어 시작 화면에 들어오기 어렵다`);
   const gate = G.TOWER_GATES[key];
   ok(gate.floorKey === 'T1' && gate.landmark === true && gate.icon === '🗼'
       && gate.kingdom === null && gate.key === `tower_${key}`,
@@ -333,6 +329,13 @@ for (const [key, spot] of Object.entries(G.TOWER_SPOTS)) {
   ok(Array.isArray(t1.entryPx[`tower_${key}`]),
     `${key} 입구로 들어가면 T1 시작 좌표를 못 찾는다`);
 }
+// 탑 좌표는 사용자가 고른 실제 랜드마크다. 숫자를 임의로 옮기지 않는다.
+ok(G.TOWER_SPOTS.shu.gu === '오금동' && G.TOWER_SPOTS.wei.gu === '서초동'
+    && G.TOWER_SPOTS.wu.gu === '논현동' && G.TOWER_SPOTS.jin.gu === '수서동',
+  '탑 입구가 사용자가 지정한 랜드마크 동에서 벗어났다');
+// 두 던전 내부는 지상 입구가 움직여도 제자리여야 한다.
+ok(G.TOWER_T1_ANCHOR[0] === 127.09400 && G.DUNGEON_B1_CENTER[0] === 127.061604,
+  '던전 내부 앵커가 지상 입구를 따라 움직였다');
 for (const [key, gate] of Object.entries(G.DUNGEON_GATES)) {
   ok(gate.kingdom === key && G.guFaction(gate.gu) === key, `${key} 입구의 국가·소속 동이 맞아야 한다`);
   ok(G.guAt(gate.pos) === gate.gu, `${gate.name} 좌표가 ${gate.gu} 폴리곤 안이어야 한다`);
@@ -497,9 +500,9 @@ ok(html.includes('style.css?v=20260821-castlezoom1')
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
   && html.includes('tune_defaults.js?v=20260821-castlezoom1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260821-tower4gate1')
-  && html.includes('js/mob.js?v=20260821-dokkaebi-king2')
-  && html.includes('js/territory.js?v=20260821-tower1')
+ok(html.includes('js/data.js?v=20260821-landmark1')
+  && html.includes('js/mob.js?v=20260821-landmark1')
+  && html.includes('js/territory.js?v=20260821-landmark1')
   && html.includes('js/loop.js?v=20260821-tower4gate1')
   && html.includes('js/quests.js?v=20260821-tower4gate1'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
@@ -544,11 +547,11 @@ ok(Object.values(G.TOWER_GATES).every(gate => gate.landmark === true && gate.ico
     && css.includes('.dungeon-gate.landmark-gate .dungeon-gate-art'),
   '탑 입구 랜드마크 표식·아이콘·내부 아트 스타일 연결이 없다');
 // 지침12 ⑥ — T1 내부 상자는 입구가 아니라 잠실 고정 앵커에서 계산해야 한다.
-ok(dataSource.includes('const TOWER_T1_ANCHOR = TOWER_SPOTS.shu.pos;')
+ok(dataSource.includes('const TOWER_T1_ANCHOR = [127.09400, 37.51080];')
     && dataSource.includes('TOWER_T1_ANCHOR[0] - halfW')
     && !/TOWER_T1_BBOX[\s\S]{0,400}TOWER_GATE/.test(dataSource),
   '탑 내부 지도 상자가 아직 게이트 좌표를 물고 있다');
-ok(Math.abs(G.TOWER_T1_BBOX.west - (G.TOWER_SPOTS.shu.pos[0]
+ok(Math.abs(G.TOWER_T1_BBOX.west - (G.TOWER_T1_ANCHOR[0]
     - (G.TOWER_T1_BBOX.east - G.TOWER_T1_BBOX.west) / 2)) < 1e-9,
   '탑 내부 상자가 잠실 앵커 중심이 아니다');
 // 지침11 ⑥ — 탑 입구는 줌 상한 없이 건물 곡선을 따르고, 최대 줌아웃에서만 하한 0.5를 둔다.
@@ -582,8 +585,8 @@ ok(appSource.includes("map.on('styledata'") && appSource.includes('restoreDungeo
 ok((dungeonSource.match(/clearMobs\(\)/g) || []).length === 1
   && !dungeonSource.includes('player.weaponTier = floor.rewardTier'),
   '전체 몹 삭제는 리셋 한 곳에만 남고 B1 보상은 지급이 아닌 개방이어야 한다');
-ok(!dungeonSource.includes("name: '먽촌토성 지하문'") && fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8').includes("name: '몽촌토성 지하문'"),
-  '몽촌토성 입구 문구가 정확해야 한다');
+ok(fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8').includes("name: '성내유수지 지하문'"),
+  '성내유수지 입구 문구가 정확해야 한다');
 
 G.blackoutFailureProbe().then(result => {
   ok(result.result === false && !result.transitioning && !result.active && result.hidden,
