@@ -1322,6 +1322,15 @@ function tickHero(gdt, dt) {
     // 교전·퇴각 중에는 전투 코드가 주인이다. 붙은 자리를 지키도록 사수 시간만 채워 둔다
     if (h.state === 'battle' || h.state === 'retreat') { h.heroTo = null; h.heroHold = TUNE.HERO_HOLD; continue; }
 
+    /* 2026-08-22 — 공성 중 순찰 AI가 목표를 덮어쓰지 못하게 대장군을 성에 묶는다. */
+    if (h.siegeHold) {
+      h.heroMob = null;
+      h.heroTo = null;
+      h.heroBack = null;
+      heroMoveTo(h, h.siegeHold, BASE_SPEED * TUNE.HERO_RESPOND_SPEED * gdt);
+      continue;
+    }
+
     // ---- 영지 이탈 안전망 (2초마다) — 점령으로 발밑 땅이 넘어가는 경우가 실제로 있다 ----
     h.heroTerr -= dt;
     if (h.heroTerr <= 0) {

@@ -429,7 +429,8 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     const stepAfterBegin = questTourState.step;
     const completedAfterBegin = questTourState.completed.slice();
     globalThis.cityDefenders = {};
-    globalThis.heroes = {};
+    const siegeHero = { state: 'idle', troops: 225, siegeHold: null };
+    globalThis.heroes = { [target.kingdom]: siegeHero };
     map = { project: p => ({ x: p[0], y: p[1] }) };
     const originalCommandAttack = commandAttack;
     commandAttack = () => {};
@@ -439,7 +440,12 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     const defender = questTourState.siegeDefender;
     defender.state = 'dead'; defender.troops = 0;
     tickQuestTour();
+    const blockedByHero = questTourState.siegePhase === 'siege';
+    const heroHeldAtCapital = siegeHero.siegeHold && siegeHero.siegeHold.join(',') === target.pos.join(',');
+    siegeHero.state = 'dead'; siegeHero.troops = 0;
+    tickQuestTour();
     const capturePhase = questTourState.siegePhase;
+    const heroReleased = siegeHero.siegeHold === null;
     const alliesAfterCapture = questTourState.allies.length;
     let captured = null;
     globalThis.captureGu = (name, kingdom) => { captured = { name, kingdom }; };
@@ -451,7 +457,7 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
       completed: questTourState.completed.slice(), goldBeforeSiege, gold: player.gold, target,
       rivalSymmetric, rivalKeys, rivalTarget, fallbackTarget, jumped, warpDistance,
       alliesAtSpawn: alliesAtSpawn.map(s => ({ kingdom: s.kingdom, type: s.type, siegeAlly: s.siegeAlly })),
-      alliesAfterCapture,
+      alliesAfterCapture, blockedByHero, heroHeldAtCapital, heroReleased,
       siegeBegan, siegeActive, beginPhase, goldAfterBegin, stepAfterBegin, completedAfterBegin,
       assaultPhase, capturePhase, defenderCity: defender.cityDefender,
       captured, moved };
@@ -587,6 +593,8 @@ assert(questProbe.fallbackTarget && questProbe.fallbackTarget.capital !== '잠�
 assert(questProbe.siegeBegan && questProbe.siegeActive && questProbe.beginPhase === 'march'
     && questProbe.assaultPhase === 'siege' && questProbe.capturePhase === 'capture',
   '공성 이동이 진군→교전→점령 대기 단계로 이어지지 않았다');
+assert(questProbe.blockedByHero && questProbe.heroHeldAtCapital && questProbe.heroReleased,
+  '대장군 필수 처치·성 고정·함락 후 해제가 이어지지 않았다');
 assert(questProbe.goldAfterBegin === 57 && questProbe.stepAfterBegin === 5
     && !questProbe.completedAfterBegin[5], '공성 진군을 누른 순간 6단계 완료·보상을 미리 주면 안 된다');
 assert(questProbe.moved && questProbe.moved.icon === '🏯'
@@ -1082,6 +1090,7 @@ assert(!questSource.includes('gameOver('));
 assert(questSource.includes("commandMove(target.pos.slice(), '🏯')"));
 assert(questSource.includes('function siegeTravelActive()'));
 assert(questSource.includes('function siegeBgmActive()'));
+assert(territorySource.includes('if (h.siegeHold)'));
 assert(questSource.includes("el.className = 'quest-contract-marker'"));
 assert(questSource.includes("el.innerHTML = '<div class=\"quest-contract-inner\""));
 assert(territorySource.includes("typeof questTourEvent === 'function') questTourEvent('capture')"));
@@ -1260,7 +1269,7 @@ assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260822-troopchatter1'));
 assert(indexSource.includes('js/combat.js?v=20260822-mp1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260822-cavalrystable1'));
+assert(indexSource.includes('js/territory.js?v=20260822-siege1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260822-npcgift2'));
 assert(indexSource.includes('js/hud.js?v=20260822-cavalrystable1'));

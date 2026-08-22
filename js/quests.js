@@ -361,7 +361,7 @@ function questTourBeginAssault() {
   cityDefenders[t.capital] = d;
   questTourState.siegeDefender = d;
   const hero = typeof heroes === 'object' ? heroes[t.kingdom] : null;
-  if (hero && hero.state !== 'dead' && typeof hero.moveTo === 'function') hero.moveTo(t.pos.slice(), 1);
+  if (hero && hero.state !== 'dead') hero.siegeHold = t.pos.slice();
   const castle = `${t.capital.replace(/동$/, '')}성`;
   if (typeof floatText === 'function') floatText(t.pos, `⚔️ ${castle} 공성 개시!`, false);
   if (typeof log === 'function') log(`⚔️ ${castle} 공성 개시! 수비군 ${hp}명이 성문을 지킵니다`, 't-siege');
@@ -394,6 +394,8 @@ function questTourBeginCapture() {
   const castle = `${t.capital.replace(/동$/, '')}성`;
   if (typeof floatText === 'function') floatText(t.pos, `🏯 ${castle} 함락!`, true);
   if (typeof log === 'function') log(`🏯 ${castle} 함락! 적군이 물러납니다`, 't-win');
+  const hero = typeof heroes === 'object' ? heroes[t.kingdom] : null;
+  if (hero) hero.siegeHold = null;
   questTourClearAllies();
   if (typeof log === 'function') log('🚩 원군이 본대로 복귀합니다', 't-info');
   questTourRender(true);

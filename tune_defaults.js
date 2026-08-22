@@ -422,7 +422,7 @@ const TUNE_DEFAULTS = {
   SIEGE_ARRIVE_M: 260,        // 성에서 이 거리 안에 들면 공성 개시
   SIEGE_FINAL_HP: 112,        // 최종 성 수비군 병력 — 2026-08-22 사용자 확정
   SIEGE_CAPTURE_SEC: 5,       // 함락 후 땅이 바뀌기까지(게임초)
-  SIEGE_REQUIRE_HERO: 0,      // 1이면 적 대장군까지 처치해야 함락
+  SIEGE_REQUIRE_HERO: 1,      // 1이면 적 대장군까지 처치해야 함락
   SIEGE_WARP_M: 420,          // 공성 버튼 순간이동 도착 거리(성에서 · 우리 본성 쪽)
   SIEGE_ALLY_SQUADS: 6,       // 아군 원군 부대 수 — 0이면 혼자 친다
   SIEGE_ALLY_TROOPS: 100,     // 원군 부대당 병력
