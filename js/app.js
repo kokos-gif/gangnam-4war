@@ -272,6 +272,46 @@ async function initMap() {
   });
 }
 
+/* 2026-08-21 — 설정창의 임시 공격 시험은 장비·재화를 건드리지 않고 전직·전투 자원만 최대로 맞춘다. */
+function activateCavalrySkillTest() {
+  if (typeof TEST_CAVALRY_BUTTON !== 'boolean' || !TEST_CAVALRY_BUTTON) return false;
+  if (!player || player.state === 'dead') {
+    log('🐎 게임을 시작한 뒤 기병 테스트를 사용할 수 있습니다', 't-info');
+    return false;
+  }
+  const maxRank = RANKS[RANKS.length - 1];
+  const oldRank = player.rank;
+  player.rankIdx = RANKS.length - 1;
+  player.baseMax = maxRank.troops;
+  player.buffUntil = 0;
+  player.elite = true;
+  player.mounted = true;
+  player.rank = `특임대·${TYPES[player.type].eliteName}`;
+  player.recalcMax();
+  player.troops = player.maxTroops;
+  player.injured = 0;
+  player.permaLost = 0;
+  player.healTimer = 0;
+  playerMp = typeof mpMax === 'function' ? mpMax() : TUNE.MP_MAX;
+  player.stamina = player.staminaMax;
+  player.skill1ReadyAt = 0;
+  player.skill2ReadyAt = 0;
+  player.skill3ReadyAt = 0;
+  player.skill4ReadyAt = 0;
+  if (typeof resetPlayerSkills === 'function') resetPlayerSkills();
+  wins = Math.max(wins, maxRank.need);
+  const winsEl = document.getElementById('hud-wins');
+  if (winsEl) winsEl.textContent = meritText();
+  player.renderChar();
+  player.renderGauge();
+  updateHUD();
+  updatePromoteBtn();
+  if (typeof chatNick === 'string') chatNick = chatNick.replace(oldRank, player.rank);
+  floatText(player.pos, `🐎 ${TYPES[player.type].mountName} 테스트`, true);
+  log(`🐎 기병 공격 테스트 준비 완료 — ${TYPES[player.type].mountName} · 특임대 · 병력/공력/스태미너 최대`, 't-win');
+  return true;
+}
+
 function initUI() {
   // 본게임은 튜토리얼 뒤 4국 중 하나를 직접 고른다. 주소 지오코딩·객장 분기는
   // 예전 저장본의 자동 재출정만 읽을 수 있게 남기고, 새 시작 화면에는 노출하지 않는다.
@@ -313,6 +353,12 @@ function initUI() {
   });
   { const b = document.getElementById('pause-btn');
     if (b) b.addEventListener('click', () => setGamePaused(!gamePaused));
+  }
+  { const row = document.getElementById('cavalry-test-row');
+    const b = document.getElementById('cavalry-test-btn');
+    const enabled = typeof TEST_CAVALRY_BUTTON === 'boolean' && TEST_CAVALRY_BUTTON;
+    if (row) row.classList.toggle('hidden', !enabled);
+    if (b) b.addEventListener('click', activateCavalrySkillTest);
   }
 
   document.getElementById('tonic-btn').addEventListener('click', () => {
