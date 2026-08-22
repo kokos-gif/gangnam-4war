@@ -252,6 +252,8 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   /* box-sizing 고정 — 임시 외피의 2px 테두리가 폭을 340 밖으로 밀어내면
      지금 보는 배치와 에셋이 온 뒤의 배치가 달라진다 */
   width: var(--panel-w); box-sizing: border-box;
+  /* 2026-08-23 — 내용이 길면 화면 아래로 넘쳐 못 보므로 창 안에서 스크롤한다. */
+  max-height: calc(100vh - 24px); overflow-y: auto;
   font-size: var(--fs-sm); color: var(--panel-ink);
   /* 세로로 늘어나는 몸통 — 그림이 있으면 세로로 반복된다 */
   background-color: var(--panel-paper);
@@ -2347,6 +2349,15 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
   .tutorial-battle-skip { right: auto; left: calc(50% + var(--dock-half) + 6px); }
 }
 
+/* 2026-08-23 — 1100px 아래에서는 상단 가로가 부족해 퀘스트창을 빈 우하단으로 뺀다. */
+@media (max-width: 1100px) {
+  #quest-tour {
+    position: fixed; left: auto; top: auto;
+    right: 12px; bottom: 12px;
+    width: min(360px, calc(100vw - 24px));
+  }
+}
+
 @media (max-width: 600px) {
   .tutorial-box { padding: 22px 16px; }
   .kingdom-grid, .type-grid { grid-template-columns: 1fr; }
@@ -2601,6 +2612,23 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
   color: #fff; background: rgba(36,160,106,.9); border-radius: 5px; padding: 0 4px;
 }
 #action-dock > .buff-row { max-width: calc(var(--q-size) * 4 + 15px); margin: 5px 0 0; min-height: 0; }
+
+/* 2026-08-23 — 980px 아래에서는 가운데 빠른칸이 HUD를 파고들어 HUD 오른쪽에 붙인다.
+ * 빠른칸 기본 선언 뒤에 두어 같은 우선순위의 기본값이 이 규칙을 다시 덮지 못하게 한다. */
+@media (max-width: 980px) {
+  :root { --q-size: 50px; }
+  #action-dock {
+    left: calc(var(--hud-right) + var(--ui-gap));
+    transform: none;
+  }
+  #menu-btn { min-width: 88px; font-size: 16px; padding: 8px 14px; }
+  .tutorial-battle-skip {
+    left: 50%; right: auto; top: auto; bottom: 12px;
+    transform: translateX(-50%);
+    width: auto; height: auto; padding: 7px 12px;
+    font-size: var(--fs-sm); line-height: 1.2;
+  }
+}
 
 /* ===== 장착창 (사람 형상 + 좌우 칸) =====
  * 칸은 js/doll.js 의 표(DOLL_SLOTS)가 만들고, 표 앞 절반이 왼쪽·뒤 절반이 오른쪽에 붙는다.

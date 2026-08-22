@@ -25,6 +25,9 @@ assert(/:root\s*\{[^}]*--dock-pad:\s*14px/.test(css),
   '액자 여백 14px 이 :root 까지 안 올라가 --dock-w 가 12px 어긋난다');
 assert(!/#action-dock\.game-ui-frame\s*\{[^}]*padding:\s*14px/.test(css),
   '빠른칸 여백이 아직 두 곳에 적혀 있다');
+assert(mainCss.includes('@media (max-width: 1100px)'), '퀘스트창 우하단 전환이 없다');
+assert(mainCss.includes('@media (max-width: 980px)'), '빠른칸 좌측 정렬 전환이 없다');
+assert(mainCss.includes('max-height: calc(100vh - 24px)'), 'HUD 가 화면 밖으로 넘친다');
 
 assert(!html.includes('data-wide-frame-theme'), '폐기한 3종 테마 선택 버튼이 남았습니다');
 assert(!html.includes('정보창 테마'), '폐기한 테마 선택 문구가 남았습니다');
