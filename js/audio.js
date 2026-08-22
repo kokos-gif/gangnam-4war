@@ -37,7 +37,7 @@ const GAME_AUDIO_FILES = Object.freeze({
   deserter: ['audio/sfx/deserter_atk.mp3'],
   beastBite: ['audio/sfx/beast_bite.mp3'],
   bear: ['audio/sfx/beast_big_claw.mp3'],
-  boar: ['audio/sfx/boar_charge.mp3'],
+  leopard: ['audio/sfx/beast_big_claw.mp3'],
   bee: ['audio/sfx/bee_sting.mp3'],
   siege: ['audio/sfx/siege_hit.mp3'],
   crowdFar: ['audio/amb/crowd_bed_far.mp3'],
@@ -455,7 +455,7 @@ function combatAudioKey(attacker, defender, phase = 'impact') {
     if (attacker.key === 'deserter') return 'deserter';
     if (attacker.key === 'bandit' || attacker.kind === 'bandit') return 'bandit';
     if (attacker.key === 'bear') return 'bear';
-    if (attacker.key === 'boar') return 'boar';
+    if (attacker.key === 'leopard') return 'leopard';
     if (attacker.key === 'bee') return 'bee';
     return 'beastBite';
   }

@@ -47,6 +47,9 @@ function ensureDungeonRasterLayer(key) {
 function setDungeonLayerVisible(key, visible) {
   if (!ensureDungeonRasterLayer(key)) return false;
   map.setLayoutProperty(dungeonLayerId(key), 'visibility', visible ? 'visible' : 'none');
+  if (map.getLayer('dungeon-blackout-layer')) {
+    map.setLayoutProperty('dungeon-blackout-layer', 'visibility', visible ? 'visible' : 'none');
+  }
   return true;
 }
 function restoreDungeonRasterLayers() {

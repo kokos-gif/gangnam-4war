@@ -205,7 +205,7 @@ const STATIONS = {
 const OFFICE_RADIUS = TUNE.OFFICE_RADIUS;   // 구청 거점 반경(m) — 안에 있으면 영향력 3배
 const OFFICE_HEAL_RADIUS = TUNE.OFFICE_HEAL_RADIUS || Math.min(OFFICE_RADIUS, 150); // 성 회복은 점령 반경보다 좁게
 const CAPTURE_RATE = TUNE.CAPTURE_RATE;   // 초당 영향력 상승 (가중치 1 기준, 게임초)
-const DECAY_RATE = 0.15;     // 공격 세력 없을 때 초당 감소
+const DECAY_RATE = TUNE.CAPTURE_DECAY_RATE;   // 공격 세력 없을 때 초당 감소
 
 const TYPES = {
   inf:   { name: '보병', eliteName: '특임보병', mountName: '기병',   icon: '⚔️', beats: 'arc'   },
@@ -1247,10 +1247,7 @@ const MOB_TYPES = {
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
             sheet: { fam: 'bee', vars: [''], atk: [''], boss: [], bossAtk: [] } },
-  boar:     { name: '멧돼지', icon: '🐗', kind: 'beast', hp: 'MOB_BOAR_HP', gold: 'MOB_BOAR_GOLD',
-              dmg: 'MOB_BOAR_DMG', count: 'MOB_BOAR_COUNT', spawnRing: 2, itemTier: 2,
-              noBoss: true, png: null },
-  // 신규 야수 3종 — 인삼(🌿 이동속도)을 문다. 곰·표범은 드물고 아프다
+  // 신규 야수 3종 — 인삼(🌿 이동속도)을 문다. 곰은 드물고 아프다
   // ⚠ 2026-08-06 개편으로 홍삼이 인삼에 흡수돼 옛 redGinseng 수치가 ginseng 으로 옮겨왔다
   fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 1.5, gold: 2, ginseng: 1, itemTier: 2,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
@@ -1259,8 +1256,12 @@ const MOB_TYPES = {
             // 에셋 툴(char_make_tool) 시트로 그린다 — 없으면 icon 이모지로 돌아간다.
             // vars = 그 종의 변종들. 스폰할 때 하나를 무작위로 골라 걷기·공격에 같이 쓴다.
             sheet: { fam: 'bear', vars: ['black', 'brown'], atk: ['black', 'brown'], boss: ['black', 'brown'], bossAtk: ['black', 'brown'] } },
-  leopard:  { name: '표범',   boss: '우두머리 표범',   icon: '🐆', kind: 'beast',  hp: 35, png: null, dmg: 3,   gold: 3, ginseng: 3, weight: 0.25, zone: 'ally', itemTier: 3,
-            // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
+  /* 2026-08-22 — 그림 없는 멧돼지 대신 링2 자리를 표범이 물려받는다. count 를 가지면
+   * 가중추첨에서 빠지므로 옛 weight·zone 값은 남기지 않는다. */
+  leopard:  { name: '표범', boss: '우두머리 표범', icon: '🐆', kind: 'beast',
+              hp: 'MOB_LEOPARD_HP', gold: 'MOB_LEOPARD_GOLD', dmg: 'MOB_LEOPARD_DMG',
+              count: 'MOB_LEOPARD_COUNT', spawnRing: 2, ginseng: 3, itemTier: 3,
+              noBoss: true, png: null,
             sheet: { fam: 'leopard', vars: [''], atk: [''], boss: [''], bossAtk: [''] } },
   bandit:   { name: '도적',   boss: '도적 우두머리',   icon: '🥷', kind: 'bandit', hp: 'MOB_HP_BANDIT',   png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다

@@ -148,16 +148,18 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
     const beforeMap = map;
     try {
       map = {
-        sources: {}, layers: {}, visibility: null,
+        sources: {}, layers: {}, order: [], visibility: null,
         getSource(id) { return this.sources[id]; },
         addSource(id, value) { this.sources[id] = value; },
         getLayer(id) { return this.layers[id]; },
-        addLayer(value) { this.layers[value.id] = value; },
+        addLayer(value) { this.layers[value.id] = value; this.order.push(value.id); },
         setLayoutProperty(id, name, value) { this.layers[id].layout[name] = value; this.visibility = value; },
       };
       const visible = setDungeonLayerVisible('B1', true);
       return { visible, source: !!map.sources['dungeon-b1'], layer: !!map.layers['dungeon-b1-raster'],
-        visibility: map.visibility };
+        visibility: map.visibility, blackout: !!map.layers['dungeon-blackout-layer'],
+        blackoutVisibility: map.layers['dungeon-blackout-layer']?.layout.visibility,
+        blackoutBeforeRaster: map.order.indexOf('dungeon-blackout-layer') < map.order.indexOf('dungeon-b1-raster') };
     } finally { map = beforeMap; }
   },
   initProbe: () => {
@@ -290,6 +292,8 @@ ok(isolatedTick.sawDungeonOnly && isolatedTick.surfaceKept && isolatedTick.spawn
 const raster = G.rasterProbe();
 ok(raster.visible && raster.source && raster.layer && raster.visibility === 'visible',
   `B1 지도 레이어가 없으면 입장 시 다시 만들고 표시해야 한다 (${JSON.stringify(raster)})`);
+ok(raster.blackout && raster.blackoutVisibility === 'visible' && raster.blackoutBeforeRaster,
+  `던전 지상 차폐 레이어가 층 그림 아래에서 함께 켜져야 한다 (${JSON.stringify(raster)})`);
 const initialized = G.initProbe();
 ok(initialized.initialized && initialized.surface === 8 && initialized.inside === 8
     && initialized.stairs && initialized.upStairs,
@@ -486,6 +490,7 @@ const dataSource = fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8');
 const loopSource = fs.readFileSync(path.join(ROOT, 'js/loop.js'), 'utf8');
 const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
 const dungeonSource = fs.readFileSync(path.join(ROOT, 'js/dungeon.js'), 'utf8');
+const territorySource = fs.readFileSync(path.join(ROOT, 'js/territory.js'), 'utf8');
 const questsSource = fs.readFileSync(path.join(ROOT, 'js/quests.js'), 'utf8');
 const mobSource = fs.readFileSync(path.join(ROOT, 'js/mob.js'), 'utf8');
 const serverSource = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
@@ -495,14 +500,15 @@ ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-b
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
 ok(html.includes('style.css?v=20260821-castlezoom1')
-    && html.includes('js/dungeon.js?v=20260821-tower4gate1'),
+    && html.includes('js/dungeon.js?v=20260822-arena1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
-  && html.includes('tune_defaults.js?v=20260821-castlezoom1'),
+  && html.includes('tune_defaults.js?v=20260822-arena1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260821-landmark1')
-  && html.includes('js/mob.js?v=20260821-landmark1')
-  && html.includes('js/territory.js?v=20260821-landmark1')
+ok(html.includes('js/data.js?v=20260822-arena1')
+  && html.includes('js/audio.js?v=20260822-arena1')
+  && html.includes('js/mob.js?v=20260822-arena1')
+  && html.includes('js/territory.js?v=20260822-arena1')
   && html.includes('js/loop.js?v=20260821-tower4gate1')
   && html.includes('js/quests.js?v=20260821-tower4gate1'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
@@ -519,6 +525,15 @@ ok(dungeonSource.includes('function changeDungeonFloor(toKey)')
   'B1·B2 아래·위 계단 전환이 확인창과 마커에 연결돼야 한다');
 ok(mobSource.includes("mobDmg(mob.type, mob.kind) * (mob.dungeonPowerMul || 1)"),
   'B2 몹 물기 피해가 층 배수를 적용하고 B1 기본값 1을 보존해야 한다');
+ok(mobSource.includes("mobTune('DUNGEON_MOB_SPEED_MUL', 1)")
+    && mobSource.includes('TUNE.MOB_SPEED_MUL * arenaMul * gdt')
+    && mobSource.includes('TUNE.MOB_CHASE_SPEED_MUL * arenaMul * gdt'),
+  '던전 안 몹의 배회·추격 속도에 전용 배수와 부모판 폴백 1이 연결돼야 한다');
+ok(territorySource.indexOf("id: 'dungeon-blackout-layer'")
+    < territorySource.indexOf("id: layerId, type: 'raster'"),
+  '던전 지상 차폐 레이어는 층 래스터보다 먼저 추가돼야 한다');
+ok(dungeonSource.includes("map.setLayoutProperty('dungeon-blackout-layer', 'visibility', visible ? 'visible' : 'none')"),
+  '던전 입퇴장 때 지상 차폐 레이어를 함께 켜고 끄지 않는다');
 ok(dungeonSource.includes("['dead', 'retreat', 'ferry'].includes(player.state)"),
   '사망·퇴각·도하 중 던전 입장을 차단하지 않는다');
 ok(dungeonSource.includes("typeof gamePaused !== 'undefined' && gamePaused")

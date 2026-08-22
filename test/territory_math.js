@@ -41,7 +41,7 @@ function contract(actual, expected, what) {
 }
 
 const G = loadGameJoined(TERRITORY_FILES, `({
-  GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG, CAPTURE_RATE,
+  GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG, CAPTURE_RATE, DECAY_RATE,
   ALLY_MUL, dongPoints, inOwnArea, nearHanRiver, nearHanMain, pointInHanRiver, clampMoveBeforeHan,
   routeEntersHanRiver, haversine, DONG_ALIAS, dongShort,
   captureSwitchProbe: () => {
@@ -91,7 +91,7 @@ const G = loadGameJoined(TERRITORY_FILES, `({
   },
 })`);
 
-const { GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG, CAPTURE_RATE,
+const { GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG, CAPTURE_RATE, DECAY_RATE,
         ALLY_MUL, dongPoints, inOwnArea, nearHanRiver, nearHanMain, pointInHanRiver, clampMoveBeforeHan,
         routeEntersHanRiver, haversine, DONG_ALIAS, dongShort } = G;
 
@@ -194,8 +194,9 @@ ok(switched.progress > 0 && switched.progress < 1,
 const invadedPlayerLand = G.playerLandInvasionProbe();
 ok(invadedPlayerLand.attacker === invadedPlayerLand.invader && invadedPlayerLand.progress > 0,
   `적 부대가 플레이어 영토 점령에 기여하지 않았다 (공격자 ${invadedPlayerLand.attacker} · 진행도 ${invadedPlayerLand.progress})`);
-ok(CAPTURE_RATE === 0.12 && 0.09 / CAPTURE_RATE === 0.75,
-  `점령 시간이 기존의 75%가 아니다 (CAPTURE_RATE ${CAPTURE_RATE})`);
+ok(CAPTURE_RATE === 0.30 && DECAY_RATE === 0.06
+    && Math.abs(100 / (6 * CAPTURE_RATE) - 55.5555555556) < 1e-6,
+  `구청 안 2부대 점령이 약 56게임초가 아니거나 감소값이 틀렸다 (상승 ${CAPTURE_RATE} · 감소 ${DECAY_RATE})`);
 
 /* =================================================================
  * 6. [계약] 지금의 설계 숫자 — 깨지면 문서도 같이 고친다

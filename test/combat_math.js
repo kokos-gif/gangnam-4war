@@ -314,7 +314,7 @@ G.setGinsengUntil(0);
 
 const staminaPlayer = Object.create(Squad.prototype);
 Object.assign(staminaPlayer, { faction: 'player', staminaMaxBonus: 0, staminaMaxMul: 1, stamina: 3 });
-near(staminaPlayer.staminaMax, TUNE.STAMINA_MAX_SEC, '주인공 기본 스태미너는 실시간 3초');
+near(staminaPlayer.staminaMax, TUNE.STAMINA_MAX_SEC, '주인공 기본 스태미너는 실시간 5초');
 ok(staminaPlayer.tickStamina(1, true), '스태미너가 있으면 Shift 질주 가능');
 near(staminaPlayer.stamina, 2, '질주 1초에 스태미너 1초 소모');
 staminaPlayer.tickStamina(1, false);

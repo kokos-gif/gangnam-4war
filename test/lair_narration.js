@@ -66,7 +66,7 @@ const G = loadGameJoined(LAIR_FILES, `({
         pos: offsetPoint(start, meters, bearing), home: offsetPoint(start, meters, bearing), target: null,
       });
       mobs = [make('rat', 250, 0), make('frog', 300, 90), make('bee', 650, 180),
-        make('boar', 800, 270), { ...make('wolf', 500, 45), type: MOB_TYPES.wolf }];
+        make('leopard', 800, 270), { ...make('wolf', 500, 45), type: MOB_TYPES.wolf }];
       gameTime = 100;
       resetContinuousRaid(0);
       tickContinuousRaid();
@@ -155,9 +155,9 @@ const G = loadGameJoined(LAIR_FILES, `({
       const frog = spawnOne('frog');
       const snake = spawnOne('snake');
       const bee = spawnOne('bee');
-      const boar = spawnOne('boar');
+      const leopard = spawnOne('leopard');
       const generic = spawnOne(null);
-      return { start, rat, frog, snake, bee, boar, generic,
+      return { start, rat, frog, snake, bee, leopard, generic,
         frogNearWater: !!frog && nearHanRiver(frog.pos),
         frogInWater: !!frog && mobPointInWater(frog.pos) };
     } finally {
@@ -308,7 +308,7 @@ ok(G.TUNE.MOB_BEAST_COUNT === 12 && G.TUNE.MOB_BANDIT_COUNT === 5,
   '몹 정원이 기존 13마리에서 약 30% 증가한 17마리가 아니다');
 ok(G.TUNE.MOB_PAUSE === 12.5,
   '몹 배회 휴식이 기존 25게임초의 절반이 아니어서 재출발 빈도가 2배가 아니다');
-const ringTypes = ['rat', 'frog', 'snake', 'bee', 'boar'];
+const ringTypes = ['rat', 'frog', 'snake', 'bee', 'leopard'];
 ok(ringTypes.every(key => G.MOB_TYPES[key] && G.MOB_TYPES[key].kind === 'beast'),
   '신규 5종이 MOB_TYPES의 beast 표로 등록되지 않았다');
 for (const key of ['rat', 'frog', 'snake', 'bee']) {
@@ -329,15 +329,25 @@ ok(!dokkaebiRegularHtml.includes('boss_big_dokkaebi')
     && dokkaebiBossHtml.includes('boss_big_dokkaebi_walking_sheet_A.png')
     && dokkaebiBossHtml.includes('boss_big_dokkaebi_atk_sheet_A.png'),
   '돈깨비왕이 왕 전용 걷기·공격 시트를 고르지 않았다');
-ok(!G.MOB_TYPES.boar.sheet, '시트가 아직 없는 멧돼지가 존재하지 않는 파일을 가리킨다');
+ok(!G.MOB_TYPES.boar, '멧돼지가 아직 남아 있다 — 표범으로 대체하기로 했다');
+ok(G.MOB_TYPES.leopard.count === 'MOB_LEOPARD_COUNT' && G.MOB_TYPES.leopard.spawnRing === 2,
+  '표범이 링2 정원 몹이 아니다');
+ok(G.MOB_TYPES.leopard.weight === undefined && G.MOB_TYPES.leopard.zone === undefined,
+  '표범에 죽은 weight·zone 값이 남아 있다');
+for (const stem of ['leopard_walking', 'leopard_atk', 'boss_leopard_walking', 'boss_leopard_atk']) {
+  ok(fs.existsSync(path.join(ROOT, 'img/sheet/mob/leopard', `${stem}_sheet_A.png`)),
+    `${stem} 시트가 없다`);
+}
+ok(G.MOB_TYPES.leopard.noBoss === true,
+  '링2 표범에 우두머리가 붙었다 — 초반에 감당이 안 된다');
 for (const name of ['반포동', '압구정동', '대치동', '잠실동']) {
   const ring = G.ringProbe(name);
-  ok(ring.rat && ring.frog && ring.snake && ring.bee && ring.boar,
+  ok(ring.rat && ring.frog && ring.snake && ring.bee && ring.leopard,
     `${name} 시작점에서 신규 몹 5종을 배치하지 못했다`);
   ok(ring.generic && !ringTypes.includes(ring.generic.key),
     `${name} 기존 야수 정원에 신규 링 몹이 섞였다`);
   const beeD = ring.bee ? G.haversine(ring.start, ring.bee.pos) : Infinity;
-  const boarD = ring.boar ? G.haversine(ring.start, ring.boar.pos) : Infinity;
+  const leopardD = ring.leopard ? G.haversine(ring.start, ring.leopard.pos) : Infinity;
   const ring2 = G.mobSpawnRangeAt(G.MOB_TYPES.bee, ring.start);
   const parkDistance = mob => mob
     ? Math.min(...G.MOB_PARK_HABITATS.map(park => G.haversine(park.pos, mob.pos))) : Infinity;
@@ -347,8 +357,8 @@ for (const name of ['반포동', '압구정동', '대치동', '잠실동']) {
     `${name} 뱀이 공원 서식지를 벗어났다: ${parkDistance(ring.snake).toFixed(1)}m`);
   ok(beeD >= ring2[0] && beeD <= ring2[1],
     `${name} 벌이 링2를 벗어났다: ${beeD.toFixed(1)}m`);
-  ok(boarD >= ring2[0] && boarD <= ring2[1],
-    `${name} 멧돼지가 링2를 벗어났다: ${boarD.toFixed(1)}m`);
+  ok(leopardD >= ring2[0] && leopardD <= ring2[1],
+    `${name} 표범이 링2를 벗어났다: ${leopardD.toFixed(1)}m`);
   ok(ring.frogNearWater && !ring.frogInWater, `${name} 개구리가 물가 육지에 배치되지 않았다`);
   ok(ring.rat && !ring.rat.aggro && ring.frog && !ring.frog.aggro
       && ring.snake && !ring.snake.aggro,
@@ -465,8 +475,8 @@ ok(G.normalMobItemTier(huntMob('rat'), 0.999) === 1
     && G.normalMobItemTier(huntMob('snake'), 0.5) === 1,
   '쥐·개구리·뱀 드롭 티어가 T1로 고정되지 않았다');
 ok(G.normalMobItemTier(huntMob('bee'), 0.999) === 3
-    && G.normalMobItemTier(huntMob('boar'), 0) === 3,
-  '벌·멧돼지 드롭 등급이 중급으로 스냅되지 않았다');
+    && G.normalMobItemTier(huntMob('leopard'), 0) === 3,
+  '벌·표범 드롭 등급이 중급으로 스냅되지 않았다');
 const wolf = huntMob('wolf');
 ok(G.normalMobItemDropRate(wolf) === G.TUNE.MOB_ITEM_DROP
     && G.normalMobItemTier(wolf, 0.999) === 3

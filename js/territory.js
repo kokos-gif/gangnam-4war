@@ -206,6 +206,15 @@ function spreadFactionSites() {
 
 function addDungeonRasterLayer() {
   if (typeof DUNGEON_FLOORS !== 'object') return;
+  /* 2026-08-22 — 던전 그림은 지도 레이어라 DOM 암전으로 가리면 그림까지 사라진다.
+   * 지상 지도만 지우도록 층 래스터보다 먼저 검은 배경 레이어를 넣는다. */
+  if (!map.getLayer('dungeon-blackout-layer')) {
+    map.addLayer({
+      id: 'dungeon-blackout-layer', type: 'background',
+      layout: { visibility: 'none' },
+      paint: { 'background-color': '#05070b' },
+    });
+  }
   for (const [key, floor] of Object.entries(DUNGEON_FLOORS)) {
     const sourceId = `dungeon-${key.toLowerCase()}`;
     const layerId = `${sourceId}-raster`;

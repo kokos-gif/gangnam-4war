@@ -21,13 +21,14 @@ const TUNE_DEFAULTS = {
   DUNGEON_EXPEDITION_STRENGTH_MUL: 1.6, DUNGEON_EXPEDITION_COUNT: 3,
   DUNGEON_FIXED_ZOOM: 18, DUNGEON_WASD_SPEED_MUL: 1,
   DUNGEON_FADE_MS: 500, DUNGEON_MOB_DENSITY: 1,
+  DUNGEON_MOB_SPEED_MUL: 2.2, // 2026-08-22 — 좁은 던전에서 지상 속도는 멈춘 듯 보였다
   DUNGEON_FAIL_EXIT_OFFSET_M: 90, DUNGEON_GATE_RADIUS_M: 180,
   DUNGEON_WALL_CLEARANCE_M: 3, DUNGEON_CHECK_MS: 250,
   TOWER_MOB_POWER_MUL: 1.5,           // 탑 도깨비 체력 배수 — 지하 B2보다 세다
   TOWER_EXPEDITION_STRENGTH_MUL: 2.4, // 세뇌군 병력 — 지상 야전부대 기준
   TOWER_EXPEDITION_COUNT: 3,          // 세뇌군 부대 수
   MOB_HP_GANGSI: 50, MOB_HP_SKELETON: 55,
-  STAMINA_MAX_SEC: 3, STAMINA_DRAIN_PER_SEC: 1, STAMINA_REGEN_PER_SEC: 1,
+  STAMINA_MAX_SEC: 5, STAMINA_DRAIN_PER_SEC: 1, STAMINA_REGEN_PER_SEC: 1,
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500, PLAYER_TARGET_LEASH: 300,
   BATTLE_BREAK_RANGE: 75, // 근접 교전거리의 1.5배 — 멀어지면 유령 교전을 정리
   AI_REACT_AFTER_BATTLE: 0.5, // 전투가 끝난 적이 다시 판단하기까지(초) — 이 값만 짧다. 전체 AI 쿨다운을 줄이면 경로 서버가 폭주한다
@@ -174,7 +175,9 @@ const TUNE_DEFAULTS = {
    * 수비대 넷이 성 발밑에 모여 섰다. 실측(압구정, 반경 900m 안 12개): 최근접 거리 중앙값 213m.
    * ⚠ 같이 넓어지는 것: 점령 ×3 범위와 순찰 허용 범위. 점령이 조금 쉬워진다 —
    *   admin(🛠 밸런스)에서 되돌릴 수 있는 값이고, 좁히면 다시 모여 선다. */
-  CAPTURE_RATE: 0.12, OFFICE_RADIUS: 450, // 2026-08-18 — 기존 공성 시간의 75%가 되도록 0.09에서 상향
+  CAPTURE_RATE: 0.30, // 2026-08-22 — 0.12는 구청 안 2부대로도 139게임초가 걸렸다
+  CAPTURE_DECAY_RATE: 0.06, // 2026-08-22 — 옛 0.15는 점령 상승보다 빨리 진행도를 지웠다
+  OFFICE_RADIUS: 450,
   OFFICE_HEAL_RADIUS: 150, // 아군 성 부상병 회복 반경 — 점령·수비대 배치 반경과 분리
   // MINOR = ★1 동·동맹성의 소병력.
   /* ⚠ MINOR 3 → 30 (2026-08-08). ★1·동맹성을 지키는 병력이 **3명**이라 성이라기보다 표지판이었다.
@@ -371,10 +374,10 @@ const TUNE_DEFAULTS = {
   MOB_BEE_HP: 8,             // 벌 체력
   MOB_BEE_GOLD: 2,           // 벌 드롭 금
   MOB_BEE_SPEED_MUL: 1.8,    // 벌 배회·추격 속도 배수
-  MOB_BOAR_COUNT: 1,         // 시작점 중거리 멧돼지 정원
-  MOB_BOAR_HP: 45,           // 멧돼지 체력
-  MOB_BOAR_GOLD: 5,          // 멧돼지 드롭 금
-  MOB_BOAR_DMG: 3,           // 멧돼지 반격 피해
+  MOB_LEOPARD_COUNT: 1,      // 시작점 중거리 표범 정원
+  MOB_LEOPARD_HP: 45,        // 표범 체력
+  MOB_LEOPARD_GOLD: 5,       // 표범 드롭 금
+  MOB_LEOPARD_DMG: 3,        // 표범 반격 피해
   /* 연속 습격 수치는 모두 임시값이며 G-8 측정에서 확정. */
   CONTINUOUS_RAID_IDLE_SEC: 90,
   CONTINUOUS_RAID_WARNING_SEC: 4,
@@ -601,6 +604,7 @@ const TUNE_GROUPS = [
     ['DUNGEON_WASD_SPEED_MUL', '던전 WASD 이동 배수', '× — BASE_SPEED 기준, 지상 주인공 배수와 독립 · G-8 측정에서 확정'],
     ['DUNGEON_FADE_MS', '입퇴장 암전', '실시간 ms — 들어갈 때와 나올 때 각각'],
     ['DUNGEON_MOB_DENSITY', '던전 몹 밀도', '× — 층 표의 기본 배치에 곱함'],
+    ['DUNGEON_MOB_SPEED_MUL', '던전 몹 이동 배수', '× — 지상 값 기준. 던전 방이 좁아 지상 속도면 안 움직여 보인다'],
     ['DUNGEON_FAIL_EXIT_OFFSET_M', '실패 배출 거리', 'm — 자기 국 입구 밖쪽'],
     ['DUNGEON_GATE_RADIUS_M', '입구 이용 반경', 'm'],
     ['DUNGEON_WALL_CLEARANCE_M', '벽 앞 여유', 'm — 충돌 지점 전에 멈추는 거리'],
@@ -868,7 +872,8 @@ const TUNE_GROUPS = [
     ['FOG_DRIFT', '흐르는 속도', 'px/초 — 크면 어지럽다'],
   ]},
   { cat: 'terr', title: '🚩 점령·수비대', items: [
-    ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준 — 0.12는 옛 0.09 대비 점령시간 75%'],
+    ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준 — 구청 안에서는 부대당 가중치 3'],
+    ['CAPTURE_DECAY_RATE', '점령도 감소', '초당 — 공격이 끊겼을 때. 상승값보다 크면 잠깐 밀려도 다 녹는다'],
     ['OFFICE_RADIUS', '거점 영향 반경', 'm(안에서 ×3)'],
     ['OFFICE_HEAL_RADIUS', '성 회복 반경', 'm — 아군 성 부상병 일괄 회복'],
     ['GARRISON_TROOPS', '수비대 병력', '명 — ★2 이상'],
@@ -983,10 +988,10 @@ const TUNE_GROUPS = [
     ['MOB_BEE_HP', '벌 체력', '병사 명분'],
     ['MOB_BEE_GOLD', '벌 드롭 금', '냥'],
     ['MOB_BEE_SPEED_MUL', '벌 이동속도', '× — 야수 공통 배회·추격 속도에 곱함'],
-    ['MOB_BOAR_COUNT', '멧돼지 수', '마리 — 링2 희소'],
-    ['MOB_BOAR_HP', '멧돼지 체력', '병사 명분'],
-    ['MOB_BOAR_GOLD', '멧돼지 드롭 금', '냥'],
-    ['MOB_BOAR_DMG', '멧돼지 반격 피해', '명/1타'],
+    ['MOB_LEOPARD_COUNT', '표범 수', '마리 — 링2 희소'],
+    ['MOB_LEOPARD_HP', '표범 체력', '병사 명분'],
+    ['MOB_LEOPARD_GOLD', '표범 드롭 금', '냥'],
+    ['MOB_LEOPARD_DMG', '표범 반격 피해', '명/1타'],
   ]},
   { cat: 'mob', title: '📉 몹 · 연속 습격', note: '임시값 — G-8 측정에서 확정. 무전투 방치 경고 뒤 링1·2 몹이 한 무리만 몰려온다.', items: [
     ['CONTINUOUS_RAID_IDLE_SEC', '무전투 경고 대기', '게임초'],

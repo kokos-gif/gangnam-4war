@@ -667,9 +667,13 @@ function tickMobs(gdt, dt) {
   // 이동: 평소엔 home 주변 배회, 얻어맞으면(aggro) 플레이어를 쫓는다.
   // 단 좀도둑(flee)은 반대로 플레이어에게서 달아난다.
   // 전부 짧은 직선 이동 — 일반 부대의 장거리 목적지와 분리한다
-  const wanderStep = BASE_SPEED * TUNE.MOB_SPEED_MUL * gdt;
-  const chaseStep = BASE_SPEED * TUNE.MOB_CHASE_SPEED_MUL * gdt;
-  const fleeStep = BASE_SPEED * TUNE.MOB_THIEF_SPEED_MUL * gdt;
+  /* 2026-08-22 — 지상용 몹 속도는 337m짜리 던전에서 주인공보다 너무 느려 정지한 듯 보였다.
+   * 부모판에 키가 없으면 폴백 1로 옛 동작을 그대로 유지한다. */
+  const arenaMul = typeof dungeonActive === 'function' && dungeonActive()
+    ? mobTune('DUNGEON_MOB_SPEED_MUL', 1) : 1;
+  const wanderStep = BASE_SPEED * TUNE.MOB_SPEED_MUL * arenaMul * gdt;
+  const chaseStep = BASE_SPEED * TUNE.MOB_CHASE_SPEED_MUL * arenaMul * gdt;
+  const fleeStep = BASE_SPEED * TUNE.MOB_THIEF_SPEED_MUL * arenaMul * gdt;
   for (const mob of mobs.slice()) {
     const flees = !!MOB_KIND[mob.kind].flee;
     const toPlayer = haversine(player.pos, mob.pos);
