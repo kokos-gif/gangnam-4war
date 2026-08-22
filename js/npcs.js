@@ -113,6 +113,12 @@ const TOWN_NPC_WAIT_LINES = [
   '내어 드릴 것을 다시 마련하고 있소.',
   '서두르지 마시오. 때가 되면 또 나누리다.',
 ];
+// 2026-08-22 — 적지 주민은 대화는 하되 남의 나라 장수에게 선물을 내주지 않는다.
+const TOWN_NPC_FOREIGN_LINES = [
+  '우리 고을 사람도 아닌데 무얼 드리겠소.',
+  '남의 나라 장수에게 줄 것은 없소이다.',
+  '이 고을을 지키는 이들에게 먼저 나누어야 하오.',
+];
 function townNpcArtOf(kind) {
   if (!TOWN_NPC_KINDS.some(r => r.key === kind)) return null;
   return { walk: `url('${TOWN_NPC_SHEET_DIR}npc_${kind}_walking_sheet_A.png')` };
@@ -514,10 +520,12 @@ function townNpcTalk(npc, rng = Math.random) {
   }
   const cd = Math.max(0, townNpcTune('TOWN_NPC_TALK_CD', 180));
   const cooling = gameTime - npc.talkAt < cd;
-  const lines = cooling ? TOWN_NPC_WAIT_LINES : (TOWN_NPC_LINES[npc.kind] || ['…']);
+  const ownLand = typeof onOwnLand === 'function' ? onOwnLand(npc.pos) : true;
+  const lines = !ownLand ? TOWN_NPC_FOREIGN_LINES
+    : cooling ? TOWN_NPC_WAIT_LINES : (TOWN_NPC_LINES[npc.kind] || ['…']);
   const line = townNpcPick(lines, rng) || '…';
   let giftText = '';
-  if (!cooling) {
+  if (!cooling && ownLand) {
     npc.talkAt = gameTime;
     giftText = townNpcGiveGift(npc, rng).giftText;
   }

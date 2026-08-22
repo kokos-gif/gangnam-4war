@@ -87,6 +87,35 @@ const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/
       updateHUD = oldUpdate; renderInventory = oldRender; gameTime = oldTime;
     }
   },
+  foreignLandProbe: () => {
+    const oldPlayer = player, oldBag = bag, oldPotionBag = potionBag, oldLog = log, oldFloat = floatText;
+    const oldUpdate = updateHUD, oldRender = renderInventory, oldTime = gameTime;
+    const oldOwnLand = onOwnLand, oldOpen = openNpcTalk;
+    const opened = [];
+    try {
+      player = { type: 'inf', state: 'idle', pos: [127, 37.5], gold: 0, ginseng: 0, jerky: 0,
+        weaponItem: null, shieldItem: null, helmItem: null, armorItem: null, trinketItem1: null, trinketItem2: null };
+      bag = {}; potionBag = {}; log = () => {}; floatText = () => ({});
+      updateHUD = () => {}; renderInventory = () => {}; openNpcTalk = data => opened.push(data);
+      registerPotions(); gameTime = 1000;
+      let own = false;
+      onOwnLand = () => own;
+      const npc = { scope: 'town', kind: 'porter', name: '봇짐꾼', pos: player.pos.slice(), talkAt: -1e9 };
+      const before = { bag: { ...bag }, potions: { ...potionBag }, gold: player.gold, talkAt: npc.talkAt };
+      const foreignReturned = townNpcTalk(npc, () => 0.9);
+      const foreign = { returned: foreignReturned, opened: opened.at(-1), bag: { ...bag },
+        potions: { ...potionBag }, gold: player.gold, talkAt: npc.talkAt };
+      own = true;
+      const ownReturned = townNpcTalk(npc, () => 0.9);
+      const allied = { returned: ownReturned, opened: opened.at(-1), bag: { ...bag },
+        potions: { ...potionBag }, gold: player.gold, talkAt: npc.talkAt };
+      return { before, foreign, allied, foreignLines: [...TOWN_NPC_FOREIGN_LINES] };
+    } finally {
+      player = oldPlayer; bag = oldBag; potionBag = oldPotionBag; log = oldLog; floatText = oldFloat;
+      updateHUD = oldUpdate; renderInventory = oldRender; gameTime = oldTime;
+      onOwnLand = oldOwnLand; openNpcTalk = oldOpen;
+    }
+  },
   talkDistanceProbe: () => {
     const oldPlayer = player, oldTime = gameTime, oldAmbient = ambientNpcs, oldActor = npcTalkActor;
     const oldLog = log, oldFloat = floatText, oldUpdate = updateHUD, oldRender = renderInventory;
@@ -228,6 +257,19 @@ for (const kind of G.townKinds) {
 }
 const cooldown = GiftG.cooldownProbe();
 assert.deepStrictEqual(cooldown.second, cooldown.first, '같은 주민을 연속 클릭했는데 선물이 또 지급됐다');
+const foreignLand = GiftG.foreignLandProbe();
+assert(foreignLand.foreign.returned && foreignLand.foreign.opened.giftText === '',
+  '적국 주민 대화창이 열리지 않거나 선물 문구가 비어 있지 않다');
+assert(foreignLand.foreignLines.includes(foreignLand.foreign.opened.line),
+  '적국 주민이 선물을 주지 않는 이유를 말하지 않는다');
+assert.deepStrictEqual(foreignLand.foreign.bag, foreignLand.before.bag, '적국 주민이 장비 선물을 지급했다');
+assert.deepStrictEqual(foreignLand.foreign.potions, foreignLand.before.potions, '적국 주민이 버프템 선물을 지급했다');
+assert.strictEqual(foreignLand.foreign.gold, foreignLand.before.gold, '적국 주민이 금을 지급했다');
+assert.strictEqual(foreignLand.foreign.talkAt, foreignLand.before.talkAt, '적국 대화가 선물 쿨다운을 걸었다');
+assert(foreignLand.allied.returned && foreignLand.allied.opened.giftText
+    && Object.values(foreignLand.allied.potions).some(n => n > 0),
+  '적국 땅을 점령한 직후 주민 선물을 곧바로 받을 수 없다');
+assert.strictEqual(foreignLand.allied.talkAt, 1000, '아군 땅 주민 선물 쿨다운이 기록되지 않았다');
 const talkDistance = GiftG.talkDistanceProbe();
 assert(!talkDistance.far.returned && talkDistance.far.hidden && talkDistance.far.gold === 0,
   '40m 밖 주민 대화가 열리거나 선물을 지급했다');
