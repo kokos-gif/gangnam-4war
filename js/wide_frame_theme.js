@@ -15,7 +15,6 @@
     '#armory',
     '#academy',
     '#building',
-    '#chat',
     '#gameover-overlay > .start-box',
   ].join(', ');
   document.querySelectorAll(FRAME_TARGETS).forEach((panel) => panel.classList.add('game-ui-frame'));

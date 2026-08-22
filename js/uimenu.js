@@ -1,7 +1,7 @@
 /* ⚙ 메뉴 — 강남 전용 (UI 2단계 · 2026-08-08)
  * 저장·주소변경·시점·배속은 원래 버튼이 id 그대로 이사 온 것이라 여기서 배선하지 않는다
  * (app.js 가 id 로 찾는다). 이 파일이 하는 일은 둘뿐이다:
- *   ① 메뉴 여닫이(바깥 클릭 시 닫힘)  ② 알림 띠·채팅 표시 토글(.off)
+ *   ① 메뉴 여닫이(바깥 클릭 시 닫힘)  ② 알림 띠 표시 토글(.off)
  * ⚠ 기본은 숨김(index.html 에 .off) — 합의: 상시 노출은 자원·프로필·전투버튼·⚙ 만. */
 (() => {
   const btn = document.getElementById('menu-btn'), pop = document.getElementById('menu-pop');
@@ -18,5 +18,4 @@
     paint();
   };
   wire('ticker-toggle', 'panel-ticker');
-  wire('chat-toggle', 'chat');
 })();

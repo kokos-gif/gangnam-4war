@@ -478,26 +478,6 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 }
 .pchip.bad { background: rgba(214,43,43,.14); border-color: rgba(214,43,43,.5); color: #8f2020; }
 
-/* ===== 채팅 ===== */
-#chat {
-  /* 로그가 패널로 들어가 좌하단이 비었다 — 왼쪽 끝으로 당겼다 (2026-08-06 통합) */
-  position: absolute; bottom: 14px; left: 12px; z-index: 600; width: 280px;
-  background: rgba(32,26,18,.88); border-radius: 10px; overflow: hidden;
-  font-size: var(--fs-sm); color: #dfe6f2; display: flex; flex-direction: column;
-}
-#chat-head { padding: 6px 10px; font-weight: 700; background: rgba(255,255,255,.08); }
-#chat-status { font-weight: 400; font-size: var(--fs-xs); color: #9a8a6e; float: right; }
-#chat-msgs { max-height: 130px; min-height: 60px; overflow-y: auto; padding: 6px 10px; }
-#chat-msgs p { margin: 2px 0; line-height: 1.4; word-break: break-all; }
-#chat-msgs .sys { color: #8a93a8; font-style: italic; }
-#chat-msgs .nick { font-weight: 700; }
-#chat-input-row { padding: 6px; }
-#chat-input {
-  width: 100%; padding: 8px 10px; font-size: var(--fs-sm); border: none; border-radius: 6px;
-  background: rgba(255,255,255,.12); color: #fff; outline: none;
-}
-#chat-input::placeholder { color: #8a93a8; }
-
 /* ===== 4국 서열 / 수도 마커 =====
  * 서열은 통합 패널 [전황] 탭 안이다 — #legend 상자는 없어졌고 .legend-row 만 남는다. */
 .legend-row { display: flex; align-items: center; gap: 7px; margin: 3px 0; color: #3a465e; }
@@ -2551,7 +2531,7 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
   font-size: var(--fs-xs); color: var(--ink-soft); line-height: 1.6;
   border-top: 1px solid rgba(47,38,26,.18); margin-top: 8px; padding-top: 8px;
 }
-#panel-ticker.off, #chat.off { display: none; }
+#panel-ticker.off { display: none; }
 
 /* ===== 상단 중앙 스킬·빠른 아이템 8칸 (4칸 × 2줄) =====
  * 윗줄 스킬 1·2·3·4는 자동 등록한다. 아랫줄만 가방에서 아이템을 끌어다 놓는다.

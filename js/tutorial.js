@@ -810,7 +810,6 @@ function tutorialLeaveForMain() {
   tutorialResetRuntimeState();
   document.getElementById('hud').classList.add('hidden');
   document.getElementById('view-btns').classList.add('hidden');
-  document.getElementById('chat').classList.add('hidden');
   document.body.classList.remove('tutorial-mode');
   document.querySelectorAll('.speed-btn').forEach(b => { b.disabled = false; });
   document.getElementById('save-btn').disabled = false;

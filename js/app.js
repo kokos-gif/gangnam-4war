@@ -1,59 +1,12 @@
 /* ===================================================================
- * 서울 점령전 — app.js (10/10): 채팅(WebSocket)·지도 초기화(initMap)·UI 초기화(initUI)·부트스트랩
+ * 서울 점령전 — app.js (10/10): 지도 초기화(initMap)·UI 초기화(initUI)·부트스트랩
+ * ⚠ 2026-08-23 — 채팅(WebSocket)을 통째로 걷어냈다. 공모전 제출본은 정적 호스팅이라
+ *   WS 서버가 없어 "오프라인"으로 뜨는 죽은 창만 남았기 때문이다.
  * 舊 game.js를 원본 순서 그대로 분할한 것 — 클래식 <script>라 최상위 let/const가
  * 전역 렉시컬 스코프를 공유한다. index.html 로드 순서 유지 필수:
  *   data → util → squad → combat → hud → loop → territory → sites_lairs → mob → sites → save → app
  * =================================================================== */
 'use strict';
-
-/* ==================== 채팅 (WebSocket) ==================== */
-let chatWs = null;
-let chatNick = '무명 병사';
-function initChat() {
-  if (location.protocol === 'file:') {
-    document.getElementById('chat-status').textContent = '오프라인 (서버 실행 필요)';
-    return;
-  }
-  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-  try {
-    chatWs = new WebSocket(`${proto}//${location.host}/chat`);
-  } catch (e) { return; }
-  const status = document.getElementById('chat-status');
-  const msgs = document.getElementById('chat-msgs');
-  function addMsg(html, cls) {
-    const p = document.createElement('p');
-    if (cls) p.className = cls;
-    p.append(...html);
-    msgs.appendChild(p);
-    while (msgs.children.length > 60) msgs.removeChild(msgs.firstChild);
-    msgs.scrollTop = msgs.scrollHeight;
-  }
-  function renderChat(m) {
-    if (m.type === 'system') { const s = document.createElement('span'); s.textContent = m.text; addMsg([s], 'sys'); return; }
-    const nick = document.createElement('span');
-    nick.className = 'nick';
-    nick.textContent = m.nick + ': ';
-    if (m.kingdom && KINGDOMS[m.kingdom]) nick.style.color = KINGDOMS[m.kingdom].color;
-    const txt = document.createElement('span');
-    txt.textContent = m.text; // textContent 사용 → XSS 방지
-    addMsg([nick, txt]);
-  }
-  chatWs.addEventListener('open', () => { status.textContent = '접속됨'; });
-  chatWs.addEventListener('close', () => { status.textContent = '연결 끊김'; });
-  chatWs.addEventListener('error', () => { status.textContent = '오프라인'; });
-  chatWs.addEventListener('message', (ev) => {
-    let m; try { m = JSON.parse(ev.data); } catch { return; }
-    if (m.type === 'history') m.messages.forEach(renderChat);
-    else renderChat(m);
-  });
-  document.getElementById('chat-input').addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    const text = e.target.value.trim();
-    if (!text || !chatWs || chatWs.readyState !== 1) return;
-    chatWs.send(JSON.stringify({ type: 'chat', nick: chatNick, kingdom: playerKingdom, text }));
-    e.target.value = '';
-  });
-}
 
 /* ==================== 초기화 ==================== */
 const REMOTE_MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
@@ -306,7 +259,6 @@ function activateCavalrySkillTest() {
   player.renderGauge();
   updateHUD();
   updatePromoteBtn();
-  if (typeof chatNick === 'string') chatNick = chatNick.replace(oldRank, player.rank);
   floatText(player.pos, `🐎 ${TYPES[player.type].mountName} 테스트`, true);
   log(`🐎 기병 공격 테스트 준비 완료 — ${TYPES[player.type].mountName} · 특임대 · 병력/공력/스태미너 최대`, 't-win');
   return true;
@@ -387,7 +339,6 @@ function initUI() {
     player.renderGauge();
     updateHUD();
     updatePromoteBtn();
-    chatNick = chatNick.replace(oldRank, player.rank);
   });
 
   // 단축 버튼은 표에서 만든다 — 표에 줄이 늘면 여기는 그대로 둔다
@@ -561,7 +512,6 @@ function initUI() {
     wins = s.wins || 0;
     document.getElementById('hud-wins').textContent = meritText();
     player.renderChar(); player.renderGauge(); updateHUD(); updatePromoteBtn();
-    chatNick = `${s.addr.name} ${player.rank}`;
   }
   async function loadGame() {
     const s = readSave();
@@ -590,6 +540,5 @@ async function initApp() {
   await initMap();
   initUI();
   if (typeof initTutorialUI === 'function') initTutorialUI();
-  initChat();
 }
 initApp();

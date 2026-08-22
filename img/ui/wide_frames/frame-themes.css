@@ -42,8 +42,7 @@
 .tutorial-box.game-ui-frame { position: relative; }
 
 /* 밝은 한지 중앙 위에서 기존 HTML 글자와 버튼이 읽히도록 색만 정리한다. */
-.tutorial-box.game-ui-frame,
-#chat.game-ui-frame { color: var(--ink); }
+.tutorial-box.game-ui-frame { color: var(--ink); }
 #tutorial-guide.game-ui-frame,
 #tutorial-victory.game-ui-frame { color: var(--ink); }
 #tutorial-guide.game-ui-frame strong { color: #a8341f; }
@@ -60,11 +59,4 @@
   background: rgba(47, 38, 26, .06);
   border: 1px solid rgba(47, 38, 26, .14);
 }
-#chat.game-ui-frame #chat-head { background: rgba(47, 38, 26, .08); }
-#chat.game-ui-frame #chat-status { color: var(--ink-soft); }
-#chat.game-ui-frame #chat-input {
-  color: var(--ink);
-  background: rgba(47, 38, 26, .10);
-}
-
 #menu-pop { position: relative; }

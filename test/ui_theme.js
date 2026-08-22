@@ -36,7 +36,7 @@ assert(!source.includes('data-wide-frame-theme'), '폐기한 테마 버튼 배�
 
 for (const selector of ['#hud', '#menu-pop', '#tutorial-overlay > .tutorial-box',
   '#tutorial-summary > .tutorial-box', '#tutorial-victory', '#shop',
-  '#armory', '#academy', '#building', '#chat', '#gameover-overlay > .start-box']) {
+  '#armory', '#academy', '#building', '#gameover-overlay > .start-box']) {
   assert(source.includes(`'${selector}'`), `${selector}: 범용 프레임 대상에서 누락`);
 }
 /* 540x29 짜리 얇은 띠 — 테두리 두께가 높이를 넘어 글자가 사라진다 */
