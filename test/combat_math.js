@@ -359,8 +359,9 @@ const combatMotionSource = String(Squad.prototype.playCombatMotion);
 ok(combatMotionSource.indexOf('w.classList.add(kind)')
     < combatMotionSource.indexOf("this.el.classList.toggle('flip', left)"),
   '첫 공격 방향 전환은 공격 클래스가 붙은 뒤 적용되어야 한다');
-ok(TUNE.SIEGE_FINAL_HP > 0 && TUNE.SIEGE_FINAL_HP < TUNE.CITY_HP,
-  `SIEGE_FINAL_HP(${TUNE.SIEGE_FINAL_HP})는 지방성 CITY_HP(${TUNE.CITY_HP})보다 작아야 한다 — 데모 분량 기준`);
+ok(TUNE.CITY_HP === 175, '타국 지방성 수비군은 기존 500명의 35%인 175명');
+ok(TUNE.SIEGE_FINAL_HP === 112, '최종 성 수비군은 기존 320명의 35%인 112명');
+near(TUNE.CAPTURE_RATE, 0.30, '성 수비군 조정은 영토 점령 속도에 영향을 주지 않는다');
 ok(TUNE.SIEGE_CAPTURE_SEC === 5, '함락 후 점령 지연 5초');
 near(playerTargetLeash(), TUNE.PLAYER_TARGET_LEASH, '적 부대·몹 타겟 추격 해제 거리는 TUNE 값을 따른다');
 ok(playerTargetBeyondLeash({ pos: [127.01, 37] }, [127, 37]), '300m 밖 목표는 추격 범위를 벗어난다');

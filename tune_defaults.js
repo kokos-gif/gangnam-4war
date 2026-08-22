@@ -281,8 +281,8 @@ const TUNE_DEFAULTS = {
   VILLAGE_GOLD: 10, VILLAGE_RADIUS: 200, VILLAGE_COOLDOWN: 1800,
   // 특수 아이템 (병영 보상 · 설계 예정)
   SPECIAL_SPAWN_HOURS: 2, SPECIAL_LIFE_HOURS: 1, SPECIAL_DUD_PCT: 50,
-  // 적국 도시 공격 (신규) — 성 체력 = 수비군 병력(≈5부대). 1개 부대로는 못 이김
-  CITY_ATTACK_CD_HOURS: 3, CITY_HP: 500, // (CITY_DEF_MUL 폐기 — 수비군 병력 방식으로 대체됨)
+  // 적국 도시 공격 (신규) — 성 체력 = 수비군 병력
+  CITY_ATTACK_CD_HOURS: 3, CITY_HP: 175, // (CITY_DEF_MUL 폐기 — 수비군 병력 방식으로 대체됨)
   // 무역상 이용 반경 · 후퇴 비용 · 인삼(봇짐 획득) (신규)
   TRADE_RADIUS: 300,        // 무역상 상점 이용 반경(m) — 클수록 열기 쉬움
   FLEE_GRACE: 3,            // 도망 직후 재교전 유예(게임초) — 0 이면 사거리 안이라 즉시 다시 붙어 도망이 불가능하다
@@ -411,7 +411,7 @@ const TUNE_DEFAULTS = {
   QUEST_TOUR_MARKER_PULSE_MS: 900,
   /* 2026-08-21 — 만렙 공성이 데모 3~4분 안에 끝나도록 지방성 수치와 분리한다. */
   SIEGE_ARRIVE_M: 260,        // 성에서 이 거리 안에 들면 공성 개시
-  SIEGE_FINAL_HP: 320,        // 최종 성 수비군 병력 — 임시값, 실기 측정으로 확정
+  SIEGE_FINAL_HP: 112,        // 최종 성 수비군 병력 — 2026-08-22 사용자 확정
   SIEGE_CAPTURE_SEC: 5,       // 함락 후 땅이 바뀌기까지(게임초)
   SIEGE_REQUIRE_HERO: 0,      // 1이면 적 대장군까지 처치해야 함락
   MOB_BEAST_COUNT: 12,      // 유지할 야수 수 — 기존 9 대비 약 33% 증가
@@ -1036,7 +1036,7 @@ const TUNE_GROUPS = [
     ['QUEST_TOUR_MARKER_SIZE_PX', '계약 마커 크기', 'px'],
     ['QUEST_TOUR_MARKER_PULSE_MS', '계약 마커 맥박', '실시간 ms'],
     ['SIEGE_ARRIVE_M', '공성 개시 거리', 'm — 성에 이만큼 다가가면 수비군이 선다'],
-    ['SIEGE_FINAL_HP', '최종 성 수비군 병력', '명 — 데모 3~4분 기준 임시값'],
+    ['SIEGE_FINAL_HP', '최종 성 수비군 병력', '명 — 2026-08-22 사용자 확정값'],
     ['SIEGE_CAPTURE_SEC', '함락 후 점령 지연', '게임초'],
     ['SIEGE_REQUIRE_HERO', '대장군까지 처치 요구', '0=수비군만 · 1=대장군도'],
   ]},
@@ -1145,7 +1145,7 @@ const TUNE_GROUPS = [
     ['UPMYUN_COOLDOWN', '재수령 쿨다운', '게임초'],
   ]},
   { cat: 'world', title: '⚔ 적국 도시 공격', items: [
-    ['CITY_HP', '성 수비군 병력(체력)', '명 — 클수록 함락 어려움(≈5부대)'],
+    ['CITY_HP', '성 수비군 병력(체력)', '명 — 클수록 함락 어려움'],
     ['CITY_ATTACK_CD_HOURS', '함락 후 재공격 불가', '실시간 시간'],
   ]},
   { cat: 'world', title: '🎁 특수 아이템 (설계 예정)', items: [
