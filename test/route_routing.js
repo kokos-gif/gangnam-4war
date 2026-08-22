@@ -3,9 +3,12 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+/* 작업 폴더 줄바꿈은 PC 마다 다르다(.gitattributes — 저장소만 LF 보장).
+ * `\n` 리터럴 단언이 CRLF 체크아웃에서 깨지지 않게 읽을 때 접는다. */
+const readSrc = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 const vm = require('vm');
 
-const utilSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'util.js'), 'utf8');
+const utilSource = readSrc(path.join(__dirname, '..', 'js', 'util.js'));
 
 function loadRouting(fetchImpl, clampMoveBeforeHan = (_from, to) => to.slice()) {
   const context = { fetch: fetchImpl, clampMoveBeforeHan, AbortSignal, setTimeout, clearTimeout, console };

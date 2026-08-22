@@ -4,16 +4,19 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+/* 작업 폴더 줄바꿈은 PC 마다 다르다(.gitattributes — 저장소만 LF 보장).
+ * `\n` 리터럴 단언이 CRLF 체크아웃에서 깨지지 않게 읽을 때 접는다. */
+const readSrc = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(ROOT, 'img/ui/wide_frames/frame-themes.css'), 'utf8');
-const source = fs.readFileSync(path.join(ROOT, 'js/wide_frame_theme.js'), 'utf8');
-const mainCss = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
-const sitesSource = fs.readFileSync(path.join(ROOT, 'js/sites.js'), 'utf8');
-const territorySource = fs.readFileSync(path.join(ROOT, 'js/territory.js'), 'utf8');
-const menuSource = fs.readFileSync(path.join(ROOT, 'js/uimenu.js'), 'utf8');
+const html = readSrc(path.join(ROOT, 'index.html'));
+const css = readSrc(path.join(ROOT, 'img/ui/wide_frames/frame-themes.css'));
+const source = readSrc(path.join(ROOT, 'js/wide_frame_theme.js'));
+const mainCss = readSrc(path.join(ROOT, 'style.css'));
+const sitesSource = readSrc(path.join(ROOT, 'js/sites.js'));
+const territorySource = readSrc(path.join(ROOT, 'js/territory.js'));
+const menuSource = readSrc(path.join(ROOT, 'js/uimenu.js'));
 
 // 2026-08-23 — 빠른칸 실제 폭과 건너뛰기 위치가 같은 CSS 계산을 써야 한다.
 assert(mainCss.includes('--hud-right: calc(12px + var(--panel-w))'), '상단 UI 단일 출처가 없다');

@@ -3,6 +3,9 @@
 
 const fs = require('fs');
 const path = require('path');
+/* 작업 폴더 줄바꿈은 PC 마다 다르다(.gitattributes — 저장소만 LF 보장).
+ * `\n` 리터럴 단언이 CRLF 체크아웃에서 깨지지 않게 읽을 때 접는다. */
+const readSrc = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 const vm = require('vm');
 const { loadGameJoined, LAIR_FILES, ITEM_FILES, ROOT } = require('./_load.js');
 
@@ -537,11 +540,11 @@ ok(G.TUNE.MOB_ITEM_T2_SHARE === 0
     && G.normalMobItemTier({ type: {}, kind: 'beast', lairId: null }, 0) === 1,
   '링1의 옛 20% T2 굴림이 폐지되지 않았다');
 
-const npc = fs.readFileSync(path.join(ROOT, 'js/npcs.js'), 'utf8');
-const territory = fs.readFileSync(path.join(ROOT, 'js/territory.js'), 'utf8');
-const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const wasd = fs.readFileSync(path.join(ROOT, 'js/wasd_move.js'), 'utf8');
+const npc = readSrc(path.join(ROOT, 'js/npcs.js'));
+const territory = readSrc(path.join(ROOT, 'js/territory.js'));
+const css = readSrc(path.join(ROOT, 'style.css'));
+const html = readSrc(path.join(ROOT, 'index.html'));
+const wasd = readSrc(path.join(ROOT, 'js/wasd_move.js'));
 function wasdLairStrikeProbe() {
   let loadHandler = null, intervalHandler = null, destroyed = false, strikes = 0, strikeTarget = null;
   const squadDamage = [0, 0, 0];

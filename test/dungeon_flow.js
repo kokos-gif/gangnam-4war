@@ -2,6 +2,9 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+/* 작업 폴더 줄바꿈은 PC 마다 다르다(.gitattributes — 저장소만 LF 보장).
+ * `\n` 리터럴 단언이 CRLF 체크아웃에서 깨지지 않게 읽을 때 접는다. */
+const readSrc = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 const { loadGameJoined, LAIR_FILES, ROOT } = require('./_load.js');
 
 let pass = 0;
@@ -588,18 +591,18 @@ ok(Object.values(bigDokkaebiSheets).every(v => !dokkaebiSheet.vars.includes(v)),
 ok((t1.mobs || []).filter(row => row.key === 'dokkaebi').every(row => !row.boss),
   'T1 돈깨비 목록에 왕 몹이 들어가면 안 된다');
 
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
-const dataSource = fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8');
-const loopSource = fs.readFileSync(path.join(ROOT, 'js/loop.js'), 'utf8');
-const appSource = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');
-const dungeonSource = fs.readFileSync(path.join(ROOT, 'js/dungeon.js'), 'utf8');
-const territorySource = fs.readFileSync(path.join(ROOT, 'js/territory.js'), 'utf8');
-const questsSource = fs.readFileSync(path.join(ROOT, 'js/quests.js'), 'utf8');
-const mobSource = fs.readFileSync(path.join(ROOT, 'js/mob.js'), 'utf8');
-const serverSource = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-const wasdSource = fs.readFileSync(path.join(ROOT, 'js/wasd_move.js'), 'utf8');
-const sitesLairsSource = fs.readFileSync(path.join(ROOT, 'js/sites_lairs.js'), 'utf8');
+const html = readSrc(path.join(ROOT, 'index.html'));
+const css = readSrc(path.join(ROOT, 'style.css'));
+const dataSource = readSrc(path.join(ROOT, 'js/data.js'));
+const loopSource = readSrc(path.join(ROOT, 'js/loop.js'));
+const appSource = readSrc(path.join(ROOT, 'js/app.js'));
+const dungeonSource = readSrc(path.join(ROOT, 'js/dungeon.js'));
+const territorySource = readSrc(path.join(ROOT, 'js/territory.js'));
+const questsSource = readSrc(path.join(ROOT, 'js/quests.js'));
+const mobSource = readSrc(path.join(ROOT, 'js/mob.js'));
+const serverSource = readSrc(path.join(ROOT, 'server.js'));
+const wasdSource = readSrc(path.join(ROOT, 'js/wasd_move.js'));
+const sitesLairsSource = readSrc(path.join(ROOT, 'js/sites_lairs.js'));
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
@@ -722,7 +725,7 @@ ok(appSource.includes("map.on('styledata'") && appSource.includes('restoreDungeo
 ok((dungeonSource.match(/clearMobs\(\)/g) || []).length === 1
   && !dungeonSource.includes('player.weaponTier = floor.rewardTier'),
   '전체 몹 삭제는 리셋 한 곳에만 남고 B1 보상은 지급이 아닌 개방이어야 한다');
-ok(fs.readFileSync(path.join(ROOT, 'js/data.js'), 'utf8').includes("name: '성내유수지 지하문'"),
+ok(readSrc(path.join(ROOT, 'js/data.js')).includes("name: '성내유수지 지하문'"),
   '성내유수지 입구 문구가 정확해야 한다');
 
 G.blackoutFailureProbe().then(result => {

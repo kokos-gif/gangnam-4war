@@ -15,9 +15,12 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+/* 작업 폴더 줄바꿈은 PC 마다 다르다(.gitattributes — 저장소만 LF 보장).
+ * `\n` 리터럴 단언이 CRLF 체크아웃에서 깨지지 않게 읽을 때 접는다. */
+const readSrc = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 const { loadGameJoined, TERRITORY_FILES, ITEM_FILES, ROOT } = require('./_load.js');
 
-const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const read = f => readSrc(path.join(ROOT, f));
 const fails = [];
 const fail = (what, detail, howto) => fails.push({ what, detail, howto });
 let checks = 0;
@@ -295,12 +298,12 @@ checks++;
    * "오프라인" 죽은 창이 되거나 getElementById(null) 로 게임 시작이 죽는다. */
   for (const rel of ['index.html', 'style.css', 'js/app.js', 'js/loop.js',
     'js/tutorial.js', 'js/uimenu.js', 'js/wide_frame_theme.js', 'server.js']) {
-    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const src = readSrc(path.join(ROOT, rel));
     const hit = /chatWs|chatNick|initChat|getElementById\('chat'\)|id="chat|#chat[-.\s{]|WebSocketServer/.exec(src);
     if (hit) fail('걷어낸 채팅 조각이 남아 있다', `${rel}: ${hit[0]}`, '0822HOME/10 지침을 다시 볼 것');
   }
   {
-    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    const pkg = JSON.parse(readSrc(path.join(ROOT, 'package.json')));
     if (pkg.dependencies && pkg.dependencies.ws) {
       fail('ws 의존성이 남아 있다', 'package.json dependencies.ws',
         '채팅을 지웠으므로 런타임 의존성은 0개여야 한다');

@@ -18,6 +18,9 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+/* 작업 폴더 줄바꿈은 PC 마다 다르다(.gitattributes — 저장소만 LF 보장).
+ * `\n` 리터럴 단언이 CRLF 체크아웃에서 깨지지 않게 읽을 때 접는다. */
+const readSrc = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 const { loadGameJoined, COMBAT_FILES } = require('./_load.js');
 
 /* ---------- 아주 작은 검사 도구 (프레임워크를 안 쓴다 — 의존성 0 유지) ---------- */
@@ -453,7 +456,7 @@ for (let cycle = 1; cycle <= 6; cycle++) {
   ok(nextMp < mpCycle, `스킬1 연속 사용 ${cycle}회째 공력이 단조 감소하지 않는다`);
   mpCycle = nextMp;
 }
-const loopSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'loop.js'), 'utf8');
+const loopSource = readSrc(path.join(__dirname, '..', 'js', 'loop.js'));
 ok(loopSource.includes('playerMp = TUNE.MP_START'), '새 게임 공력이 MP_START를 읽지 않는다');
 near(TUNE.START_MP_POTION, 10, '새 게임 시작 공력 물약 지급 수');
 const combatMotionSource = String(Squad.prototype.playCombatMotion);
@@ -973,7 +976,7 @@ near(engageRangeGet.call({ type: 'arc', mounted: true }), TUNE.ARCHER_RANGE,
   '기병 궁병은 고유 사거리 150m를 유지한다');
 near(engageRangeGet.call({ type: 'inf', mounted: false }), TUNE.ENGAGE_RANGE,
   '도보 보병의 일반 교전 사거리는 그대로 50m');
-const wasdSource = fs.readFileSync(path.join(__dirname, '..', 'js', 'wasd_move.js'), 'utf8');
+const wasdSource = readSrc(path.join(__dirname, '..', 'js', 'wasd_move.js'));
 ok(/mountMul[\s\S]{0,180}CAV_ATK_RANGE_MUL[\s\S]{0,180}melee \* mountMul/.test(wasdSource),
   'WASD 근접 사거리에 기병 배수가 연결되지 않았다');
 ok(/if \(!unit \|\| unit\.type !== 'arc'\) return melee \* mountMul;[\s\S]{0,180}unit\.engageRange/.test(wasdSource),

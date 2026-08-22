@@ -3,6 +3,9 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+/* 작업 폴더 줄바꿈은 PC 마다 다르다(.gitattributes — 저장소만 LF 보장).
+ * `\n` 리터럴 단언이 CRLF 체크아웃에서 깨지지 않게 읽을 때 접는다. */
+const readSrc = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 const { loadGameJoined, TERRITORY_FILES, ROOT } = require('./_load');
 
 const G = loadGameJoined(TERRITORY_FILES.concat(['js/farming.js', 'js/save.js']), `({
@@ -99,13 +102,13 @@ for (const file of ['metal.png', 'small_metal.png']) {
   assert.deepStrictEqual(pngSize(full), [1254, 1254], `${file}은 418px 3×3 시트가 아니다`);
 }
 
-const index = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
-const app = fs.readFileSync(path.join(ROOT, 'js', 'app.js'), 'utf8');
-const loop = fs.readFileSync(path.join(ROOT, 'js', 'loop.js'), 'utf8');
-const wasd = fs.readFileSync(path.join(ROOT, 'js', 'wasd_move.js'), 'utf8');
-const save = fs.readFileSync(path.join(ROOT, 'js', 'save.js'), 'utf8');
-const farming = fs.readFileSync(path.join(ROOT, 'js', 'farming.js'), 'utf8');
+const index = readSrc(path.join(ROOT, 'index.html'));
+const css = readSrc(path.join(ROOT, 'style.css'));
+const app = readSrc(path.join(ROOT, 'js', 'app.js'));
+const loop = readSrc(path.join(ROOT, 'js', 'loop.js'));
+const wasd = readSrc(path.join(ROOT, 'js', 'wasd_move.js'));
+const save = readSrc(path.join(ROOT, 'js', 'save.js'));
+const farming = readSrc(path.join(ROOT, 'js', 'farming.js'));
 assert(index.includes('js/farming.js?v=20260823-buffdrop'));
 assert(index.indexOf('js/territory.js') < index.indexOf('js/farming.js'));
 assert(index.indexOf('js/farming.js') < index.indexOf('js/save.js'));

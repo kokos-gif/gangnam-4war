@@ -3,6 +3,9 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+/* 작업 폴더 줄바꿈은 PC 마다 다르다(.gitattributes — 저장소만 LF 보장).
+ * `\n` 리터럴 단언이 CRLF 체크아웃에서 깨지지 않게 읽을 때 접는다. */
+const readSrc = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 const { loadGameJoined, TERRITORY_FILES, ITEM_FILES, ROOT } = require('./_load');
 
 const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
@@ -292,8 +295,8 @@ for (const key of ['aux-canon', 'aux-drum', 'aux-scholar', 'aux-supply',
   assert(G.NPC_LOOKS[key] && G.NPC_LOOKS[key].charClass === 'npc' && G.NPC_LOOKS[key].sheetVar === 'npc');
 }
 
-const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
-const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const css = readSrc(path.join(ROOT, 'style.css'));
+const html = readSrc(path.join(ROOT, 'index.html'));
 assert(html.includes('id="npc-talk"') && html.includes('id="npc-talk-portrait"') && html.includes('id="npc-talk-thanks"'));
 assert(css.includes('#npc-talk-portrait::before') && css.includes('#npc-talk-actions button'));
 assert(css.includes('.unit .char-wrap, .sage-marker .char-wrap, .ambient-npc-marker .char-wrap'));

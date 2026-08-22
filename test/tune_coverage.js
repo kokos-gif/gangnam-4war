@@ -18,6 +18,9 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+/* 작업 폴더 줄바꿈은 PC 마다 다르다(.gitattributes — 저장소만 LF 보장).
+ * `\n` 리터럴 단언이 CRLF 체크아웃에서 깨지지 않게 읽을 때 접는다. */
+const readSrc = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
 
 const ROOT = path.join(__dirname, '..');
 const TUNE_PATH = path.join(ROOT, 'tune_defaults.js');
@@ -26,12 +29,12 @@ const ADMIN_PATH = path.join(ROOT, 'admin.html');
 /* 클래식 스크립트라 require로는 못 읽는다 — 읽어서 eval 해야 최상위 const가 잡힌다.
  * (window 내보내기 줄은 node에 window가 없으므로 잘라낸다) */
 function loadTune() {
-  const src = fs.readFileSync(TUNE_PATH, 'utf8').replace(/if \(typeof window[\s\S]*$/, '');
+  const src = readSrc(TUNE_PATH).replace(/if \(typeof window[\s\S]*$/, '');
   return { D: eval(src + ';TUNE_DEFAULTS'), G: eval(src + ';TUNE_GROUPS') };
 }
 /* admin.html에서 CAT 팔레트 블록만 뽑아 평가 */
 function loadCats() {
-  const html = fs.readFileSync(ADMIN_PATH, 'utf8');
+  const html = readSrc(ADMIN_PATH);
   const m = html.match(/const CAT = \{[\s\S]*?\n  \};/);
   if (!m) throw new Error('admin.html에서 CAT 팔레트를 찾지 못했습니다');
   return eval('(function(){' + m[0] + ';return CAT;})()');
