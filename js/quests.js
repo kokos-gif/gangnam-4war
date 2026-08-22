@@ -423,9 +423,12 @@ function questTourBeginCapture() {
 }
 
 function questTourSiegeReset(reason) {
-  if (questTourTune('SIEGE_RESET_ON_DEATH', 1) < 1) return false;
   if (!questTourState.siegeStarted || questTourState.completed[5]) return false;
   if (!['march', 'siege', 'capture'].includes(questTourState.siegePhase)) return false;
+  /* 2026-08-22 리뷰 — 노브가 0이어도 정리는 한다. 안 하면 siegePhase 가 'siege' 로
+   * 굳어 siegeTravelActive() 가 던전 입장·연속 습격을 영구 차단하고 공성 BGM 이 계속
+   * 돈다. 이 노브가 끄는 것은 '재도전 개방'뿐이다. */
+  const retry = questTourTune('SIEGE_RESET_ON_DEATH', 1) >= 1;
   const t = questTourState.siegeTarget;
   questTourClearAllies();
   const d = questTourState.siegeDefender;
@@ -451,14 +454,16 @@ function questTourSiegeReset(reason) {
       if (typeof hero.renderGauge === 'function') hero.renderGauge();
     }
   }
-  questTourState.siegeStarted = false;
+  questTourState.siegeStarted = !retry;
   questTourState.siegeTarget = null;
   questTourState.siegePhase = 'none';
   questTourState.siegeDefender = null;
   questTourState.siegeCaptureAt = 0;
   questTourState.siegeHomeBearing = 0;
   if (typeof log === 'function') {
-    log(`🏯 공성이 무산되었습니다 (${reason}) — 다시 도전할 수 있습니다`, 't-info');
+    log(retry
+      ? `🏯 공성이 무산되었습니다 (${reason}) — 다시 도전할 수 있습니다`
+      : `🏯 공성이 무산되었습니다 (${reason})`, 't-info');
   }
   questTourRender(true);
   return true;

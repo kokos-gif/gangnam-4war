@@ -513,41 +513,49 @@ const contractG = loadGameJoined(LAIR_FILES.concat(['js/quests.js']), `({
 
 const siegeResetG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
   probe: () => {
-    enemies = [];
-    playerKingdom = 'wei';
-    player = { gold: 0, rankIdx: RANKS.length - 1, state: 'idle', mounted: true,
-      pos: CAPITAL_POS[KINGDOMS.wei.capital].slice(),
-      marker: { setLngLat: () => {} }, shadowMarker: { setLngLat: () => {} } };
-    map = { project: p => ({ x: p[0], y: p[1] }), getSource: () => null,
-      jumpTo: () => {} };
-    globalThis.cityDefenders = {};
-    globalThis.guOwner = { [KINGDOMS.shu.capital]: 'shu' };
-    const hero = { state: 'idle', troops: 40, maxTroops: 225, injured: 30, permaLost: 20,
-      siegeHold: null, recalcMax() { this.maxTroops = 225; }, renderGauge() {} };
-    globalThis.heroes = { shu: hero };
-    resetQuestTour(); startQuestTour();
-    const originalCommandMove = commandMove;
-    commandMove = () => {};
-    const began = questTourBeginSiege();
-    commandMove = originalCommandMove;
-    const target = questTourState.siegeTarget;
-    player.pos = target.pos.slice();
-    tickQuestTour();
-    const defender = questTourState.siegeDefender;
-    hero.troops = 1; hero.injured = 30; hero.permaLost = 20;
-    const lockRival = questTourCapitalLocked(KINGDOMS.shu.capital);
-    const lockOther = questTourCapitalLocked(KINGDOMS.jin.capital);
-    const reset = questTourSiegeReset('테스트');
-    const readyAgain = questTourCanSiege();
-    const defenderGone = !enemies.includes(defender) && !cityDefenders[target.capital];
-    const alliesGone = questTourState.allies.length === 0;
-    const heroRestored = hero.siegeHold === null && hero.troops === 225
-      && hero.injured === 0 && hero.permaLost === 0;
+    const originalReset = TUNE.SIEGE_RESET_ON_DEATH;
+    const run = resetOnDeath => {
+      TUNE.SIEGE_RESET_ON_DEATH = resetOnDeath;
+      enemies = [];
+      playerKingdom = 'wei';
+      player = { gold: 0, rankIdx: RANKS.length - 1, state: 'idle', mounted: true,
+        pos: CAPITAL_POS[KINGDOMS.wei.capital].slice(),
+        marker: { setLngLat: () => {} }, shadowMarker: { setLngLat: () => {} } };
+      map = { project: p => ({ x: p[0], y: p[1] }), getSource: () => null,
+        jumpTo: () => {} };
+      globalThis.cityDefenders = {};
+      globalThis.guOwner = { [KINGDOMS.shu.capital]: 'shu' };
+      const hero = { state: 'idle', troops: 40, maxTroops: 225, injured: 30, permaLost: 20,
+        siegeHold: null, recalcMax() { this.maxTroops = 225; }, renderGauge() {} };
+      globalThis.heroes = { shu: hero };
+      resetQuestTour(); startQuestTour();
+      const originalCommandMove = commandMove;
+      commandMove = () => {};
+      const began = questTourBeginSiege();
+      commandMove = originalCommandMove;
+      const target = questTourState.siegeTarget;
+      player.pos = target.pos.slice();
+      tickQuestTour();
+      const defender = questTourState.siegeDefender;
+      hero.troops = 1; hero.injured = 30; hero.permaLost = 20;
+      const lockRival = questTourCapitalLocked(KINGDOMS.shu.capital);
+      const lockOther = questTourCapitalLocked(KINGDOMS.jin.capital);
+      const reset = questTourSiegeReset('테스트');
+      return { began, reset, readyAgain: questTourCanSiege(),
+        defenderGone: !enemies.includes(defender) && !cityDefenders[target.capital],
+        alliesGone: questTourState.allies.length === 0,
+        heroRestored: hero.siegeHold === null && hero.troops === 225
+          && hero.injured === 0 && hero.permaLost === 0,
+        siegeStarted: questTourState.siegeStarted, siegePhase: questTourState.siegePhase,
+        targetCleared: questTourState.siegeTarget === null,
+        travelActive: siegeTravelActive(), lockRival, lockOther };
+    };
+    const enabled = run(1);
+    const disabled = run(0);
+    TUNE.SIEGE_RESET_ON_DEATH = originalReset;
     questTourState.completed[5] = true;
     const lockAfterComplete = questTourCapitalLocked(KINGDOMS.shu.capital);
-    return { began, reset, readyAgain, defenderGone, alliesGone, heroRestored,
-      siegeStarted: questTourState.siegeStarted, siegePhase: questTourState.siegePhase,
-      lockRival, lockOther, lockAfterComplete };
+    return { enabled, disabled, lockAfterComplete };
   },
 })`);
 
@@ -696,12 +704,20 @@ assert.strictEqual(contractProbe.raidCanStealMarked, false, '계약 물량이 �
 assert(contractProbe.allTagged && contractProbe.step === 4 && contractProbe.cleared === 0,
   '표시 물량 전원 소탕 뒤 계약 표식·명단을 정리하고 다음 단계로 넘어가지 않았다');
 const siegeResetProbe = siegeResetG.probe();
-assert(siegeResetProbe.began && siegeResetProbe.reset && siegeResetProbe.readyAgain
-    && !siegeResetProbe.siegeStarted && siegeResetProbe.siegePhase === 'none',
+assert(siegeResetProbe.enabled.began && siegeResetProbe.enabled.reset && siegeResetProbe.enabled.readyAgain
+    && !siegeResetProbe.enabled.siegeStarted && siegeResetProbe.enabled.siegePhase === 'none',
   '공성 실패 초기화 뒤 공성 버튼이 재도전 가능 상태로 돌아오지 않았다');
-assert(siegeResetProbe.defenderGone && siegeResetProbe.alliesGone && siegeResetProbe.heroRestored,
+assert(siegeResetProbe.enabled.defenderGone && siegeResetProbe.enabled.alliesGone
+    && siegeResetProbe.enabled.heroRestored && siegeResetProbe.enabled.targetCleared,
   '공성 실패 초기화가 수비군·원군 제거와 대장군 복구를 끝내지 못했다');
-assert(siegeResetProbe.lockRival && !siegeResetProbe.lockOther && !siegeResetProbe.lockAfterComplete,
+assert(siegeResetProbe.disabled.reset && !siegeResetProbe.disabled.readyAgain
+    && siegeResetProbe.disabled.siegeStarted && siegeResetProbe.disabled.siegePhase === 'none'
+    && siegeResetProbe.disabled.targetCleared && !siegeResetProbe.disabled.travelActive,
+  '공성 초기화 노브가 꺼졌을 때 재도전만 막고 진행 단계와 목표를 정리하지 못했다');
+assert(siegeResetProbe.disabled.defenderGone && siegeResetProbe.disabled.alliesGone
+    && siegeResetProbe.disabled.heroRestored,
+  '공성 초기화 노브가 꺼졌을 때 수비군·원군 제거와 대장군 복구를 건너뛰었다');
+assert(siegeResetProbe.enabled.lockRival && !siegeResetProbe.enabled.lockOther && !siegeResetProbe.lockAfterComplete,
   '라이벌 본성 하나만 공성 전까지 일반 점령을 막아야 한다');
 const pressA = { pos: [127, 37.5], engageRange: 30 };
 const pressB = { pos: g.offsetPoint(pressA.pos, 30, 90), engageRange: 30 };
