@@ -54,6 +54,9 @@ assert(!/border-image-slice:\s*\d/.test(css), '9분할 숫자를 여기 박으�
 assert(css.includes('border-image-source: var(--wide-info-frame-image'), '단일 프레임 변수가 공통 틀에 연결되지 않았습니다');
 assert(css.includes('border-image-slice: var(--wide-info-frame-slice'), '분할값이 변수로 열려 있어야 합니다');
 assert(css.includes('border-image-width: var(--wide-info-frame-width'), '테두리 두께가 변수로 열려 있어야 합니다');
+/* 채우는 방식도 그림에 딸린 성질이다 — 변에 장식이 든 액자를 stretch 로 늘리면
+ * 창이 넓을수록 장식이 뭉갠다(2026-08-22 실측). 툴이 고르게 열어 둔다. */
+assert(css.includes('border-image-repeat: var(--wide-info-frame-repeat'), '채우는 방식이 변수로 열려 있어야 합니다');
 assert(html.includes('img/ui/frame-vars.css'), '툴이 쓰는 규격 CSS 를 안 읽고 있습니다');
 assert(css.includes('--wide-info-safe-x: 8.6%'));
 assert(css.includes('--wide-info-safe-top: 7.03%'));
@@ -66,13 +69,15 @@ assert(!source.includes('data-wide-frame-theme'), '폐기한 테마 버튼 배�
 
 for (const selector of ['#hud', '#menu-pop', '#tutorial-overlay > .tutorial-box',
   '#tutorial-summary > .tutorial-box', '#tutorial-victory', '#shop',
-  '#armory', '#academy', '#building', '#gameover-overlay > .start-box']) {
+  '#armory', '#academy', '#building', '#quest-tour', '#action-dock', '#start-overlay > .start-box', '#gameover-overlay > .start-box']) {
   assert(source.includes(`'${selector}'`), `${selector}: 범용 프레임 대상에서 누락`);
 }
 /* 540x29 짜리 얇은 띠 — 테두리 두께가 높이를 넘어 글자가 사라진다 */
 assert(!source.includes("'#tutorial-guide'"), '#tutorial-guide 는 액자 대상이 아닙니다');
 assert(!source.includes("'.frame-theme-row'"), '폐기한 테마 행이 프레임 대상에 남았습니다');
-assert(!source.includes("'#start-overlay"), '인트로 화면에 프레임이 연결됨');
+/* 2026-08-23 — 뒤집은 결정. 액자가 .start-box 의 먹 테두리와 겹쳐 빼 뒀었는데,
+ * .game-ui-frame 이 outline·box-shadow 를 눌러 주므로 이제 겹치지 않는다. */
+assert(source.includes("'#start-overlay > .start-box'"), '시작 화면이 프레임 대상에서 빠졌습니다');
 
 const renderShopSource = sitesSource.slice(sitesSource.indexOf('function renderShop()'),
   sitesSource.indexOf('function buyUniqueItem('));
@@ -194,4 +199,4 @@ vm.runInNewContext(source, context);
 assert(selected.includes('#hud') && selected.includes('#gameover-overlay > .start-box'));
 for (const panel of panels) assert(panel.classList.values.has('game-ui-frame'));
 
-console.log('ui_theme: single placeholder frame · no selector/persistence · intro exclusion OK');
+console.log('ui_theme: single placeholder frame · no selector/persistence · intro framed OK');

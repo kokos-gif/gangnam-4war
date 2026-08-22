@@ -15,7 +15,15 @@
     '#armory',
     '#academy',
     '#building',
+    /* 2026-08-23 추가 — 지도 위에 늘 떠 있는 창인데 혼자 액자가 없어서,
+     * 다른 창이 한지·나무로 바뀐 뒤로 여기만 밋밋해 보였다. */
+    '#quest-tour',
+    '#action-dock',
     '#gameover-overlay > .start-box',
+    /* 2026-08-23 — 시작 화면도 액자로. 2026-08-19 에는 빼 뒀던 자리다:
+     * .start-box 가 스스로 먹 테두리 + 금 속선을 갖고 있어 액자와 겹쳤기 때문이다.
+     * 지금은 .game-ui-frame 이 outline·box-shadow 를 0 으로 눌러 겹치지 않는다. */
+    '#start-overlay > .start-box',
   ].join(', ');
   document.querySelectorAll(FRAME_TARGETS).forEach((panel) => panel.classList.add('game-ui-frame'));
 })();

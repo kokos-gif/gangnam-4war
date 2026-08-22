@@ -1429,11 +1429,15 @@ const MOB_TYPES = {
   gangsi:   { name: '강시', icon: '🧟', kind: 'monster', hp: 'MOB_HP_GANGSI', noBoss: true, png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
-            sheet: { fam: 'gangsi', vars: ['', 'fat', 'red'], atk: ['', 'fat', 'red'], boss: [], bossAtk: [] } },
+            sheet: { fam: 'gangsi', vars: ['', 'fat', 'red'], atk: ['', 'fat', 'red'], boss: [], bossAtk: [] },
+            // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
+            look: { h: 108.0 } },
   skeleton: { name: '해골', icon: '💀', kind: 'monster', hp: 'MOB_HP_SKELETON', noBoss: true, png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
-            sheet: { fam: 'skeleton', vars: ['', 'axe', 'bow'], atk: ['', 'axe', 'bow'], boss: [], bossAtk: [] } },
+            sheet: { fam: 'skeleton', vars: ['', 'axe', 'bow'], atk: ['', 'axe', 'bow'], boss: [], bossAtk: [] },
+            // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
+            look: { h: 104.4 } },
   /* 2026-08-22 — 지하 3·4층과 탑 2·3층 배선용. 그림은 사용자가 제작 중이라
    * sheet 를 일부러 넣지 않았다 — 없는 파일을 가리키면 404 로 몹이 투명해진다.
    * 그림 파일이 나오면 그때 sheet 줄을 붙인다(강시·해골과 같은 모양). */

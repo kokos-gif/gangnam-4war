@@ -303,8 +303,9 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   border: 1px solid var(--panel-gold);
 }
 #prof-stats { flex: 1 1 auto; min-width: 0; }
-/* 바 폭은 초상을 뺀 나머지 전부 = 208px 고정(패널 288 − 초상 72 − 간격 8).
- * 그림(416x32 @2x)이 이 폭에 1:1 로 맞는다. */
+/* 2026-08-23 — 초상을 감추면서 바가 패널 폭 전부(288px)를 쓴다. 그림 규격도
+ * 576x44 @2x 로 같이 넓혔다(char_make_tool/pipeline/uikit.py · uikit/README.md).
+ * 되돌리려면 frame-themes.css 의 `#prof-portrait { display: none }` 한 줄이다. */
 .bar {
   position: relative; height: var(--bar-h); overflow: hidden; margin-bottom: 4px;
   border-radius: 3px; background-color: rgba(20,16,10,.55);
@@ -2737,7 +2738,6 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 /* 기준 = 반포 보병(go_sword). 여기 없는 캐릭터는 전부 기준값 그대로다.
  * 정본은 에셋 툴의 tuning.json 이고 이 블록은 그것의 산출물이다 —
  * 손으로 고쳐도 다음 저장에서 통째로 다시 쓰인다. */
-.unit.f-shu:has(.c-arc.c-cav) { --char-k: 1.2; }  /* 잠실 궁병 기병 */
 .unit.f-shu:has(.c-spear):not(:has(.c-cav)) { --char-atk-k: 1.05; }  /* 잠실 창병 */
 .unit.f-shu:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill1 { --char-k: 1.45; }  /* 잠실 창병 스킬1 */
 .unit.f-shu:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill2 { --char-k: 1.45; }  /* 잠실 창병 스킬2 */
@@ -2745,12 +2745,14 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 .unit.f-jin:has(.c-spear):not(:has(.c-cav)) { --char-k: 1.05; --char-atk-k: 0.9; }  /* 대치 창병 */
 .unit.f-jin:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill1 { --char-k: 1.6275; }  /* 대치 창병 스킬1 */
 .unit.f-jin:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill2 { --char-k: 1.4175; }  /* 대치 창병 스킬2 */
-.unit.f-jin:has(.c-spear.c-cav) { --char-k: 1.27; --char-atk-k: 1.25; }  /* 대치 창병 기병 */
-.unit.f-jin:has(.c-inf.c-cav) { --char-k: 1.29; --char-atk-k: 1.15; }  /* 대치 보병 기병 */
+.unit.f-jin:has(.c-spear.c-cav) { --char-atk-k: 1.25; }  /* 대치 창병 기병 */
+.unit.f-jin:has(.c-inf.c-cav) { --char-atk-k: 1.15; }  /* 대치 보병 기병 */
 .unit:not(.f-jin):not(.f-shu):not(.f-wu):has(.c-spear):not(:has(.c-cav)) { --char-atk-k: 1.1; }  /* 반포 창병 */
 .unit:not(.f-jin):not(.f-shu):not(.f-wu):has(.c-spear):not(:has(.c-cav)) .char-wrap.skill1 { --char-k: 1.5; }  /* 반포 창병 스킬1 */
 .unit:not(.f-jin):not(.f-shu):not(.f-wu):has(.c-spear):not(:has(.c-cav)) .char-wrap.skill2 { --char-k: 1.2; }  /* 반포 창병 스킬2 */
 /* mob:dokkaebi: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+/* mob:gangsi: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+/* mob:skeleton: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
 .unit.f-wu:has(.c-spear):not(:has(.c-cav)) { --char-atk-k: 1.25; }  /* 압구정 창병 */
 .unit.f-wu:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill1 { --char-k: 1.6; }  /* 압구정 창병 스킬1 */
 .unit.f-wu:has(.c-spear):not(:has(.c-cav)) .char-wrap.skill2 { --char-k: 1.25; }  /* 압구정 창병 스킬2 */
