@@ -364,11 +364,6 @@ function initUI() {
   document.getElementById('tonic-btn').addEventListener('click', () => {
     if (player && player.drinkTonic()) updateTonicBtn();
   });
-  { const b = document.getElementById('cavalry-advance-btn');
-    if (b) b.addEventListener('click', () => {
-      if (player && typeof player.cavalryAdvance === 'function') player.cavalryAdvance();
-    });
-  }
   document.getElementById('promote-btn').addEventListener('click', () => {
     const nr = nextRank();
     if (!nr || wins < nr.need) return;

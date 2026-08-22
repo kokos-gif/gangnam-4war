@@ -976,12 +976,12 @@ class Squad {
   cavalryAdvance() { // 2026-08-20: 주둔 타이머 대신 훈련소 반경의 명시적 버튼으로 전직한다.
     if (this.faction !== 'player' || this.mounted) return false;
     const atStable = this.stableAt();
-    if (!atStable) { log('🐎 기마대전진은 기마훈련소 가까이에서 사용할 수 있습니다', 't-info'); return false; }
+    if (!atStable) { log('🐎 기병으로 전직은 기마훈련소 가까이에서 사용할 수 있습니다', 't-info'); return false; }
     if (['battle', 'dead', 'retreat', 'ferry'].includes(this.state)) {
-      log('🐎 지금 상태에서는 기마대전진을 할 수 없습니다', 't-info'); return false;
+      log('🐎 지금 상태에서는 기병으로 전직할 수 없습니다', 't-info'); return false;
     }
     if (!this.elite) {
-      log(`🐎 [${atStable.name} 기마훈련소] 기마대전진은 특임대(200명)부터 가능합니다`, 't-info');
+      log(`🐎 [${atStable.name} 기마훈련소] 기병으로 전직은 특임대(200명)부터 가능합니다`, 't-info');
       return false;
     }
     this.mounted = true;
@@ -989,7 +989,7 @@ class Squad {
     const speed = MOUNT_SPEED_MUL.toFixed(2).replace(/0$/, '').replace(/\.$/, '');
     const attack = Math.round(MOUNT_ATK_BONUS * 100);
     floatText(this.pos, `🐎 ${TYPES[this.type].mountName} 전직!`, true);
-    log(`🐎 [${atStable.name} 기마훈련소] 기마대전진! ${TYPES[this.type].mountName} — 이동 ×${speed} · 공격력 +${attack}%`, 't-win');
+    log(`🐎 [${atStable.name} 기마훈련소] 기병으로 전직! ${TYPES[this.type].mountName} — 이동 ×${speed} · 공격력 +${attack}%`, 't-win');
     updateHUD();
     return true;
   }

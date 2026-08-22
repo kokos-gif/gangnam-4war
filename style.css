@@ -792,6 +792,15 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   background: rgba(60, 40, 20, .95); border: 2px solid #999; border-radius: 9px;
   padding: 1px 8px; font-size: 11px; font-weight: 800; color: #ffe0b0; white-space: nowrap;
 }
+.stable-marker .stable-advance-btn {
+  position: absolute; top: calc(100% + 32px); left: 50%; z-index: 2;
+  transform: translateX(-50%) scale(var(--bs, 1)); transform-origin: top center;
+  padding: 4px 9px; border: 2px solid #7d5426; border-radius: 8px;
+  color: #4a260b; background: #ffe2a3; box-shadow: 0 2px 6px rgba(0,0,0,.45);
+  font-size: 11px; font-weight: 900; line-height: 1.2; white-space: nowrap;
+  pointer-events: auto; cursor: pointer;
+}
+.stable-marker .stable-advance-btn:disabled { filter: grayscale(.45); cursor: not-allowed; opacity: .85; }
 /* 기병 유닛 강조 */
 .unit.mounted .name-tag { box-shadow: 0 0 0 2px rgba(255,200,80,.7); }
 

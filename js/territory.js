@@ -400,10 +400,16 @@ async function loadKingdomLayers() {
     for (const [k, s] of Object.entries(STABLE_POS)) {
       const el = document.createElement('div');
       el.className = 'stable-marker';
-      el.innerHTML = `<div class="bldg-sprite stable-sprite"></div><span class="stable-label" style="border-color:${KINGDOMS[k].color}">${guShort(s.gu)}성 기마훈련소</span>`;
+      el.innerHTML = `<div class="bldg-sprite stable-sprite"></div><span class="stable-label" style="border-color:${KINGDOMS[k].color}">${guShort(s.gu)}성 기마훈련소</span><button class="stable-advance-btn hidden" data-kingdom="${k}" type="button">🐎 기병으로 전직</button>`;
       setSprite(el.querySelector('.stable-sprite'), 'item', 2, k);
+      el.querySelector('.stable-advance-btn').addEventListener('click', ev => {
+        ev.stopPropagation();
+        if (k === playerKingdom && player && typeof player.cavalryAdvance === 'function') {
+          player.cavalryAdvance();
+        }
+      });
       new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(s.pos).addTo(map);
-      addTip(el, `🐎 ${guShort(s.gu)}성 기마훈련소 (${s.name})\n특임대(200명)가 가까이에서 [기마대전진] 버튼 → 기병 전직\n기병: 이동 ×${MOUNT_SPEED_MUL.toFixed(2)} · 공격력 +${Math.round(MOUNT_ATK_BONUS * 100)}% (보병→기병/창병→마창병/궁병→마궁수)`, s.pos);
+      addTip(el, `🐎 ${guShort(s.gu)}성 기마훈련소 (${s.name})\n특임대(200명)가 가까이에서 [기병으로 전직] 버튼 → 기병 전직\n기병: 이동 ×${MOUNT_SPEED_MUL.toFixed(2)} · 공격력 +${Math.round(MOUNT_ATK_BONUS * 100)}% (보병→기병/창병→마창병/궁병→마궁수)`, s.pos);
     }
     // (시즌0: 중립지대 없음 — 남산 마커 제거)
 

@@ -106,7 +106,7 @@ function questTourRender(force = false) {
     || (questTourState.siegeStarted ? '본성 함락 완료' : '[공성으로 이동]');
   if (questTourState.step < 5) btn.title = '앞 목표부터 순서대로 완료하세요';
   else if (!rankReady) btn.title = '특임대 달성 뒤 열립니다';
-  else if (!mounted) btn.title = '기마훈련소에서 [기마대전진]으로 기병 전직해야 열립니다';
+  else if (!mounted) btn.title = '기마훈련소에서 [기병으로 전직]을 눌러야 열립니다';
   else btn.title = '가장 가까운 적 본성으로 진군해 공격합니다';
 }
 

@@ -25,17 +25,21 @@ function updateTonicBtn() {
     : `탕약 ${heal}명 · ${cost}냥`;
 }
 function updateCavalryAdvanceBtn() {
-  const btn = document.getElementById('cavalry-advance-btn');
-  if (!btn) return;
+  const buttons = document.querySelectorAll('.stable-advance-btn');
+  if (!buttons.length) return;
   const stable = player && typeof player.stableAt === 'function' ? player.stableAt() : null;
-  const visible = !!(stable && player && !player.mounted);
-  btn.classList.toggle('hidden', !visible);
-  if (!visible) return;
-  const stateBlocked = ['dead', 'retreat', 'ferry', 'battle'].includes(player.state);
-  btn.disabled = !player.elite || stateBlocked;
-  btn.textContent = !player.elite ? '🐎 기마대전진 (특임대 필요)'
-    : stateBlocked ? '🐎 기마대전진 (지금 사용 불가)' : '🐎 기마대전진';
-  btn.title = `${stable.name} 기마훈련소에서 버튼을 눌러 기병으로 전직합니다`;
+  buttons.forEach(btn => {
+    const ownStable = btn.dataset.kingdom === playerKingdom;
+    const visible = !!(player && !player.mounted && stable && ownStable
+      && stable === STABLE_POS[playerKingdom]);
+    btn.classList.toggle('hidden', !visible);
+    if (!visible) return;
+    const stateBlocked = ['dead', 'retreat', 'ferry', 'battle'].includes(player.state);
+    btn.disabled = !player.elite || stateBlocked;
+    btn.textContent = !player.elite ? '🐎 기병으로 전직 (특임대 필요)'
+      : stateBlocked ? '🐎 기병으로 전직 (지금 사용 불가)' : '🐎 기병으로 전직';
+    btn.title = `${stable.name} 기마훈련소에서 버튼을 눌러 기병으로 전직합니다`;
+  });
 }
 function updateHUD() {
   if (!player) return;

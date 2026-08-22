@@ -70,7 +70,7 @@ assert(wasdSource.includes("marker.classList.contains('mob-lair-marker')"));
 assert(wasdSource.includes("marker.classList.contains('enemy-unit')"));
 assert(wasdSource.includes('if (marker && !attackMarker) return;'));
 assert(wasdSource.includes('function wasdAttackRange(sq = null)'));
-assert(wasdSource.includes("if (!unit || unit.type !== 'arc') return melee;"));
+assert(wasdSource.includes("if (!unit || unit.type !== 'arc') return melee * mountMul;"));
 assert(!wasdSource.includes("!['arc', 'spear'].includes(sq.type)"));
 assert(!wasdSource.includes("['arc', 'spear'].includes(player.type)"));
 assert(wasdSource.includes("tune('ARCHER_RANGE', 150)"));
@@ -471,7 +471,7 @@ assert.strictEqual(strength.afterWeakEnd.id, 'black_ginseng');
 assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.mpProbe())), {
   ids: [true, true, true], effect: '공력 70 회복',
   afterUse: { mp: 100, count: 1 }, atFull: { mp: 100, count: 1 },
-  zero: { gained: 0, mp: 95 }, capped: { gained: 5, mp: 100 },
+  zero: { gained: 0, mp: 95 }, capped: { gained: 3, mp: 98 },
 });
 const potionDefs = Object.values(g.potions);
 assert.strictEqual(g.potions.herbal_drink.axis, 'critc');
@@ -1109,9 +1109,9 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260822-arena1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260822-npcgift2'));
+assert(indexSource.includes('style.css?v=20260822-cavalrystable1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
-assert(indexSource.includes('js/squad.js?v=20260822-npcgift2'));
+assert(indexSource.includes('js/squad.js?v=20260822-cavalrystable1'));
 assert(indexSource.includes('js/mob.js?v=20260822-npcgift2'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
@@ -1204,7 +1204,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260822-npcgift2'));
+assert(indexSource.includes('style.css?v=20260822-cavalrystable1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -1214,13 +1214,13 @@ assert(indexSource.includes('js/data.js?v=20260822-npcgift2'));
 assert(indexSource.includes('js/loop.js?v=20260822-npcgift2'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/squad.js?v=20260822-npcgift2'));
+assert(indexSource.includes('js/squad.js?v=20260822-cavalrystable1'));
 assert(indexSource.includes('js/combat.js?v=20260822-mp1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260822-npcgift2'));
+assert(indexSource.includes('js/territory.js?v=20260822-cavalrystable1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260822-npcgift2'));
-assert(indexSource.includes('js/hud.js?v=20260822-npcgift2'));
+assert(indexSource.includes('js/hud.js?v=20260822-cavalrystable1'));
 assert(indexSource.includes('js/tutorial.js?v=20260822-npcgift2'));
 assert(indexSource.includes('js/audio.js?v=20260822-arena1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
@@ -1229,7 +1229,7 @@ assert(indexSource.includes('id="cavalry-test-row"'));
 assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));
 assert(appSource.includes('function activateCavalrySkillTest()'));
-assert(indexSource.includes('js/quests.js?v=20260822-npcgift2'));
+assert(indexSource.includes('js/quests.js?v=20260822-cavalrystable1'));
 assert(indexSource.includes('js/dungeon.js?v=20260822-armor1'));
 assert(indexSource.includes('js/sites.js?v=20260822-npcgift2'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
@@ -1245,16 +1245,20 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
 }
 assert(indexSource.includes('js/npcs.js?v=20260822-npcgift2'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
-assert(indexSource.includes('js/app.js?v=20260822-npcgift2'));
-assert(indexSource.includes('id="cavalry-advance-btn"'));
+assert(indexSource.includes('js/app.js?v=20260822-cavalrystable1'));
+assert(!indexSource.includes('id="cavalry-advance-btn"'));
 assert(hudSource.includes('function updateCavalryAdvanceBtn()'));
-assert(appSource.includes("player.cavalryAdvance()"));
+assert(hudSource.includes("document.querySelectorAll('.stable-advance-btn')"));
+assert(territorySource.includes('class="stable-advance-btn hidden"'));
+assert(territorySource.includes("player.cavalryAdvance()"));
 assert(squadSource.includes('cavalryAdvance()'));
 assert(squadSource.includes('stableAt()'));
 assert(!squadSource.includes('stableDwell') && !squadSource.includes('tickStable('));
 assert(!dataSource.includes('STABLE_DWELL'));
 assert(!loopSource.includes('player.tickStable('));
-assert(territorySource.includes('[기마대전진] 버튼'));
+assert(territorySource.includes('[기병으로 전직] 버튼'));
+const retiredCavalryLabel = '\uAE30\uB9C8\uB300\uC804\uC9C4';
+assert(![indexSource, hudSource, territorySource, appSource, squadSource].some(src => src.includes(retiredCavalryLabel)));
 assert(tuneSource.includes('MOB_HP_DOKKAEBI: 140'));
 assert(tuneSource.includes('MONSTER_DMG: 8'));
 assert(npcSource.includes("TUNE.AMBIENT_NPC_MIN_GAP ?? 140"));
@@ -1422,8 +1426,8 @@ assert(quickSource.includes("wireItemImageFallback(im, c.icon, 'q-icon')"));
 assert(styleSource.includes(".item-image-fallback::before { content: var(--item-fallback-icon, '🧪'); }"));
 assert.strictEqual((mobSource.match(/rewardPlayerKillMp\(\)/g) || []).length, 1);
 assert.strictEqual((combatSource.match(/rewardPlayerKillMp\(\)/g) || []).length, 2);
-assert(tuneSource.includes('MP_REGEN: 3') && tuneSource.includes('MP_ON_KILL: 10')
-  && tuneSource.includes('START_MP_POTION: 10'));
+assert(tuneSource.includes('MP_START: 50') && tuneSource.includes('MP_REGEN: 1')
+  && tuneSource.includes('MP_ON_KILL: 3') && tuneSource.includes('START_MP_POTION: 10'));
 assert(loopSource.includes("addPotion('mp_potion_s', startMpPotion)"));
 assert(potionDefs.find(d => d.id === 'mp_potion_s').hold === 10);
 assert(dataSource.includes('permaLost = Math.max(0, player.permaLost'));

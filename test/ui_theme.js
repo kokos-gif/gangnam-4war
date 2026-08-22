@@ -12,6 +12,7 @@ const css = fs.readFileSync(path.join(ROOT, 'img/ui/wide_frames/frame-themes.css
 const source = fs.readFileSync(path.join(ROOT, 'js/wide_frame_theme.js'), 'utf8');
 const mainCss = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
 const sitesSource = fs.readFileSync(path.join(ROOT, 'js/sites.js'), 'utf8');
+const territorySource = fs.readFileSync(path.join(ROOT, 'js/territory.js'), 'utf8');
 
 assert(!html.includes('data-wide-frame-theme'), '폐기한 3종 테마 선택 버튼이 남았습니다');
 assert(!html.includes('정보창 테마'), '폐기한 테마 선택 문구가 남았습니다');
@@ -77,6 +78,13 @@ assert(shopItemCss.includes('min-width: 0') && shopItemCss.includes('overflow: h
 assert(shopInfoCss.includes('min-width: 0'), '상점 설명이 flex 최소 너비 때문에 판매 버튼을 밖으로 민다');
 assert(mainCss.includes('.shop-info b { overflow-wrap: anywhere; }'), '긴 아이템 이름의 줄바꿈 규칙이 없다');
 assert(mainCss.includes('#shop-head { flex: 0 0 auto; }'), '상점 닫기 버튼이 있는 머리줄이 스크롤에 밀릴 수 있다');
+assert(!html.includes('id="cavalry-advance-btn"'), '기병 전직 버튼이 HUD 빠른칸에 중복으로 남아 있다');
+assert(territorySource.includes('class="stable-advance-btn hidden"')
+    && territorySource.includes('data-kingdom="${k}"'),
+  '기마훈련소 마커마다 진영을 구분하는 전직 버튼이 있어야 한다');
+const stableButtonCss = (mainCss.match(/\.stable-marker \.stable-advance-btn\s*\{([^}]+)\}/) || [])[1] || '';
+assert(stableButtonCss.includes('pointer-events: auto') && stableButtonCss.includes('cursor: pointer'),
+  '기마훈련소 전직 버튼이 마커의 클릭 차단 규칙을 풀지 못했다');
 
 const sellPotionSource = sitesSource.slice(sitesSource.indexOf('function sellPotionItem('),
   sitesSource.indexOf('function buyItem('));

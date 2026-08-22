@@ -1271,7 +1271,7 @@ ok(skillFeedback.every(result => result.flash === 0)
   '스킬 1·2·3·4 흔들림이 기준·2배·기준·없음으로 나뉘지 않았다');
 const cavalry = cavalryAdvanceProbe();
 ok(cavalry.ok && cavalry.mounted && cavalry.rendered === 1,
-  '기마훈련소의 명시적 기마대전진이 전직과 외형 갱신을 함께 하지 못했다');
+  '기마훈련소의 명시적 기병 전직이 전직과 외형 갱신을 함께 하지 못했다');
 ok(TUNE.MOB_HP_DOKKAEBI === 140 && TUNE.MONSTER_DMG === 8 && TUNE.MOB_MONSTER_COUNT === 4,
   '돈깨비 체력·공격력 2배 또는 4국 순찰 편대 수가 설정값과 다르다');
 
