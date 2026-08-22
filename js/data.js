@@ -1330,6 +1330,13 @@ const MOB_TYPES = {
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
             sheet: { fam: 'skeleton', vars: ['', 'axe', 'bow'], atk: ['', 'axe', 'bow'], boss: [], bossAtk: [] } },
+  /* 2026-08-22 — 지하 3·4층과 탑 2·3층 배선용. 그림은 사용자가 제작 중이라
+   * sheet 를 일부러 넣지 않았다 — 없는 파일을 가리키면 404 로 몹이 투명해진다.
+   * 그림 파일이 나오면 그때 sheet 줄을 붙인다(강시·해골과 같은 모양). */
+  ghoul:    { name: '구울', icon: '🧌', kind: 'monster', hp: 'MOB_HP_GHOUL', noBoss: true, png: null, itemTier: 3 },
+  wraith:   { name: '원귀', icon: '👻', kind: 'monster', hp: 'MOB_HP_WRAITH', noBoss: true, png: null, itemTier: 4 },
+  imp:      { name: '잡귀', icon: '😈', kind: 'monster', hp: 'MOB_HP_IMP', noBoss: true, png: null, itemTier: 3 },
+  oni:      { name: '야차', icon: '👹', kind: 'monster', hp: 'MOB_HP_ONI', noBoss: true, png: null, itemTier: 4 },
 };
 const MOB_KIND = {
   beast:  { gold: 'BEAST_GOLD',  ginseng: 'BEAST_GINSENG',  dmg: 'BEAST_DMG',  count: 'MOB_BEAST_COUNT' },

@@ -24,10 +24,15 @@ const TUNE_DEFAULTS = {
   DUNGEON_MOB_SPEED_MUL: 2.2, // 2026-08-22 — 좁은 던전에서 지상 속도는 멈춘 듯 보였다
   DUNGEON_FAIL_EXIT_OFFSET_M: 90, DUNGEON_GATE_RADIUS_M: 180,
   DUNGEON_WALL_CLEARANCE_M: 3, DUNGEON_CHECK_MS: 250,
-  TOWER_MOB_POWER_MUL: 1.5,           // 탑 도깨비 체력 배수 — 지하 B2보다 세다
+  TOWER_MOB_POWER_MUL: 1.5,           // 탑 1층 도깨비 체력 배수
+  TOWER_T2_POWER_MUL: 2.0,            // 탑 2층 — 1층의 약 1.3배
+  TOWER_T3_POWER_MUL: 2.6,            // 탑 3층 — 2층의 1.3배. 꼭대기
+  DUNGEON_B3_POWER_MUL: 1.7,          // 지하 3층 — B2(1.3)의 1.3배
+  DUNGEON_B4_POWER_MUL: 2.2,          // 지하 4층 — B3의 1.3배. 최하층
   TOWER_EXPEDITION_STRENGTH_MUL: 2.4, // 세뇌군 병력 — 지상 야전부대 기준
   TOWER_EXPEDITION_COUNT: 3,          // 세뇌군 부대 수
   MOB_HP_GANGSI: 50, MOB_HP_SKELETON: 55,
+  MOB_HP_GHOUL: 70, MOB_HP_WRAITH: 95, MOB_HP_IMP: 60, MOB_HP_ONI: 120,
   STAMINA_MAX_SEC: 5, STAMINA_DRAIN_PER_SEC: 1, STAMINA_REGEN_PER_SEC: 1,
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500, PLAYER_TARGET_LEASH: 300,
   HEAL_INTERVAL: 10,       // 야전 부상병 1명 회복 주기(게임초)
@@ -644,11 +649,19 @@ const TUNE_GROUPS = [
     ['DUNGEON_GATE_RADIUS_M', '입구 이용 반경', 'm'],
     ['DUNGEON_WALL_CLEARANCE_M', '벽 앞 여유', 'm — 충돌 지점 전에 멈추는 거리'],
     ['DUNGEON_CHECK_MS', '층 클리어 확인', '실시간 ms'],
+    ['DUNGEON_B3_POWER_MUL', '지하 3층 몹 체력 배수', '× — B2는 층 표에 1.3 고정'],
+    ['DUNGEON_B4_POWER_MUL', '지하 4층 몹 체력 배수', '× — 최하층'],
     ['MOB_HP_GANGSI', '강시 체력', '병사 명분'],
     ['MOB_HP_SKELETON', '해골 체력', '병사 명분'],
+    ['MOB_HP_GHOUL', '구울 체력', '병사 명분 — 그림 제작 중(이모지)'],
+    ['MOB_HP_WRAITH', '원귀 체력', '병사 명분 — 그림 제작 중(이모지)'],
+    ['MOB_HP_IMP', '잡귀 체력', '병사 명분 — 그림 제작 중(이모지)'],
+    ['MOB_HP_ONI', '야차 체력', '병사 명분 — 그림 제작 중(이모지)'],
   ]},
   { cat: 'world', title: '🗼 던전 · 탑던전', note: '임시값 — 실제 플레이 측정 후 확정.', items: [
     ['TOWER_MOB_POWER_MUL', '탑 도깨비 체력 배수', '× — 층 표 기본 체력에 곱함'],
+    ['TOWER_T2_POWER_MUL', '탑 2층 몹 체력 배수', '× — 층 표 기본 체력에 곱함'],
+    ['TOWER_T3_POWER_MUL', '탑 3층 몹 체력 배수', '× — 꼭대기'],
     ['TOWER_EXPEDITION_STRENGTH_MUL', '세뇌군 강도', '× — 지상 야전부대 병력 기준'],
     ['TOWER_EXPEDITION_COUNT', '세뇌군 부대 수', '부대 — 한 국에서만 나온다'],
   ]},
