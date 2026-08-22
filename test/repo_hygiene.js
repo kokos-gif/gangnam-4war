@@ -374,6 +374,37 @@ checks++;
   }
 }
 
+/* ---------- 12. 코드가 참조하는 그림이 git 에 추적되고 있는가 ----------
+ * 2026-08-22 — 파일이 작업 트리에만 있으면 새 클론에서 404가 나므로 존재가 아닌 추적 여부를 본다. */
+checks++;
+{
+  const { execFileSync } = require('child_process');
+  let tracked = null;
+  try {
+    tracked = new Set(execFileSync('git', ['ls-files', '--', 'img'], { cwd: ROOT, encoding: 'utf8' })
+      .split('\n').map(s => s.trim()).filter(Boolean));
+  } catch { tracked = null; }
+  if (tracked) {
+    const want = [];
+    for (const t of Object.values(G.MOB_TYPES)) {
+      const s = t && t.sheet;
+      if (!s || !s.fam) continue;
+      const push = (v, kind, boss = false) => want.push(
+        `img/sheet/mob/${s.fam}/${[boss ? 'boss' : '', v, s.fam].filter(Boolean).join('_')}_${kind}_sheet_A.png`);
+      for (const v of s.vars || []) push(v, 'walking');
+      for (const v of s.atk || []) push(v, 'atk');
+      for (const v of s.boss || []) push(v, 'walking', true);
+      for (const v of s.bossAtk || []) push(v, 'atk', true);
+    }
+    for (const m of read('js/squad.js').match(/img\/ui\/[\w./-]+\.png/g) || []) want.push(m);
+    const untracked = [...new Set(want)].filter(p => !tracked.has(p));
+    if (untracked.length) {
+      fail('코드가 참조하는 그림이 git 에 없다', untracked.join(' · '),
+        '작업 트리에 있어도 커밋하지 않으면 새 클론에서 404가 난다 — 해당 파일을 명시적으로 git add 할 것');
+    }
+  }
+}
+
 /* ---------- 결과 ---------- */
 console.log(`\n리포 위생 — 검사 ${checks}종`);
 if (!fails.length) {
