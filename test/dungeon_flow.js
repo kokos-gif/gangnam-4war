@@ -432,12 +432,13 @@ for (const [floorKey, dungeonFloor] of underground) {
 }
 ok(b2.walls.length >= 20, 'B2 실제 석벽 좌표가 비어 있으면 안 된다');
 ok(b2.mobPowerMul === 1.3, '2층 몹 배수는 1.3이어야 한다');
-ok(b2.mobs.map(row => row.key).sort().join(',') === 'gangsi,skeleton', '2층 몹은 강시·해골이어야 한다');
+ok(b2.mobs.map(row => row.key).sort().join(',') === 'dokkaebi_earth,gangsi,skeleton',
+  '2층 몹은 강시·해골·땅 도깨비여야 한다');
 const poweredMobs = G.mobPowerProbe('B2');
-ok(poweredMobs.length === 4 && poweredMobs.every(mob => mob.maxHp === 130 && mob.hp === 130 && mob.power === 1.3),
+ok(poweredMobs.length === 6 && poweredMobs.every(mob => mob.maxHp === 130 && mob.hp === 130 && mob.power === 1.3),
   `B2 몹 스폰 체력이 maxHp·hp 모두 1.3배여야 한다 (${JSON.stringify(poweredMobs)})`);
 const b3PoweredMobs = G.mobPowerProbe('B3');
-ok(b3PoweredMobs.length === 5 && b3PoweredMobs.every(mob => mob.maxHp === 170 && mob.hp === 170 && mob.power === 1.7),
+ok(b3PoweredMobs.length === 7 && b3PoweredMobs.every(mob => mob.maxHp === 170 && mob.hp === 170 && mob.power === 1.7),
   `B3 몹 스폰 체력이 maxHp·hp 모두 1.7배여야 한다 (${JSON.stringify(b3PoweredMobs)})`);
 const b4PoweredMobs = G.mobPowerProbe('B4');
 ok(b4PoweredMobs.length === 7 && b4PoweredMobs.every(mob => mob.maxHp === 220 && mob.hp === 220 && mob.power === 2.2),
@@ -555,6 +556,35 @@ for (const [key, variants] of Object.entries(dungeonMobSheets)) {
       `${stem} 시트가 걷기 8칸·공격 4칸 규격이어야 한다`);
   });
 }
+/* 2026-08-23 — 새 도깨비 6종. 폴더는 돈깨비와 같고(fam) 규격은 거대 규격 442×351 이다. */
+const bigDokkaebiSheets = {
+  dokkaebi_earth: 'big_earth', dokkaebi_pot: 'big_pot', dokkaebi_ice: 'big_ice',
+  dokkaebi_fat: 'big_fat', dokkaebi_sage: 'big_sage', dokkaebi_general: 'big_general',
+};
+for (const [key, variant] of Object.entries(bigDokkaebiSheets)) {
+  const type = G.MOB_TYPES[key];
+  ok(type && type.kind === 'monster' && type.noBoss === true
+      && type.sheet && type.sheet.fam === 'dokkaebi'
+      && JSON.stringify(Array.from(type.sheet.vars)) === JSON.stringify([variant])
+      && JSON.stringify(Array.from(type.sheet.atk)) === JSON.stringify([variant]),
+    `${key}는 돈깨비 폴더의 ${variant} 변종 하나만 쓰는 우두머리 없는 몬스터여야 한다`);
+  for (const [act, spec] of [['walking', '3536x351'], ['atk', '1768x351']]) {
+    const rel = `img/sheet/mob/dokkaebi/${variant}_dokkaebi_${act}_sheet_A.png`;
+    const file = path.join(ROOT, ...rel.split('/'));
+    ok(fs.existsSync(file) && pngSize(file).join('x') === spec,
+      `${rel} 이 거대 규격 ${spec} 으로 있어야 한다`);
+  }
+}
+/* 2026-08-23 — 에셋 툴의 [설치] 버튼은 새 도깨비 6종을 돈깨비 '변종'으로 보고
+ * 이 항목을 다시 쓴다(pipeline/wire.py wire_mob). 그때 vars 가 9개로 늘고
+ * boss:['big'] 이 []로 지워져 돈깨비왕이 수행원 그림을 쓰게 된다 — 404 가 안 나서
+ * 눈으로는 못 잡는다. 설치 뒤에는 이 항목을 원래대로 되돌릴 것. */
+const dokkaebiSheet = G.MOB_TYPES.dokkaebi.sheet;
+ok(JSON.stringify(Array.from(dokkaebiSheet.boss)) === JSON.stringify(['big'])
+    && JSON.stringify(Array.from(dokkaebiSheet.bossAtk)) === JSON.stringify(['big']),
+  `돈깨비왕 전용 시트 목록이 비면 왕이 수행원 그림을 쓴다 (${JSON.stringify(dokkaebiSheet)})`);
+ok(Object.values(bigDokkaebiSheets).every(v => !dokkaebiSheet.vars.includes(v)),
+  `새 도깨비 6종이 돈깨비 변종 목록에 섞이면 층별 배치가 무작위로 흐트러진다 (${JSON.stringify(dokkaebiSheet.vars)})`);
 ok((t1.mobs || []).filter(row => row.key === 'dokkaebi').every(row => !row.boss),
   'T1 돈깨비 목록에 왕 몹이 들어가면 안 된다');
 
@@ -577,9 +607,9 @@ ok(html.includes('style.css?v=20260823-narrow')
     && html.includes('js/dungeon.js?v=20260823-buffdrop'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
-  && html.includes('tune_defaults.js?v=20260823-buffdrop'),
+  && html.includes('tune_defaults.js?v=20260823-dokkaebi6'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260823-buffdrop')
+ok(html.includes('js/data.js?v=20260823-dokkaebi6')
   && html.includes('js/audio.js?v=20260822-arena1')
   && html.includes('js/mob.js?v=20260822-npcgift2')
   && html.includes('js/territory.js?v=20260822-siege2')

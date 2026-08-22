@@ -1110,6 +1110,8 @@ const DUNGEON_FLOORS = {
     mobs: [
       { key: 'gangsi', spots: [[255, 220], [255, 720]] },
       { key: 'skeleton', spots: [[1420, 220], [1420, 720]] },
+      /* 2026-08-23 — 새 도깨비. 지하 지도의 빈 바닥에서 벽 밖·기존 배치 60m 밖으로 실측한 자리다. */
+      { key: 'dokkaebi_earth', spots: [[460, 320], [1020, 340]] },
     ],
     mobPowerMul: 1.3,
     expeditionPx: [],
@@ -1125,6 +1127,7 @@ const DUNGEON_FLOORS = {
     mobs: [
       { key: 'gangsi', spots: [[620, 250], [1050, 700]] },
       { key: 'ghoul', spots: [[430, 620], [900, 300], [1240, 480]] },
+      { key: 'dokkaebi_pot', spots: [[700, 440], [1000, 480]] },
     ],
     mobPowerMul: TUNE.DUNGEON_B3_POWER_MUL,
     expeditionPx: [],
@@ -1177,7 +1180,10 @@ const DUNGEON_FLOORS = {
     upTo: 'T1', upStairsPx: [900, 540], arrivalPx: [820, 600],
     stairsPx: [280, 540], upward: true, downTo: 'T3',
     mobs: [
-      { key: 'dokkaebi', spots: [[330, 620], [330, 860], [575, 950], [820, 860], [820, 620]] },
+      /* 2026-08-23 — 좌우 네 자리를 새 도깨비로 갈아끼운다. 마릿수(8)는 그대로다. */
+      { key: 'dokkaebi', spots: [[575, 950]] },
+      { key: 'dokkaebi_ice', spots: [[330, 620], [820, 620]] },
+      { key: 'dokkaebi_fat', spots: [[330, 860], [820, 860]] },
       { key: 'imp', spots: [[470, 500], [690, 500], [575, 720]] },
     ],
     mobPowerMul: TUNE.TOWER_T2_POWER_MUL,
@@ -1193,7 +1199,10 @@ const DUNGEON_FLOORS = {
     upTo: 'T2', upStairsPx: [280, 540], arrivalPx: [360, 600],
     mobs: [
       { key: 'dokkaebi', spots: [[575, 950]], boss: true },
-      { key: 'oni', spots: [[330, 620], [820, 620], [470, 860], [690, 860]] },
+      /* 2026-08-23 — 야차 네 자리 중 셋을 새 도깨비에게 넘긴다. 마릿수(6)는 그대로다. */
+      { key: 'dokkaebi_general', spots: [[330, 620]] },
+      { key: 'oni', spots: [[820, 620]] },
+      { key: 'dokkaebi_sage', spots: [[470, 860], [690, 860]] },
       { key: 'imp', spots: [[575, 480]] },
     ],
     mobPowerMul: TUNE.TOWER_T3_POWER_MUL,
@@ -1432,6 +1441,37 @@ const MOB_TYPES = {
   wraith:   { name: '원귀', icon: '👻', kind: 'monster', hp: 'MOB_HP_WRAITH', noBoss: true, png: null, itemTier: 4 },
   imp:      { name: '잡귀', icon: '😈', kind: 'monster', hp: 'MOB_HP_IMP', noBoss: true, png: null, itemTier: 3 },
   oni:      { name: '야차', icon: '👹', kind: 'monster', hp: 'MOB_HP_ONI', noBoss: true, png: null, itemTier: 4 },
+  /* 2026-08-23 — 새 도깨비 6종(에셋 툴 `dokkaebi_big_*`). 그림 폴더는 돈깨비와 같지만
+   * 종은 따로 낸다 — 층마다 어느 도깨비가 나오는지 정해야 하기 때문이다.
+   * 돈깨비 항목의 변종으로 넣으면 지하 1층·탑 전 층에서 무작위로 섞여 배치가 불가능해진다.
+   * ⚠ 그래서 sheet.fam 은 'dokkaebi' 이고 vars 는 그 종 폴더 안의 변종 이름 하나다:
+   *     img/sheet/mob/dokkaebi/big_ice_dokkaebi_{walking|atk}_sheet_A.png
+   * ⚠ look 은 에셋 툴이 못 고친다 — 툴의 /보정 은 종(dokkaebi) 항목에만 쓴다.
+   *   여기 값은 돈깨비 것을 물려받은 시작값이고, 크기가 어색하면 손으로 고친다. */
+  dokkaebi_earth:   { name: '땅 도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_EARTH',
+            noBoss: true, png: null, itemTier: 3,
+            sheet: { fam: 'dokkaebi', vars: ['big_earth'], atk: ['big_earth'], boss: [], bossAtk: [] },
+            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+  dokkaebi_pot:     { name: '솥 진 뚱도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_POT',
+            noBoss: true, png: null, itemTier: 3,
+            sheet: { fam: 'dokkaebi', vars: ['big_pot'], atk: ['big_pot'], boss: [], bossAtk: [] },
+            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+  dokkaebi_ice:     { name: '얼음 도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_ICE',
+            noBoss: true, png: null, itemTier: 4,
+            sheet: { fam: 'dokkaebi', vars: ['big_ice'], atk: ['big_ice'], boss: [], bossAtk: [] },
+            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+  dokkaebi_fat:     { name: '붉은 뚱도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_FAT',
+            noBoss: true, png: null, itemTier: 4,
+            sheet: { fam: 'dokkaebi', vars: ['big_fat'], atk: ['big_fat'], boss: [], bossAtk: [] },
+            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+  dokkaebi_sage:    { name: '도깨비 술사', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_SAGE',
+            noBoss: true, png: null, itemTier: 4,
+            sheet: { fam: 'dokkaebi', vars: ['big_sage'], atk: ['big_sage'], boss: [], bossAtk: [] },
+            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+  dokkaebi_general: { name: '도깨비 장수', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_GENERAL',
+            noBoss: true, png: null, itemTier: 4,
+            sheet: { fam: 'dokkaebi', vars: ['big_general'], atk: ['big_general'], boss: [], bossAtk: [] },
+            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
 };
 const MOB_KIND = {
   beast:  { gold: 'BEAST_GOLD',  ginseng: 'BEAST_GINSENG',  dmg: 'BEAST_DMG',  count: 'MOB_BEAST_COUNT' },

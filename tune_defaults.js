@@ -33,6 +33,11 @@ const TUNE_DEFAULTS = {
   TOWER_EXPEDITION_COUNT: 3,          // 세뇌군 부대 수
   MOB_HP_GANGSI: 50, MOB_HP_SKELETON: 55,
   MOB_HP_GHOUL: 70, MOB_HP_WRAITH: 95, MOB_HP_IMP: 60, MOB_HP_ONI: 120,
+  /* 2026-08-23 — 새 도깨비 6종. 지하(땅·솥)는 강시~구울 사이, 탑(얼음·붉은뚱·술사)은
+   * 그 위, 장수는 왕 다음가는 준우두머리다. 층 배수는 층 표가 따로 곱한다. */
+  MOB_HP_DOKKAEBI_EARTH: 85, MOB_HP_DOKKAEBI_POT: 110,
+  MOB_HP_DOKKAEBI_ICE: 90, MOB_HP_DOKKAEBI_FAT: 105,
+  MOB_HP_DOKKAEBI_SAGE: 75, MOB_HP_DOKKAEBI_GENERAL: 150,
   STAMINA_MAX_SEC: 5, STAMINA_DRAIN_PER_SEC: 1, STAMINA_REGEN_PER_SEC: 1,
   DUEL_INTERVAL: 1.54, DUEL_DAMAGE: 2, HUNT_RANGE: 1500, PLAYER_TARGET_LEASH: 300,
   HEAL_INTERVAL: 10,       // 야전 부상병 1명 회복 주기(게임초)
@@ -664,6 +669,12 @@ const TUNE_GROUPS = [
     ['MOB_HP_WRAITH', '원귀 체력', '병사 명분 — 그림 제작 중(이모지)'],
     ['MOB_HP_IMP', '잡귀 체력', '병사 명분 — 그림 제작 중(이모지)'],
     ['MOB_HP_ONI', '야차 체력', '병사 명분 — 그림 제작 중(이모지)'],
+    ['MOB_HP_DOKKAEBI_EARTH', '땅 도깨비 체력', '병사 명분 — 지하 2층'],
+    ['MOB_HP_DOKKAEBI_POT', '솥 진 뚱도깨비 체력', '병사 명분 — 지하 3층'],
+    ['MOB_HP_DOKKAEBI_ICE', '얼음 도깨비 체력', '병사 명분 — 탑 2층'],
+    ['MOB_HP_DOKKAEBI_FAT', '붉은 뚱도깨비 체력', '병사 명분 — 탑 2층'],
+    ['MOB_HP_DOKKAEBI_SAGE', '도깨비 술사 체력', '병사 명분 — 탑 3층'],
+    ['MOB_HP_DOKKAEBI_GENERAL', '도깨비 장수 체력', '병사 명분 — 탑 3층 · 왕 다음'],
   ]},
   { cat: 'world', title: '🗼 던전 · 탑던전', note: '임시값 — 실제 플레이 측정 후 확정.', items: [
     ['TOWER_MOB_POWER_MUL', '탑 도깨비 체력 배수', '× — 층 표 기본 체력에 곱함'],
