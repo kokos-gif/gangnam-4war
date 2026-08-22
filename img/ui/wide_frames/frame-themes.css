@@ -6,6 +6,8 @@
   --wide-info-safe-x: 8.6%;
   --wide-info-safe-top: 7.03%;
   --wide-info-safe-bottom: 8.6%;
+  /* 2026-08-23 — 액자형 빠른칸의 실제 여백을 상단 UI 폭 계산과 공유한다. */
+  --dock-pad: 14px;
 }
 
 /*

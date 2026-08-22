@@ -231,6 +231,13 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   --prof-size: 72px;      /* 초상 한 변 */
   --bar-h: 18px;          /* 바 높이 — 글씨 계단(xs 14px)이 들어가는 최소 높이 */
   --panel-w: 340px;       /* 패널 폭 (그림 폭 ÷ 2) */
+  /* 2026-08-23 — 상단 UI 세 덩어리의 자리를 여기 한 곳에서 계산한다. 좁은 창에서
+   * 서로를 덮던 원인이 "폭을 아는 사람이 파일마다 달랐던 것" 이다. */
+  --ui-gap: 8px;
+  --dock-pad: 8px;
+  --hud-right: calc(12px + var(--panel-w));
+  --dock-w: calc(var(--q-cols) * var(--q-size) + (var(--q-cols) - 1) * 5px
+                 + var(--dock-pad) * 2 + 2px);
   --panel-edge-x: 26px;   /* 좌우 테두리 두께 — 글자가 피해야 할 폭 */
   --panel-cap-h: 60px;    /* 위·아래 액자 높이 */
   --panel-paper: var(--hanji); /* 한지색 — 그림이 없을 때의 바탕 */
@@ -2269,8 +2276,8 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 /* 2026-08-23 — 화면 중앙 버튼이 빠른칸 윗변을 덮어 강타 단축키를 가렸다.
  * 빠른칸 변수를 따라 같은 크기로 왼쪽에 세우고 좁은 창에서는 오른쪽으로 넘긴다. */
 .tutorial-battle-skip {
-  /* 2026-08-23 — 액자형 도크의 좌우 14px 패딩과 1px 테두리를 실제 폭 계산에 포함한다. */
-  --dock-half: calc((var(--q-cols) * var(--q-size) + (var(--q-cols) - 1) * 5px + 30px) / 2);
+  /* 2026-08-23 — 빠른칸 폭과 건너뛰기 버튼 위치가 같은 계산을 쓴다. */
+  --dock-half: calc(var(--dock-w) / 2);
   position: fixed; z-index: 1300;
   top: 39px;
   left: auto; right: calc(50% + var(--dock-half) + 6px);
@@ -2545,7 +2552,7 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 }
 #action-dock {
   position: absolute; top: 30px; left: 50%; transform: translateX(-50%); z-index: 610;
-  width: max-content; box-sizing: border-box; padding: 8px;
+  width: max-content; box-sizing: border-box; padding: var(--dock-pad);
   color: var(--ink); background: rgba(247,240,222,.92);
   border: 1px solid rgba(122,90,36,.42); border-radius: 10px;
   box-shadow: 0 5px 16px rgba(0,0,0,.24); backdrop-filter: blur(2px);
