@@ -1010,12 +1010,14 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 .shop-item {
   display: flex; align-items: center; gap: 12px; padding: 9px 8px; margin-top: 6px;
   background: rgba(47,38,26,.06); border: 1px solid rgba(47,38,26,.18); border-radius: 4px;
+  min-width: 0; overflow: hidden;
 }
 .shop-item:hover { border-color: var(--gilt); background: rgba(201,164,92,.16); }
 .shop-item.dim { opacity: .45; }
 .shop-icon { font-size: 22px; }
 .shop-png { width: 34px; height: 34px; object-fit: contain; }
-.shop-info { flex: 1; display: flex; flex-direction: column; }
+.shop-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.shop-info b { overflow-wrap: anywhere; }
 .shop-info small { color: var(--ink-soft); font-size: var(--fs-xs); }
 .shop-tier { white-space: nowrap; }
 .shop-buy {
@@ -1032,10 +1034,10 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 .shop-buy-item:hover:not([disabled]) { filter: brightness(1.25); }
 .shop-buy-item[disabled] { opacity: .5; cursor: default; }
 /* 팔기 — 사는 것과 반대 방향이라 색도 반대로(초록) */
-.shop-sell { padding: 7px 12px; font-size: var(--fs-sm); font-weight: 800; cursor: pointer;
+.shop-sell, .shop-sell-potion { padding: 7px 12px; font-size: var(--fs-sm); font-weight: 800; cursor: pointer;
   background: linear-gradient(180deg, #3f7a4e, #2b5636); color: #e2f6e6;
   border: 1px solid #6fbd85; border-radius: 4px; white-space: nowrap; }
-.shop-sell:hover { filter: brightness(1.25); }
+.shop-sell:hover, .shop-sell-potion:hover { filter: brightness(1.25); }
 /* 사기 목록과 팔기 목록을 가르는 줄 — 없으면 둘이 한 덩어리로 읽힌다 */
 .shop-sep { grid-column: 1 / -1; margin: 8px 0 4px; padding-top: 7px; font-size: var(--fs-xs); font-weight: 800;
   color: #7a5a24; border-top: 1px solid rgba(201,164,92,.55); }

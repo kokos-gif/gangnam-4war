@@ -65,12 +65,76 @@ assert(mainCss.includes('.shop-png { width: 34px; height: 34px; object-fit: cont
   '상점 PNG 크기·비율 규칙이 없다');
 const shopCss = (mainCss.match(/#shop\s*\{([^}]+)\}/) || [])[1] || '';
 const shopItemsCss = (mainCss.match(/#shop-items\s*\{([^}]+)\}/) || [])[1] || '';
+const shopItemCss = (mainCss.match(/^\.shop-item\s*\{([^}]+)\}/m) || [])[1] || '';
+const shopInfoCss = (mainCss.match(/^\.shop-info\s*\{([^}]+)\}/m) || [])[1] || '';
 assert(shopCss.includes('max-height: calc(100vh - 40px)') && shopCss.includes('display: flex'),
   '상점 패널이 화면 높이 안에서 머리 고정 flex 레이아웃을 쓰지 않는다');
 assert(shopItemsCss.includes('overflow-y: auto')
     && shopItemsCss.includes('repeat(auto-fill, minmax(280px, 1fr))'),
   '상점 목록이 세로 스크롤 가능한 가로 다열 레이아웃이 아니다');
+assert(shopItemCss.includes('min-width: 0') && shopItemCss.includes('overflow: hidden'),
+  '상점 행이 좁은 칸 안에서 내용 넘침을 막지 않는다');
+assert(shopInfoCss.includes('min-width: 0'), '상점 설명이 flex 최소 너비 때문에 판매 버튼을 밖으로 민다');
+assert(mainCss.includes('.shop-info b { overflow-wrap: anywhere; }'), '긴 아이템 이름의 줄바꿈 규칙이 없다');
 assert(mainCss.includes('#shop-head { flex: 0 0 auto; }'), '상점 닫기 버튼이 있는 머리줄이 스크롤에 밀릴 수 있다');
+
+const sellPotionSource = sitesSource.slice(sitesSource.indexOf('function sellPotionItem('),
+  sitesSource.indexOf('function buyItem('));
+assert(renderShopSource.includes('shop-sell-potion'), '버프템 팔기 버튼이 장비 판매와 분리되지 않았다');
+assert(sellPotionSource.includes('addPotion(id, -1) === -1'),
+  'addPotion의 실제 증감량 반환 규약으로 버프템 한 개를 빼지 않는다');
+
+class ShopElement {
+  constructor() { this.children = []; this.innerHTML = ''; this.textContent = ''; this.className = ''; }
+  appendChild(child) { this.children.push(child); }
+  querySelectorAll() { return []; }
+}
+const shopElements = {
+  'gold-amt': new ShopElement(), 'shop-sub': new ShopElement(), 'shop-items': new ShopElement(),
+};
+const sellGear = { id: 'sell_gear', name: '판매 장비', cat: 'shield', tier: 1, sell: 7 };
+const equippedGear = { id: 'equipped_gear', name: '장착 장비', cat: 'shield', tier: 1, sell: 7 };
+const castleGear = { id: 'castle_gear', name: '성 장비', cat: 'shield', tier: 1, buy: 10, sell: 7 };
+const sellPotion = { id: 'sell_potion', name: '판매 버프템', cat: 'buff', tier: 1, sell: 5 };
+const recruitBook = { id: 'recruit_book_c', name: '모병책 (하급)', cat: 'buff', tier: 1, sell: 5, recruitPct: 0.25 };
+let potionRemoveCalls = 0;
+const shopContext = {
+  document: {
+    getElementById: id => shopElements[id],
+    createElement: () => new ShopElement(),
+  },
+  player: { gold: 20, type: 'inf', weaponTier: 0, weaponItem: equippedGear },
+  bag: { sell_gear: 1 },
+  potionBag: { sell_potion: 2, recruit_book_c: 1 },
+  ITEM_BY_ID: { sell_gear: sellGear, equipped_gear: equippedGear, castle_gear: castleGear },
+  POTION_BY_ID: { sell_potion: sellPotion, recruit_book_c: recruitBook },
+  ITEM_CAT_NAME: { shield: '방패', buff: '버프' },
+  TIMED_ITEMS: { sell_potion: {}, recruit_book_c: {} },
+  activeShop: () => ({ kind: 'castle', title: '시험 성 상점', tier: 0 }),
+  weaponItems: () => [], castleShopStock: () => [castleGear],
+  itemBuyPrice: d => (d && d.buy) || 0, itemSellPrice: d => (d && d.sell) || 0,
+  itemCat: d => d.cat, itemTier: d => d.tier, itemTierLabel: d => `${d.tier}티어`,
+  itemStatText: () => '', itemPngPath: d => d.png || '', bagFull: () => false,
+  bagKinds: () => Object.keys(shopContext.bag).filter(id => shopContext.bag[id] > 0),
+  addPotion: (id, n) => {
+    potionRemoveCalls++;
+    shopContext.potionBag[id] = Math.max(0, (shopContext.potionBag[id] || 0) + n);
+    return n;
+  },
+  renderInventory: () => {}, updateHUD: () => {}, log: () => {},
+};
+vm.runInNewContext(`${shopIconSource}\n${renderShopSource}\n${sellPotionSource}\nrenderShop();`, shopContext);
+const castleShopHtml = shopElements['shop-items'].children.map(el => el.innerHTML).join('\n');
+assert(castleShopHtml.includes('class="shop-sell" data-id="sell_gear"'),
+  '성 상점 팔기 목록에 장비가 없다');
+assert(castleShopHtml.includes('class="shop-sell-potion" data-id="sell_potion"'),
+  '성 상점 팔기 목록에 버프템이 없다');
+assert(castleShopHtml.includes('data-id="recruit_book_c"'), '모병책이 기본 판매 목록에서 빠졌다');
+assert(!castleShopHtml.includes('장착 장비'), '장착 중인 장비가 팔기 목록에 나타났다');
+shopContext.sellPotionItem('sell_potion');
+assert.strictEqual(shopContext.potionBag.sell_potion, 1, '버프템 판매가 수량을 정확히 1 줄이지 않는다');
+assert.strictEqual(shopContext.player.gold, 25, '버프템 판매가 itemSellPrice만큼 금을 늘리지 않는다');
+assert.strictEqual(potionRemoveCalls, 1, '버프템 판매가 addPotion을 중복 호출한다');
 
 class FakeClassList {
   constructor() { this.values = new Set(); }

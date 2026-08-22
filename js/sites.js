@@ -205,22 +205,27 @@ function renderShop() {
       box.appendChild(row);
     }
   }
-  /* ── 팔기 — 모든 상점이 매입한다. 장착 중인 것은 목록에 없다(팔고 나서 알면 늦다). ── */
+  /* ── 팔기 — 모든 상점이 장비 가방과 버프템 가방을 함께 매입한다.
+   * 장착 중인 장비는 bag에 없으므로 목록에도 없다(팔고 나서 알면 늦다). ── */
   if (typeof bag === 'object' && typeof itemSellPrice === 'function') {
-    const sellable = bagKinds().map(id => ITEM_BY_ID[id]).filter(d => d && itemSellPrice(d) > 0);
+    const sellable = bagKinds().map(id => ({ d: ITEM_BY_ID[id], n: bag[id], potion: false }))
+      .concat(Object.keys((typeof potionBag === 'object' && potionBag) || {})
+        .filter(id => potionBag[id] > 0)
+        .map(id => ({ d: POTION_BY_ID[id], n: potionBag[id], potion: true })))
+      .filter(x => x.d && itemSellPrice(x.d) > 0);
     if (sellable.length) {
       const head = document.createElement('div');
       head.className = 'shop-sep';
-      head.textContent = '💰 팔기 — 가방에 든 것';
+      head.textContent = '💰 팔기 — 가방·버프템';
       box.appendChild(head);
-      for (const d of sellable) {
-        const price = itemSellPrice(d), n = bag[d.id];
+      for (const { d, n, potion } of sellable) {
+        const price = itemSellPrice(d);
         const row = document.createElement('div');
         row.className = 'shop-item';
         row.innerHTML = `
           ${shopIconHTML(d, '💠')}
           <span class="shop-info"><b>${d.name}</b><small><span class="shop-tier">${ITEM_CAT_NAME[itemCat(d)]} ${itemTierLabel(d)}</span> · ${n}개 보유</small></span>
-          <button class="shop-sell" data-id="${d.id}">${price}냥에 팔기</button>`;
+          <button class="${potion ? 'shop-sell-potion' : 'shop-sell'}" data-id="${d.id}">${price}냥에 팔기</button>`;
         box.appendChild(row);
       }
     }
@@ -236,6 +241,9 @@ function renderShop() {
   });
   box.querySelectorAll('.shop-sell').forEach(b => {
     b.addEventListener('click', () => sellUniqueItem(b.dataset.id));
+  });
+  box.querySelectorAll('.shop-sell-potion').forEach(b => {
+    b.addEventListener('click', () => sellPotionItem(b.dataset.id));
   });
 }
 /** 국제상인·성에서 아이템을 산다 — 산 것은 **가방으로** 간다(끼는 것은 사람이 고른다) */
@@ -281,6 +289,25 @@ function sellUniqueItem(id) {
   const d = ITEM_BY_ID[id], price = itemSellPrice(d);
   if (!d || price <= 0) return;
   if (!bagTake(id)) return;
+  player.gold += price;
+  log(`💰 [${d.name}] 판매 — +${price}냥 (보유 ${player.gold}냥)`, 't-win');
+  renderShop(); updateHUD(); renderInventory();
+}
+/** 버프템 가방의 아이템을 판다 — addPotion은 실제 증감량을 돌려주므로 -1을 한 번만 적용한다. */
+function sellPotionItem(id) {
+  if (!activeShop() || !player) return;
+  const d = typeof POTION_BY_ID === 'object' ? POTION_BY_ID[id] : null;
+  const price = itemSellPrice(d);
+  if (!d || price <= 0 || typeof potionBag !== 'object' || !(potionBag[id] > 0)) return;
+  let removed = false;
+  if (typeof addPotion === 'function' && typeof TIMED_ITEMS === 'object' && TIMED_ITEMS[id]) {
+    removed = addPotion(id, -1) === -1;
+  } else {
+    const before = potionBag[id];
+    potionBag[id] = Math.max(0, before - 1);
+    removed = potionBag[id] === before - 1;
+  }
+  if (!removed) return;
   player.gold += price;
   log(`💰 [${d.name}] 판매 — +${price}냥 (보유 ${player.gold}냥)`, 't-win');
   renderShop(); updateHUD(); renderInventory();
