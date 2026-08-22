@@ -246,24 +246,64 @@ function questTourNearestEnemyCapital(from = player && player.pos) {
     .sort((a, b) => haversine(from, a.pos) - haversine(from, b.pos));
   return candidates[0] || null;
 }
+function questTourRivalCapital() {
+  const rk = typeof RIVAL_KINGDOM === 'object' ? RIVAL_KINGDOM[playerKingdom] : null;
+  const info = rk && typeof KINGDOMS === 'object' ? KINGDOMS[rk] : null;
+  const cap = info && info.capital;
+  if (!cap || !Array.isArray(CAPITAL_POS[cap])) return null;
+  const owner = typeof guOwner === 'object' ? guOwner[cap] : rk;
+  if (owner === playerKingdom) return null;
+  return { kingdom: rk, capital: cap, pos: CAPITAL_POS[cap].slice(), owner };
+}
+function questTourSiegeTarget() {
+  return questTourRivalCapital() || questTourNearestEnemyCapital();
+}
 function questTourSiegeTargetName() {
-  const t = questTourNearestEnemyCapital();
+  const t = questTourSiegeTarget();
   return t ? `${t.capital.replace(/동$/, '')}성` : '적 본성';
 }
 function questTourBeginSiege() {
   if (!questTourCanSiege()) return false;
-  const target = questTourNearestEnemyCapital();
+  const target = questTourSiegeTarget();
   if (!target) {
     if (typeof log === 'function') log('🏯 진군할 적 본성이 없습니다', 't-info');
     return false;
   }
+  const rival = questTourRivalCapital();
   questTourState.siegeStarted = true;
   questTourState.siegeTarget = target;
   questTourState.siegePhase = 'march';
-  if (typeof commandMove === 'function') commandMove(target.pos.slice(), '🏯');
+
+  /* 2026-08-22 — 긴 도보 대신 성 앞에서 원군과 합류할 거리로 이동시킨다. */
+  const homeCap = KINGDOMS[playerKingdom] && KINGDOMS[playerKingdom].capital;
+  const homeBearing = homeCap && Array.isArray(CAPITAL_POS[homeCap])
+    ? bearingBetween(target.pos, CAPITAL_POS[homeCap]) : 0;
+  const warpM = Math.max(120, questTourTune('SIEGE_WARP_M', 420));
+  const warp = offsetPoint(target.pos, warpM, homeBearing);
+  questTourState.siegeHomeBearing = homeBearing;
+
+  if (typeof endBattlesOf === 'function') endBattlesOf(player);
+  player.moveSeq = (player.moveSeq || 0) + 1;
+  player.path = null;
+  player.progress = 0;
+  player.speedMul = 1;
+  player.attackTarget = null;
+  player.state = 'idle';
+  player.pos = warp.slice();
+  if (typeof guAt === 'function') player.guName = guAt(player.pos);
+  player.marker.setLngLat(player.pos);
+  player.shadowMarker.setLngLat(player.pos);
+  if (destMarker) { destMarker.remove(); destMarker = null; }
+  if (typeof drawPlayerRoute === 'function') drawPlayerRoute(null);
+  if (typeof clearTargetRing === 'function') clearTargetRing();
+  if (map && typeof map.jumpTo === 'function') map.jumpTo({ center: player.pos });
+
+  const castle = `${target.capital.replace(/동$/, '')}성`;
   if (typeof log === 'function') {
-    log(`🏯 공성 진군 — ${target.capital.replace(/동$/, '')}성 목표 지정! 성 가까이 가면 공격을 시작합니다`, 't-siege');
+    if (!rival) log(`🏯 ${castle}으로 목표를 바꿉니다 — 라이벌 본성은 이미 우리 땅입니다`, 't-info');
+    log(`🏯 ${castle} 앞에 도착했습니다 — 원군과 함께 진군합니다`, 't-siege');
   }
+  if (typeof commandMove === 'function') commandMove(target.pos.slice(), '🏯');
   questTourRender(true);
   return true;
 }

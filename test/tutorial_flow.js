@@ -400,13 +400,27 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     const duringBattle = questTourCanSiege();
     player.state = 'idle';
     const ordered = ['capture', 'academy', 'sage', 'weapon', 'contract'].map(questTourEvent);
-    const target = questTourNearestEnemyCapital(player.pos);
+    const nonNeutral = Object.keys(KINGDOMS).filter(k => k !== 'neutral');
+    const rivalSymmetric = nonNeutral.every(k => RIVAL_KINGDOM[RIVAL_KINGDOM[k]] === k);
+    const rivalKeys = Object.keys(RIVAL_KINGDOM).sort();
+    const target = questTourSiegeTarget();
+    const rivalTarget = target && target.capital;
+    globalThis.guOwner = { [KINGDOMS.shu.capital]: playerKingdom };
+    const fallbackTarget = questTourSiegeTarget();
+    globalThis.guOwner = { [KINGDOMS.shu.capital]: 'shu' };
     const goldBeforeSiege = player.gold;
     const stepBeforeSiege = questTourState.step;
     let moved = null;
+    let jumped = null;
+    player.marker = { setLngLat: () => {} };
+    player.shadowMarker = { setLngLat: () => {} };
+    map = { project: p => ({ x: p[0], y: p[1] }),
+      getSource: () => null,
+      jumpTo: ({ center }) => { jumped = center.slice(); } };
     const originalCommandMove = commandMove;
     commandMove = (dest, icon) => { moved = { dest, icon }; };
     const siegeBegan = questTourBeginSiege();
+    const warpDistance = haversine(player.pos, target.pos);
     commandMove = originalCommandMove;
     const siegeActive = siegeTravelActive();
     const beginPhase = questTourState.siegePhase;
@@ -433,6 +447,7 @@ const questG = loadGameJoined(ITEM_FILES.concat(['js/quests.js']), `({
     return { outOfOrder, ordered, beforeRank, afterRank, afterMounted, stepAtUnlock, duringBattle,
       stepBeforeSiege, step: questTourState.step, siegePhase: questTourState.siegePhase,
       completed: questTourState.completed.slice(), goldBeforeSiege, gold: player.gold, target,
+      rivalSymmetric, rivalKeys, rivalTarget, fallbackTarget, jumped, warpDistance,
       siegeBegan, siegeActive, beginPhase, goldAfterBegin, stepAfterBegin, completedAfterBegin,
       assaultPhase, capturePhase, defenderCity: defender.cityDefender,
       captured, moved };
@@ -560,6 +575,11 @@ assert.strictEqual(questProbe.afterMounted, true, '특임대·기병 조건을 �
 assert.strictEqual(questProbe.stepAtUnlock, 0, '공성 개방이 체크리스트 완료 개수에 다시 묶였다');
 assert.strictEqual(questProbe.duringBattle, false, '교전 중 공성 이동이 무료 도주기로 열렸다');
 assert(questProbe.target && questProbe.target.kingdom !== 'wei', '가장 가까운 적 주요거점을 고르지 못했다');
+assert(questProbe.rivalSymmetric, '라이벌 진영 표가 대칭이 아니다');
+assert.deepStrictEqual(Array.from(questProbe.rivalKeys), ['jin', 'shu', 'wei', 'wu']);
+assert.strictEqual(questProbe.rivalTarget, '잠실동', '반포의 공성 목표가 잠실 본성으로 고정되지 않았다');
+assert(questProbe.fallbackTarget && questProbe.fallbackTarget.capital !== '잠실동',
+  '라이벌 본성이 우리 땅일 때 다른 적 본성으로 물러나지 않았다');
 assert(questProbe.siegeBegan && questProbe.siegeActive && questProbe.beginPhase === 'march'
     && questProbe.assaultPhase === 'siege' && questProbe.capturePhase === 'capture',
   '공성 이동이 진군→교전→점령 대기 단계로 이어지지 않았다');
@@ -568,6 +588,8 @@ assert(questProbe.goldAfterBegin === 57 && questProbe.stepAfterBegin === 5
 assert(questProbe.moved && questProbe.moved.icon === '🏯'
     && questProbe.moved.dest.join(',') === questProbe.target.pos.join(','),
   '공성 이동이 선택한 적 주요거점을 기존 이동 명령에 넘기지 않았다');
+assert(questProbe.jumped && Math.abs(questProbe.warpDistance - 420) < 1,
+  '공성 순간이동 도착점이 성에서 420m 떨어지지 않았다');
 assert(questProbe.defenderCity === questProbe.target.capital
     && questProbe.captured && questProbe.captured.name === questProbe.target.capital
     && questProbe.captured.kingdom === 'wei', '성 수비군 표식 또는 5초 뒤 주요거점 소유권 이전이 끊겼다');
@@ -1219,9 +1241,9 @@ assert(indexSource.includes('style.css?v=20260822-troopchatter1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260822-troopchatter1'));
+assert(indexSource.includes('tune_defaults.js?v=20260822-siege1'));
 assert(indexSource.includes('item_defs.js?v=20260822-npcgift2'));
-assert(indexSource.includes('js/data.js?v=20260822-troopchatter1'));
+assert(indexSource.includes('js/data.js?v=20260822-siege1'));
 assert(indexSource.includes('js/loop.js?v=20260822-npcgift2'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
