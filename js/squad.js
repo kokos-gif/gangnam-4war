@@ -141,7 +141,7 @@ class Squad {
     // (buffMul 폐기 2026-08-05 — 배수는 연구 단계에서 나온다. 같은 값을 두 곳에 두면 어긋난다)
     this.horseCharge = false;        // 말 아이템: 점령지 내 즉시 이동 1회
     this.gold = START_GOLD;          // 소지금(냥)
-    this.weaponTier = 1;             // 무기 등급 1~8 (1=연습용). 이름은 병종에 따라 자동
+    this.weaponTier = 0;             // 무기 등급 0~8 (0=맨손). 이름은 병종에 따라 자동
     this.weaponTierEquipped = true;  // 기본 등급 무기도 무기 칸에서 벗어 가방으로 내릴 수 있다
     this.weaponItem = null;          // ITEM_DEFS의 검·활·창 — 장신구와 분리된 무기 칸
     this.shieldItem = null;          // ITEM_DEFS의 방패 — 무기·장신구와 분리된 방패 칸

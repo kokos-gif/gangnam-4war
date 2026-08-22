@@ -409,9 +409,9 @@ function inventoryItems() {
       use: typeof unequipToBag === 'function' ? (() => unequipToBag(equipSlot)) : null,
     });
   }
-  /* 등급 무기(연습용 포함)를 벗으면 가방의 한 칸으로 내려온다. ITEM_DEFS 물건은 아니므로
+  /* 1등급 이상 등급 무기를 벗으면 가방의 한 칸으로 내려온다. ITEM_DEFS 물건은 아니므로
    * bag 객체에 가짜 ID를 섞지 않고 이 행 하나로만 보관 상태를 나타낸다. */
-  if (player.weaponTierEquipped === false) {
+  if (player.weaponTierEquipped === false && player.weaponTier >= 1) {
     const baseName = weaponNameOf(player.weaponTier, player.type);
     list.push({
       icon: (typeof WEAPON_ICON === 'object' && WEAPON_ICON[player.type]) || '🗡',
@@ -618,7 +618,7 @@ function renderUnitInfo(force) {
   const remain = nr ? Math.max(0, nr.need - wins) : null;
   const weaponText = player.weaponItem
     ? `${player.weaponItem.name}(${itemTierLabel(player.weaponItem)} · ${itemStatText(player.weaponItem.stats) || '수치 없음'})`
-    : player.weaponTierEquipped !== false
+    : player.weaponTier >= 1 && player.weaponTierEquipped !== false
       ? `${weaponNameOf(player.weaponTier, player.type)}(${player.weaponTier}등급 ${pctUp(player.weapon.atk)})`
       : '맨손';
   const html = `

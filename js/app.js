@@ -514,7 +514,7 @@ function initUI() {
     player.injured = c.injured || 0; player.permaLost = c.permaLost || 0;
     player.gold = s.gold;
     // 구 저장본 호환: 불리언 2개(강화/철제) → 등급제. 철제=3등급, 강화=2등급으로 승계
-    player.weaponTier = s.weaponTier || (s.ironWeapon ? 3 : s.weaponPlus ? 2 : 1);
+    player.weaponTier = s.weaponTier || (s.ironWeapon ? 3 : s.weaponPlus ? 2 : 0);
     // 구 저장본 호환: 남아 있던 홍삼은 인삼으로 환산해 돌려준다(버리면 재산이 증발한다)
     player.ginseng = Math.min(TUNE.GINSENG_MAX, (s.ginseng || 0) + (s.redGinseng || 0));
     player.jerky = s.jerky;

@@ -274,7 +274,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
   player.recalcMax();
   // 영구 상한(병종 체력·고급모병서)을 모두 복원한 뒤 병력을 넣어야 중간 상한에서 잘리지 않는다.
   player.troops = Math.min(keep ? keep.troops : startTroops, player.maxTroops);
-  player.weaponTier = keep ? keep.weaponTier : 1;
+  player.weaponTier = keep ? keep.weaponTier : 0;
   player.weaponTierEquipped = keep ? keep.weaponTierEquipped !== false : true;
   player.equipItem(null);
   if (keep && keep.weaponItem) player.equipItem(keep.weaponItem, 'weapon');

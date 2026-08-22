@@ -565,9 +565,9 @@ function equipFromBag(id) {
     : targetSlot === 'helm' ? 'helmItem' : targetSlot === 'armor' ? 'armorItem'
       : targetSlot === 'trinket2' ? 'trinketItem2' : 'trinketItem1';
   const had = player[slotKey];
-  /* 기본 등급 무기를 가방으로 내리면 새 한 칸이 생긴다. 장착품도 인벤토리 한 칸으로
-   * 계속 보이므로 가방이 꽉 찬 상태에서는 교체를 막아 슬롯 상한을 뚫지 않는다. */
-  if (slot === 'weapon' && player.weaponTierEquipped !== false && bagFull()) {
+  /* 1등급 이상 기본 무기를 가방으로 내리면 새 한 칸이 생긴다. 장착품도 인벤토리 한 칸으로
+   * 계속 보이므로 가방이 꽉 찬 상태에서는 교체를 막아 슬롯 상한을 뚫지 않는다. 맨손은 물건이 아니다. */
+  if (slot === 'weapon' && player.weaponTier >= 1 && player.weaponTierEquipped !== false && bagFull()) {
     log('🎒 가방이 가득 차 기존 무기를 벗을 자리가 없습니다', 't-info'); return;
   }
   if (!bagTake(id)) return;
@@ -674,8 +674,8 @@ function unequipToBag(slot = 'trinket1') {
     if (!bagAdd(d.id)) { log('🎒 가방이 가득 차 벗을 자리가 없습니다', 't-info'); return; }
     player.unequipItem(slot);
     log(`🎽 [${d.name}] 해제 — 가방으로`, 't-info');
-  } else if (slot === 'weapon' && player.weaponTierEquipped !== false) {
-    if (bagFull()) { log('🎒 가방이 가득 차 연습용 무기를 벗을 자리가 없습니다', 't-info'); return; }
+  } else if (slot === 'weapon' && player.weaponTier >= 1 && player.weaponTierEquipped !== false) {
+    if (bagFull()) { log('🎒 가방이 가득 차 기본 무기를 벗을 자리가 없습니다', 't-info'); return; }
     player.weaponTierEquipped = false;
     log(`🎽 [${weaponNameOf(player.weaponTier, player.type)}] 해제 — 가방으로`, 't-info');
   } else return;
@@ -685,7 +685,7 @@ function unequipToBag(slot = 'trinket1') {
 
 /** 가방에 내려 둔 기본 등급 무기를 다시 무기 칸에 장착한다. */
 function equipTierWeaponFromBag() {
-  if (!player || player.weaponTierEquipped !== false) return;
+  if (!player || player.weaponTier < 1 || player.weaponTierEquipped !== false) return;
   const had = player.weaponItem;
   player.weaponTierEquipped = true; // 가방의 기본 무기 행을 먼저 없애 교체품이 돌아올 칸을 만든다
   if (had) {
@@ -1114,13 +1114,14 @@ function dungeonRewardOpen(tier) {
   return Object.entries(DUNGEON_FLOORS).some(([key, floor]) => floor.rewardTier === tier && progress[key] === true);
 }
 /* ---------- 무기 8등급 셋트 (검 · 활 · 창) ----------
- * player.weaponTier(1~8) '등급'만 저장하고 이름은 병종에 따라 자동으로 고른다.
+ * player.weaponTier(0~8) '등급'만 저장하고 이름은 병종에 따라 자동으로 고른다(0은 맨손).
  * 무기창고에서 병종을 바꿔도 등급이 유지되며, 사장되는 아이템이 생기지 않는다.
  * open:false = 판매처 미개방(추후 던전 보상 예정) — 표에는 있으나 상점에 뜨지 않는다.
- * 판매처: 1 시작지급 · 2 무역상 · 3 국제상인 · 4 국제무역상 */
+ * 판매처: 2 무역상 · 3 국제상인 · 4 국제무역상 */
 const WEAPON_ICON = { inf: '🗡️', arc: '🏹', spear: '🔱' }; // [아이콘 교체 지점]
 const WEAPON_TIERS = [
-  null, // 인덱스 0 미사용 — 등급은 1부터
+  // 0 = 맨손 — 2026-08-22 사용자 지시로 연습용 시작 지급을 없앴다. 보정·판매 없음.
+  { atk: 1.00, price: 0, open: false, inf: '맨손', arc: '맨손', spear: '맨손' },
   { atk: TUNE.WEAPON_T1_ATK, price: 0,                    open: true,  inf: '연습용 검',   arc: '연습용 활', spear: '연습용 창' },
   { atk: TUNE.WEAPON_T2_ATK, price: TUNE.WEAPON_T2_PRICE, open: true,  inf: '대나무단도', arc: '죽궁',      spear: '죽창' },
   { atk: TUNE.WEAPON_T3_ATK, price: TUNE.WEAPON_T3_PRICE, open: true,  inf: '골각검',     arc: '각궁',      spear: '뼈창' },

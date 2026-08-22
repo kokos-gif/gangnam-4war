@@ -37,6 +37,7 @@ function dollContent(key) {
         use: typeof unequipToBag === 'function' ? (() => unequipToBag('weapon')) : null,
       };
     }
+    if (player.weaponTier < 1) return { icon: '✊', name: '맨손', desc: '맨손' };
     if (player.weaponTierEquipped === false) return null;
     return {
       icon: (typeof WEAPON_ICON === 'object' && WEAPON_ICON[player.type]) || '🗡',
