@@ -1411,7 +1411,7 @@ assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260822-siege2'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260822-npcgift2'));
-assert(indexSource.includes('js/hud.js?v=20260822-cavalrystable1'));
+assert(indexSource.includes('js/hud.js?v=20260823-buffdrop'));
 assert(indexSource.includes('js/tutorial.js?v=20260823-nochat'));
 assert(indexSource.includes('js/audio.js?v=20260822-arena1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
@@ -1622,6 +1622,17 @@ assert(!/potionTiers[\s\S]{0,200}castle/.test(sitesSource));
 assert(hudSource.includes("wireItemImageFallback(im, it.icon, 'inv-icon')"));
 assert(quickSource.includes("wireItemImageFallback(im, c.icon, 'q-icon')"));
 assert(styleSource.includes(".item-image-fallback::before { content: var(--item-fallback-icon, '🧪'); }"));
+// 2026-08-23 — 인삼·육포는 PNG를 쓰되 로드 실패 시 이모지로 돌아간다.
+assert(hudSource.includes("png: 'img/item/buff/ginseng/high_quality_ginseng.png'"),
+  '인삼이 아직 이모지다');
+assert(hudSource.includes("png: 'img/item/buff/etc/premium_animal_meat.png'"),
+  '육포가 아직 이모지다');
+assert(hudSource.includes("icon: '🌿'") && hudSource.includes("icon: '🥓'"),
+  '그림 실패 시 돌아갈 이모지가 사라졌다');
+for (const rel of ['img/item/buff/ginseng/high_quality_ginseng.png',
+                   'img/item/buff/etc/premium_animal_meat.png']) {
+  assert(fs.existsSync(path.join(__dirname, '..', rel)), `${rel} 이 없다 — 아이템이 투명해진다`);
+}
 assert.strictEqual((mobSource.match(/rewardPlayerKillMp\(\)/g) || []).length, 1);
 assert.strictEqual((combatSource.match(/rewardPlayerKillMp\(\)/g) || []).length, 2);
 assert(tuneSource.includes('MP_START: 50') && tuneSource.includes('MP_REGEN: 1')

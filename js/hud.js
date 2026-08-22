@@ -264,11 +264,13 @@ function setSpeed(s) {
 const TIMED_ITEMS = {
   ginseng: {
     icon: '🌿', name: '인삼', field: 'ginseng', axis: '이동속도',
+    png: 'img/item/buff/ginseng/high_quality_ginseng.png',
     mul: 'GINSENG_MOVE_MUL', dur: 'GINSENG_DURATION', stack: 'GINSENG_STACK_MAX', max: 'GINSENG_MAX',
     get: () => ginsengUntil, set: v => { ginsengUntil = v; },
   },
   jerky: {
     icon: '🥓', name: '육포', field: 'jerky', axis: '공격속도',
+    png: 'img/item/buff/etc/premium_animal_meat.png',
     mul: 'JERKY_ATK_SPEED', dur: 'JERKY_DURATION', stack: 'JERKY_STACK_MAX', max: 'JERKY_MAX',
     get: () => jerkyUntil, set: v => { jerkyUntil = v; },
   },
