@@ -276,11 +276,9 @@ checks++;
   }
 }
 
-/* ---------- 8. 공개 서버 경계 — 내부 파일과 프록시 IP ---------- */
+/* ---------- 8. 공개 서버 경계 — 내부 파일과 제거된 채팅 ---------- */
 checks++;
 {
-  const oldTrust = process.env.TRUST_PROXY;
-  process.env.TRUST_PROXY = '1';
   const S = require('../server.js');
   const blocked = ['/package.json', '/package-lock.json', '/test/_load.js', '/tools/sync_to_parent.js', '/SERVER.JS'];
   const leaked = blocked.filter(p => !S.isInternalPath(p));
@@ -292,14 +290,22 @@ checks++;
     fail('공개 게임 자산이 내부 파일로 오인된다', 'index.html 또는 js/app.js 차단',
       '내부 경로 차단은 최상위 test·tools와 패키지/서버 파일로만 제한할 것');
   }
-  const proxyIp = S.ipOf({ _socket: { remoteAddress: '::ffff:127.0.0.1' } }, {
-    headers: { 'x-forwarded-for': '203.0.113.7, 127.0.0.1' }, socket: { remoteAddress: '127.0.0.1' },
-  });
-  if (proxyIp !== '203.0.113.7') {
-    fail('신뢰 프록시의 실제 클라이언트 IP를 못 읽는다', `실제 ${proxyIp}`,
-      'TRUST_PROXY=1일 때 X-Forwarded-For의 첫 주소를 정규화할 것');
+
+  /* 2026-08-23 — 채팅을 걷어냈다. 조각이 하나라도 남으면 정적 호스팅에서
+   * "오프라인" 죽은 창이 되거나 getElementById(null) 로 게임 시작이 죽는다. */
+  for (const rel of ['index.html', 'style.css', 'js/app.js', 'js/loop.js',
+    'js/tutorial.js', 'js/uimenu.js', 'js/wide_frame_theme.js', 'server.js']) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const hit = /chatWs|chatNick|initChat|getElementById\('chat'\)|id="chat|#chat[-.\s{]|WebSocketServer/.exec(src);
+    if (hit) fail('걷어낸 채팅 조각이 남아 있다', `${rel}: ${hit[0]}`, '0822HOME/10 지침을 다시 볼 것');
   }
-  if (oldTrust === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = oldTrust;
+  {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    if (pkg.dependencies && pkg.dependencies.ws) {
+      fail('ws 의존성이 남아 있다', 'package.json dependencies.ws',
+        '채팅을 지웠으므로 런타임 의존성은 0개여야 한다');
+    }
+  }
 }
 
 /* ---------- 9. 저장본 검증·sites 수명주기 — 손상 저장과 호출 누락을 조용히 통과시키지 않는다 ---------- */

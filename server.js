@@ -1,5 +1,6 @@
 /* ===================================================================
- * 강남 4국지 - 정적 파일 + 채팅 WebSocket 서버 (서울판 포크 · 포트 8124)
+ * 강남 4국지 - 정적 파일 서버 (서울판 포크 · 포트 8124)
+ * 2026-08-23 — 정적 제출본에 쓰지 않는 채팅 WebSocket 서버를 제거했다.
  * 실행: node server.js  →  http://localhost:8124  (서울판 8123과 동시 구동 가능)
  * 외부 접속: 같은 공유기(LAN)면 http://<내PC IP>:8124
  *           인터넷 공개는 공유기 포트포워딩(8124) 필요
@@ -9,7 +10,6 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { WebSocketServer } = require('ws');
 
 /* 기본 8124(서울판 8123과 동시 구동). PORT 환경변수가 있으면 그걸 쓴다 —
  * 같은 판을 두 개 띄워야 할 때(세션 두 개·미리보기 충돌)와 대부분의 호스팅이
@@ -91,10 +91,6 @@ const server = http.createServer((req, res) => {
         `script-src 'self'${evalSrc}`,
         "style-src 'self' 'unsafe-inline'", // 마커 인라인 style 속성 허용
         "img-src 'self' data: blob: https://tiles.openfreemap.org",
-        // ⚠ 예전엔 `ws: wss:` 였다 — 스킴만 쓰면 **임의 호스트**가 허용된다. XSS 가 한 번 뚫리면
-        //   new WebSocket('wss://공격자') 로 데이터를 실어 내보내는 길이 CSP 를 그대로 통과했다.
-        //   그러면 바로 위 주석("XSS 가 뚫려도 외부 유출을 2차 저지")이 거짓이 된다.
-        //   채팅은 자기 호스트뿐이므로 'self' 로 충분하다(ws/wss 도 'self' 에 포함된다).
         "connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://router.project-osrm.org",
         "worker-src blob:", // maplibre 웹워커
         "base-uri 'self'",
@@ -104,106 +100,6 @@ const server = http.createServer((req, res) => {
     }
     res.writeHead(200, headers);
     res.end(data);
-  });
-});
-
-/* ---------- 채팅 (전체 공유 1채널) ---------- */
-// maxPayload: ws 기본값은 100MiB — 악성 대용량 프레임을 서버가 통째로 버퍼링하게 됨 → 4KB로 제한
-const wss = new WebSocketServer({ server, path: '/chat', maxPayload: 4096 });
-const MAX_CLIENTS = 200; // 접속 폭주(소켓 고갈) 방어 — 초과분은 1013(busy)으로 즉시 종료
-/* IP 하나가 전체 정원을 삼키는 것 방어. 예전엔 전역 상한(200)뿐이라 **한 명이 소켓 200개**를
- * 쥐면 정상 유저가 전원 1013 으로 거절당했다 — 방이 "조용히 꽉 차는" 형태의 고장이라
- * 원인을 못 찾는다. 공용 IP(학교·회사·모바일 NAT)를 고려해 넉넉히 잡는다. */
-const MAX_PER_IP = 8;
-const ipCount = new Map();   // ip → 현재 소켓 수 (close 에서 반드시 되돌린다)
-/* 리버스 프록시는 모든 접속의 remoteAddress를 프록시 하나로 보이게 한다.
- * 호스팅에서 X-Forwarded-For를 덮어써 주는 경우에만 TRUST_PROXY=1을 켠다.
- * 무조건 헤더를 믿으면 클라이언트가 값을 위조해 IP 제한을 우회할 수 있다. */
-const TRUST_PROXY = process.env.TRUST_PROXY === '1';
-/* 입장/퇴장 방송 도배 방어. 채팅 메시지엔 토큰 버킷이 있었는데 **접속 자체는 무제한**이라,
- * 스크립트로 접속↔종료를 반복하면 전원의 채팅창이 입장/퇴장으로 도배돼 실제 대화가
- * 60줄 캡 밖으로 밀려났다(외부 공개 시 가장 싼 공격). 초당 방송 수를 묶는다. */
-const JOIN_BROADCAST_MS = 3000; // 이 간격 안의 입·퇴장은 합쳐서 한 번만 알린다
-let lastPresenceAt = 0, pendingPresence = null;
-const recent = []; // 최근 메시지 50개 보관 → 새 접속자에게 전달
-
-function broadcast(obj) {
-  const s = JSON.stringify(obj);
-  for (const c of wss.clients) if (c.readyState === 1) c.send(s);
-}
-/* 입·퇴장 알림 — 잦으면 묶어서 한 줄로 낸다. 사람이 알아야 할 것은 '지금 몇 명인가'지
- * 누가 몇 번 들락거렸는지가 아니다. 마지막 상태는 타이머로 반드시 한 번 내보낸다
- * (묶다가 끝내 아무 말도 안 하면 접속자 수가 화면에서 굳는다). */
-function announcePresence() {
-  const now = Date.now();
-  const send = () => {
-    lastPresenceAt = Date.now();
-    pendingPresence = null;
-    broadcast({ type: 'system', text: `현재 ${wss.clients.size}명 접속 중` });
-  };
-  if (now - lastPresenceAt >= JOIN_BROADCAST_MS) { send(); return; }
-  if (!pendingPresence) pendingPresence = setTimeout(send, JOIN_BROADCAST_MS - (now - lastPresenceAt));
-}
-const normalizeIp = raw => String(raw || '').trim().replace(/^::ffff:/, '');
-function ipOf(ws, req) {
-  if (TRUST_PROXY && req && req.headers) {
-    const header = req.headers['x-forwarded-for'];
-    const forwarded = Array.isArray(header) ? header[0] : header;
-    const first = String(forwarded || '').split(',')[0].trim();
-    if (first) return normalizeIp(first);
-  }
-  return normalizeIp((req && req.socket && req.socket.remoteAddress)
-    || (ws._socket && ws._socket.remoteAddress));
-}
-
-wss.on('error', () => {}); // 서버 소켓 오류로 프로세스 전체가 죽는 것 방지
-wss.on('connection', (ws, req) => {
-  // 클라이언트 프로토콜 오류(ECONNRESET·불량 프레임 등)는 'error' 이벤트로 오는데,
-  // 리스너가 없으면 uncaught exception → 서버 전체 크래시. 반드시 흡수할 것.
-  ws.on('error', () => {});
-  if (wss.clients.size > MAX_CLIENTS) { ws.close(1013, 'busy'); return; }
-  // IP 하나가 정원을 삼키지 못하게. ⚠ 여기서 세었으면 close 에서 **반드시** 되돌린다 —
-  // 안 되돌리면 정상 재접속이 쌓여 그 IP 가 스스로 잠긴다.
-  const ip = ipOf(ws, req);
-  const n = (ipCount.get(ip) || 0) + 1;
-  if (n > MAX_PER_IP) { ws.close(1013, 'too many connections'); return; }
-  ipCount.set(ip, n);
-  ws._ipCounted = ip;
-  ws.send(JSON.stringify({ type: 'history', messages: recent }));
-  announcePresence();
-
-  // 도배 방지: 소켓별 토큰 버킷 (초당 1건 충전, 최대 5건 버스트 — 초과분은 조용히 무시)
-  const bucket = { tokens: 5, last: Date.now() };
-  ws.on('message', (raw) => {
-    if (raw.length > 1000) return; // 비정상 대용량 페이로드 차단
-    const now = Date.now();
-    bucket.tokens = Math.min(5, bucket.tokens + (now - bucket.last) / 1000);
-    bucket.last = now;
-    if (bucket.tokens < 1) return;
-    bucket.tokens -= 1;
-    let m;
-    try { m = JSON.parse(raw); } catch { return; }
-    if (m.type !== 'chat' || typeof m.text !== 'string') return;
-    const msg = {
-      type: 'chat',
-      nick: String(m.nick || '무명 병사').slice(0, 20),
-      kingdom: ['wei', 'shu', 'wu', 'jin'].includes(m.kingdom) ? m.kingdom : null, // jin=대치 (4국)
-      text: m.text.slice(0, 200),
-      ts: Date.now(),
-    };
-    recent.push(msg);
-    if (recent.length > 50) recent.shift();
-    broadcast(msg);
-  });
-
-  ws.on('close', () => {
-    // IP 카운터 회수 — 0 이 되면 키를 지운다(안 지우면 Map 이 방문 IP 수만큼 영원히 자란다).
-    const key = ws._ipCounted;
-    if (key !== undefined) {
-      const left = (ipCount.get(key) || 1) - 1;
-      if (left > 0) ipCount.set(key, left); else ipCount.delete(key);
-    }
-    announcePresence();
   });
 });
 
@@ -219,4 +115,4 @@ function startServer(port = PORT) {
 }
 
 if (require.main === module) startServer();
-module.exports = { server, wss, startServer, isInternalPath, ipOf };
+module.exports = { server, startServer, isInternalPath };
