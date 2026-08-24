@@ -40,10 +40,10 @@ function sageArtOf(k, i) {
 const SUPPORT_NPC_SHEET_DIR = 'img/sheet/npc/support/';
 const SUPPORT_NPC_COLORS = { wei: 'blue', shu: 'green', wu: 'red', jin: 'yellow' };
 const SUPPORT_NPC_ROLES = [
-  { key: 'canon',   name: '벽력거', icon: '🛞' },
+  { key: 'canon',   name: '불장투석기', icon: '🛞' },
   { key: 'drum',    name: '군악대', icon: '🥁' },
   { key: 'scholar', name: '책사',   icon: '📜' },
-  { key: 'supply',  name: '보급병', icon: '📦' },
+  { key: 'supply',  name: '배달의보급병', icon: '📦' },
 ];
 function supportNpcArtOf(k, kind) {
   const color = SUPPORT_NPC_COLORS[k];
@@ -53,14 +53,14 @@ function supportNpcArtOf(k, kind) {
 
 const TOWN_NPC_SHEET_DIR = 'img/sheet/npc/town/';
 const TOWN_NPC_KINDS = [
-  { key: 'farmer',   name: '농부',      icon: '🧑‍🌾' },
-  { key: 'farmwife', name: '마을 아낙', icon: '👩' },
-  { key: 'porter',   name: '봇짐꾼',    icon: '🎒' },
-  { key: 'maiden',   name: '마을 처녀', icon: '👧' },
-  { key: 'merchant', name: '행상',      icon: '🧺' },
-  { key: 'smith',    name: '대장장이',  icon: '🔨' },
-  { key: 'fisher',   name: '어부',      icon: '🎣' },
-  { key: 'butcher',  name: '푸주한',    icon: '🔪' },
+  { key: 'farmer',   name: '서학농부',       icon: '🧑‍🌾' },
+  { key: 'farmwife', name: '장투아낙',       icon: '👩' },
+  { key: 'porter',   name: '임장꾼',         icon: '🎒' },
+  { key: 'maiden',   name: '공모주 모',      icon: '👧' },
+  { key: 'merchant', name: '나락행상',       icon: '🧺' },
+  { key: 'smith',    name: '물타기대장장이', icon: '🔨' },
+  { key: 'fisher',   name: '저점어부',       icon: '🎣' },
+  { key: 'butcher',  name: '큰손백정',       icon: '🔪' },
 ];
 const TOWN_NPC_GIFT_KIND = Object.freeze({
   farmer: 'buff', farmwife: 'peach', porter: 'mp', maiden: 'mp',

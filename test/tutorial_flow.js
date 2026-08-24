@@ -33,6 +33,7 @@ const raidSource = readSrc(path.join(__dirname, '..', 'js', 'raid.js'));
 const questSource = readSrc(path.join(__dirname, '..', 'js', 'quests.js'));
 const territorySource = readSrc(path.join(__dirname, '..', 'js', 'territory.js'));
 const sitesSource = readSrc(path.join(__dirname, '..', 'js', 'sites.js'));
+const powerSource = readSrc(path.join(__dirname, '..', 'js', 'power.js'));
 const dungeonSource = readSrc(path.join(__dirname, '..', 'js', 'dungeon.js'));
 const farmingSource = readSrc(path.join(__dirname, '..', 'js', 'farming.js'));
 const npcSource = readSrc(path.join(__dirname, '..', 'js', 'npcs.js'));
@@ -194,6 +195,17 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
   heroTitle: (k, i) => heroTitle(k, i),
   garrisonNames: GARRISON_NAMES,
   garrisonName: (k, gu, i) => garrisonName(k, gu, i),
+  npcTrainingNames: Object.fromEntries(Object.entries(NPC_LOOKS)
+    .filter(([key]) => key.startsWith('aux-') || key.startsWith('town-'))
+    .map(([key, look]) => [key, look.name])),
+  mobNames: Object.fromEntries(['rat', 'frog', 'snake', 'fox', 'gangsi', 'skeleton', 'dokkaebi_earth', 'dokkaebi_fat']
+    .map(key => [key, MOB_TYPES[key].name])),
+  foxBossName: MOB_TYPES.fox.boss,
+  buildingNames: {
+    depot: depotName('압구정동'), clinic: clinicName('청담동'), trade: tradeName('압구정로데오역'),
+    research: { depot: BUILDING_RESEARCH.depot.name, train: BUILDING_RESEARCH.train.name,
+      clinic: BUILDING_RESEARCH.clinic.name },
+  },
   constants: { hero: TUTORIAL_HERO_TROOPS, force: TUTORIAL_FORCE_RETREAT_SEC, max: TUTORIAL_MAX_SEC,
     retreat: TUTORIAL_RETREAT_SEC, capture: TUTORIAL_CAPTURE_SEC, sideUnits: TUTORIAL_SIDE_UNITS,
     heroFront: TUTORIAL_HERO_DUEL_FRONT_M, heroHalfGap: TUTORIAL_HERO_DUEL_HALF_GAP_M,
@@ -704,7 +716,7 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(g.heroNamePairs)), {
   wei: [{ title: '호가장군', name: '초품아', hanja: '楚品兒' }, { title: '금리장군', name: '한은', hanja: '韓垠' }],
   shu: [{ title: '분양장군', name: '완판', hanja: '完販' }, { title: '신축장군', name: '청약', hanja: '淸約' }],
   wu: [{ title: '추매장군', name: '포모', hanja: '怖慕' }, { title: '청약장군', name: '국평', hanja: '國坪' }],
-  jin: [{ title: '학군장군', name: '선행', hanja: '先行' }, { title: '수학장군', name: '의대반', hanja: '醫大班' }],
+  jin: [{ title: '학군장군', name: '선행', hanja: '先行' }, { title: '수학장군', name: '정시', hanja: '鄭時' }],
 });
 /* 2026-08-24 — 여덟 장군 모두 이름 한자를 갖는지 확인한다. */
 Object.entries(g.heroNamePairs).forEach(([k, list]) => list.forEach((h, i) =>
@@ -717,7 +729,7 @@ for (const kingdom of ['wei', 'shu', 'wu', 'jin']) {
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.garrisonNames)), {
   wei: ['호가대', '구축대', '급매대'],
   shu: ['분양대', '완판대', '실거주대'],
-  wu: ['추매대', '청약대', '존버대'],
+  wu: ['추매대', '청약대', '야수대'],
   jin: ['선행대', '내신대', '입결대'],
 });
 for (const kingdom of ['wei', 'shu', 'wu', 'jin']) {
@@ -728,8 +740,33 @@ for (const kingdom of ['wei', 'shu', 'wu', 'jin']) {
 assert.strictEqual(g.garrisonName('wei', '반포동', 0), '반포 호가대');
 assert.strictEqual(g.garrisonName('jin', '대치동', 4), '대치 내신대');
 assert.strictEqual(g.garrisonName('unknown', '서초동', 1), '서초 수비대 2');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(g.npcTrainingNames)), {
+  'aux-canon': '불장투석기', 'aux-drum': '군악대', 'aux-scholar': '책사', 'aux-supply': '배달의보급병',
+  'town-farmer': '서학농부', 'town-farmwife': '장투아낙', 'town-porter': '임장꾼', 'town-maiden': '공모주 모',
+  'town-merchant': '나락행상', 'town-smith': '물타기대장장이', 'town-fisher': '저점어부', 'town-butcher': '큰손백정',
+});
+assert.deepStrictEqual(JSON.parse(JSON.stringify(g.mobNames)), {
+  rat: '복쥐', frog: '갭구리', snake: '물린뱀', fox: '작전여우',
+  gangsi: '물림강시', skeleton: '청산해골', dokkaebi_earth: '땅투기깨비', dokkaebi_fat: '상한깨비',
+});
+assert.strictEqual(g.foxBossName, '우두머리 작전여우');
+assert.deepStrictEqual(JSON.parse(JSON.stringify(g.buildingNames)), {
+  depot: '압구정성 풀매수창고', clinic: '청담성 본전치료소', trade: '압구정로데오중개무역상',
+  research: { depot: '풀매수창고', train: '훈련도감', clinic: '본전치료소' },
+});
 assert(territorySource.includes('garrisonName(owner, gu, i)'),
   '수비대 스폰이 아직 옛 번호 이름을 쓴다');
+assert(territorySource.includes('${st.name} 상급지 역참')
+    && sitesSource.includes('${a.label || guShort(a.gu)} 일타학당')
+    && sitesSource.includes('성·중개무역상(지하철역)·국제상인(🐫)·국제무역상'),
+  '역참·일타학당·중개무역상 화면 이름 중 빠진 곳이 있다');
+assert(indexSource.includes('<span>중개무역상</span>')
+    && indexSource.includes('<span>일타학당 · 영구 연구</span>')
+    && hudSource.includes('🏥 본전치료소 +')
+    && powerSource.includes("name: () => '본전치료소'")
+    && powerSource.includes("name: () => '풀매수'")
+    && powerSource.includes("name: () => '일타학당'"),
+  '상점·연구창·버프 표시에 옛 건물 이름이 남았다');
 assert.strictEqual(g.heroNamePairs.shu[1].hanja, '淸約', '잠실 청약 이름의 한자는 淸約이어야 한다');
 assert.strictEqual(g.heroNamePairs.wu[1].hanja, '國坪', '압구정 국평 이름의 한자는 國坪이어야 한다');
 assert(npcSource.includes("shu: ['호재도사 실거주(實居住)', '불장거사 마용성(馬龍城)']"));
@@ -760,6 +797,12 @@ assert(/tutorialCreateSage\([^\n]*sageName\(options\.kingdom, 0\)\)/.test(tutori
   '훈련장 도사가 밈 이름표(SAGE_NAMES)를 안 타고 옛 역할 이름을 그대로 쓴다');
 assert(/\.ambient-npc-marker \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-2xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
   '행인 이름표가 배율을 안 탄다');
+assert(/--map-meme-label-scale:\s*\.85;/.test(styleSource)
+    && /--map-meme-label-max-scale:\s*1\.35;/.test(styleSource)
+    && /\.station-marker \.station-label, \.academy-marker \.train-label \{[^}]*font-size:\s*calc\(var\(--fs-2xs\) \* var\(--map-meme-label-scale\)\)[^}]*scale\(min\(var\(--bs, 1\), var\(--map-meme-label-max-scale\)\)\)/.test(styleSource),
+  '긴 건물 밈 이름이 좁은 화면용 축소 배율을 안 탄다');
+assert(/\.mob-label \{[^}]*font-size:\s*9\.5px/.test(styleSource),
+  '길어진 몹 이름표가 9.5px 제한을 벗어났다');
 assert(/--nametag-scale:\s*\.8;/.test(styleSource), '네임태그 배율 단일 출처가 없다');
 assert(/\.unit \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-2xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
   '부대 이름표가 배율을 안 탄다');
@@ -1510,7 +1553,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260824-viewclear1'));
+assert(indexSource.includes('style.css?v=20260824-meme3'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1605,23 +1648,23 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260824-viewclear1'));
+assert(indexSource.includes('style.css?v=20260824-meme3'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
 assert(indexSource.includes('tune_defaults.js?v=20260824-fanfaretune1'));
 assert(indexSource.includes('item_defs.js?v=20260823-signpad'));
-assert(indexSource.includes('js/data.js?v=20260824-herohanja1'));
+assert(indexSource.includes('js/data.js?v=20260824-meme3'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/combat.js?v=20260823-fallbackmp1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260824-garrison1'));
+assert(indexSource.includes('js/territory.js?v=20260824-meme3'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
-assert(indexSource.includes('js/hud.js?v=20260823-buffdrop'));
+assert(indexSource.includes('js/hud.js?v=20260824-meme3'));
 assert(indexSource.includes('js/tutorial.js?v=20260824-guidebottom1'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
@@ -1633,7 +1676,7 @@ assert(appSource.includes('function activateCavalrySkillTest()'));
 assert(indexSource.includes('js/quests.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/dungeon.js?v=20260824-npcmob1'));
 assert(indexSource.includes('js/farming.js?v=20260823-buffdrop'));
-assert(indexSource.includes('js/sites.js?v=20260822-npcgift2'));
+assert(indexSource.includes('js/sites.js?v=20260824-meme3'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
 assert(!sitesSource.includes('<span class="caravan-label">떠돌이 상단</span>'));
 assert(styleSource.includes("url('img/sheet/npc/town/npc_camel_big_walking_sheet_A.png')"));
@@ -1645,7 +1688,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
-assert(indexSource.includes('js/npcs.js?v=20260824-sagehanja1'));
+assert(indexSource.includes('js/npcs.js?v=20260824-meme3'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
 assert(indexSource.includes('js/app.js?v=20260824-startcore1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
@@ -1688,7 +1731,7 @@ assert(appSource.includes('Math.min(6.0, Math.sqrt(castleZoomInBs * Math.min(2.5
 assert(appSource.includes('B0 * Math.pow(2, (z - Z0) * 0.35)'));
 assert(appSource.includes('const Z0 = 15.3;'));
 assert(indexSource.includes('js/doll.js?v=20260822-armor1'));
-assert(indexSource.includes('js/power.js?v=20260815-equipslot1'));
+assert(indexSource.includes('js/power.js?v=20260824-meme3'));
 assert(indexSource.includes('js/quick.js?v=20260823-signpad'));
 assert(indexSource.includes('js/uimenu.js?v=20260823-narrow'));
 assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260824-fontstage1'));
@@ -2440,7 +2483,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260824-viewclear1')
+assert(indexSource.includes('style.css?v=20260824-meme3')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

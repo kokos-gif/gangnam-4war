@@ -22,6 +22,9 @@ button, input, select, textarea { font-family: inherit; }
   --fs-xl: clamp(28px, 2.19vw, 34px);  /* 제목 */
   /* 2026-08-24 — 전투 중 이름표가 병사를 덮어 20% 줄인다. 토큰 사다리는 그대로 둔다. */
   --nametag-scale: .8;
+  /* 2026-08-24 — 길어진 건물 밈 이름이 좁은 화면에서 지도를 덮지 않도록 따로 줄인다. */
+  --map-meme-label-scale: .85;
+  --map-meme-label-max-scale: 1.35;
   --hanji: #f1e8d3;
   --ink: #2f261a;
   --ink-soft: #6e5f49;
@@ -1480,6 +1483,13 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   box-shadow: 0 2px 5px rgba(0,0,0,.3); white-space: nowrap;
 }
 .trade-marker:hover .trade-label { background: rgba(70, 52, 28, .95); }
+/* 2026-08-24 — 새 건물명만 같은 작은 배율로 맞춰 긴 한 줄이 시야를 덜 차지하게 한다. */
+.depot-marker .depot-label, .clinic-marker .clinic-label, .trade-marker .trade-label,
+.station-marker .station-label, .academy-marker .train-label {
+  font-size: calc(var(--fs-2xs) * var(--map-meme-label-scale));
+  padding-inline: 5px;
+  transform: translateX(-50%) scale(min(var(--bs, 1), var(--map-meme-label-max-scale)));
+}
 
 /* ===== 로컬마켓 · 무기창고 (SUB BUILDING) ===== */
 .market-marker, .armory-marker {

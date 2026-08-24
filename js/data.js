@@ -239,13 +239,13 @@ const HERO_NAMES = {
   wu:  [{ title: '추매장군', name: '포모', hanja: '怖慕' },       // 追買將軍
         { title: '청약장군', name: '국평', hanja: '國坪' }],      // 請約將軍
   jin: [{ title: '학군장군', name: '선행', hanja: '先行' },       // 學群將軍
-        { title: '수학장군', name: '의대반', hanja: '醫大班' }],  // 數學將軍
+        { title: '수학장군', name: '정시', hanja: '鄭時' }],      // 數學將軍
 };
 /* 2026-08-24 — 성 주변에 상시 보이는 수비대 이름을 짧은 진영별 밈으로 구분한다. */
 const GARRISON_NAMES = {
   wei: ['호가대', '구축대', '급매대'],
   shu: ['분양대', '완판대', '실거주대'],
-  wu: ['추매대', '청약대', '존버대'],
+  wu: ['추매대', '청약대', '야수대'],
   jin: ['선행대', '내신대', '입결대'],
 };
 function garrisonName(k, gu, i) {
@@ -304,18 +304,18 @@ const NPC_LOOKS = {
       jin: "url('img/sheet/npc/sage/sage_yellow_1_walking_sheet_A.png')", // 대치
     },
   },
-  'aux-canon':   supportNpcTrainingLook('벽력거', '🛞', 'canon'),
+  'aux-canon':   supportNpcTrainingLook('불장투석기', '🛞', 'canon'),
   'aux-drum':    supportNpcTrainingLook('군악대', '🥁', 'drum'),
   'aux-scholar': supportNpcTrainingLook('책사',   '📜', 'scholar'),
-  'aux-supply':  supportNpcTrainingLook('보급병', '📦', 'supply'),
-  'town-farmer':   townNpcTrainingLook('농부',      '🧑‍🌾', 'farmer'),
-  'town-farmwife': townNpcTrainingLook('마을 아낙', '👩', 'farmwife'),
-  'town-porter':   townNpcTrainingLook('봇짐꾼',    '🎒', 'porter'),
-  'town-maiden':   townNpcTrainingLook('마을 처녀', '👧', 'maiden'),
-  'town-merchant': townNpcTrainingLook('행상',      '🧺', 'merchant'),
-  'town-smith':    townNpcTrainingLook('대장장이',  '🔨', 'smith'),
-  'town-fisher':   townNpcTrainingLook('어부',      '🎣', 'fisher'),
-  'town-butcher':  townNpcTrainingLook('푸주한',    '🔪', 'butcher'),
+  'aux-supply':  supportNpcTrainingLook('배달의보급병', '📦', 'supply'),
+  'town-farmer':   townNpcTrainingLook('서학농부',       '🧑‍🌾', 'farmer'),
+  'town-farmwife': townNpcTrainingLook('장투아낙',       '👩', 'farmwife'),
+  'town-porter':   townNpcTrainingLook('임장꾼',         '🎒', 'porter'),
+  'town-maiden':   townNpcTrainingLook('공모주 모',      '👧', 'maiden'),
+  'town-merchant': townNpcTrainingLook('나락행상',       '🧺', 'merchant'),
+  'town-smith':    townNpcTrainingLook('물타기대장장이', '🔨', 'smith'),
+  'town-fisher':   townNpcTrainingLook('저점어부',       '🎣', 'fisher'),
+  'town-butcher':  townNpcTrainingLook('큰손백정',       '🔪', 'butcher'),
 };
 /* ---------- 병종 개성 (2026-08-05) — 보병이 기준, 궁병=덱스, 창병=몸빵 ----------
  * 상성이 '승률'을 정하고 이 표는 '체감'을 정한다. 그래서 공격력·방어력은 일부러
@@ -383,8 +383,8 @@ const PERMA_RATE = TUNE.PERMA_RATE;       // 피해 중 영구 손실 비율
 /* (DEPOT_MUL·DEPOT_DEF_BONUS·DEPOT_BUFF·DEPOT_RADIUS·TRAIN_DEF_BONUS·CLINIC_BONUS 는
  * 2026-08-05 삭제 — 건물 연구표(BUILDING_RESEARCH)가 TUNE 을 직접 읽어 사본이 죽었다.
  * ⚠ TRAIN_RADIUS·CLINIC_RADIUS 는 buildingRadius() 가 맨이름으로 쓰므로 남겨 둔다) */
-/* ---------- 병참기지 (백화점/시장) — 10초 주둔 시 10분간 병력 +30% + 방어 +10% ---------- */
-// 병참기지 라벨은 'OO성 병참기지'(치료소와 동일 규칙). 아래는 실제 소재지(툴팁 표시용)
+/* ---------- 풀매수창고 (백화점/시장) — 10초 주둔 시 10분간 병력 +30% + 방어 +10% ---------- */
+// 창고 라벨은 'OO성 풀매수창고'(본전치료소와 동일 규칙). 아래는 실제 소재지(툴팁 표시용)
 /* 진영당 1곳 — 소속 동 폴리곤 검증 완료.
  * ⚠ **업체명(상호)을 여기 적지 말 것** — 2026-08-07 일괄 제거(사용자 지시).
  *   예전엔 실제 백화점·몰 상호가 그대로 툴팁에 떴다("압구정성 병참기지 (○○백화점 △△본점)").
@@ -406,7 +406,7 @@ const DEPOT_POS = {
   '신천동': [127.10253, 37.51254],   // 잠실
   '대치동': [127.05327, 37.49694],   // 대치
 };
-function depotName(gu) { return guShort(gu) + '성 병참기지'; }        // 예: 서대문성 병참기지
+function depotName(gu) { return guShort(gu) + '성 풀매수창고'; }      // 예: 서대문성 풀매수창고
 function depotPlace(gu) { return DEPOT_NAMES[gu] || `${guShort(gu)}시장`; } // 툴팁용 실제 점포명
 function depotPos(gu) { return DEPOT_POS[gu] ? DEPOT_POS[gu].slice() : offsetPoint(GU_OFFICE[gu], 380, 135); }
 
@@ -930,7 +930,7 @@ function buildingMode() { return Math.max(0, Math.min(2, Math.round(TUNE.BUILDIN
 //   그 함수 안에서 조용히 가려진다(2026-08-05 TypeError 로 실측).
 const pctOf = v => `${(v * 100).toFixed(1).replace(/\.0$/, '')}%`;
 const BUILDING_RESEARCH = {
-  depot: { name: '병참기지', icon: '📦', tracks: {
+  depot: { name: '풀매수창고', icon: '📦', tracks: {
     supply: { name: '신속보급', icon: '📦', stat: '병력', key: 'depotSupplyLv',
       vals: () => [TUNE.DEPOT_MUL, TUNE.DEPOT_MUL_1, TUNE.DEPOT_MUL_2, TUNE.DEPOT_MUL_3],
       fmt: v => `×${(+v).toFixed(2)}` },
@@ -959,7 +959,7 @@ const BUILDING_RESEARCH = {
       vals: () => [TUNE.TRAIN_CRIT, TUNE.TRAIN_CRIT_1, TUNE.TRAIN_CRIT_2, TUNE.TRAIN_CRIT_3],
       fmt: v => `+${pctOf(v)}p` },
   } },
-  clinic: { name: '치료소', icon: '🏥', tracks: {
+  clinic: { name: '본전치료소', icon: '🏥', tracks: {
     // 단계가 하나뿐인 트랙 — 해금이라 2·3단계가 없다. max 로 표에 명시한다(화면이 이걸 읽는다)
     tonic: { name: '탕약연구', icon: '🏥', stat: '탕약 복용', key: 'clinicTonicLv', max: 1,
       note: '어디서든 부상병을 즉시 일괄 치료하는 버튼이 생긴다',
@@ -990,7 +990,7 @@ function buildingRadius(kind) {
 function tonicCost() { return bVal('clinic', 'herb'); }
 function tonicUnlocked() { return bLv('clinic', 'tonic') >= 1; }
 // 각 구 상급종합병원(없으면 대표 종합병원) 실제 위치 { 좌표, 병원명(툴팁 참고용) }
-// 라벨은 병원명이 아니라 'OO성 치료소'로 표기
+// 라벨은 병원명이 아니라 'OO성 본전치료소'로 표기
 /* 좌표 전량 OSM Overpass(amenity=hospital) 실측 → 구 경계 판정으로 교차검증 (2026-07-24).
  * 상급종합병원이 있는 구는 그 병원, 없는 구는 실제 대표 종합병원을 사용한다. */
 /* 좌표는 실측값(상급종합병원 3곳 + 압구정 유일 병원) — 소속 동 폴리곤 검증 완료.
@@ -1004,7 +1004,7 @@ const CLINIC_POS = {
   '청담동': { pos: [127.04568, 37.52070], name: '병원' },     // 압구정 (진영 유일 병원 — 5개 동에 상급종합병원 부재)
 };
 function clinicPos(gu) { return CLINIC_POS[gu] ? CLINIC_POS[gu].pos.slice() : offsetPoint(GU_OFFICE[gu], 450, 135); }
-function clinicName(gu) { return guShort(gu) + '성 치료소'; } // 예: 동작성 치료소, 중구성 치료소
+function clinicName(gu) { return guShort(gu) + '성 본전치료소'; } // 예: 동작성 본전치료소, 중구성 본전치료소
 function clinicHospital(gu) { return CLINIC_POS[gu] ? CLINIC_POS[gu].name : ''; } // 툴팁 참고용 병원명
 
 /* ---------- 구청 수비대 — 각 구청을 지키는 상비군 ---------- */
@@ -1019,8 +1019,8 @@ const GARRISON_RESPAWN = TUNE.GARRISON_RESPAWN; // 전멸 후 리스폰 대기(�
 const TRADE_ICON = '🏪';         // [아이콘 교체 지점] 무역지점 아이콘
 const TRADE_RADIUS = TUNE.TRADE_RADIUS;        // 상점 이용 가능 반경(m) — 클수록 열기 쉬움
 const TRADE_TIER = 2;                          // 무역상이 파는 무기 등급 — 2등급 죽(竹) 셋트
-// 상점 표기: '종로3가역' → '종로3가무역상' (라벨·툴팁·상점창 일괄)
-function tradeName(stName) { return stName.replace(/역$/, '') + '무역상'; }
+// 상점 표기: '종로3가역' → '종로3가중개무역상' (라벨·툴팁·상점창 일괄)
+function tradeName(stName) { return stName.replace(/역$/, '') + '중개무역상'; }
 const START_GOLD = TUNE.START_GOLD;           // 시작 소지금(냥)
 const pctUp = (mul) => `+${Math.round((mul - 1) * 100)}%`; // 배수 → "+22%" 표기
 const TRADE_STATIONS = {
@@ -1443,19 +1443,19 @@ const MOB_TYPES = {
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'wolf', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   // 초반 사냥 5종 — 쥐·뱀은 공원, 개구리는 물가, 벌·멧돼지는 시작 링. 수치는 G-8 측정에서 확정.
-  rat:      { name: '쥐',     icon: '🐀', kind: 'beast', hp: 'MOB_RAT_HP',  gold: 'MOB_RAT_GOLD',
+  rat:      { name: '복쥐',   icon: '🐀', kind: 'beast', hp: 'MOB_RAT_HP',  gold: 'MOB_RAT_GOLD',
               count: 'MOB_RAT_COUNT', spawnRing: 1, habitat: 'park', wander: 0, passive: true, itemTier: 1,
               itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
             sheet: { fam: 'rat', vars: [''], atk: [''], boss: [], bossAtk: [] } },
-  frog:     { name: '개구리', icon: '🐸', kind: 'beast', hp: 'MOB_FROG_HP', gold: 'MOB_FROG_GOLD',
+  frog:     { name: '갭구리', icon: '🐸', kind: 'beast', hp: 'MOB_FROG_HP', gold: 'MOB_FROG_GOLD',
               count: 'MOB_FROG_COUNT', spawnRing: 1, shoreOnly: true, passive: true, itemTier: 1,
               itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
             sheet: { fam: 'frog', vars: [''], atk: [''], boss: [], bossAtk: [] } },
-  snake:    { name: '뱀',     icon: '🐍', kind: 'beast', hp: 'MOB_SNAKE_HP', gold: 'MOB_SNAKE_GOLD',
+  snake:    { name: '물린뱀', icon: '🐍', kind: 'beast', hp: 'MOB_SNAKE_HP', gold: 'MOB_SNAKE_GOLD',
               count: 'MOB_SNAKE_COUNT', spawnRing: 1, habitat: 'park', wander: 0, passive: true, itemTier: 1,
               itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null,
             // 개구리와 같은 초반 사냥 몹이지만 물가 전용은 아니다. 수치는 G-8 측정에서 확정.
@@ -1468,7 +1468,7 @@ const MOB_TYPES = {
             sheet: { fam: 'bee', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   // 신규 야수 3종 — 인삼(🌿 이동속도)을 문다. 곰은 드물고 아프다
   // ⚠ 2026-08-06 개편으로 홍삼이 인삼에 흡수돼 옛 redGinseng 수치가 ginseng 으로 옮겨왔다
-  fox:      { name: '여우',   boss: '우두머리 여우',   icon: '🦊', kind: 'beast',  hp: 15, png: null, dmg: 2.6, gold: 2, ginseng: 1, itemTier: 2,
+  fox:      { name: '작전여우', boss: '우두머리 작전여우', icon: '🦊', kind: 'beast', hp: 15, png: null, dmg: 2.6, gold: 2, ginseng: 1, itemTier: 2,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'fox', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 4.2, gold: 3, ginseng: 2, weight: 0.5, itemTier: 3,
@@ -1505,13 +1505,13 @@ const MOB_TYPES = {
             lookVars: { 'fat': { atkK: 1.1357 }, 'red': { atkK: 1.1816 } }
           },
   // 2026-08-20 — 강시·해골 기본형과 변형 2종씩, 걷기·공격 시트 12개를 배선했다.
-  gangsi:   { name: '강시', icon: '🧟', kind: 'monster', hp: 'MOB_HP_GANGSI', noBoss: true, png: null, itemTier: 3,
+  gangsi:   { name: '물림강시', icon: '🧟', kind: 'monster', hp: 'MOB_HP_GANGSI', noBoss: true, png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
             sheet: { fam: 'gangsi', vars: ['', 'fat', 'red'], atk: ['', 'fat', 'red'], boss: [], bossAtk: [] },
             // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
             look: { h: 108.0 } },
-  skeleton: { name: '해골', icon: '💀', kind: 'monster', hp: 'MOB_HP_SKELETON', noBoss: true, png: null, itemTier: 3,
+  skeleton: { name: '청산해골', icon: '💀', kind: 'monster', hp: 'MOB_HP_SKELETON', noBoss: true, png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
             sheet: { fam: 'skeleton', vars: ['', 'axe', 'bow'], atk: ['', 'axe', 'bow'], boss: [], bossAtk: [] },
@@ -1524,7 +1524,7 @@ const MOB_TYPES = {
    *     img/sheet/mob/dokkaebi/big_ice_dokkaebi_{walking|atk}_sheet_A.png
    * ⚠ optional 은 로컬 선택 자산이라는 뜻이다. 그림을 커밋하지 않은 배포에서는 mob.js가
    *   걷기·공격 파일을 확인한 뒤 이모지로 돌아간다. look 은 파일이 있을 때만 보이는 보정값이다. */
-  dokkaebi_earth:   { name: '땅 도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_EARTH',
+  dokkaebi_earth:   { name: '땅투기깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_EARTH',
             noBoss: true, png: null, itemTier: 3,
             sheet: { fam: 'dokkaebi', vars: ['big_earth'], atk: ['big_earth'], boss: [], bossAtk: [], optional: true },
             // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
@@ -1539,7 +1539,7 @@ const MOB_TYPES = {
             sheet: { fam: 'dokkaebi', vars: ['big_ice'], atk: ['big_ice'], boss: [], bossAtk: [], optional: true },
             // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
             look: { atkK: 1.2891, h: 139.7, walk: 1.021 } },
-  dokkaebi_fat:     { name: '붉은 뚱도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_FAT',
+  dokkaebi_fat:     { name: '상한깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_FAT',
             noBoss: true, png: null, itemTier: 4,
             sheet: { fam: 'dokkaebi', vars: ['big_fat'], atk: ['big_fat'], boss: [], bossAtk: [], optional: true },
             // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.

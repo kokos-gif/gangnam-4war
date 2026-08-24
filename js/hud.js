@@ -194,7 +194,7 @@ const BUFF_SLOTS = [
     sources: () => {
       const s = [];
       if (player && player.buffOn('train')) s.push(`🏫 훈련도감 방어 +${pctOf(bVal('train', 'stamina'))}`);
-      if (player && player.clinicOn) s.push(`🏥 치료소 +${pctOf(bVal('clinic', 'book'))}`);
+      if (player && player.clinicOn) s.push(`🏥 본전치료소 +${pctOf(bVal('clinic', 'book'))}`);
       if (player && player.medOn) s.push(`🎒 봇짐 +${Math.round(MED_BONUS * 100)}%`);
       if (player && player.villageDebuffOn) s.push(`⚠ 적진 -${Math.round(TUNE.VILLAGE_DEBUFF * 100)}%`);
       return s;

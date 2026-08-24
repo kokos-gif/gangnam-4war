@@ -330,7 +330,7 @@ function buyItem(id) {
 }
 function openShop(castleGu = null) {
   castleShopGu = castleGu && GU_OFFICE[castleGu] ? castleGu : null;
-  if (!activeShop()) { log(`${TRADE_ICON} 성·무역상(지하철역)·국제상인(🐫)·국제무역상에 가까이 가세요`, 't-info'); return; }
+  if (!activeShop()) { log(`${TRADE_ICON} 성·중개무역상(지하철역)·국제상인(🐫)·국제무역상에 가까이 가세요`, 't-info'); return; }
   renderShop();
   document.getElementById('shop').classList.remove('hidden');
 }
@@ -1014,20 +1014,20 @@ function initAcademy() {
   for (const [k, a] of Object.entries(ACADEMY_POS)) {
     const el = document.createElement('div');
     el.className = 'train-marker academy-marker'; // 훈련도감 스프라이트 임시 재사용 (추후 전용 아트)
-    el.innerHTML = `<div class="bldg-sprite train-sprite"></div><span class="train-label" style="border-color:${KINGDOMS[k].color}">📚 ${a.label || guShort(a.gu)} 학당</span>`;
+    el.innerHTML = `<div class="bldg-sprite train-sprite"></div><span class="train-label" style="border-color:${KINGDOMS[k].color}">📚 ${a.label || guShort(a.gu)} 일타학당</span>`;
     setSprite(el.querySelector('.train-sprite'), 'academy', 0, k);
     el.addEventListener('click', ev => {
       ev.stopPropagation();
       if (!player) return;
-      if (player.kingdom !== k) { log(`📚 ${a.name} 학당 — 적국 학당에서는 배울 수 없습니다`, 't-info'); return; }
+      if (player.kingdom !== k) { log(`📚 ${a.name} 일타학당 — 적국 일타학당에서는 배울 수 없습니다`, 't-info'); return; }
       if (haversine(player.pos, a.pos) <= ACADEMY_RADIUS) { openAcademy(); return; }
       commandMove(a.pos.slice(), '📚');
-      log(`📚 ${a.name} 학당으로 이동 — 도착(${ACADEMY_RADIUS}m 이내) 후 다시 클릭하면 연구`, 't-info');
+      log(`📚 ${a.name} 일타학당으로 이동 — 도착(${ACADEMY_RADIUS}m 이내) 후 다시 클릭하면 연구`, 't-info');
     });
     new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(a.pos).addTo(map);
-    addTip(el, () => `📚 ${a.name} 학당 (${KINGDOMS[k].label})\n병법(이속)·진법(공속)을 금으로 연구 — 효과 영구 누적\n`
-      + (k === 'jin' ? '🎓 대치 학당 특전: 더 싸고 빠르다 (학원가 원탑)\n' : '')
-      + `자기 진영 학당에서만 이용 가능`);
+    addTip(el, () => `📚 ${a.name} 일타학당 (${KINGDOMS[k].label})\n병법(이속)·진법(공속)을 금으로 연구 — 효과 영구 누적\n`
+      + (k === 'jin' ? '🎓 대치 일타학당 특전: 더 싸고 빠르다 (학원가 원탑)\n' : '')
+      + `자기 진영 일타학당에서만 이용 가능`);
   }
 }
 function openAcademy() {

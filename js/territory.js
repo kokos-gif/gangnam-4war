@@ -420,10 +420,10 @@ async function loadKingdomLayers() {
     for (const [k, st] of Object.entries(STATIONS)) {
       const el = document.createElement('div');
       el.className = 'station-marker';
-      el.innerHTML = `<div class="bldg-sprite station-sprite"></div><span class="station-label" style="border-color:${KINGDOMS[k].color}">${st.name} 역참</span>`;
+      el.innerHTML = `<div class="bldg-sprite station-sprite"></div><span class="station-label" style="border-color:${KINGDOMS[k].color}">${st.name} 상급지 역참</span>`;
       setSprite(el.querySelector('.station-sprite'), 'item', 1, k);
       new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(st.pos).addTo(map);
-      addTip(el, `🐎 ${st.name} 역참 (${KINGDOMS[k].label})\n강남 3구 밖 객장(용병)이 이곳에서 집결·출정`, st.pos);
+      addTip(el, `🐎 ${st.name} 상급지 역참 (${KINGDOMS[k].label})\n강남 3구 밖 객장(용병)이 이곳에서 집결·출정`, st.pos);
     }
     addDungeonRasterLayer();
 

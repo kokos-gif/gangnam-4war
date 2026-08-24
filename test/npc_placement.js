@@ -23,7 +23,9 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
   },
   openNpcTalkSource: String(openNpcTalk),
   supportRoles: SUPPORT_NPC_ROLES.map(r => r.key),
+  supportNames: SUPPORT_NPC_ROLES.map(r => r.name),
   townKinds: TOWN_NPC_KINDS.map(r => r.key),
+  townNames: TOWN_NPC_KINDS.map(r => r.name),
   spawnAmbientSource: String(spawnAmbientNpc),
   snapshot(perDong) {
     TUNE.TOWN_PER_DONG = perDong;
@@ -94,7 +96,7 @@ const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/
         weaponItem: null, shieldItem: null, helmItem: null, armorItem: null, trinketItem1: null, trinketItem2: null };
       potionBag = {}; log = () => {}; floatText = () => ({}); updateHUD = () => {}; renderInventory = () => {};
       registerPotions(); gameTime = 1000;
-      const npc = { scope: 'town', kind: 'porter', name: '봇짐꾼', pos: player.pos.slice(), talkAt: -1e9 };
+      const npc = { scope: 'town', kind: 'porter', name: '임장꾼', pos: player.pos.slice(), talkAt: -1e9 };
       const rng = () => [0, 0.9, 0, 0][i++] ?? 0;
       townNpcTalk(npc, rng);
       const first = { ...potionBag };
@@ -118,7 +120,7 @@ const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/
       registerPotions(); gameTime = 1000;
       let own = false;
       onOwnLand = () => own;
-      const npc = { scope: 'town', kind: 'porter', name: '봇짐꾼', pos: player.pos.slice(), talkAt: -1e9 };
+      const npc = { scope: 'town', kind: 'porter', name: '임장꾼', pos: player.pos.slice(), talkAt: -1e9 };
       const before = { bag: { ...bag }, potions: { ...potionBag }, gold: player.gold, talkAt: npc.talkAt };
       const foreignReturned = townNpcTalk(npc, () => 0.9);
       const foreign = { returned: foreignReturned, opened: opened.at(-1), bag: { ...bag },
@@ -154,7 +156,7 @@ const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/
       'npc-talk-gift': node(), 'npc-talk-close': node(), 'npc-talk-thanks': node(),
     };
     const origin = [127, 37];
-    const npc = { scope: 'town', kind: 'merchant', name: '행상', pos: origin.slice(), talkAt: -1e9 };
+    const npc = { scope: 'town', kind: 'merchant', name: '나락행상', pos: origin.slice(), talkAt: -1e9 };
     try {
       document.getElementById = id => nodes[id] || null;
       log = () => {}; floatText = () => ({}); updateHUD = () => {}; renderInventory = () => {};
@@ -185,8 +187,11 @@ const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/
 })`);
 
 assert.deepStrictEqual(Array.from(G.supportRoles), ['canon', 'drum', 'scholar', 'supply']);
+assert.deepStrictEqual(Array.from(G.supportNames), ['불장투석기', '군악대', '책사', '배달의보급병']);
 assert.deepStrictEqual(Array.from(G.townKinds),
   ['farmer', 'farmwife', 'porter', 'maiden', 'merchant', 'smith', 'fisher', 'butcher']);
+assert.deepStrictEqual(Array.from(G.townNames),
+  ['서학농부', '장투아낙', '임장꾼', '공모주 모', '나락행상', '물타기대장장이', '저점어부', '큰손백정']);
 
 const colorByKingdom = { wei: 'blue', shu: 'green', wu: 'red', jin: 'yellow' };
 for (const [kingdom, color] of Object.entries(colorByKingdom)) {
@@ -342,8 +347,8 @@ assert(npcSource.includes('const SAGE_LINES') && npcSource.includes("d.speaker.r
   '도사 대사표·공급자·슬롯 배선 중 빠진 것이 있다');
 assert(!npcSource.includes('ITEM_BY_ID.raw_meat') && npcSource.includes('BUTCHER_GIFT_ID'),
   '푸주한이 아직 생고기 재료를 주거나 선물 ID가 한 곳으로 모이지 않았다');
-assert(html.includes('style.css?v=20260824-viewclear1')
-    && html.includes('js/npcs.js?v=20260824-sagehanja1'),
+assert(html.includes('style.css?v=20260824-meme3')
+    && html.includes('js/npcs.js?v=20260824-meme3'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');
