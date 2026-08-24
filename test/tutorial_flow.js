@@ -1630,7 +1630,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-stagefit1'));
+assert(indexSource.includes('style.css?v=20260825-npccue1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1725,11 +1725,11 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-stagefit1'));
+assert(indexSource.includes('style.css?v=20260825-npccue1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260824-fanfaretune1'));
+assert(indexSource.includes('tune_defaults.js?v=20260825-npctalk1'));
 assert(indexSource.includes('item_defs.js?v=20260823-signpad'));
 assert(indexSource.includes('js/data.js?v=20260824-meme3'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
@@ -1765,7 +1765,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
-assert(indexSource.includes('js/npcs.js?v=20260824-sageline1'));
+assert(indexSource.includes('js/npcs.js?v=20260825-npctalk1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
 assert(indexSource.includes('js/app.js?v=20260824-startcore1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
@@ -2565,7 +2565,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-stagefit1')
+assert(indexSource.includes('style.css?v=20260825-npccue1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

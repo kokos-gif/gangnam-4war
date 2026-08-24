@@ -146,6 +146,21 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .wasd-nav button:hover { background: #f2f4f8; }
 .wasd-nav .wasd-compass { transition: transform 80ms linear; }
 #fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 500; overflow: hidden; }
+/* 2026-08-25 — 근접 말 걸기 단추를 모든 지도 마커보다 위에 둔다. */
+#npc-cue {
+  position: fixed; z-index: 505; transform: translate(-50%, -100%);
+  padding: 7px 14px; border: 0; border-radius: 999px;
+  font-size: var(--fs-sm); font-weight: 900; white-space: nowrap;
+  color: #12161f; background: linear-gradient(180deg, #ffe08a, #f6c343);
+  box-shadow: 0 3px 10px rgba(0,0,0,.5), 0 0 0 2px rgba(20,24,32,.75);
+  cursor: pointer; animation: npcCueBob 1.1s ease-in-out infinite;
+}
+#npc-cue:hover { filter: brightness(1.08); }
+@keyframes npcCueBob { 0%,100% { margin-top: 0; } 50% { margin-top: -4px; } }
+.ambient-npc-marker.talk-ready .char-png, .sage-marker.talk-ready .char-png,
+.ambient-npc-marker.talk-ready .npc-emoji, .sage-marker.talk-ready .sage-emoji {
+  filter: drop-shadow(0 0 6px rgba(255,214,102,.95)) drop-shadow(0 4px 3px rgba(0,0,0,.35));
+}
 #hit-fx-flash {
   position: fixed; inset: 0; z-index: 9998; pointer-events: none; opacity: 0;
   background: rgba(255, 247, 221, 1);
@@ -3042,7 +3057,7 @@ body.in-dungeon .dungeon-stairs {
 
 /* ---- 병사 NPC · 마을사람 (2026-08-19 설치 그림 배치) ----
  * 마커 루트는 움직이지 않고 내부 그림만 반전·상하 이동한다. 그림은 개체별 --npc-sheet다. */
-.ambient-npc-marker { text-align: center; }
+.ambient-npc-marker { text-align: center; cursor: pointer; }
 .ambient-npc-marker .name-tag {
   margin-bottom: 2px; font-size: max(var(--nametag-min), calc(var(--fs-2xs) * var(--nametag-scale))); font-weight: 700; padding: 1px 6px; border-radius: 6px;
   background: rgba(20,24,32,.85); color: var(--npc-label-color, #cbd5e1); white-space: nowrap; display: inline-block;

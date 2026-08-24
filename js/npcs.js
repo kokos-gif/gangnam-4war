@@ -45,6 +45,14 @@ const SUPPORT_NPC_ROLES = [
   { key: 'scholar', name: '책사',   icon: '📜' },
   { key: 'supply',  name: '배달의보급병', icon: '📦' },
 ];
+/* 2026-08-25 — 지원 NPC 대사는 사람이 채울 때까지 조용히 비활성화한다. */
+const SUPPORT_NPC_LINES = Object.freeze({
+  canon: Object.freeze([]),
+  drum: Object.freeze([]),
+  scholar: Object.freeze([]),
+  supply: Object.freeze([]),
+});
+const SUPPORT_NPC_FOREIGN_LINES = Object.freeze([]);
 function supportNpcArtOf(k, kind) {
   const color = SUPPORT_NPC_COLORS[k];
   if (!color || !SUPPORT_NPC_ROLES.some(r => r.key === kind)) return null;
@@ -141,6 +149,7 @@ let sageBuffUntil = 0; // 지금 걸린 축복의 만료 시각(gameTime). 0 = �
 let ambientNpcs = [];  // 2026-08-19: { scope, kingdom?, dong, kind, pos, marker, el, to, wait }
 let npcHomeDong = {};  // 2026-08-23 — 본성 함락 뒤 지원 NPC·도사가 함께 읽는 국별 현재 거처
 let npcTalkActor = null; // 2026-08-22 — 열린 주민 대화창을 거리 기준으로 닫기 위한 대상
+let npcCueTarget = null; // 2026-08-25 — 근접 단추와 F키가 함께 가리키는 가장 가까운 NPC
 
 /* ---------- 근접 대화/나레이션 연결점 ----------
  * 지금은 대사를 만들지 않는다. 영웅·도사 곁에 처음 들어온 순간 `gangnam:narration-request`
@@ -382,10 +391,12 @@ function townNpcSpot(dong, roleKey = '') {
   if (!center) return null;
   return spreadAmbientNpcSpot(dong, center, 60, 60 + TUNE.SAGE_STEP, `${dong}:${roleKey}`);
 }
-/** 2026-08-22: 지도 이동은 계속 막되 마을 주민 클릭에는 대화를 연결한다. */
+/** 2026-08-25 — 지도 이동은 막고 주민과 지원 NPC 클릭을 각 대화로 연결한다. */
 function blockAmbientNpcMapClick(ev, npc = null) {
   if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-  if (npc && npc.scope === 'town') townNpcTalk(npc);
+  if (!npc) return;
+  if (npc.scope === 'town') townNpcTalk(npc);
+  else if (npc.scope === 'support') supportNpcTalk(npc);
 }
 function spawnAmbientNpc({ scope, kingdom = null, dong, role }) {
   const pos = scope === 'support' ? supportNpcSpot(kingdom, role && role.key) : townNpcSpot(dong, role && role.key);
@@ -433,6 +444,7 @@ function spawnAllAmbientNpcs() {
   }
 }
 function clearAmbientNpcs() {
+  resetNpcCue();
   for (const npc of ambientNpcs) npc.marker.remove();
   ambientNpcs = [];
   closeNpcTalk();
@@ -446,6 +458,7 @@ function spawnAllSages() {
     for (let i = 0; i < n; i++) spawnSage(k, i);
   }
   spawnAllAmbientNpcs();
+  initNpcCue();
 }
 /* 2026-08-23 — 본성이 함락되면 지원 NPC·도사는 적 땅 한복판에 남는다.
  * 아직 가진 성 중 점수가 가장 높고, 동점이면 잃은 본성에 가까운 동으로 통째로 물린다. */
@@ -601,7 +614,7 @@ function townNpcGiveGift(npc, rng = Math.random) {
 }
 function townNpcTalk(npc, rng = Math.random) {
   if (!player || player.state === 'dead' || !npc || npc.scope !== 'town') return false;
-  const range = Math.max(1, townNpcTune('TOWN_NPC_TALK_R', 35));
+  const range = Math.max(1, townNpcTune('TOWN_NPC_TALK_R', 90));
   const d = haversine(player.pos, npc.pos);
   if (d > range) {
     log(`💬 [${npc.name}] 이 너무 멉니다 (${Math.round(d)}m — ${Math.round(range)}m 안으로)`, 't-info');
@@ -621,6 +634,27 @@ function townNpcTalk(npc, rng = Math.random) {
   showNpcNarration(npc, line, false);
   openNpcTalk({ actor: npc, name: npc.name,
     icon: (TOWN_NPC_KINDS.find(r => r.key === npc.kind) || {}).icon, line, giftText });
+  return true;
+}
+/** 2026-08-25 — 지원 NPC는 선물 없이, 대사표가 채워졌을 때만 대화한다. */
+function supportNpcTalk(npc, rng = Math.random) {
+  if (!player || player.state === 'dead' || !npc || npc.scope !== 'support') return false;
+  const range = Math.max(1, townNpcTune('SUPPORT_NPC_TALK_R', 90));
+  const d = haversine(player.pos, npc.pos);
+  if (d > range) {
+    log(`💬 [${npc.name}] 이 너무 멉니다 (${Math.round(d)}m — ${Math.round(range)}m 안으로)`, 't-info');
+    return false;
+  }
+  const mine = npc.kingdom === playerKingdom;
+  const pool = mine ? (SUPPORT_NPC_LINES[npc.kind] || []) : SUPPORT_NPC_FOREIGN_LINES;
+  const line = townNpcPick(pool, rng);
+  if (!line) return false;
+  const cd = Math.max(0, townNpcTune('SUPPORT_NPC_TALK_CD', 90));
+  if (gameTime - npc.talkAt < cd) return false;
+  npc.talkAt = gameTime;
+  showNpcNarration(npc, line, false);
+  openNpcTalk({ actor: npc, name: npc.name,
+    icon: (SUPPORT_NPC_ROLES.find(r => r.key === npc.kind) || {}).icon, line });
   return true;
 }
 function sageTalk(s) {
@@ -719,9 +753,98 @@ function ambientNpcLandOK(npc, p) {
   const dong = npc.dong;
   return !!dong && guAt(p) === dong;
 }
+/* 2026-08-25 — 마커를 정확히 겨냥하지 않아도 가장 가까운 NPC에게 말을 걸게 한다. */
+function npcTalkRangeOf(actor) {
+  if (!actor) return 0;
+  if (actor.scope === 'town') return Math.max(1, townNpcTune('TOWN_NPC_TALK_R', 90));
+  if (actor.scope === 'support') return Math.max(1, townNpcTune('SUPPORT_NPC_TALK_R', 90));
+  const sageRange = typeof TUNE === 'object' ? (TUNE.SAGE_TALK_R ?? 130) : 130;
+  const n = Number(sageRange);
+  return Math.max(1, Number.isFinite(n) ? n : 130);
+}
+function nearestTalkableNpc() {
+  if (!player || player.state === 'dead') return null;
+  let best = null;
+  let bestD = Infinity;
+  const consider = (actor) => {
+    if (!actor || !Array.isArray(actor.pos) || !actor.el) return;
+    if (actor.kingdom && SAGE_SHEETS[actor.kingdom] && actor.scope === undefined
+        && actor.kingdom !== playerKingdom) return;
+    const d = haversine(player.pos, actor.pos);
+    if (d <= npcTalkRangeOf(actor) && d < bestD) {
+      best = actor;
+      bestD = d;
+    }
+  };
+  for (const npc of ambientNpcs) consider(npc);
+  for (const s of sages) consider(s);
+  return best;
+}
+function npcTalkTo(actor) {
+  if (!actor) return false;
+  if (actor.scope === 'town') return townNpcTalk(actor);
+  if (actor.scope === 'support') return supportNpcTalk(actor);
+  sageTalk(actor);
+  return true;
+}
+function tickNpcCue() {
+  const cue = document.getElementById('npc-cue');
+  if (!cue) return;
+  const blocked = typeof gameplayInputBlocked === 'function' && gameplayInputBlocked();
+  const next = blocked ? null : nearestTalkableNpc();
+  if (npcCueTarget && npcCueTarget !== next && npcCueTarget.el) {
+    npcCueTarget.el.classList.remove('talk-ready');
+  }
+  npcCueTarget = next;
+  if (!next) {
+    cue.classList.add('hidden');
+    return;
+  }
+  next.el.classList.add('talk-ready');
+  cue.textContent = `💬 ${next.name} (F)`;
+  const px = map.project(next.pos);
+  cue.style.left = `${Math.round(px.x)}px`;
+  cue.style.top = `${Math.round(px.y - 74)}px`;
+  cue.classList.remove('hidden');
+}
+function npcCueClick(ev) {
+  if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+  npcTalkTo(npcCueTarget);
+}
+function npcCueKeydown(ev) {
+  if (ev.code !== 'KeyF' || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+  const target = ev.target;
+  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+  if (typeof gameplayInputBlocked === 'function' && gameplayInputBlocked()) return;
+  if (!npcCueTarget) return;
+  ev.preventDefault();
+  npcTalkTo(npcCueTarget);
+}
+function initNpcCue() {
+  const cue = document.getElementById('npc-cue');
+  if (!cue || cue.dataset.bound === '1') return;
+  cue.dataset.bound = '1';
+  cue.addEventListener('click', npcCueClick);
+  document.addEventListener('keydown', npcCueKeydown);
+}
+/** 2026-08-25 — NPC를 다시 배치할 때 전역 키 리스너와 강조 상태도 함께 정리한다. */
+function resetNpcCue() {
+  if (npcCueTarget && npcCueTarget.el) npcCueTarget.el.classList.remove('talk-ready');
+  npcCueTarget = null;
+  const cue = document.getElementById('npc-cue');
+  if (cue) {
+    cue.classList.add('hidden');
+    if (typeof cue.removeEventListener === 'function') cue.removeEventListener('click', npcCueClick);
+    delete cue.dataset.bound;
+  }
+  if (typeof document.removeEventListener === 'function') {
+    document.removeEventListener('keydown', npcCueKeydown);
+  }
+}
 function tickAmbientNpcs(gdt) {
+  tickNpcCue();
   if (npcTalkActor && player && Array.isArray(npcTalkActor.pos)) {
-    const close = Math.max(1, townNpcTune('TOWN_NPC_TALK_R', 35))
+    const close = npcTalkRangeOf(npcTalkActor)
       * Math.max(1, townNpcTune('TOWN_NPC_TALK_CLOSE_MUL', 1.4));
     if (player.state === 'dead' || haversine(player.pos, npcTalkActor.pos) > close) closeNpcTalk();
   }

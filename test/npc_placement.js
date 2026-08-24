@@ -53,6 +53,31 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
     }
     return bad.slice(0, 10);
   },
+  nearestTalkProbe() {
+    const oldPlayer = player, oldAmbient = ambientNpcs, oldSages = sages, oldKingdom = playerKingdom;
+    const origin = [127, 37];
+    const el = { classList: { add() {}, remove() {} } };
+    try {
+      playerKingdom = 'shu';
+      player = { state: 'idle', pos: origin.slice() };
+      ambientNpcs = [
+        { scope: 'town', name: '주민', pos: offsetPoint(origin, 80, 90), el },
+        { scope: 'support', kingdom: 'shu', name: '지원병', pos: offsetPoint(origin, 70, 90), el },
+      ];
+      sages = [
+        { kingdom: 'wei', name: '적국 도사', pos: offsetPoint(origin, 5, 90), el },
+        { kingdom: 'shu', name: '아군 도사', pos: offsetPoint(origin, 60, 90), el },
+      ];
+      const closest = nearestTalkableNpc();
+      sages[1].pos = offsetPoint(origin, 140, 90);
+      const withoutSage = nearestTalkableNpc();
+      player.state = 'dead';
+      return { closest: closest && closest.name, withoutSage: withoutSage && withoutSage.name,
+        whileDead: nearestTalkableNpc() };
+    } finally {
+      player = oldPlayer; ambientNpcs = oldAmbient; sages = oldSages; playerKingdom = oldKingdom;
+    }
+  },
 })`);
 
 const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/territory.js', 'js/npcs.js']), `({
@@ -161,27 +186,46 @@ const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/
       document.getElementById = id => nodes[id] || null;
       log = () => {}; floatText = () => ({}); updateHUD = () => {}; renderInventory = () => {};
       ambientNpcs = []; npcTalkActor = null; gameTime = 1000;
-      player = { type: 'inf', state: 'idle', pos: offsetPoint(origin, 40, 90), gold: 0 };
+      player = { type: 'inf', state: 'idle', pos: offsetPoint(origin, 100, 90), gold: 0 };
       const farReturn = townNpcTalk(npc, () => 0);
       const far = { returned: farReturn, hidden: classes.has('hidden'), gold: player.gold };
 
-      player.pos = offsetPoint(origin, 20, 90);
+      player.pos = offsetPoint(origin, 60, 90);
       const nearReturn = townNpcTalk(npc, () => 0);
       const near = { returned: nearReturn, hidden: classes.has('hidden') };
 
-      player.pos = offsetPoint(origin, 60, 90);
+      player.pos = offsetPoint(origin, 130, 90);
       tickAmbientNpcs(0);
-      const closedAt60 = classes.has('hidden');
+      const closedAt130 = classes.has('hidden');
 
-      player.pos = offsetPoint(origin, 20, 90);
+      player.pos = offsetPoint(origin, 60, 90);
       townNpcTalk(npc, () => 0);
-      player.pos = offsetPoint(origin, 40, 90);
+      player.pos = offsetPoint(origin, 100, 90);
       tickAmbientNpcs(0);
-      return { far, near, closedAt60, openAt40: !classes.has('hidden') };
+      return { far, near, closedAt130, openAt100: !classes.has('hidden') };
     } finally {
       player = oldPlayer; gameTime = oldTime; ambientNpcs = oldAmbient; npcTalkActor = oldActor;
       log = oldLog; floatText = oldFloat; updateHUD = oldUpdate; renderInventory = oldRender;
       document.getElementById = oldGet;
+    }
+  },
+  supportSilenceProbe: () => {
+    const oldPlayer = player, oldKingdom = playerKingdom, oldTime = gameTime;
+    const oldOpen = openNpcTalk, oldLog = log;
+    let opened = 0;
+    const npc = { scope: 'support', kingdom: 'shu', kind: 'scholar', name: '책사',
+      pos: [127, 37], talkAt: -1e9 };
+    try {
+      player = { state: 'idle', pos: npc.pos.slice() };
+      playerKingdom = 'shu'; gameTime = 1000; openNpcTalk = () => { opened++; };
+      log = () => {};
+      const own = supportNpcTalk(npc, () => 0);
+      playerKingdom = 'wei';
+      const foreign = supportNpcTalk(npc, () => 0);
+      return { own, foreign, opened, talkAt: npc.talkAt };
+    } finally {
+      player = oldPlayer; playerKingdom = oldKingdom; gameTime = oldTime;
+      openNpcTalk = oldOpen; log = oldLog;
     }
   },
 })`);
@@ -242,6 +286,9 @@ for (const n of towns) {
   assert(!G.nearHanRiver(n.pos), `${n.dong}/${n.kind}가 한강 위다`);
 }
 assert.deepStrictEqual(Array.from(G.auditMovement(800)), [], '배회 중 자기 동 밖이나 한강 위를 밟은 NPC가 있다');
+assert.deepStrictEqual({ ...G.nearestTalkProbe() },
+  { closest: '아군 도사', withoutSage: '지원병', whileDead: null },
+  '근접 말 걸기가 적국 도사를 제외한 가장 가까운 한 명을 고르지 않는다');
 
 const off = G.snapshot(0).ambient;
 assert.strictEqual(off.filter(n => n.scope === 'support').length, 16);
@@ -308,10 +355,13 @@ assert(foreignLand.allied.returned && foreignLand.allied.opened.giftText
 assert.strictEqual(foreignLand.allied.talkAt, 1000, '아군 땅 주민 선물 쿨다운이 기록되지 않았다');
 const talkDistance = GiftG.talkDistanceProbe();
 assert(!talkDistance.far.returned && talkDistance.far.hidden && talkDistance.far.gold === 0,
-  '40m 밖 주민 대화가 열리거나 선물을 지급했다');
-assert(talkDistance.near.returned && !talkDistance.near.hidden, '20m 주민 대화가 열리지 않았다');
-assert(talkDistance.closedAt60, '열린 주민 대화창이 60m 밖에서 닫히지 않았다');
-assert(talkDistance.openAt40, '35~49m 히스테리시스 구간에서 주민 대화창이 닫혔다');
+  '90m 밖 주민 대화가 열리거나 선물을 지급했다');
+assert(talkDistance.near.returned && !talkDistance.near.hidden, '90m 안 주민 대화가 열리지 않았다');
+assert(talkDistance.closedAt130, '열린 주민 대화창이 126m 밖에서 닫히지 않았다');
+assert(talkDistance.openAt100, '90~126m 히스테리시스 구간에서 주민 대화창이 닫혔다');
+assert.deepStrictEqual({ ...GiftG.supportSilenceProbe() },
+  { own: false, foreign: false, opened: 0, talkAt: -1e9 },
+  '빈 지원 NPC 대사표가 대화창이나 재대화 대기를 만들었다');
 
 for (const role of G.supportRoles) {
   for (const color of Object.values(colorByKingdom)) {
@@ -331,6 +381,7 @@ for (const key of ['aux-canon', 'aux-drum', 'aux-scholar', 'aux-supply',
 const css = readSrc(path.join(ROOT, 'style.css'));
 const html = readSrc(path.join(ROOT, 'index.html'));
 const npcSource = readSrc(path.join(ROOT, 'js/npcs.js'));
+const tuneSource = readSrc(path.join(ROOT, 'tune_defaults.js'));
 assert(html.includes('id="npc-talk"') && html.includes('id="npc-talk-portrait"') && html.includes('id="npc-talk-thanks"'));
 assert(css.includes('#npc-talk-portrait::before') && css.includes('#npc-talk-actions button'));
 assert(css.includes('.unit .char-wrap, .sage-marker .char-wrap, .ambient-npc-marker .char-wrap'));
@@ -347,8 +398,34 @@ assert(npcSource.includes('const SAGE_LINES') && npcSource.includes("d.speaker.r
   '도사 대사표·공급자·슬롯 배선 중 빠진 것이 있다');
 assert(!npcSource.includes('ITEM_BY_ID.raw_meat') && npcSource.includes('BUTCHER_GIFT_ID'),
   '푸주한이 아직 생고기 재료를 주거나 선물 ID가 한 곳으로 모이지 않았다');
-assert(html.includes('style.css?v=20260825-stagefit1')
-    && html.includes('js/npcs.js?v=20260824-sageline1'),
+/* 2026-08-25 — 근접 대화 단추·거리·지원 NPC의 계약을 함께 고정한다. */
+assert(/function nearestTalkableNpc\(/.test(npcSource) && /function npcTalkTo\(/.test(npcSource)
+    && /function tickNpcCue\(/.test(npcSource),
+  '근접 말 걸기 배선이 없어 마커를 정확히 겨냥해야만 대화가 된다');
+assert(/ev\.code !== 'KeyF'/.test(npcSource), '말 걸기 단축키 F가 없다');
+assert(html.includes('id="npc-cue"'), '근접 말 걸기 단추가 index.html에 없다');
+assert(/#npc-cue \{[^}]*z-index:\s*505/.test(css),
+  '말 걸기 단추가 매 프레임 깊이가 바뀌는 지도 마커 아래로 내려간다');
+assert(/TOWN_NPC_TALK_R:\s*90\b/.test(tuneSource),
+  '주민 말 걸기 거리가 시작 줌에서 그림보다 좁다');
+assert(/SUPPORT_NPC_TALK_R:\s*90\b/.test(tuneSource) && /SUPPORT_NPC_TALK_CD:/.test(tuneSource),
+  '지원 NPC 말 걸기 값이 TUNE에 없다');
+assert(/\['SUPPORT_NPC_TALK_R',/.test(tuneSource) && /\['SUPPORT_NPC_TALK_CD',/.test(tuneSource),
+  '지원 NPC 말 걸기 값이 관리자 조절 항목에 없다');
+assert(/function supportNpcTalk\(/.test(npcSource), '지원 NPC 말 걸기가 없다');
+assert(/npc\.scope === 'support'\) supportNpcTalk\(npc\)/.test(npcSource),
+  '지원 NPC 클릭이 대화로 이어지지 않는다');
+assert(/const SUPPORT_NPC_LINES = Object\.freeze\(\{[\s\S]*?canon:\s*Object\.freeze\(\[\]\)/.test(npcSource),
+  '사람이 쓸 지원 NPC 대사표가 비어 있지 않다');
+assert(/\.ambient-npc-marker \{[^}]*cursor:\s*pointer/.test(css),
+  '주민·지원 NPC가 눌러도 되는 커서를 쓰지 않는다');
+assert(/function resetNpcCue\(/.test(npcSource)
+    && /document\.removeEventListener\('keydown', npcCueKeydown\)/.test(npcSource)
+    && /function clearAmbientNpcs\(\) \{\s*resetNpcCue\(\)/.test(npcSource),
+  'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
+assert(html.includes('style.css?v=20260825-npccue1')
+    && html.includes('tune_defaults.js?v=20260825-npctalk1')
+    && html.includes('js/npcs.js?v=20260825-npctalk1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');
