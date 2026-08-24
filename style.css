@@ -2512,6 +2512,7 @@ body.in-dungeon .dungeon-stairs {
 .unit .char-wrap.skill4 .char-png.c-spear { --skill-sheet: var(--spr-sk4-sheet); animation: sheetSkill4Spear var(--char-sk4, .56s) step-end both; }
 .unit .char-wrap.skill4 .char-png.c-arc   { --skill-sheet: var(--arc-sk4-sheet); animation: sheetSkill4Arc var(--char-sk4, .56s) step-end both; }
 /* 2026-08-24 — 공격·스킬 그림의 몸 크기 편차를 걷기의 1.2배로 보정하고 발끝 기준 확대를 유지한다. */
+/* 2026-08-25 — 아래 --art-k는 최종 표시 배율이 겹치지 않도록 부모의 캐릭터 배율을 나눈 보정값이다. */
 /* 반포 — 기본 블록(f- 클래스가 없는 부대도 반포 아트를 쓴다) */
 .unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill2 .char-png.c-inf:not(.c-cav),
 .unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill3 .char-png.c-inf:not(.c-cav),
@@ -2533,11 +2534,11 @@ body.in-dungeon .dungeon-stairs {
 .unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill2 .char-png.c-cav.c-arc,
 .unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill3 .char-png.c-cav.c-arc,
 .unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill4 .char-png.c-cav.c-arc { --art-k: 1.60; }  /* 궁병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -25% */
-.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.29; }  /* 창병 평타 — 걷기 대비 -7% */
-.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill2 .char-png.c-spear:not(.c-cav),
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.17; }  /* 창병 평타 — 걷기 대비 -7% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill2 .char-png.c-spear:not(.c-cav) { --art-k: 1.19; }  /* 창병 스킬2 — 걷기 대비 -16% */
 .unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill3 .char-png.c-spear:not(.c-cav),
-.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.43; }  /* 창병 스킬2·스킬3·스킬4 — 걷기 대비 -16%·-16%·-16% */
-.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.96; }  /* 창병 스킬1 — 걷기 대비 -39% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.43; }  /* 창병 스킬3·스킬4 — 걷기 대비 -16%·-16% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.31; }  /* 창병 스킬1 — 걷기 대비 -39% */
 .unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.strike .char-png.c-cav.c-spear { --art-k: 1.42; }  /* 창병 기병 평타 — 걷기 대비 -16% */
 .unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill1 .char-png.c-cav.c-spear,
 .unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill2 .char-png.c-cav.c-spear,
@@ -2565,11 +2566,11 @@ body.in-dungeon .dungeon-stairs {
 .unit.f-shu.mounted .char-wrap.skill2 .char-png.c-cav.c-arc,
 .unit.f-shu.mounted .char-wrap.skill3 .char-png.c-cav.c-arc,
 .unit.f-shu.mounted .char-wrap.skill4 .char-png.c-cav.c-arc { --art-k: 1.17; }  /* 궁병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 +2% */
-.unit.f-shu .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.23; }  /* 창병 평타 — 걷기 대비 -2% */
-.unit.f-shu .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.57; }  /* 창병 스킬1 — 걷기 대비 -24% */
-.unit.f-shu .char-wrap.skill2 .char-png.c-spear:not(.c-cav),
+.unit.f-shu .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.17; }  /* 창병 평타 — 걷기 대비 -2% */
+.unit.f-shu .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.08; }  /* 창병 스킬1 — 걷기 대비 -24% */
+.unit.f-shu .char-wrap.skill2 .char-png.c-spear:not(.c-cav) { --art-k: 1.21; }  /* 창병 스킬2 — 걷기 대비 -32% */
 .unit.f-shu .char-wrap.skill3 .char-png.c-spear:not(.c-cav),
-.unit.f-shu .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.76; }  /* 창병 스킬2·스킬3·스킬4 — 걷기 대비 -32%·-32%·-32% */
+.unit.f-shu .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.76; }  /* 창병 스킬3·스킬4 — 걷기 대비 -32%·-32% */
 .unit.f-shu.mounted .char-wrap.strike .char-png.c-cav.c-spear { --art-k: 1.20; }  /* 창병 기병 평타 — 걷기 대비 -0% */
 .unit.f-shu.mounted .char-wrap.skill1 .char-png.c-cav.c-spear,
 .unit.f-shu.mounted .char-wrap.skill2 .char-png.c-cav.c-spear,
@@ -2597,11 +2598,11 @@ body.in-dungeon .dungeon-stairs {
 .unit.f-wu.mounted .char-wrap.skill2 .char-png.c-cav.c-arc,
 .unit.f-wu.mounted .char-wrap.skill3 .char-png.c-cav.c-arc,
 .unit.f-wu.mounted .char-wrap.skill4 .char-png.c-cav.c-arc { --art-k: 1.14; }  /* 궁병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 +5% */
-.unit.f-wu .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.37; }  /* 창병 평타 — 걷기 대비 -13% */
-.unit.f-wu .char-wrap.skill2 .char-png.c-spear:not(.c-cav),
+.unit.f-wu .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.10; }  /* 창병 평타 — 걷기 대비 -13% */
+.unit.f-wu .char-wrap.skill2 .char-png.c-spear:not(.c-cav) { --art-k: 1.12; }  /* 창병 스킬2 — 걷기 대비 -14% */
 .unit.f-wu .char-wrap.skill3 .char-png.c-spear:not(.c-cav),
-.unit.f-wu .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.40; }  /* 창병 스킬2·스킬3·스킬4 — 걷기 대비 -14%·-14%·-14% */
-.unit.f-wu .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.81; }  /* 창병 스킬1 — 걷기 대비 -34% */
+.unit.f-wu .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.40; }  /* 창병 스킬3·스킬4 — 걷기 대비 -14%·-14% */
+.unit.f-wu .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.13; }  /* 창병 스킬1 — 걷기 대비 -34% */
 .unit.f-wu.mounted .char-wrap.strike .char-png.c-cav.c-spear { --art-k: 1.35; }  /* 창병 기병 평타 — 걷기 대비 -11% */
 .unit.f-wu.mounted .char-wrap.skill1 .char-png.c-cav.c-spear,
 .unit.f-wu.mounted .char-wrap.skill2 .char-png.c-cav.c-spear,
@@ -2614,13 +2615,13 @@ body.in-dungeon .dungeon-stairs {
 .unit.f-jin .char-wrap.skill3 .char-png.c-inf:not(.c-cav),
 .unit.f-jin .char-wrap.skill4 .char-png.c-inf:not(.c-cav) { --art-k: 1.18; }  /* 보병 스킬1·스킬2·스킬3·스킬4 — 걷기 대비 +2%·+2%·+2%·+2% */
 .unit.f-jin .char-wrap.strike .char-png.c-inf:not(.c-cav) { --art-k: 1.32; }  /* 보병 평타 — 걷기 대비 -9% */
-.unit.f-jin.mounted .char-wrap.strike .char-png.c-cav.c-inf { --art-k: 1.38; }  /* 보병 기병 평타 — 걷기 대비 -13% */
+.unit.f-jin.mounted .char-wrap.strike .char-png.c-cav.c-inf { --art-k: 1.20; }  /* 보병 기병 평타 — 걷기 대비 -13% */
 .unit.f-jin.mounted .char-wrap.skill1 .char-png.c-cav.c-inf,
 .unit.f-jin.mounted .char-wrap.skill2 .char-png.c-cav.c-inf,
 .unit.f-jin.mounted .char-wrap.skill3 .char-png.c-cav.c-inf,
 .unit.f-jin.mounted .char-wrap.skill4 .char-png.c-cav.c-inf { --art-k: 1.46; }  /* 보병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -18% */
 .unit.f-jin .char-wrap.skill1 .char-png.c-arc:not(.c-cav) { --art-k: 1.20; }  /* 궁병 스킬1 — 걷기 대비 +0% */
-.unit.f-jin .char-wrap.strike .char-png.c-arc:not(.c-cav) { --art-k: 1.21; }  /* 궁병 평타 — 걷기 대비 -1% */
+.unit.f-jin .char-wrap.strike .char-png.c-arc:not(.c-cav) { --art-k: 1.66; }  /* 궁병 평타 — 걷기 대비 -1% */
 .unit.f-jin .char-wrap.skill2 .char-png.c-arc:not(.c-cav),
 .unit.f-jin .char-wrap.skill3 .char-png.c-arc:not(.c-cav),
 .unit.f-jin .char-wrap.skill4 .char-png.c-arc:not(.c-cav) { --art-k: 1.80; }  /* 궁병 스킬2·스킬3·스킬4 — 걷기 대비 -33%·-33%·-33% */
@@ -2629,12 +2630,12 @@ body.in-dungeon .dungeon-stairs {
 .unit.f-jin.mounted .char-wrap.skill2 .char-png.c-cav.c-arc,
 .unit.f-jin.mounted .char-wrap.skill3 .char-png.c-cav.c-arc,
 .unit.f-jin.mounted .char-wrap.skill4 .char-png.c-cav.c-arc { --art-k: 1.44; }  /* 궁병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -17% */
-.unit.f-jin .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.39; }  /* 창병 평타 — 걷기 대비 -14% */
-.unit.f-jin .char-wrap.skill2 .char-png.c-spear:not(.c-cav),
+.unit.f-jin .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.47; }  /* 창병 평타 — 걷기 대비 -14% */
+.unit.f-jin .char-wrap.skill2 .char-png.c-spear:not(.c-cav) { --art-k: 1.06; }  /* 창병 스킬2 — 걷기 대비 -20% */
 .unit.f-jin .char-wrap.skill3 .char-png.c-spear:not(.c-cav),
-.unit.f-jin .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.50; }  /* 창병 스킬2·스킬3·스킬4 — 걷기 대비 -20%·-20%·-20% */
-.unit.f-jin .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.92; }  /* 창병 스킬1 — 걷기 대비 -37% */
-.unit.f-jin.mounted .char-wrap.strike .char-png.c-cav.c-spear { --art-k: 1.54; }  /* 창병 기병 평타 — 걷기 대비 -22% */
+.unit.f-jin .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.50; }  /* 창병 스킬3·스킬4 — 걷기 대비 -20%·-20% */
+.unit.f-jin .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.18; }  /* 창병 스킬1 — 걷기 대비 -37% */
+.unit.f-jin.mounted .char-wrap.strike .char-png.c-cav.c-spear { --art-k: 1.23; }  /* 창병 기병 평타 — 걷기 대비 -22% */
 .unit.f-jin.mounted .char-wrap.skill1 .char-png.c-cav.c-spear,
 .unit.f-jin.mounted .char-wrap.skill2 .char-png.c-cav.c-spear,
 .unit.f-jin.mounted .char-wrap.skill3 .char-png.c-cav.c-spear,

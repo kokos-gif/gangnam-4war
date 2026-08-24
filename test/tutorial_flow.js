@@ -1265,6 +1265,13 @@ assert(!/\.unit\.flip \.char-png \{ transform: scaleX\(-1\); \}/.test(styleSourc
 /* 발끝이 원점이어야 키워도 발이 안 뜬다(background-position 이 --sheet-foot 만큼 내려 붙여
  * 아트의 발끝 줄이 상자 아래변에 온다). 50% 50% 로 '정리'하면 병사가 공중에 뜬다. */
 assert(/--art-k[^]*?transform-origin: 50% 100%/.test(styleSource), '--art-k 원점이 발끝이 아니다');
+/* 2026-08-25 — 부모 배율 중복으로 대치 창병의 공격 그림이 다시 커지는 회귀를 막는다. */
+assert(styleSource.includes('.unit.f-jin .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.47; }'),
+  '대치 창병 평타의 부모 배율 보정이 어긋났다');
+assert(styleSource.includes('.unit.f-jin .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.18; }'),
+  '대치 창병 스킬1의 부모 배율 보정이 어긋났다');
+assert(styleSource.includes('.unit.f-jin .char-wrap.skill2 .char-png.c-spear:not(.c-cav) { --art-k: 1.06; }'),
+  '대치 창병 스킬2의 부모 배율 보정이 어긋났다');
 /* ⚠ 되밀기는 반드시 **@keyframes 안**에 있어야 한다. 클래스 선택자(.char-wrap.skillN)에 두면
  *   squad.js 의 `--char-sk{n} + 30ms` 초과분 동안 transform 만 안 풀려, 걷기 그림이 67px 앞으로
  *   튄 채 두 프레임 번쩍인다(2026-08-19 실제로 겪었다). 그 배치가 되살아나면 여기서 막는다. */
@@ -1630,7 +1637,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-npccue1'));
+assert(indexSource.includes('style.css?v=20260825-artscale1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1725,7 +1732,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-npccue1'));
+assert(indexSource.includes('style.css?v=20260825-artscale1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -2565,7 +2572,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-npccue1')
+assert(indexSource.includes('style.css?v=20260825-artscale1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
