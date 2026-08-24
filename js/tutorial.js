@@ -30,13 +30,21 @@ const TUTORIAL_GUIDE_SEC = 10;
 const TUTORIAL_QUICK_KEYS = ['ginseng', 'jerky', 'recruit_book_c', 'mp_potion_s', 'herbal_decoction'];
 const TUTORIAL_TYPE_CAT = { inf: 'sword', arc: 'bow', spear: 'spear' };
 const TUTORIAL_KINGDOM = 'wu';
-const TUTORIAL_BATTLES = { wu: { target: '잠실동', enemy: 'shu' } };
+/* 2026-08-24 — 국가 카드에서 고른 네 진영 모두 첫 출정을 열기 위해
+ * 서로 마주보는 두 쌍으로 정했다. 전투 흐름은 이 표의 상대·국가 값만 읽는다. */
+const TUTORIAL_BATTLES = {
+  wu:  { target: '잠실동',   enemy: 'shu' },
+  shu: { target: '압구정동', enemy: 'wu' },
+  wei: { target: '대치동',   enemy: 'jin' },
+  jin: { target: '반포동',   enemy: 'wei' },
+};
 const TUTORIAL_ATTACK_ARC = [-105, -88, -70, -52, -35, -18, 2, 20, 39, 58, 76, 94, 112];
 const TUTORIAL_DEFEND_ARC = [-118, -92, -73, -48, -27, -7, 16, 34, 55, 79, 103, 125, -58, 68];
+/* 2026-08-24 — 공성 대사의 세 화자를 압구정 인물 대장과 같은 이름으로 맞춘다. */
 const TUTORIAL_SIEGE_MESSAGES = Object.freeze([
   Object.freeze({ trigger: 'start', speaker: '추매장군 포모', text: '공포에 물러나지 마라!' }),
-  Object.freeze({ trigger: 'engaged', speaker: '국장거사 고숙피', text: '내 수급을 받으시오!' }),
-  Object.freeze({ trigger: 'half-hp', speaker: '추매장군', text: '전군 돌격!' }),
+  Object.freeze({ trigger: 'engaged', speaker: '청약장군 국평', text: '지금 안 넣으면 평생 못 넣는다!' }),
+  Object.freeze({ trigger: 'half-hp', speaker: '국장도사 고숙피', text: '내 수급을 받으시오!' }),
 ]);
 
 let tutorialState = null;
@@ -234,21 +242,26 @@ function initTutorialUI() {
   else document.getElementById('tutorial-overlay').classList.remove('hidden');
 }
 
-function tutorialBeginPicked() {
+async function tutorialBeginPicked() {
   if (!tutorialPickKingdom || !tutorialPickType) return;
   tutorialSetStartType(tutorialPickType);
-  const start = () => {
+  const begin = document.getElementById('tutorial-begin-btn');
+  if (begin) begin.disabled = true;
+  try {
+    /* 2026-08-24 — 인트로가 지도를 기다리지 않고 먼저 뜨므로 빠르게 누른 출정도
+     * 지도 레이어·거점 초기화가 끝난 뒤 시작한다. load 이벤트만 기다리면 async 레이어가 덜 끝난다. */
+    if (typeof waitForAppMapReady === 'function') await waitForAppMapReady();
     const cfg = tutorialBattleConfig(tutorialPickKingdom);
     if (!cfg || !KINGDOMS[cfg.enemy] || !CAPITAL_POS[KINGDOMS[cfg.enemy].capital]) return;
     document.getElementById('tutorial-overlay').classList.add('hidden');
     const target = CAPITAL_POS[KINGDOMS[cfg.enemy].capital].slice();
     const towardHome = bearingBetween(target, CAPITAL_POS[KINGDOMS[tutorialPickKingdom].capital]);
     const pos = offsetPoint(target, 420, towardHome);
-    startGame(`${cfg.target.replace(/동$/, '')}성 전장`, pos, false, null,
+    await startGame(`${cfg.target.replace(/동$/, '')}성 전장`, pos, false, null,
       { tutorial: true, kingdom: tutorialPickKingdom, type: tutorialPickType });
-  };
-  if (map && typeof map.loaded === 'function' && !map.loaded() && typeof map.once === 'function') map.once('load', start);
-  else start();
+  } finally {
+    if (begin) begin.disabled = false;
+  }
 }
 
 function tutorialClearWorld() {
@@ -378,7 +391,7 @@ function tutorialPopulateBattle(options) {
   const heroDuelCenter = offsetPoint(target, TUTORIAL_HERO_DUEL_FRONT_M, homeBearing);
   const allyHero = tutorialCreateUnit(options.kingdom, 'hero',
     offsetPoint(heroDuelCenter, TUTORIAL_HERO_DUEL_HALF_GAP_M, homeBearing - 90),
-    HERO_NAME[options.kingdom], TUTORIAL_HERO_TROOPS, true);
+    heroFullName(options.kingdom, 0), TUTORIAL_HERO_TROOPS, true);
   allyHero.tutorialSector = 0;
   allyHero.sageAtk = 1.08;
   allyHero.sageDef = 1.08;
@@ -393,7 +406,7 @@ function tutorialPopulateBattle(options) {
   }
   const enemyHero = tutorialCreateUnit(cfg.enemy, 'hero',
     offsetPoint(heroDuelCenter, TUTORIAL_HERO_DUEL_HALF_GAP_M, homeBearing + 90),
-    HERO_NAME[cfg.enemy], TUTORIAL_HERO_TROOPS, true);
+    heroFullName(cfg.enemy, 0), TUTORIAL_HERO_TROOPS, true);
   enemyHero.tutorialSector = 0;
   enemyHero.tutorialObjective = true;
   // 2026-08-20: 공성 목표 처치 사슬이 끊기지 않게 자동 패주 없이 끝까지 싸운다.
@@ -731,8 +744,9 @@ function tutorialBeginCapture() {
   const el = document.createElement('div'); el.className = 'tutorial-capture-marker'; el.textContent = '🏯';
   tutorialState.captureMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(tutorialState.target).addTo(map);
   const banner = document.getElementById('tutorial-victory');
-  banner.textContent = '전투 승리 — 성을 확보했습니다'; banner.classList.remove('hidden');
-  log(`🏯 ${tutorialState.targetName.replace(/동$/, '')}성을 확보했습니다!`, 't-win');
+  banner.textContent = `📈 신고가 갱신! — ${tutorialState.targetName.replace(/동$/, '')}성 입성`;
+  banner.classList.remove('hidden');
+  log(`📈 ${tutorialState.targetName.replace(/동$/, '')}성 신고가 갱신 — 입성했습니다!`, 't-win');
   tutorialMarkDone(tutorialState.type);
 }
 

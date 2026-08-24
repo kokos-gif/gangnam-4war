@@ -242,6 +242,7 @@ const TUNE_DEFAULTS = {
   TUTORIAL_SIEGE_MESSAGE_DELAY_REAL_SEC: 5, // 실시간 초 — 전투 시작 뒤 첫 대사까지
   TUTORIAL_START_ZOOM: 17.2,              // 임시값 — 시작 주인공이 식별되는 줌, G-8 측정에서 확정
   TUTORIAL_START_LOOK_AHEAD_M: 60,        // 카메라를 주인공에서 성 쪽으로 미는 거리(m)
+  INTRO_IDLE_START_SEC: 12,               // 실시간 초 — 메인 페이지를 방치하면 새 게임으로
   /* 영웅 (2026-08-07) — 진영당 1부대. 수비대도 야전부대도 아닌 제3의 갈래다.
    * 자기 영지의 **국경 동**을 잇는 선을 왕복하다가, 영지 안에서 교전·침입이 나면 달려간다. */
   HERO_TROOPS: 225,        // 2026-08-12 사용자 지시: 영웅 체력(병력) 300에서 25% 감축
@@ -299,7 +300,8 @@ const TUNE_DEFAULTS = {
   FRONTLINE_RADIUS: 1000, // 전선 급행 판정 반경(m) — 목적지가 최근 전투 위치에서 이 안이면 ×3
   FRONTLINE_LINGER: 90,   // 최근 전투 위치를 급행 판정에 유지하는 시간(게임초, 화면 표식 없음)
   // 이동수단
-  FERRY_SPEED_MUL: 2, FERRY_DWELL: 20, CARAVAN_SPEED_MUL: 0.5, // 나룻배 4→2 (2026-08-08 사용자 지시). FERRY_DWELL = 실시간 초(배속 무관)
+  // 2026-08-24 — 지상 행군과 구별되도록 나룻배만 5배속으로 올린다. 정박은 실시간 20초 그대로다.
+  FERRY_SPEED_MUL: 5, FERRY_DWELL: 20, CARAVAN_SPEED_MUL: 0.5,
   ROUTE_HAN_SAMPLE_M: 20, // 도로 경로가 한강 본류에 들어가는지 검사하는 표본 간격
   // 적 배회 부대
   ROAM_ENEMY_TROOPS: 100,
@@ -814,6 +816,7 @@ const TUNE_GROUPS = [
     ['TUTORIAL_SIEGE_MESSAGE_DELAY_REAL_SEC', '첫 공성 첫 대사 지연', '실시간 초'],
     ['TUTORIAL_START_ZOOM', '첫 공성 시작 줌', '지도 줌 — 주인공 식별 크기'],
     ['TUTORIAL_START_LOOK_AHEAD_M', '첫 공성 카메라 앞보기', 'm — 주인공에서 성 방향'],
+    ['INTRO_IDLE_START_SEC', '메인 페이지 자동 진행', '실시간 초 — 방치하면 새 게임으로'],
   ]},
   { cat: 'terr', title: '🏘 비전투 NPC', items: [
     ['TOWN_PER_DONG', '동별 마을사람 수', '명 — 0이면 마을사람 없음'],

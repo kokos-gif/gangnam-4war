@@ -155,6 +155,593 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 
+/* ===== 메인 페이지 · 인트로 =====================================
+ * 배경은 서서히 줌인 + 마우스 시차, 로고는 한 번 쾅 박힌 뒤 둥둥 뜬다.
+ * 위치는 tocodex/intro/assets/_참고_합성견본.webp 실측(가로 중앙 · 세로 39%)이다.
+ *
+ * ⚠ 액자(.game-ui-frame)를 붙이지 않는다 — 전면 그림 한 장이다.
+ * ⚠ 그림은 배경·로고 2장뿐이다. 흔들림·충격파·티끌·반짝임은 전부 여기서 만든다.
+ * ⚠ 층 순서(z-index)를 지킬 것: 배경0 · 비네트1 · 티끌2 · 충격파/로고3 · 메뉴4 · 섬광5
+ * ============================================================== */
+:root {
+  --intro-zoom-sec: 7s;       /* 눈에 보이는 1차 줌 — 18초는 사람 눈에 안 잡혔다 */
+  --intro-zoom-to: 1.055;
+  --intro-drift-sec: 26s;     /* 그 뒤로 아주 느리게 계속 도는 2차 줌 */
+  --intro-drift-to: 1.085;
+  /* 73vh 는 16:9 에서 41vw 와 정확히 같은 값이다(41 / 0.5625).
+     즉 16:9 에서는 견본 그대로고, 그보다 납작한 창에서만 세로가 이겨 줄어든다. */
+  --intro-logo-w: clamp(260px, min(41vw, 73vh), 820px);
+  --intro-logo-y: 39%;
+  /* 2026-08-24 — 붓글씨가 배경 병사 얼굴에 겹쳐 로고·캘리를 화면 높이에 맞춰 함께 올린다. */
+  --intro-lift: 8vh;
+  --intro-logo-c: calc(var(--intro-logo-y) - var(--intro-lift));
+  /* 2026-08-24 — 파일 속 그림 비율 차이를 보정해 캘리를 로고 내용보다 약 1.16배 넓힌다. */
+  --intro-cali-w: calc(var(--intro-logo-w) * 1.07);
+  /* 2026-08-24 — 로고의 가는 아래 꼬리는 눈에 보이는 밑변에서 빼고 캘리만 위로 붙인다.
+     눈으로 맞출 때 이 값만 바꾼다. 0.01은 1920×1080에서 약 7.9px이며 줄이면 올라간다. */
+  --intro-cali-off: .335;
+  --intro-cali-c: calc(var(--intro-logo-c) + var(--intro-logo-w) * var(--intro-cali-off));
+  --intro-slam-at: .63s;      /* 로고가 바닥에 닿아 섬광이 터지는 시각 */
+  --intro-slam-burst: .70s;   /* 2026-08-24 — 멈칫 뒤 펀치·흔들림·먹선·먼지가 터지는 시각 */
+}
+#intro-overlay {
+  position: fixed; inset: 0; z-index: 1700; /* 2026-08-24 — 튜토리얼(1500)·요약(1600) 위 */
+  overflow: hidden; background: #0b0f1a; display: block;
+  animation: intro-shake .46s cubic-bezier(.33,.02,.2,1) var(--intro-slam-burst) forwards;
+}
+#intro-overlay.hidden { display: none; }
+@keyframes intro-shake {
+  0%   { transform: translate3d(0, 0, 0) scale(1.045); }
+  12%  { transform: translate3d(-18px, 11px, 0) scale(1.032); }
+  26%  { transform: translate3d(15px, -13px, 0) scale(1.022); }
+  40%  { transform: translate3d(-11px, 7px, 0) scale(1.014); }
+  55%  { transform: translate3d(8px, -5px, 0) scale(1.008); }
+  70%  { transform: translate3d(-5px, 3px, 0) scale(1.004); }
+  85%  { transform: translate3d(2px, -1px, 0) scale(1.001); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* 바깥은 마우스 시차, 안쪽은 줌을 맡아 transform 충돌을 피한다. */
+#intro-bg {
+  position: absolute; inset: -22px; z-index: 0;
+  transition: transform .38s cubic-bezier(.2,.7,.3,1);
+  will-change: transform;
+}
+#intro-bg::before {
+  content: ''; position: absolute; inset: 0;
+  background: url('img/ui/intro/main_bg.webp') center/cover no-repeat;
+  transform-origin: 50% 46%;
+  animation:
+    intro-bg-zoom var(--intro-zoom-sec) cubic-bezier(.16,.7,.3,1) .05s both,
+    intro-bg-drift var(--intro-drift-sec) ease-in-out var(--intro-zoom-sec) infinite alternate;
+}
+@keyframes intro-bg-zoom {
+  0%   { transform: scale(1); }
+  9%   { transform: scale(1.008); }
+  10%  { transform: scale(1.008); }
+  100% { transform: scale(var(--intro-zoom-to)); }
+}
+@keyframes intro-bg-drift {
+  from { transform: scale(var(--intro-zoom-to)) translate3d(0, 0, 0); }
+  to   { transform: scale(var(--intro-drift-to)) translate3d(-1.1%, -.6%, 0); }
+}
+
+#intro-overlay::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(122% 86% at 50% 40%, rgba(6,9,16,0) 40%, rgba(6,9,16,.58) 100%),
+    linear-gradient(to bottom, rgba(6,9,16,.45) 0%, rgba(6,9,16,0) 20%,
+                               rgba(6,9,16,0) 52%, rgba(6,9,16,.78) 100%);
+}
+
+#intro-motes { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+#intro-motes i {
+  position: absolute; top: -8%; left: var(--x);
+  width: calc(7px * var(--s)); height: calc(7px * var(--s));
+  border-radius: 60% 0 60% 60%;
+  background: rgba(255, 231, 172, .62);
+  filter: blur(.5px);
+  animation: intro-mote var(--t) linear var(--d) infinite;
+}
+@keyframes intro-mote {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
+  9%   { opacity: .9; }
+  88%  { opacity: .7; }
+  100% { transform: translate3d(52px, 122vh, 0) rotate(520deg); opacity: 0; }
+}
+
+#intro-ring {
+  position: absolute; left: 50%; top: var(--intro-logo-c); z-index: 3;
+  width: 60px; height: 60px; margin: -30px 0 0 -30px;
+  border: 5px solid rgba(255, 226, 154, .92); border-radius: 50%;
+  pointer-events: none; opacity: 0;
+  animation: intro-ring .62s cubic-bezier(.1,.7,.3,1) var(--intro-slam-burst) forwards;
+}
+@keyframes intro-ring {
+  from { opacity: .95; transform: scale(.32); border-width: 7px; }
+  to   { opacity: 0; transform: scale(16); border-width: 1px; }
+}
+
+/* 2026-08-24 — 로고 충돌점을 중심으로 먹선과 먼지를 나눠 타격감을 두 박자로 보인다. */
+#intro-ink {
+  position: absolute; left: 50%; top: var(--intro-logo-c); z-index: 3;
+  width: 46vmin; aspect-ratio: 1; opacity: 0; pointer-events: none;
+  background: repeating-conic-gradient(from 8deg,
+    rgba(24,16,8,.88) 0 1.5deg, rgba(24,16,8,0) 1.5deg 30deg);
+  -webkit-mask: radial-gradient(circle, transparent 14%, #000 36%, transparent 74%);
+          mask: radial-gradient(circle, transparent 14%, #000 36%, transparent 74%);
+  animation: intro-ink .52s cubic-bezier(.08,.76,.28,1) var(--intro-slam-burst) forwards;
+}
+@keyframes intro-ink {
+  from { opacity: .85; transform: translate(-50%, -50%) scale(.26) rotate(-7deg); }
+  to   { opacity: 0; transform: translate(-50%, -50%) scale(1.6) rotate(5deg); }
+}
+
+#intro-dust {
+  position: absolute; left: 50%; z-index: 2; opacity: 0; pointer-events: none;
+  top: calc(var(--intro-logo-c) + var(--intro-logo-w) * .30);
+  width: calc(var(--intro-logo-w) * 1.15); height: calc(var(--intro-logo-w) * .22);
+  background: radial-gradient(closest-side, rgba(232,212,172,.8), rgba(232,212,172,0) 72%);
+  filter: blur(7px);
+  animation: intro-dust .8s cubic-bezier(.08,.72,.3,1) var(--intro-slam-burst) forwards;
+}
+@keyframes intro-dust {
+  0%   { opacity: .9; transform: translate(-50%, -50%) scale(.28, .5); }
+  60%  { opacity: .45; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5, 1.15); }
+}
+
+#intro-logo-wrap {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  transition: transform .38s cubic-bezier(.2,.7,.3,1);
+  will-change: transform;
+}
+#intro-logo {
+  position: absolute; left: 50%; top: var(--intro-logo-c);
+  width: var(--intro-logo-w); height: auto;
+  margin: 0; user-select: none;
+  filter: drop-shadow(0 12px 30px rgba(0,0,0,.6));
+  animation:
+    intro-logo-slam .62s cubic-bezier(.24,.86,.28,1.16) .35s both,
+    intro-logo-float 5.5s ease-in-out .97s infinite,
+    intro-logo-breathe 7.3s ease-in-out .97s infinite;
+}
+@keyframes intro-logo-slam {
+  0%   { opacity: 0; transform: translate(-50%, calc(-50% - 26px)) scale(2.1); }
+  8%   { opacity: 1; }
+  45%  { transform: translate(-50%, -50%) scale(.88); }
+  57%  { transform: translate(-50%, -50%) scale(.88); }
+  71%  { transform: translate(-50%, calc(-50% - 5px)) scale(1.07); }
+  83%  { transform: translate(-50%, -50%) scale(.975); }
+  92%  { transform: translate(-50%, calc(-50% - 2px)) scale(1.018); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes intro-logo-float {
+  0%   { transform: translate(-50%, calc(-50% - 9px)) rotate(-.55deg); }
+  50%  { transform: translate(-50%, calc(-50% + 9px)) rotate(.55deg); }
+  100% { transform: translate(-50%, calc(-50% - 9px)) rotate(-.55deg); }
+}
+@keyframes intro-logo-breathe {
+  0%, 100% { filter: drop-shadow(0 12px 30px rgba(0,0,0,.6)) brightness(1); }
+  50%      { filter: drop-shadow(0 16px 38px rgba(0,0,0,.66)) brightness(1.07); }
+}
+
+#intro-sheen {
+  position: absolute; left: 50%; top: var(--intro-logo-c);
+  width: var(--intro-logo-w); aspect-ratio: 1496 / 1051;
+  pointer-events: none; mix-blend-mode: screen; opacity: 0;
+  -webkit-mask: url('img/ui/intro/main_logo.webp') center/contain no-repeat;
+          mask: url('img/ui/intro/main_logo.webp') center/contain no-repeat;
+  background: linear-gradient(104deg,
+    rgba(255,255,255,0) 38%, rgba(255,247,214,.9) 47%, rgba(255,255,255,0) 56%);
+  background-size: 280% 100%;
+  animation:
+    intro-logo-float 5.5s ease-in-out .97s infinite,
+    intro-sheen 8s ease-in-out 1.15s infinite;
+}
+@keyframes intro-sheen {
+  0%       { background-position: 190% 0; opacity: 0; }
+  5%       { opacity: 1; }
+  24%      { background-position: -90% 0; opacity: 1; }
+  30%,100% { background-position: -90% 0; opacity: 0; }
+}
+
+#intro-flash {
+  position: absolute; inset: 0; z-index: 5; opacity: 0; pointer-events: none;
+  background: radial-gradient(62% 46% at 50% var(--intro-logo-c),
+    #fff8e2 0%, #ffd98a 42%, rgba(255,200,90,0) 76%);
+  animation: intro-flash .2s ease-out var(--intro-slam-at) forwards;
+}
+@keyframes intro-flash { from { opacity: .78; } to { opacity: 0; } }
+
+/* 2026-08-24 — 원본 붓 질감을 보존한 채 마스크 경계를 좌→우로 밀어 글씨를 쓴다. */
+#intro-cali {
+  position: absolute; left: 50%; top: var(--intro-cali-c); z-index: 3;
+  width: var(--intro-cali-w); height: auto;
+  margin: 0; user-select: none;
+  filter: drop-shadow(0 6px 18px rgba(0,0,0,.55));
+  -webkit-mask-image: linear-gradient(90deg, #000 0 49%, rgba(0,0,0,0) 52% 100%);
+          mask-image: linear-gradient(90deg, #000 0 49%, rgba(0,0,0,0) 52% 100%);
+  -webkit-mask-size: 200% 100%; mask-size: 200% 100%;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  animation:
+    intro-cali-write 1.5s cubic-bezier(.34,.06,.26,1) 1.05s both,
+    intro-logo-float 5.5s ease-in-out .97s infinite;
+}
+@keyframes intro-cali-write {
+  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  to   { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+}
+
+#intro-cali-tip {
+  position: absolute; left: 50%; top: var(--intro-cali-c); z-index: 4;
+  width: calc(var(--intro-cali-w) * .075); aspect-ratio: 1;
+  opacity: 0; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(circle,
+    rgba(255,250,228,.95) 0%, rgba(255,214,120,.55) 42%, rgba(255,200,90,0) 70%);
+  animation: intro-cali-tip 1.5s cubic-bezier(.34,.06,.26,1) 1.05s both;
+}
+@keyframes intro-cali-tip {
+  0%   { opacity: 0; transform: translate(calc(-50% - var(--intro-cali-w) * .5), -50%) scale(.7); }
+  8%   { opacity: 1; }
+  50%  { transform: translate(-50%, calc(-50% - 7px)) scale(1.06); }
+  92%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--intro-cali-w) * .5), -50%) scale(.7); }
+}
+
+#intro-menu {
+  /* 2026-08-24 — 그림 버튼을 오른쪽 궁병의 화살 끝 높이에 맞춘다. */
+  position: absolute; left: 50%; bottom: 22%; z-index: 4;
+  transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 11px;
+  animation: intro-menu-in .45s ease-out 2.5s both;
+}
+@keyframes intro-menu-in {
+  from { opacity: 0; transform: translate(-50%, 12px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+#intro-menu button {
+  font-family: var(--font-display); font-weight: 900; letter-spacing: .06em;
+  cursor: pointer; transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+}
+#intro-new-btn {
+  /* 2026-08-24 — 전용 그림은 글자 없는 장식 프레임이라 DOM 글자를 그 위에 함께 보인다. */
+  width: clamp(200px, 24vw, 380px);
+  aspect-ratio: 500 / 152;
+  min-width: 0; padding: 0;
+  font-size: clamp(20px, 2.1vw, 32px); color: #2b2117;
+  text-shadow: 0 1px 0 rgba(255,245,210,.75), 0 2px 5px rgba(70,38,15,.28);
+  background: url('img/ui/button/newgame.webp') center/contain no-repeat;
+  border: 0; border-radius: 0; box-shadow: none;
+  filter: drop-shadow(0 10px 22px rgba(0,0,0,.55));
+}
+#intro-new-btn:hover {
+  filter: drop-shadow(0 0 20px rgba(255,214,120,.75)) drop-shadow(0 12px 26px rgba(0,0,0,.55));
+  box-shadow: none;
+}
+#intro-new-btn:active { transform: translateY(2px); }
+#intro-continue-btn {
+  min-width: 184px; padding: 9px 22px; font-size: var(--fs-md);
+  color: #f0e6cf; background: rgba(14, 20, 32, .58);
+  border: 1px solid rgba(240, 230, 200, .5); border-radius: 4px;
+}
+#intro-continue-btn:hover { border-color: var(--gilt); color: #fff; }
+#intro-continue-btn:active { transform: translateY(2px); }
+#intro-menu button.hidden { display: none; }
+#intro-save-info { color: #d9cfb6; text-shadow: 0 2px 6px rgba(0,0,0,.85); min-height: 16px; }
+
+#intro-auto {
+  width: 240px; height: 3px; border-radius: 2px; overflow: hidden;
+  background: rgba(255, 255, 255, .16);
+}
+#intro-auto.off { display: none; }
+#intro-auto-bar {
+  display: block; height: 100%; width: 100%; transform-origin: left center;
+  background: linear-gradient(90deg, var(--gilt), #f6e6bb);
+  animation: intro-auto-drain var(--intro-auto-sec, 12s) linear 2.95s both;
+}
+@keyframes intro-auto-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+#intro-badge {
+  position: absolute; right: 16px; bottom: 12px; z-index: 4;
+  color: rgba(238, 228, 205, .62); font-size: var(--fs-sm); letter-spacing: .08em;
+  text-shadow: 0 2px 6px rgba(0,0,0,.8); pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  :root { --intro-logo-w: min(80vw, 420px); --intro-logo-y: 34%; }
+  #intro-new-btn { width: min(58vw, 300px); }
+  #intro-auto { width: 190px; }
+}
+@media (max-height: 620px) {
+  :root { --intro-logo-w: clamp(220px, min(36vw, 62vh), 620px); --intro-logo-y: 34%; }
+  #intro-menu { bottom: 14%; gap: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #intro-overlay { animation: none; }
+  #intro-bg::before { animation: none; transform: scale(1.05); }
+  #intro-logo { animation: none; transform: translate(-50%, -50%); }
+  #intro-sheen, #intro-ring, #intro-flash, #intro-motes,
+  #intro-ink, #intro-dust, #intro-cali-tip { display: none; }
+  #intro-cali {
+    animation: none;
+    -webkit-mask-image: none; mask-image: none;
+    transform: translate(-50%, -50%);
+  }
+  #intro-menu { animation: none; transform: translateX(-50%); opacity: 1; }
+  #intro-auto-bar { animation: none; transform: scaleX(1); }
+}
+
+/* ===== 카드 국가·병종 선택 「패를 받는다」 ====================
+ * 2026-08-24 — 기본 상태가 최종 상태이고 지연 전에는 숨겨야 하므로
+ * 카드 화면 연출은 backwards fill 이 포함된 both 를 사용한다.
+ * ============================================================= */
+:root {
+  --pick-w: clamp(120px, 12.6vw, 196px);
+  --pick-fan-a: 1;
+  --pick-deal: .5s;
+  --pick-hint-at: 1.3s;
+  /* 2026-08-24 — 카드를 반 장 올린 만큼 접히는 거리도 함께 보정한다. */
+  --pick-tuck-y: calc(20vh + 10px - var(--pick-w) * .3);
+  /* 2026-08-24 — 고른 카드가 무대 왼쪽 안쪽에 서는 거리를 무대와 카드 폭에서 계산한다. */
+  --stand-dx: calc(min(1020px, 88vw) / 2 - var(--pick-w) * .78);
+}
+#pick-overlay {
+  position: fixed; inset: 0; z-index: 1800;
+  overflow: hidden; background: #0e1016;
+}
+#pick-overlay.hidden { display: none; }
+#pick-overlay.skipped * { animation-delay: 0s !important; animation-duration: .001s !important; }
+@media (prefers-reduced-motion: reduce) {
+  #pick-overlay * { animation-delay: 0s !important; animation-duration: .001s !important; }
+}
+#pick-bg {
+  position: absolute; inset: 0; z-index: 0;
+  background: url('img/ui/intro/pick_bg.webp') center/cover no-repeat;
+  animation: pick-bg-in .5s ease-out .1s both;
+}
+@keyframes pick-bg-in {
+  from { opacity: 0; transform: scale(1.04); }
+  to { opacity: 1; transform: scale(1); }
+}
+#pick-overlay::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(10,12,18,0) 42%, rgba(10,12,18,.58) 100%);
+}
+#pick-hint {
+  position: absolute; left: 50%; top: 9%; z-index: 4; margin: 0;
+  transform: translateX(-50%);
+  color: #241c12; font-family: var(--font-display); font-weight: 900;
+  /* 2026-08-24 — 밝은 안개 배경에서도 국가 선택 안내가 또렷하게 보이도록 키운다. */
+  font-size: clamp(22px, 3.2vw, 48px);
+  letter-spacing: .14em;
+  text-shadow: 0 0 18px rgba(255,252,240,.95), 0 0 44px rgba(255,250,235,.7),
+               0 3px 0 rgba(255,255,255,.5);
+  animation: pick-hint-in .45s ease-out var(--pick-hint-at) both;
+}
+@keyframes pick-hint-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+#pick-overlay.chosen #pick-hint { opacity: 0; transition: opacity .25s; }
+
+#pick-fan { position: absolute; inset: 0; z-index: 3; }
+.kc {
+  position: absolute; left: 50%; top: calc(62% - var(--pick-w) * .7);
+  width: var(--pick-w); aspect-ratio: 5 / 7;
+  margin: 0; padding: 0; border: 0; cursor: pointer;
+  border-radius: calc(var(--pick-w) * .05);
+  background: var(--hanji) center/cover no-repeat;
+  box-shadow: 0 0 0 2px rgba(255,214,120,.85),
+              0 0 18px rgba(255,200,110,.32),
+              0 16px 34px rgba(0,0,0,.5),
+              inset 0 0 0 2px rgba(0,0,0,.42);
+  transform-origin: 50% 132%;
+  transition: box-shadow .16s ease, filter .16s ease;
+  animation: pick-deal .58s cubic-bezier(.17,.86,.3,1.04) calc(var(--pick-deal) + var(--d)) both;
+}
+.k-ban { background-image: url('img/ui/intro/cards/ban.webp'); --a: calc(-15deg * var(--pick-fan-a)); --x: calc(var(--pick-w) * -1.14); --d: 0s; }
+.k-ap { background-image: url('img/ui/intro/cards/ap.webp'); --a: calc(-5deg * var(--pick-fan-a)); --x: calc(var(--pick-w) * -.38); --d: .09s; }
+.k-jam { background-image: url('img/ui/intro/cards/jam.webp'); --a: calc(5deg * var(--pick-fan-a)); --x: calc(var(--pick-w) * .38); --d: .18s; }
+.k-dae { background-image: url('img/ui/intro/cards/dae.webp'); --a: calc(15deg * var(--pick-fan-a)); --x: calc(var(--pick-w) * 1.14); --d: .27s; }
+@keyframes pick-deal {
+  from { opacity: 0; transform: translate(calc(-50% + 5vw), -95%) rotate(-26deg) scale(.42); }
+  to { opacity: 1; transform: translate(calc(-50% + var(--x)), -50%) rotate(var(--a)) scale(1); }
+}
+.kc:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 0 0 3px var(--gilt), 0 0 30px rgba(255,214,120,.6),
+              0 22px 44px rgba(0,0,0,.6), inset 0 0 0 2px rgba(0,0,0,.42);
+}
+.kc-tag {
+  position: absolute; left: 50%; bottom: calc(var(--pick-w) * -.30);
+  transform: translateX(-50%);
+  /* 2026-08-24 — 위로 옮긴 카드의 지역명이 밝은 배경에서도 읽히도록 명패를 깐다. */
+  padding: .16em .72em;
+  font-size: clamp(14px, 1.5vw, 24px); font-weight: 900; letter-spacing: .1em;
+  color: #f7ecd2;
+  background: linear-gradient(180deg, rgba(24,18,12,.9), rgba(12,9,6,.94));
+  border: 1px solid var(--gilt); border-radius: 3px;
+  box-shadow: 0 4px 14px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,214,120,.22);
+  text-shadow: 0 1px 3px #000;
+  white-space: nowrap;
+}
+.kc.chosen {
+  z-index: 7; pointer-events: none;
+  animation: pick-flipout .46s cubic-bezier(.22,.9,.3,1.02) both;
+  box-shadow: 0 0 0 3px var(--gilt), 0 18px 40px rgba(0,0,0,.55);
+}
+/* 2026-08-24 — 부모의 낮은 쌓임 맥락을 풀어 선택 카드만 무대 위 z-index 7에 세운다. */
+#pick-overlay.chosen #pick-fan { z-index: auto; }
+@keyframes pick-flipout {
+  from { transform: translate(calc(-50% + var(--x)), -50%) rotate(var(--a)) scale(1); }
+  60% { transform: translate(calc(-50% - var(--stand-dx) * .8), -56%) rotate(-4deg) scale(1.18); }
+  to { transform: translate(calc(-50% - var(--stand-dx)), -50%) rotate(0deg) scale(1.06); }
+}
+#pick-overlay.chosen .kc:not(.chosen) {
+  filter: brightness(.55);
+  animation: pick-tuck .34s cubic-bezier(.2,.7,.3,1) both;
+}
+@keyframes pick-tuck {
+  from { transform: translate(calc(-50% + var(--x)), -50%) rotate(var(--a)) scale(1); }
+  to { transform: translate(calc(-50% + var(--x) * .62), var(--pick-tuck-y)) rotate(calc(var(--a) * .4)) scale(.44); }
+}
+#pick-overlay.chosen .kc:not(.chosen):hover { filter: brightness(.95); }
+#pick-overlay.chosen .kc-tag { font-size: var(--fs-sm); }
+
+#pick-stage {
+  position: absolute; left: 50%; top: 47%; z-index: 6;
+  width: min(1020px, 88vw); height: min(600px, 70vh);
+  transform: translate(-50%, -50%);
+  border-radius: 10px; overflow: hidden;
+  background-size: cover; background-position: center 42%;
+  /* 2026-08-24 — 베이지 무대에서도 고른 국가가 남도록 나라색 겉테와 속광을 더한다. */
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--stage-c, var(--gilt)) 78%, #000),
+              0 0 44px color-mix(in srgb, var(--stage-c, var(--gilt)) 55%, transparent),
+              0 30px 70px rgba(0,0,0,.66),
+              inset 0 0 0 3px var(--gilt), inset 0 0 0 6px rgba(30,20,8,.6);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 3.2% 4%;
+  animation: pick-unfold .42s cubic-bezier(.2,.8,.3,1.02) .26s both;
+}
+/* 2026-08-24 — 왼쪽에 선 카드만큼 선택 본문을 오른쪽으로 비킨다. */
+#pick-overlay.chosen #pick-stage { padding-left: calc(var(--pick-w) * 1.15 + 4%); }
+#pick-stage.hidden { display: none; }
+@keyframes pick-unfold {
+  from { transform: translate(-50%, -54%) scale(.5) rotateY(-90deg); opacity: .4; }
+  to { transform: translate(-50%, -50%) scale(1) rotateY(0deg); opacity: 1; }
+}
+/* 2026-08-24 — 카드 앞면의 빈 바닥을 고른 국가와 같은 색으로 구분한다. */
+#pick-stage[data-k="wei"] { --stage-c: #3b82f6; }
+#pick-stage[data-k="wu"]  { --stage-c: #ef4444; }
+#pick-stage[data-k="shu"] { --stage-c: #22c55e; }
+#pick-stage[data-k="jin"] { --stage-c: #a855f7; }
+#pick-stage[data-k="wei"] { background-image: url('img/ui/intro/cards/ban_f.webp'); }
+#pick-stage[data-k="wu"] { background-image: url('img/ui/intro/cards/ap_f.webp'); }
+#pick-stage[data-k="shu"] { background-image: url('img/ui/intro/cards/jam_f.webp'); }
+#pick-stage[data-k="jin"] { background-image: url('img/ui/intro/cards/dae_f.webp'); }
+
+/* 2026-08-24 — 빈 바닥에 국가 한자를 흐린 낙관처럼 남기되 선택 내용은 가리지 않는다. */
+#pick-stage::after {
+  position: absolute; right: 4%; bottom: 2%; z-index: 0; pointer-events: none;
+  font-family: 'Batang', 'Gungsuh', serif; font-weight: 700;
+  font-size: min(340px, 44vh);
+  line-height: 1; color: #3a2812; opacity: .16;
+  text-shadow: 0 0 2px rgba(58,40,18,.5);
+}
+#pick-stage[data-k="wei"]::after { content: '盤'; }
+#pick-stage[data-k="wu"]::after  { content: '狎'; }
+#pick-stage[data-k="shu"]::after { content: '蠶'; }
+#pick-stage[data-k="jin"]::after { content: '峙'; }
+/* 투명 붓글씨 파일을 설치한 뒤 위 폰트판과 바꿔 쓸 대체 규칙:
+#pick-stage::after {
+  content: ''; position: absolute; right: 4%; bottom: 2%; z-index: 0; pointer-events: none;
+  width: min(340px, 44vh); aspect-ratio: 1;
+  background: center/contain no-repeat; opacity: .8;
+}
+#pick-stage[data-k="wei"]::after { background-image: url('img/ui/intro/seal_ban.png'); }
+#pick-stage[data-k="wu"]::after  { background-image: url('img/ui/intro/seal_ap.png'); }
+#pick-stage[data-k="shu"]::after { background-image: url('img/ui/intro/seal_jam.png'); }
+#pick-stage[data-k="jin"]::after { background-image: url('img/ui/intro/seal_dae.png'); }
+*/
+
+#pick-stage-head { position: relative; z-index: 1; text-align: center; animation: pick-fade .3s ease-out .5s both; }
+#pick-stage-head strong {
+  display: block; color: #2f2417; font-family: var(--font-display);
+  font-size: var(--fs-lg); font-weight: 900; letter-spacing: .06em;
+  text-shadow: 0 2px 10px rgba(255,252,240,.8);
+}
+#pick-stage-head span {
+  display: block; margin-top: .3em; color: #5a4a33; font-size: var(--fs-md); font-weight: 700;
+  text-shadow: 0 2px 8px rgba(255,252,240,.8);
+}
+@keyframes pick-fade { from { opacity: 0; } to { opacity: 1; } }
+
+#pick-types { display: flex; gap: 2.2%; width: 100%; justify-content: center; }
+.tc {
+  position: relative; flex: 1 1 0; max-width: 30%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4em;
+  padding: 1.1em .6em; cursor: pointer; text-align: center;
+  color: var(--ink); background: rgba(244,236,216,.9);
+  border: 2px solid var(--ink); border-radius: 8px;
+  box-shadow: inset 0 0 0 2px var(--gilt), 0 10px 22px rgba(0,0,0,.34);
+  transition: transform .13s ease, box-shadow .13s ease, filter .13s ease;
+  animation: pick-type-in .34s cubic-bezier(.2,.85,.3,1.05) calc(.56s + var(--td)) both;
+}
+.tc:nth-child(1) { --td: 0s; }
+.tc:nth-child(2) { --td: .08s; }
+.tc:nth-child(3) { --td: .16s; }
+@keyframes pick-type-in {
+  from { opacity: 0; transform: translateY(16px) scale(.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.tc strong { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 900; }
+.tc-line { color: #6b5a3e; font-size: var(--fs-sm); line-height: 1.4; }
+.tc-key {
+  position: absolute; top: 6px; left: 8px;
+  width: 1.6em; height: 1.6em; display: grid; place-items: center;
+  border: 2px solid var(--ink); border-radius: 5px; font-size: var(--fs-sm); font-weight: 900;
+}
+.tc:hover {
+  transform: translateY(-3px);
+  box-shadow: inset 0 0 0 2px var(--gilt), 0 16px 28px rgba(0,0,0,.4);
+}
+#pick-types.chose .tc { filter: brightness(.82) saturate(.7); }
+#pick-types.chose .tc.on {
+  filter: none; transform: translateY(-4px);
+  box-shadow: inset 0 0 0 3px var(--gilt), 0 0 24px rgba(255,214,120,.75), 0 18px 32px rgba(0,0,0,.42);
+}
+
+#pick-stage-foot {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  animation: pick-fade .3s ease-out .8s both;
+}
+#pick-go {
+  min-width: 230px; padding: 12px 28px; cursor: pointer;
+  font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 900; letter-spacing: .06em;
+  color: var(--ink); background: var(--hanji);
+  border: 2px solid var(--ink); border-radius: 5px;
+  box-shadow: inset 0 0 0 3px var(--gilt), 0 10px 26px rgba(0,0,0,.5);
+}
+#pick-go:disabled { filter: grayscale(.6) brightness(.86); cursor: default; }
+#pick-go:not(:disabled):hover { filter: brightness(1.06); }
+#pick-keys {
+  margin: 0; color: #4d4030; font-size: var(--fs-sm); font-weight: 700;
+  text-shadow: 0 1px 6px rgba(255,252,240,.9);
+}
+#pick-notrain {
+  padding: 3px 8px; cursor: pointer; font-size: var(--fs-sm);
+  color: #6a5a42; background: none; border: 0; text-decoration: underline;
+}
+#pick-notrain:hover { color: #2f2417; }
+#pick-skip {
+  position: absolute; right: 16px; bottom: 14px; z-index: 8; cursor: pointer;
+  padding: 7px 14px; font-size: var(--fs-sm);
+  color: #e3d9c0; background: rgba(14,20,32,.6);
+  border: 1px solid rgba(240,230,200,.42); border-radius: 4px;
+}
+#pick-overlay.chosen #pick-skip { display: none; }
+
+#pick-overlay.launching #pick-stage { animation: pick-launch .46s cubic-bezier(.4,0,.7,.4) both; }
+@keyframes pick-launch {
+  from { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  to { transform: translate(-50%, -50%) scale(3.4); opacity: 0; }
+}
+#pick-overlay.launching #pick-fan,
+#pick-overlay.launching #pick-hint { opacity: 0; transition: opacity .2s; }
+
+@media (max-width: 980px) {
+  :root { --pick-w: clamp(96px, 17vw, 150px); --pick-fan-a: .82; }
+  .tc-line { display: none; }
+}
+@media (max-height: 700px) {
+  :root { --pick-tuck-y: calc(28vh + 10px - var(--pick-w) * .3); }
+  #pick-stage { height: 78vh; }
+  .kc { top: calc(58% - var(--pick-w) * .7); }
+}
+
 /* ===== 시작 화면 / 게임오버 ===== */
 #start-overlay, #gameover-overlay {
   position: absolute; inset: 0; z-index: 1000;
@@ -179,6 +766,11 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 .start-box h1 { font-size: 30px; margin-bottom: 6px; color: var(--ink); font-family: var(--font-display); }
 .subtitle { color: #8a7a5e; font-size: var(--fs-md); margin-bottom: 18px; }
 .desc { font-size: var(--fs-md); color: var(--ink); margin-bottom: 10px; font-weight: 600; }
+/* 2026-08-24 — 시작 화면은 국가 선택에 필요한 머리말과 국가별 성격만 보여 준다. */
+#start-overlay .start-lead {
+  font-size: var(--fs-lg); font-weight: 900; color: var(--ink);
+  font-family: var(--font-display); letter-spacing: .02em; margin: 2px 0 18px;
+}
 #revive-penalty { color: #b03434; font-size: var(--fs-md); font-weight: 800; margin: 18px 0 14px; }
 #revive-btn {
   padding: 12px 20px; font-size: var(--fs-md); font-weight: 700; color: #fff;
@@ -188,12 +780,18 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 #revive-btn:hover { filter: brightness(1.1); }
 .error { color: #b03434; font-size: var(--fs-sm); min-height: 18px; margin-top: 8px; }
 .main-kingdom-pick {
-  display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 10px; margin: 18px 0 12px;
+  display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); gap: 10px; margin: 4px 0 12px;
 }
 .main-kingdom-btn {
-  padding: 15px 12px; border: 3px solid color-mix(in srgb, var(--kingdom-color) 74%, #fff);
+  padding: 12px 10px; line-height: 1.2;
+  border: 3px solid color-mix(in srgb, var(--kingdom-color) 74%, #fff);
   border-radius: 12px; background: var(--kingdom-color); color: #fff; font-size: var(--fs-md);
   font-weight: 900; cursor: pointer; box-shadow: 0 4px 0 color-mix(in srgb, var(--kingdom-color) 58%, #111);
+}
+.main-kingdom-btn strong { display: block; font-size: var(--fs-lg); font-weight: 900; }
+.main-kingdom-btn .mk-line {
+  display: block; margin-top: 4px; font-size: var(--fs-xs); font-weight: 700;
+  letter-spacing: -.02em; opacity: .86;
 }
 .main-kingdom-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
 .main-kingdom-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 color-mix(in srgb, var(--kingdom-color) 58%, #111); }
@@ -671,17 +1269,21 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   background-position: calc(var(--bx, 0) * 1.5) calc(var(--by, 0) * 1.5);
 }
 /* 국제상인 낙타 걷기: 3536×351, 442×351 8프레임.
- * 아래 투명 여백 38px은 표시 상자 높이에서 덜어 발이 지도 좌표에 붙도록 한다. */
+ * 아래 투명 여백 38px(원본 기준)은 표시 상자 높이에서 덜어 발이 지도 좌표에 붙도록 한다.
+ * 2026-08-24 — 주인공 옆에서 너무 작아 폭·높이·시트를 같은 배수로 키운다. */
 .international-merchant-sprite {
-  width: 170px; height: 121px;
-  background: url('img/sheet/npc/town/npc_camel_big_walking_sheet_A.png') 0 0 / 1360px 135px no-repeat;
+  --merch-k: 1.6;
+  width: calc(170px * var(--merch-k));
+  height: calc(121px * var(--merch-k));
+  background: url('img/sheet/npc/town/npc_camel_big_walking_sheet_A.png') 0 0
+              / calc(1360px * var(--merch-k)) calc(135px * var(--merch-k)) no-repeat;
   transform: scale(var(--bs, 1)); transform-origin: bottom center;
   filter: drop-shadow(0 3px 5px rgba(0,0,0,.5));
   animation: internationalMerchantWalk .9s steps(8) infinite;
 }
 @keyframes internationalMerchantWalk {
   from { background-position-x: 0; }
-  to { background-position-x: -1360px; }
+  to { background-position-x: calc(-1360px * var(--merch-k)); }
 }
 /* 지방성(vill.png 1000×346)·지방군영(vill_barr.png 1200×410) — 진영 시트(0=고구려·1=백제·2=신라).
  * 소속 진영 칸을 크롭(지붕색이 진영색과 일치). 서울 성보다 작은 격 → 기준 크기 35% 축소(×0.65).
@@ -1478,33 +2080,33 @@ body.in-dungeon .dungeon-stairs {
 /* ---- 진영별 아트 세트 — 반포(ban) · 잠실(jam) · 압구정(ap) · 대치(dae) ----
  * 키프레임은 진영 공통이고 아래 변수만 갈아낀다. 기본 .unit 블록은 반포다. */
 .unit {
-  --arc-sheet: url('img/sheet/army/ban/ban_archer_walking_sheet_A.png');
-  --spr-sheet: url('img/sheet/army/ban/ban_spearman_walking_sheet_A.png');
+  --arc-sheet: url('img/sheet/army/ban/archer/ban_archer_walking_sheet_A.png');
+  --spr-sheet: url('img/sheet/army/ban/spearman/ban_spearman_walking_sheet_A.png');
   --arc-aa: url('img/png/ko/go_bow_atk_A.png');    --arc-ab: url('img/png/ko/go_bow_atk_B.png');
-  --inf-sheet: url('img/sheet/army/ban/ban_footman_walking_sheet_A.png');
-  --inf-atk-sheet: url('img/sheet/army/ban/ban_footman_atk_sheet_A.png');
+  --inf-sheet: url('img/sheet/army/ban/footman/ban_footman_walking_sheet_A.png');
+  --inf-atk-sheet: url('img/sheet/army/ban/footman/ban_footman_atk_sheet_A.png');
   --inf-atk-anim: sheetAtkInf;
-  --inf-sk1-sheet: url('img/sheet/army/ban/ban_footman_sk1_sheet_A.png');
-  --spr-sk1-sheet: url('img/sheet/army/ban/ban_spearman_sk1_sheet_A.png');
-  --arc-sk1-sheet: url('img/sheet/army/ban/ban_archer_sk1_sheet_A.png');
-  --inf-sk2-sheet: url('img/sheet/army/ban/ban_footman_sk2_sheet_A.png');
-  --spr-sk2-sheet: url('img/sheet/army/ban/ban_spearman_sk2_sheet_A.png');
-  --arc-sk2-sheet: url('img/sheet/army/ban/ban_archer_sk2_sheet_A.png');
-  /* 스킬3·4 그림이 들어오기 전에는 기존 시트를 써서 시전 중 캐릭터가 사라지지 않게 한다.
-   * 에셋 설치 때 각 진영 블록의 *-sk3/4-sheet만 실제 시트로 바꾸면 된다. */
-  --inf-sk3-sheet: url('img/sheet/army/ban/ban_footman_sk3_sheet_A.png');   /* 2026-08-19 실물 배선 */
-  --inf-sk4-sheet: url('img/sheet/army/ban/ban_footman_sk4_sheet_A.png');   /* 2026-08-19 실물 배선 */
+  --inf-sk1-sheet: url('img/sheet/army/ban/footman/ban_footman_sk1_sheet_A.png');
+  --spr-sk1-sheet: url('img/sheet/army/ban/spearman/ban_spearman_sk1_sheet_A.png');
+  --arc-sk1-sheet: url('img/sheet/army/ban/archer/ban_archer_sk1_sheet_A.png');
+  --inf-sk2-sheet: url('img/sheet/army/ban/footman/ban_footman_sk2_sheet_A.png');
+  --spr-sk2-sheet: url('img/sheet/army/ban/spearman/ban_spearman_sk2_sheet_A.png');
+  --arc-sk2-sheet: url('img/sheet/army/ban/archer/ban_archer_sk2_sheet_A.png');
+  /* 2026-08-24 — 실물이 없는 진영·병종은 자기 sk2를 써서 시전 중 캐릭터가 사라지거나
+   * 다른 진영 그림을 상속하지 않게 한다. 규격을 통과한 자리만 아래에서 URL로 덮는다. */
+  --inf-sk3-sheet: url('img/sheet/army/ban/footman/ban_footman_sk3_sheet_A.png');   /* 2026-08-19 실물 배선 */
+  --inf-sk4-sheet: url('img/sheet/army/ban/footman/ban_footman_sk4_sheet_A.png');   /* 2026-08-19 실물 배선 */
   --spr-sk3-sheet: var(--spr-sk2-sheet); --arc-sk3-sheet: var(--arc-sk2-sheet);
   --spr-sk4-sheet: var(--spr-sk2-sheet); --arc-sk4-sheet: var(--arc-sk2-sheet);
-  --inf-cav-sheet: url('img/sheet/army/ban/ban_footman_cav_walking_sheet_A.png');
-  --arc-cav-sheet: url('img/sheet/army/ban/ban_archer_cav_walking_sheet_A.png');
-  --spr-cav-sheet: url('img/sheet/army/ban/ban_spearman_cav_walking_sheet_A.png');
-  --inf-cav-atk-sheet: url('img/sheet/army/ban/ban_footman_cav_atk_sheet_A.png');
-  --arc-cav-atk-sheet: url('img/sheet/army/ban/ban_archer_cav_atk_sheet_A.png');
-  --spr-cav-atk-sheet: url('img/sheet/army/ban/ban_spearman_cav_atk_sheet_A.png');
+  --inf-cav-sheet: url('img/sheet/army/ban/footman/ban_footman_cav_walking_sheet_A.png');
+  --arc-cav-sheet: url('img/sheet/army/ban/archer/ban_archer_cav_walking_sheet_A.png');
+  --spr-cav-sheet: url('img/sheet/army/ban/spearman/ban_spearman_cav_walking_sheet_A.png');
+  --inf-cav-atk-sheet: url('img/sheet/army/ban/footman/ban_footman_cav_atk_sheet_A.png');
+  --arc-cav-atk-sheet: url('img/sheet/army/ban/archer/ban_archer_cav_atk_sheet_A.png');
+  --spr-cav-atk-sheet: url('img/sheet/army/ban/spearman/ban_spearman_cav_atk_sheet_A.png');
   --inf-aa: url('img/png/ko/go_sword_atk_A.png');  --inf-ab: url('img/png/ko/go_sword_atk_B.png');
   --spr-aa: url('img/png/ko/go_spear_atk_A.png');  --spr-ab: url('img/png/ko/go_spear_atk_B.png');
-  --spr-atk-sheet: url('img/sheet/army/ban/ban_spearman_atk_sheet_A.png');
+  --spr-atk-sheet: url('img/sheet/army/ban/spearman/ban_spearman_atk_sheet_A.png');
   --spr-atk-anim: sheetAtkSpr;
   /* 영웅 — 진영당 1명. 병사와 같은 시트 계약(걷기 8칸·공격 4칸 · 340x270)이라 산수도 같다.
    * ⚠ 이 기본 블록은 곧 반포(wei)다 — 여기 넣은 값은 선언 안 한 진영에 상속된다.
@@ -1514,47 +2116,58 @@ body.in-dungeon .dungeon-stairs {
   --hero-atk-sheet: url('img/sheet/npc/hero/hero_blue_atk_sheet_A.png');
   --hero-k: 1;      /* 영웅 확대 배수 — .hero-unit 만 1을 넘긴다(아래) */
   --arc-atk-anim: sheetAtkArc;
-  --arc-atk-sheet: url('img/sheet/army/ban/ban_archer_atk_sheet_A.png');
+  --arc-atk-sheet: url('img/sheet/army/ban/archer/ban_archer_atk_sheet_A.png');
   --arc-atk-h: 64px; --arc-atk-frame: 166.4px; /* 520×200 공격 칸 · 좌우 캔버스 2배 */
-  --inf-cav-sk1-sheet: url('img/sheet/army/ban/ban_footman_cav_sk1_sheet_A.png');
-  --arc-cav-sk1-sheet: url('img/sheet/army/ban/ban_archer_cav_sk1_sheet_A.png');
-  --spr-cav-sk1-sheet: url('img/sheet/army/ban/ban_spearman_cav_sk1_sheet_A.png');
+  --inf-cav-sk1-sheet: url('img/sheet/army/ban/footman/ban_footman_cav_sk1_sheet_A.png');
+  --arc-cav-sk1-sheet: url('img/sheet/army/ban/archer/ban_archer_cav_sk1_sheet_A.png');
+  --spr-cav-sk1-sheet: url('img/sheet/army/ban/spearman/ban_spearman_cav_sk1_sheet_A.png');
+}
+/* 2026-08-24 — 반포 창·궁 스킬3·4 실물은 반포 부대에만 준다. 기본 변수에 URL을
+ * 넣으면 파일이 없는 잠실과 규격 불일치인 대치 창병까지 반포 그림을 상속한다. */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) {
+  --spr-sk3-sheet: url('img/sheet/army/ban/spearman/ban_spearman_sk3_sheet_A.png');
+  --spr-sk4-sheet: url('img/sheet/army/ban/spearman/ban_spearman_sk4_sheet_A.png');
+  --arc-sk3-sheet: url('img/sheet/army/ban/archer/ban_archer_sk3_sheet_A.png');
+  --arc-sk4-sheet: url('img/sheet/army/ban/archer/ban_archer_sk4_sheet_A.png');
 }
 .unit.f-shu {   /* 잠실 */
   --hero-sheet:     url('img/sheet/npc/hero/hero_green_walking_sheet_A.png');
   --hero-atk-sheet: url('img/sheet/npc/hero/hero_green_atk_sheet_A.png');
-  --arc-sheet: url('img/sheet/army/jam/jam_archer_walking_sheet_A.png');
-  --spr-sheet: url('img/sheet/army/jam/jam_spearman_walking_sheet_A.png');
+  --arc-sheet: url('img/sheet/army/jam/archer/jam_archer_walking_sheet_A.png');
+  --spr-sheet: url('img/sheet/army/jam/spearman/jam_spearman_walking_sheet_A.png');
   --arc-aa: url('img/png/ko/bak_bow_atk_A.png');    --arc-ab: url('img/png/ko/bak_bow_atk_B.png');
-  --inf-sheet: url('img/sheet/army/jam/jam_footman_walking_sheet_A.png');
-  --inf-atk-sheet: url('img/sheet/army/jam/jam_footman_atk_sheet_A.png');
+  --inf-sheet: url('img/sheet/army/jam/footman/jam_footman_walking_sheet_A.png');
+  --inf-atk-sheet: url('img/sheet/army/jam/footman/jam_footman_atk_sheet_A.png');
   --inf-atk-anim: sheetAtkInf;
-  --inf-sk1-sheet: url('img/sheet/army/jam/jam_footman_sk1_sheet_A.png');
-  --spr-sk1-sheet: url('img/sheet/army/jam/jam_spearman_sk1_sheet_A.png');
-  --arc-sk1-sheet: url('img/sheet/army/jam/jam_archer_sk1_sheet_A.png');
-  --inf-sk2-sheet: url('img/sheet/army/jam/jam_footman_sk2_sheet_A.png');
-  --spr-sk2-sheet: url('img/sheet/army/jam/jam_spearman_sk2_sheet_A.png');
-  --arc-sk2-sheet: url('img/sheet/army/jam/jam_archer_sk2_sheet_A.png');
-  /* sk3·4 그림이 아직 반포에만 있다. 기본(.unit)이 반포 실물이라 여기서 되돌리지 않으면
-   * 잠실 부대가 스킬3·4 를 쓸 때 반포 캐릭터가 나온다. 그림이 오면 이 두 줄을 실물로 바꾼다. */
-  --inf-sk3-sheet: var(--inf-sk2-sheet);
-  --inf-sk4-sheet: var(--inf-sk2-sheet);
-  --inf-cav-sheet: url('img/sheet/army/jam/jam_footman_cav_walking_sheet_A.png');
-  --arc-cav-sheet: url('img/sheet/army/jam/jam_archer_cav_walking_sheet_A.png');
-  --spr-cav-sheet: url('img/sheet/army/jam/jam_spearman_cav_walking_sheet_A.png');
-  --inf-cav-atk-sheet: url('img/sheet/army/jam/jam_footman_cav_atk_sheet_A.png');
-  --arc-cav-atk-sheet: url('img/sheet/army/jam/jam_archer_cav_atk_sheet_A.png');
-  --spr-cav-atk-sheet: url('img/sheet/army/jam/jam_spearman_cav_atk_sheet_A.png');
+  --inf-sk1-sheet: url('img/sheet/army/jam/footman/jam_footman_sk1_sheet_A.png');
+  --spr-sk1-sheet: url('img/sheet/army/jam/spearman/jam_spearman_sk1_sheet_A.png');
+  --arc-sk1-sheet: url('img/sheet/army/jam/archer/jam_archer_sk1_sheet_A.png');
+  --inf-sk2-sheet: url('img/sheet/army/jam/footman/jam_footman_sk2_sheet_A.png');
+  --spr-sk2-sheet: url('img/sheet/army/jam/spearman/jam_spearman_sk2_sheet_A.png');
+  --arc-sk2-sheet: url('img/sheet/army/jam/archer/jam_archer_sk2_sheet_A.png');
+  /* 2026-08-24 저녁 — 보병 재출력도 5100×270(6칸) 규격을 통과해 세 병종 다 실물로 돌린다. */
+  --inf-sk3-sheet: url('img/sheet/army/jam/footman/jam_footman_sk3_sheet_A.png');
+  --inf-sk4-sheet: url('img/sheet/army/jam/footman/jam_footman_sk4_sheet_A.png');
+  --spr-sk3-sheet: url('img/sheet/army/jam/spearman/jam_spearman_sk3_sheet_A.png');
+  --spr-sk4-sheet: url('img/sheet/army/jam/spearman/jam_spearman_sk4_sheet_A.png');
+  --arc-sk3-sheet: url('img/sheet/army/jam/archer/jam_archer_sk3_sheet_A.png');
+  --arc-sk4-sheet: url('img/sheet/army/jam/archer/jam_archer_sk4_sheet_A.png');
+  --inf-cav-sheet: url('img/sheet/army/jam/footman/jam_footman_cav_walking_sheet_A.png');
+  --arc-cav-sheet: url('img/sheet/army/jam/archer/jam_archer_cav_walking_sheet_A.png');
+  --spr-cav-sheet: url('img/sheet/army/jam/spearman/jam_spearman_cav_walking_sheet_A.png');
+  --inf-cav-atk-sheet: url('img/sheet/army/jam/footman/jam_footman_cav_atk_sheet_A.png');
+  --arc-cav-atk-sheet: url('img/sheet/army/jam/archer/jam_archer_cav_atk_sheet_A.png');
+  --spr-cav-atk-sheet: url('img/sheet/army/jam/spearman/jam_spearman_cav_atk_sheet_A.png');
   --inf-aa: url('img/png/ko/bak_sword_atk_A.png');  --inf-ab: url('img/png/ko/bak_sword_atk_B.png');
   --spr-aa: url('img/png/ko/bak_spear_atk_A.png');  --spr-ab: url('img/png/ko/bak_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
-  --spr-atk-sheet: url('img/sheet/army/jam/jam_spearman_atk_sheet_A.png');
+  --spr-atk-sheet: url('img/sheet/army/jam/spearman/jam_spearman_atk_sheet_A.png');
   --arc-atk-anim: sheetAtkArc;
-  --arc-atk-sheet: url('img/sheet/army/jam/jam_archer_atk_sheet_A.png');
+  --arc-atk-sheet: url('img/sheet/army/jam/archer/jam_archer_atk_sheet_A.png');
   --arc-atk-h: var(--sheet-h); --arc-atk-frame: var(--sk1-frame); /* 2720×270 · 680×270 4칸 */
-  --inf-cav-sk1-sheet: url('img/sheet/army/jam/jam_footman_cav_sk1_sheet_A.png');
-  --arc-cav-sk1-sheet: url('img/sheet/army/jam/jam_archer_cav_sk1_sheet_A.png');
-  --spr-cav-sk1-sheet: url('img/sheet/army/jam/jam_spearman_cav_sk1_sheet_A.png');
+  --inf-cav-sk1-sheet: url('img/sheet/army/jam/footman/jam_footman_cav_sk1_sheet_A.png');
+  --arc-cav-sk1-sheet: url('img/sheet/army/jam/archer/jam_archer_cav_sk1_sheet_A.png');
+  --spr-cav-sk1-sheet: url('img/sheet/army/jam/spearman/jam_spearman_cav_sk1_sheet_A.png');
 }
 /* 2026-08-13: 마커 루트와 전투 모션을 건드리지 않는 피격 전용 내부 래퍼. */
 .unit .hit-react { transform: translateX(0); filter: none; }
@@ -1566,75 +2179,84 @@ body.in-dungeon .dungeon-stairs {
 .unit.f-wu {    /* 압구정 */
   --hero-sheet:     url('img/sheet/npc/hero/hero_red_walking_sheet_A.png');
   --hero-atk-sheet: url('img/sheet/npc/hero/hero_red_atk_sheet_A.png');
-  --arc-sheet: url('img/sheet/army/ap/ap_archer_walking_sheet_A.png');
-  --spr-sheet: url('img/sheet/army/ap/ap_spearman_walking_sheet_A.png');
+  --arc-sheet: url('img/sheet/army/ap/archer/ap_archer_walking_sheet_A.png');
+  --spr-sheet: url('img/sheet/army/ap/spearman/ap_spearman_walking_sheet_A.png');
   --arc-aa: url('img/png/ko/shin_bow_atk_A.png');    --arc-ab: url('img/png/ko/shin_bow_atk_B.png');
-  --inf-sheet: url('img/sheet/army/ap/ap_footman_walking_sheet_A.png');
-  --inf-atk-sheet: url('img/sheet/army/ap/ap_footman_atk_sheet_A.png');
+  --inf-sheet: url('img/sheet/army/ap/footman/ap_footman_walking_sheet_A.png');
+  --inf-atk-sheet: url('img/sheet/army/ap/footman/ap_footman_atk_sheet_A.png');
   --inf-atk-anim: sheetAtkInf;
-  --inf-sk1-sheet: url('img/sheet/army/ap/ap_footman_sk1_sheet_A.png');
-  --spr-sk1-sheet: url('img/sheet/army/ap/ap_spearman_sk1_sheet_A.png');
-  --arc-sk1-sheet: url('img/sheet/army/ap/ap_archer_sk1_sheet_A.png');
-  --inf-sk2-sheet: url('img/sheet/army/ap/ap_footman_sk2_sheet_A.png');
-  --spr-sk2-sheet: url('img/sheet/army/ap/ap_spearman_sk2_sheet_A.png');
-  --arc-sk2-sheet: url('img/sheet/army/ap/ap_archer_sk2_sheet_A.png');
-  /* sk3·4 는 아직 그림이 없다 — 반포 것이 새지 않도록 자기 sk2 로 되돌린다(잠실 블록 주석 참조). */
-  --inf-sk3-sheet: var(--inf-sk2-sheet);
-  --inf-sk4-sheet: var(--inf-sk2-sheet);
-  --inf-cav-sheet: url('img/sheet/army/ap/ap_footman_cav_walking_sheet_A.png');
-  --arc-cav-sheet: url('img/sheet/army/ap/ap_archer_cav_walking_sheet_A.png');
-  --spr-cav-sheet: url('img/sheet/army/ap/ap_spearman_cav_walking_sheet_A.png');
-  --inf-cav-atk-sheet: url('img/sheet/army/ap/ap_footman_cav_atk_sheet_A.png');
-  --arc-cav-atk-sheet: url('img/sheet/army/ap/ap_archer_cav_atk_sheet_A.png');
-  --spr-cav-atk-sheet: url('img/sheet/army/ap/ap_spearman_cav_atk_sheet_A.png');
+  --inf-sk1-sheet: url('img/sheet/army/ap/footman/ap_footman_sk1_sheet_A.png');
+  --spr-sk1-sheet: url('img/sheet/army/ap/spearman/ap_spearman_sk1_sheet_A.png');
+  --arc-sk1-sheet: url('img/sheet/army/ap/archer/ap_archer_sk1_sheet_A.png');
+  --inf-sk2-sheet: url('img/sheet/army/ap/footman/ap_footman_sk2_sheet_A.png');
+  --spr-sk2-sheet: url('img/sheet/army/ap/spearman/ap_spearman_sk2_sheet_A.png');
+  --arc-sk2-sheet: url('img/sheet/army/ap/archer/ap_archer_sk2_sheet_A.png');
+  /* 2026-08-24 — sk3·4 실물 도착. 세 병종 다 계약 규격을 통과했다. */
+  --inf-sk3-sheet: url('img/sheet/army/ap/footman/ap_footman_sk3_sheet_A.png');
+  --inf-sk4-sheet: url('img/sheet/army/ap/footman/ap_footman_sk4_sheet_A.png');
+  --spr-sk3-sheet: url('img/sheet/army/ap/spearman/ap_spearman_sk3_sheet_A.png');
+  --spr-sk4-sheet: url('img/sheet/army/ap/spearman/ap_spearman_sk4_sheet_A.png');
+  --arc-sk3-sheet: url('img/sheet/army/ap/archer/ap_archer_sk3_sheet_A.png');
+  --arc-sk4-sheet: url('img/sheet/army/ap/archer/ap_archer_sk4_sheet_A.png');
+  --inf-cav-sheet: url('img/sheet/army/ap/footman/ap_footman_cav_walking_sheet_A.png');
+  --arc-cav-sheet: url('img/sheet/army/ap/archer/ap_archer_cav_walking_sheet_A.png');
+  --spr-cav-sheet: url('img/sheet/army/ap/spearman/ap_spearman_cav_walking_sheet_A.png');
+  --inf-cav-atk-sheet: url('img/sheet/army/ap/footman/ap_footman_cav_atk_sheet_A.png');
+  --arc-cav-atk-sheet: url('img/sheet/army/ap/archer/ap_archer_cav_atk_sheet_A.png');
+  --spr-cav-atk-sheet: url('img/sheet/army/ap/spearman/ap_spearman_cav_atk_sheet_A.png');
   --inf-aa: url('img/png/ko/shin_sword_atk_A.png');  --inf-ab: url('img/png/ko/shin_sword_atk_B.png');
   --spr-aa: url('img/png/ko/shin_spear_atk_A.png');  --spr-ab: url('img/png/ko/shin_spear_atk_B.png');
-  --spr-atk-sheet: url('img/sheet/army/ap/ap_spearman_atk_sheet_A.png');
+  --spr-atk-sheet: url('img/sheet/army/ap/spearman/ap_spearman_atk_sheet_A.png');
   --spr-atk-anim: sheetAtkSpr;
   --arc-atk-anim: sheetAtkArc;
-  --arc-atk-sheet: url('img/sheet/army/ap/ap_archer_atk_sheet_A.png');
+  --arc-atk-sheet: url('img/sheet/army/ap/archer/ap_archer_atk_sheet_A.png');
   --arc-atk-h: 52px; --arc-atk-frame: 135.2px;
-  --inf-cav-sk1-sheet: url('img/sheet/army/ap/ap_footman_cav_sk1_sheet_A.png');
-  --arc-cav-sk1-sheet: url('img/sheet/army/ap/ap_archer_cav_sk1_sheet_A.png');
-  --spr-cav-sk1-sheet: url('img/sheet/army/ap/ap_spearman_cav_sk1_sheet_A.png');
+  --inf-cav-sk1-sheet: url('img/sheet/army/ap/footman/ap_footman_cav_sk1_sheet_A.png');
+  --arc-cav-sk1-sheet: url('img/sheet/army/ap/archer/ap_archer_cav_sk1_sheet_A.png');
+  --spr-cav-sk1-sheet: url('img/sheet/army/ap/spearman/ap_spearman_cav_sk1_sheet_A.png');
 }
 .unit.f-jin {   /* 대치 = 전용 아트(dae) */
   /* ⚠ 대치 진영색은 보라인데 영웅 깃털은 노랑이다 — 아트가 그렇게 채택됐다(2026-08-07 사용자 결정).
    *   진영 판별은 이름표·영토 색이 하고, 영웅 그림은 그대로 둔다. 색을 맞추려 아트를 다시 뽑지 말 것. */
   --hero-sheet:     url('img/sheet/npc/hero/hero_yellow_walking_sheet_A.png');
   --hero-atk-sheet: url('img/sheet/npc/hero/hero_yellow_atk_sheet_A.png');
-  --arc-sheet: url('img/sheet/army/dae/dae_archer_walking_sheet_A.png');
-  --spr-sheet: url('img/sheet/army/dae/dae_spearman_walking_sheet_A.png');
+  --arc-sheet: url('img/sheet/army/dae/archer/dae_archer_walking_sheet_A.png');
+  --spr-sheet: url('img/sheet/army/dae/spearman/dae_spearman_walking_sheet_A.png');
   --arc-aa: url('img/png/ko/dae_bow_atk_A.png');    --arc-ab: url('img/png/ko/dae_bow_atk_B.png');
-  --inf-sheet: url('img/sheet/army/dae/dae_footman_walking_sheet_A.png');
-  --inf-atk-sheet: url('img/sheet/army/dae/dae_footman_atk_sheet_A.png');
+  --inf-sheet: url('img/sheet/army/dae/footman/dae_footman_walking_sheet_A.png');
+  --inf-atk-sheet: url('img/sheet/army/dae/footman/dae_footman_atk_sheet_A.png');
   --inf-atk-anim: sheetAtkInfDae;
-  --inf-sk1-sheet: url('img/sheet/army/dae/dae_footman_sk1_sheet_A.png');
-  --spr-sk1-sheet: url('img/sheet/army/dae/dae_spearman_sk1_sheet_A.png');
-  --arc-sk1-sheet: url('img/sheet/army/dae/dae_archer_sk1_sheet_A.png');
-  --inf-sk2-sheet: url('img/sheet/army/dae/dae_footman_sk2_sheet_A.png');
-  --spr-sk2-sheet: url('img/sheet/army/dae/dae_spearman_sk2_sheet_A.png');
-  --arc-sk2-sheet: url('img/sheet/army/dae/dae_archer_sk2_sheet_A.png');
-  /* sk3·4 는 아직 그림이 없다 — 반포 것이 새지 않도록 자기 sk2 로 되돌린다(잠실 블록 주석 참조). */
-  --inf-sk3-sheet: var(--inf-sk2-sheet);
-  --inf-sk4-sheet: var(--inf-sk2-sheet);
-  --inf-cav-sheet: url('img/sheet/army/dae/dae_footman_cav_walking_sheet_A.png');
-  --arc-cav-sheet: url('img/sheet/army/dae/dae_archer_cav_walking_sheet_A.png');
-  --spr-cav-sheet: url('img/sheet/army/dae/dae_spearman_cav_walking_sheet_A.png');
-  --inf-cav-atk-sheet: url('img/sheet/army/dae/dae_footman_cav_atk_sheet_A.png');
-  --arc-cav-atk-sheet: url('img/sheet/army/dae/dae_archer_cav_atk_sheet_A.png');
-  --spr-cav-atk-sheet: url('img/sheet/army/dae/dae_spearman_cav_atk_sheet_A.png');
+  --inf-sk1-sheet: url('img/sheet/army/dae/footman/dae_footman_sk1_sheet_A.png');
+  --spr-sk1-sheet: url('img/sheet/army/dae/spearman/dae_spearman_sk1_sheet_A.png');
+  --arc-sk1-sheet: url('img/sheet/army/dae/archer/dae_archer_sk1_sheet_A.png');
+  --inf-sk2-sheet: url('img/sheet/army/dae/footman/dae_footman_sk2_sheet_A.png');
+  --spr-sk2-sheet: url('img/sheet/army/dae/spearman/dae_spearman_sk2_sheet_A.png');
+  --arc-sk2-sheet: url('img/sheet/army/dae/archer/dae_archer_sk2_sheet_A.png');
+  /* 2026-08-24 저녁 — 보병·창병 재출력이 규격을 통과해 세 병종 다 실물로 돌린다.
+   * (보병 5100×270 = 6칸 · 창병 2720×270 = 8칸 — 옛 3.2칸/12칸 시트는 교체됐다) */
+  --inf-sk3-sheet: url('img/sheet/army/dae/footman/dae_footman_sk3_sheet_A.png');
+  --inf-sk4-sheet: url('img/sheet/army/dae/footman/dae_footman_sk4_sheet_A.png');
+  --spr-sk3-sheet: url('img/sheet/army/dae/spearman/dae_spearman_sk3_sheet_A.png');
+  --spr-sk4-sheet: url('img/sheet/army/dae/spearman/dae_spearman_sk4_sheet_A.png');
+  --arc-sk3-sheet: url('img/sheet/army/dae/archer/dae_archer_sk3_sheet_A.png');
+  --arc-sk4-sheet: url('img/sheet/army/dae/archer/dae_archer_sk4_sheet_A.png');
+  --inf-cav-sheet: url('img/sheet/army/dae/footman/dae_footman_cav_walking_sheet_A.png');
+  --arc-cav-sheet: url('img/sheet/army/dae/archer/dae_archer_cav_walking_sheet_A.png');
+  --spr-cav-sheet: url('img/sheet/army/dae/spearman/dae_spearman_cav_walking_sheet_A.png');
+  --inf-cav-atk-sheet: url('img/sheet/army/dae/footman/dae_footman_cav_atk_sheet_A.png');
+  --arc-cav-atk-sheet: url('img/sheet/army/dae/archer/dae_archer_cav_atk_sheet_A.png');
+  --spr-cav-atk-sheet: url('img/sheet/army/dae/spearman/dae_spearman_cav_atk_sheet_A.png');
   --inf-aa: url('img/png/ko/dae_sword_atk_A.png');  --inf-ab: url('img/png/ko/dae_sword_atk_B.png');
   --spr-aa: url('img/png/ko/dae_spear_atk_A.png');  --spr-ab: url('img/png/ko/dae_spear_atk_B.png');
   --spr-atk-anim: sheetAtkSpr;
-  --arc-atk-sheet: url('img/sheet/army/dae/dae_archer_atk_sheet_A.png');
+  --arc-atk-sheet: url('img/sheet/army/dae/archer/dae_archer_atk_sheet_A.png');
   --arc-atk-anim: sheetAtkArc;
   --arc-atk-h: 52px; --arc-atk-frame: 135.2px;
-  --spr-atk-sheet: url('img/sheet/army/dae/dae_spearman_atk_sheet_A.png');
+  --spr-atk-sheet: url('img/sheet/army/dae/spearman/dae_spearman_atk_sheet_A.png');
   --spr-atk-h: 52px; --spr-atk-frame: 67.6px; /* 260×200 시트 — 340×270 걷기 시트와 별도 산수 */
-  --inf-cav-sk1-sheet: url('img/sheet/army/dae/dae_footman_cav_sk1_sheet_A.png');
-  --arc-cav-sk1-sheet: url('img/sheet/army/dae/dae_archer_cav_sk1_sheet_A.png');
-  --spr-cav-sk1-sheet: url('img/sheet/army/dae/dae_spearman_cav_sk1_sheet_A.png');
+  --inf-cav-sk1-sheet: url('img/sheet/army/dae/footman/dae_footman_cav_sk1_sheet_A.png');
+  --arc-cav-sk1-sheet: url('img/sheet/army/dae/archer/dae_archer_cav_sk1_sheet_A.png');
+  --spr-cav-sk1-sheet: url('img/sheet/army/dae/spearman/dae_spearman_cav_sk1_sheet_A.png');
 }
 /* ---- 걷기 상하 흔들림 = '아트로 주지 말고 코드로 준다' ----
  * 원칙: PNG는 **발끝을 항상 같은 높이에 맞추고**, 흔들림은 아래 pngBob 애니메이션이 만든다.
@@ -1656,9 +2278,12 @@ body.in-dungeon .dungeon-stairs {
 /* 기병은 일반 병종을 대체하지 않는 별도 상태다. 아직 기병 걷기 시트가 없는 진영·병종은
  * 같은 진영의 일반 걷기 시트를 큰 칸에 맞춰 쓰고, 파일이 들어오는 즉시 전용 변수로 바뀐다. */
 .unit.mounted .char-png.c-cav {
+  /* 2026-08-24 — 기립 시트가 없어 걷기 시트 중 멈춰 선 2번 칸을 대기 자세로 쓴다. */
+  --cav-idle-frame: 2;
   width: calc(var(--cav-frame) + 1.1px); height: calc(var(--cav-h) + 2px);
   margin-top: calc(-1 * var(--cav-grow));
-  background-size: auto var(--cav-h); background-position: 0 calc(100% + var(--cav-foot));
+  background-size: auto var(--cav-h);
+  background-position: calc(var(--cav-frame) * -1 * var(--cav-idle-frame)) calc(100% + var(--cav-foot));
 }
 .unit.mounted .char-png.c-cav.c-inf {
   --cav-sheet: var(--inf-cav-sheet, var(--inf-sheet));
@@ -1759,7 +2384,7 @@ body.in-dungeon .dungeon-stairs {
 /* 보병 공격 — 나라가 --inf-atk-sheet(4칸 시트)를 선언하면 그 나라만 시트로 재생한다.
  * 선언 안 한 나라는 그대로 옛 2프레임(pngAtkInf). 공격 시트는 나라마다 따로 채택되는 중이라
  * 한 판 안에서 두 방식이 섞여도 되게 만든 것이다. 나라 블록에 두 줄만 넣으면 바뀐다:
- *     --inf-atk-sheet: url('img/sheet/army/ap/ap_footman_atk_sheet_A.png');
+ *     --inf-atk-sheet: url('img/sheet/army/ap/footman/ap_footman_atk_sheet_A.png');
  *     --inf-atk-anim: sheetAtkInf;
  * ✅ 2026-08-01: 이 판의 **전 나라가 선언 완료** — 지금 폴백(pngAtkInf)으로 도는 나라는 없다.
  *   그래도 폴백은 남겨 둔다(새 나라를 열었는데 시트가 아직 없을 때의 안전망). */
@@ -2085,7 +2710,7 @@ body.in-dungeon .dungeon-stairs {
  * 예전엔 보병만 시트 재생 틀이 있었다. 그래서 궁병·창병 공격 시트를 채택해 게임에 넣어도
  * 화면은 옛 2프레임 그대로였고, 설치는 "완료" 라고 말했다(에셋 툴이 그걸 ×로 알려 주긴 했다).
  * 이제 셋 다 나라 블록에 두 줄만 넣으면 켜진다:
- *     --spr-atk-sheet: url('img/sheet/army/ban/ban_spearman_atk_sheet_A.png');
+ *     --spr-atk-sheet: url('img/sheet/army/ban/spearman/ban_spearman_atk_sheet_A.png');
  *     --spr-atk-anim: sheetAtkSpr;
  * 두 줄은 에셋 툴의 [🎮 설치]가 양판에 자동으로 넣는다(pipeline/wire.py).
  * 폴백(pngAtkArc·pngAtkSpear)은 남겨 둔다 — 시트를 아직 안 뽑은 나라는 옛 2프레임으로 돈다.
@@ -2146,8 +2771,11 @@ body.in-dungeon .dungeon-stairs {
  *   두면 그림 없는 개체가 남의 그림을 입는다. */
 .sage-marker { cursor: pointer; text-align: center; }
 .sage-marker .name-tag {
-  margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
-  background: rgba(20,24,32,.85); color: var(--sage-color, #cbd5e1); white-space: nowrap; display: inline-block;
+  /* 2026-08-24 — 말을 걸어야 하는 도사가 주변 NPC보다 잘 읽히도록 이름판을 키운다. */
+  margin-bottom: 3px; font-size: 15px; font-weight: 800; padding: 2px 9px; border-radius: 8px;
+  background: rgba(16,20,28,.92); color: var(--sage-color, #e8eef7);
+  box-shadow: 0 2px 8px rgba(0,0,0,.55);
+  white-space: nowrap; display: inline-block;
 }
 .sage-marker.sage-ally .name-tag { box-shadow: 0 0 0 1px rgba(120,220,150,.8); }
 .sage-marker .sage-emoji { font-size: 26px; filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); transition: transform .2s; }

@@ -12,8 +12,8 @@
 'use strict';
 
 /* ---------- 그림 (2026-08-07 채택·설치 완료) ----------
- * ⚠ **영웅과 방식이 다르다.** 영웅은 진영당 1명이라 진영 CSS 변수(--hero-sheet) 하나로
- *   끝났지만, 도사는 **진영당 2명이고 둘의 그림이 서로 다르다**(_1 = 뚱뚱 · _2 = 평범).
+ * ⚠ **영웅과 방식이 다르다.** 영웅 둘은 같은 진영 CSS 변수(--hero-sheet)를 쓰지만,
+ *   도사는 **진영당 2명이고 둘의 그림이 서로 다르다**(_1 = 뚱뚱 · _2 = 평범).
  *   진영 클래스로는 못 가르므로 마커를 만들 때 **개체마다** --sage-sheet 를 박는다.
  *
  * ⚠ 표에 없는 자리는 이모지로 남는다 — 전역 스위치 하나로 켜면 그림 없는 개체가
@@ -66,6 +66,9 @@ const TOWN_NPC_GIFT_KIND = Object.freeze({
   farmer: 'buff', farmwife: 'peach', porter: 'mp', maiden: 'mp',
   merchant: 'gold', smith: 'equipment', fisher: 'fish', butcher: 'meat',
 });
+/* 2026-08-24 — 푸주한 선물은 먹지 못하는 재료 대신 기존 상급 동물고기 버프를 쓴다.
+ * 등급과 효과는 item_defs.js 정본을 그대로 따른다. */
+const BUTCHER_GIFT_ID = 'premium_animal_meat';
 const TOWN_NPC_LINES = Object.freeze({
   farmer: [
     '올해는 볕이 좋았소. 이거라도 가져가시오.',
@@ -225,8 +228,42 @@ if (typeof window !== 'undefined') window.npcNarration = {
 };
 
 /* ---------- 배치 ---------- */
+/* 2026-08-24 — 그림 순서에 맞춰 [0] 도사와 [1] 거사의 이름을 진영별로 고정한다. */
+const SAGE_NAMES = {
+  wei: ['구축도사 재초환', '급매거사 반등'],     // 舊築道士 再超還 · 急賣居士 潘騰
+  shu: ['호재도사 실거주', '불장거사 마용성'], // 好材道士 實居住 · 佛場居士 馬龍城
+  wu:  ['국장도사 고숙피', '미장거사 나수탁'], // 國場道士 高宿疲 · 美場居士 羅須卓
+  jin: ['기말도사 진도', '등급거사 입결'],     // 期末道士 進度 · 等級居士 入結
+};
+/* 2026-08-24 — 도사·거사 대사는 나중에 등록한다. 키는 [진영][슬롯]이며
+ * 0은 도사, 1은 거사다. 빈 배열은 기존의 '…' 폴백을 유지한다. */
+const SAGE_LINES = {
+  wei: [[], []],
+  shu: [[], []],
+  wu:  [[], []],
+  jin: [[], []],
+};
+function sageLineFor(sage) {
+  const pool = ((SAGE_LINES[sage && sage.kingdom] || [])[sage && sage.slot] || []);
+  if (!pool.length) return null;
+  const index = Number.isInteger(sage.lineIdx) ? sage.lineIdx : 0;
+  sage.lineIdx = (index + 1) % pool.length;
+  return pool[index];
+}
+/* 2026-08-24 — 기존 narration-request 창구에 도사 대사표 공급자를 연결한다. */
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('gangnam:narration-request', (ev) => {
+    const d = ev && ev.detail;
+    if (!d || !d.speaker || d.speaker.role !== 'sage' || typeof d.speak !== 'function') return;
+    const sage = sages.find(s => s.name === d.speaker.name);
+    const line = sage ? sageLineFor(sage) : null;
+    if (line) d.speak(line);
+  });
+}
 function sageName(k, i) {
-  // 이름은 지역명만 쓴다(아파트 실명·상표 금지 — 헌법). 둘을 구분할 수 있게 번호를 붙인다.
+  const fixed = (SAGE_NAMES[k] || [])[i];
+  if (fixed) return fixed;
+  // 2026-08-24 — 진영이나 슬롯이 늘어나 이름이 비면 지역명·번호로 안전하게 떨어진다.
   const base = (typeof guShort === 'function' && KINGDOMS[k]) ? guShort(KINGDOMS[k].capital) : '';
   return `${base} 도사${i > 0 ? ' ' + (i + 1) : ''}`;
 }
@@ -273,6 +310,7 @@ function spawnSage(k, i) {
   el.querySelector('.name-tag').textContent = s.name;
   el.addEventListener('click', (ev) => { ev.stopPropagation(); sageTalk(s); });
   s.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(s.pos).addTo(map);
+  s.slot = i;
   sages.push(s);
   return s;
 }
@@ -419,6 +457,10 @@ function kingdomFallbackDong(k, from) {
   return mine.sort((a, b) => score(b) - score(a)
     || (base ? haversine(GU_OFFICE[a], base) - haversine(GU_OFFICE[b], base) : 0))[0];
 }
+/** 지금 빼앗긴 동이 이 나라 인물들의 현 거처인가 — 첫 피난처를 다시 잃을 때도 쓴다. */
+function kingdomNpcHomeIs(k, dong) {
+  return !!k && !!dong && npcHomeDong[k] === dong;
+}
 /** 한 국의 지원 NPC·도사를 남은 성으로 옮긴다. 옮길 성이 없으면 지도에서 내린다. */
 function relocateKingdomNpcs(k, from = null) {
   const dong = kingdomFallbackDong(k, from);
@@ -537,7 +579,8 @@ function townNpcGiveGift(npc, rng = Math.random) {
   } else if (kind === 'fish') {
     result = townNpcGiftResult(npc, POTION_BY_ID.dried_rockfish, true, '🐟');
   } else if (kind === 'meat') {
-    result = townNpcGiftResult(npc, ITEM_BY_ID.raw_meat, false, '🥩');
+    // 2026-08-24 — 생고기 재료 대신 바로 사용할 수 있는 고기 버프를 물약칸에 넣는다.
+    result = townNpcGiftResult(npc, POTION_BY_ID[BUTCHER_GIFT_ID], true, '🥓');
   } else {
     const tier = townNpcGiftTier(rng);
     const pool = kind === 'equipment' ? townNpcSmithPool(tier, player.type) : townNpcPotionPool(kind, tier);

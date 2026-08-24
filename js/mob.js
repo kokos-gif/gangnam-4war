@@ -155,11 +155,32 @@ function mobIconHTML(t, boss, visualOptions = null) {
      *   (늑대와 곰이 같은 클래스다). 그림을 이미 인라인으로 꽂고 있으니 같은 자리에 얹는다.
      * 값은 완성된 px·s 다(배수가 아니다) — 여기서는 곱할 상대(:root 숫자)를 읽을 수 없다.
      * 없으면 아무것도 안 꽂는다 → :root 의 전역값 그대로다. */
-    const lk = visual.useTypeLook === false ? {} : (t.look || {});
-    const sz = useBoss ? lk.bossH : lk.h, wk = useBoss ? (lk.bossWalk ?? lk.walk) : lk.walk;
+    /* 2026-08-23 — 변종별 덮어쓰기(lookVars). 종 하나에 값 하나뿐이라 돈깨비
+     * 10 변종이 한 줄을 나눠 썼는데, 공격 시트 속 인물 크기가 변종마다
+     * 0.72~1.00 으로 갈려서(땅 0.72 · 기본 1.00) 한 값으로 둘을 동시에 못 맞췄다.
+     * look 위에 **겹쳐** 읽는 이유: 변종 줄에는 종과 다른 항목만 들어 있다.
+     * 통째로 갈아 끼우면 h·walk 를 안 적은 변종이 크기·속도를 잃는다. */
+    /* ⚠ **우두머리는 lookVars 를 안 읽는다.** 변종 문자열이 같아도 그림이 다르다:
+     *   일반 v='black' -> black_bear_…      우두머리 v='black' -> boss_black_bear_…
+     * 돈깨비는 더 심하다 — 'big' 은 boss 목록에만 있어서 v='big' 은 **항상**
+     * 우두머리다. 그런데 그 값은 아무도 안 쓰는 big_dokkaebi_… 를 재서 나온 것이라,
+     * 그대로 먹이면 우두머리가 15% 크게 선다(실측 2026-08-23 리뷰).
+     * 우두머리 몫은 bossH·bossWalk 라는 제 통로가 이미 있다. */
+    const lkv = (!useBoss && t.lookVars && t.lookVars[v]) || {};
+    const lk = visual.useTypeLook === false ? {} : { ...(t.look || {}), ...lkv };
+    /* ⚠ 우두머리 높이도 **제 종 값으로 떨어진다**(bossWalk ?? walk 와 같은 관용구).
+     * 폴백이 없던 동안 돈깨비왕은 :root 의 --mob-boss-h(72px)로 서고 부하는 종 값
+     * 139.7px 로 서서, 왕이 부하의 절반 크기였다(2026-08-23 리뷰 실측).
+     * 영향은 '우두머리가 있고 look.h 도 있는' 항목뿐이다 — 지금은 돈깨비 하나다
+     * (곰·표범은 우두머리는 있지만 look 이 없어 전과 같이 :root 를 쓴다). */
+    const sz = useBoss ? (lk.bossH ?? lk.h) : lk.h,
+          wk = useBoss ? (lk.bossWalk ?? lk.walk) : lk.walk;
+    // 공격 배수도 우두머리 몫이 따로다 — 위 sz·wk 와 **같은 관용구**(bossWalk ?? walk).
+    // 그림이 다르므로(boss_big_… 와 big_…) 한 값을 나눠 쓰면 한쪽이 반드시 틀어진다.
+    const ak = useBoss ? (lk.bossAtkK ?? lk.atkK) : lk.atkK;
     const look = [sz ? `--mob-${useBoss ? 'boss-' : ''}h:${sz}px` : '',
                   wk ? `--mob-walk:${wk}s` : '',
-                  lk.atkK ? `--mob-atk-k:${lk.atkK}` : ''].filter(Boolean).join(';');
+                  ak ? `--mob-atk-k:${ak}` : ''].filter(Boolean).join(';');
     const style = [`--mob-sheet-walk:url('${walkPath}')`, atk, look].filter(Boolean).join(';');
     const optional = s.optional === true;
     const walkData = optional ? ` data-mob-sheet-walk="${walkPath}"` : '';

@@ -519,7 +519,7 @@ const POLICE_POS = {
   '수원시': [127.03999, 37.26516], '강화군': [126.48691, 37.74724], '인천': [126.70739, 37.44196],
 };
 /* 읍·면 행정복지센터 (upmyun.png 배치) — 색=부모 시·군 진영. k: wei/shu/wu.
- * upmyun.png 열: 0=백제·1=고구려·2=신라 (UPMYUN_COL). 좌표 OSM 지오코딩 + 폴리곤(supportAt) 검증 */
+ * upmyun.png 열: 0=백제·1=고구려·2=신라 (UPMYUN_COL). 좌표 OSM 지오코딩 + 폴리곤(supportAt) 검증 (옛 부모 시트 · 시즌0 미사용) */
 const UPMYUN_COL = { shu: 0, wei: 1, wu: 2, jin: 1 }; // jin=파랑 열 재사용
 const UPMYUN = {}; // 시즌0: 읍·면 지원 시스템 비활성 (맵이 좁아 불필요 — 데이터만 비움)
 const upmyunCd = {}; // 읍·면명 → 재수령 가능 gameTime
@@ -577,7 +577,7 @@ function initSupportFlags() {
     if (!hallPos) return;
     const color = KINGDOMS[k].color;
     const short = city.replace(/[시군]$/, ''); // 평택시 → 평택, 인천 → 인천
-    const vN = BLDG_COL[k];                      // 건물 3종 = 진영 시트(0=고구려 파랑·1=백제 초록·2=신라 빨강)
+    const vN = BLDG_COL[k];                      // 건물 3종 = 진영 시트(0=고구려 파랑·1=백제 초록·2=신라 빨강) (옛 부모 시트 · 시즌0 미사용)
 
     // 지방군영 위치(경찰서) — 시청과 너무 가까우면 바깥으로 밀어 겹침 방지
     let barrPos = POLICE_POS[city] ? POLICE_POS[city].slice() : null;

@@ -240,6 +240,18 @@ function dungeonSpawnMobs(floor) {
         mob.maxHp = Math.max(1, Math.round(mob.maxHp * power));
         mob.hp = mob.maxHp;
       }
+      /* 2026-08-24 — 최종 층의 위압감은 전투 수치와 분리해 내부 몹 그림 크기만 키운다. */
+      const scale = Math.max(0.1, Number(floor.mobScale) || 1);
+      if (scale !== 1 && mob.el) {
+        const sprite = mob.el.querySelector('.mob-png, .mob-emoji');
+        if (sprite && typeof getComputedStyle === 'function') {
+          const computed = getComputedStyle(sprite);
+          for (const v of ['--mob-h', '--mob-boss-h']) {
+            const cur = parseFloat(computed.getPropertyValue(v));
+            if (Number.isFinite(cur) && cur > 0) sprite.style.setProperty(v, `${Math.round(cur * scale)}px`);
+          }
+        }
+      }
       mob.dungeonSafePos = mob.pos.slice();
       DUNGEON_RUNTIME.mobs.push(mob);
     }

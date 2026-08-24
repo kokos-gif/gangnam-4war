@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>강남 4국지 — 시즌0 데모</title>
+<title>강남 4국지 — 강남에서 한판 붙자</title>
 <link href="vendor/maplibre-gl/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=20260823-signpad" rel="stylesheet">
+<link href="style.css?v=20260824-cardstage2" rel="stylesheet">
 <link href="img/ui/wide_frames/frame-themes.css?v=20260823-dialogframe1" rel="stylesheet">
 <!-- 에셋 툴(char_make_tool)이 통째로 쓰는 파일. 손으로 고치지 말 것 —
      UI 작업대의 [게임에 넣기] 가 그림 경로와 9분할 숫자를 여기 적는다. -->
@@ -17,6 +17,83 @@
 <div id="hit-fx-flash" aria-hidden="true"></div>
 <div id="enemy-entry-warning" class="hidden" role="alert" aria-live="assertive">
   <strong>⚠ 적진에 들어왔습니다.</strong>
+</div>
+
+<!-- 메인 페이지 · 인트로 — 다른 오버레이 위에 앉았다가 사라진다.
+     ⚠ 이 상자는 액자(js/wide_frame_theme.js)에 등록하지 않는다. 한지 액자 UI 가 아니라
+       전면 그림 한 장이다. 등록하면 그림 위에 나무 테두리가 겹친다.
+     ⚠ 그림은 배경·로고 2장뿐이다. 흔들림·충격파·티끌·반짝임은 전부 CSS 로 만든다. -->
+<div id="intro-overlay" class="hidden" aria-label="강남 4국지 메인 화면">
+  <div id="intro-bg" aria-hidden="true"></div>
+  <div id="intro-motes" aria-hidden="true">
+    <i style="--x:7%;--d:0s;--t:12s;--s:1"></i>
+    <i style="--x:19%;--d:-3.4s;--t:15s;--s:.6"></i>
+    <i style="--x:31%;--d:-7.1s;--t:11s;--s:.8"></i>
+    <i style="--x:44%;--d:-1.8s;--t:17s;--s:.5"></i>
+    <i style="--x:57%;--d:-9.6s;--t:13s;--s:.9"></i>
+    <i style="--x:68%;--d:-5.2s;--t:16s;--s:.6"></i>
+    <i style="--x:79%;--d:-11.3s;--t:12s;--s:.8"></i>
+    <i style="--x:88%;--d:-2.6s;--t:18s;--s:.5"></i>
+    <i style="--x:95%;--d:-8.4s;--t:14s;--s:.7"></i>
+  </div>
+  <div id="intro-ring" aria-hidden="true"></div>
+  <div id="intro-ink" aria-hidden="true"></div>
+  <div id="intro-dust" aria-hidden="true"></div>
+  <div id="intro-logo-wrap" aria-hidden="true">
+    <img id="intro-logo" src="img/ui/intro/main_logo.webp" alt="강남 4국지">
+    <div id="intro-sheen"></div>
+    <!-- 붓글씨 — 마스크가 왼쪽부터 걷히며 쓰이고, 붓끝 빛이 경계를 따라간다. -->
+    <img id="intro-cali" src="img/ui/intro/cali.png" alt="강남에서 한판 붙자!!">
+    <div id="intro-cali-tip"></div>
+  </div>
+  <div id="intro-flash" aria-hidden="true"></div>
+  <div id="intro-menu">
+    <button id="intro-new-btn" type="button">새 게임</button>
+    <div id="intro-auto"><span id="intro-auto-bar"></span></div>
+    <button id="intro-continue-btn" type="button" class="hidden">이어하기</button>
+    <div id="intro-save-info" class="tiny"></div>
+  </div>
+  <div id="intro-badge" aria-hidden="true">시즌0</div>
+</div>
+
+<!-- 2026-08-24 — 카드 화면은 기존 튜토리얼을 덮고 그 버튼을 대신 누르므로
+     .type-choice 3버튼과 #tutorial-begin-btn 을 그대로 유지한다. -->
+<div id="pick-overlay" class="hidden" aria-label="국가와 병종 선택">
+  <div id="pick-bg" aria-hidden="true"></div>
+
+  <p id="pick-hint">출정할 국가를 고르시오</p>
+
+  <div id="pick-fan">
+    <button class="kc k-ban" data-k="wei" type="button"><span class="kc-tag">반포</span></button>
+    <button class="kc k-ap" data-k="wu" type="button"><span class="kc-tag">압구정</span></button>
+    <button class="kc k-jam" data-k="shu" type="button"><span class="kc-tag">잠실</span></button>
+    <button class="kc k-dae" data-k="jin" type="button"><span class="kc-tag">대치</span></button>
+  </div>
+
+  <div id="pick-stage" class="hidden">
+    <div id="pick-stage-head">
+      <strong id="pick-stage-title"></strong>
+      <span id="pick-stage-line"></span>
+    </div>
+    <div id="pick-types">
+      <button class="tc" data-type="inf" type="button">
+        <span class="tc-key">1</span><strong>보병</strong><span class="tc-line">몸으로 막는다 · 궁병에 강함</span>
+      </button>
+      <button class="tc" data-type="arc" type="button">
+        <span class="tc-key">2</span><strong>궁병</strong><span class="tc-line">멀리서 쪼아낸다 · 창병에 강함</span>
+      </button>
+      <button class="tc" data-type="spear" type="button">
+        <span class="tc-key">3</span><strong>창병</strong><span class="tc-line">긴 자루로 버틴다 · 보병에 강함</span>
+      </button>
+    </div>
+    <div id="pick-stage-foot">
+      <button id="pick-go" type="button" disabled>출정</button>
+      <p id="pick-keys">WASD 이동 · 좌클릭 공격</p>
+      <button id="pick-notrain" type="button">훈련 없이 바로 시작</button>
+    </div>
+  </div>
+
+  <button id="pick-skip" type="button">연출 건너뛰기</button>
 </div>
 
 <!-- 첫 출정 튜토리얼 — 레이아웃 이미지는 추후 교체하고 지금은 흐름·접근성만 둔다 -->
@@ -42,22 +119,20 @@
 <!-- 시작 화면 -->
 <div id="start-overlay" class="hidden">
   <div class="start-box">
-    <h1>강남 4국지 <small style="font-size:var(--fs-xs);color:#8a7a5e">시즌0 데모</small></h1>
-    <p class="subtitle">반포 vs 압구정 vs 잠실 vs 대치 — 강남 대장을 가려라</p>
-    <p class="desc">본게임에서 이끌 국가를 선택하세요. 선택한 국가의 역참에서 출정합니다.</p>
+    <h1>강남 4국지 <small style="font-size:var(--fs-xs);color:#8a7a5e">시즌0</small></h1>
+    <!-- 2026-08-24 — 국가 선택에 필요 없는 설명을 걷어내고 명령문 한 줄만 남긴다. -->
+    <p class="start-lead">강남 대장을 가려라</p>
     <div id="main-kingdom-pick" class="main-kingdom-pick" aria-label="본게임 국가 선택">
-      <button class="main-kingdom-btn" data-k="wei" style="--kingdom-color:#3b82f6">반포</button>
-      <button class="main-kingdom-btn" data-k="wu" style="--kingdom-color:#ef4444">압구정</button>
-      <button class="main-kingdom-btn" data-k="shu" style="--kingdom-color:#22c55e">잠실</button>
-      <button class="main-kingdom-btn" data-k="jin" style="--kingdom-color:#a855f7">대치</button>
+      <button class="main-kingdom-btn" data-k="wei" style="--kingdom-color:#3b82f6"><strong>반포</strong><span class="mk-line"></span></button>
+      <button class="main-kingdom-btn" data-k="wu" style="--kingdom-color:#ef4444"><strong>압구정</strong><span class="mk-line"></span></button>
+      <button class="main-kingdom-btn" data-k="shu" style="--kingdom-color:#22c55e"><strong>잠실</strong><span class="mk-line"></span></button>
+      <button class="main-kingdom-btn" data-k="jin" style="--kingdom-color:#a855f7"><strong>대치</strong><span class="mk-line"></span></button>
     </div>
     <div id="load-row" style="margin:6px 0">
       <button id="load-save-btn" class="hidden" style="padding:8px 14px;background:#334155;color:#fff;border:0;border-radius:8px;cursor:pointer;font-size:14px">저장된 게임 불러오기</button>
       <div id="save-info" class="tiny" style="color:#97a0b3;margin-top:4px"></div>
     </div>
-    <p class="hint">튜토리얼에서 고른 병종으로 시작합니다<br>
-    상성: 보병 &gt; 궁병 &gt; 창병 &gt; 보병 · 병력 30% 이하 → 퇴각<br>
-    <span style="color:#8a7a5e">이겨도 현실 서열은 안 바뀝니다만, 기분은 좋습니다.</span></p>
+    <p class="hint">이겨도 현실 서열은 안 바뀝니다만, 기분은 좋습니다.</p>
   </div>
 </div>
 
@@ -317,7 +392,7 @@
 
 <script src="vendor/maplibre-gl/maplibre-gl.js"></script>
 <script src="js/icons.js?v=20260812-icons2"></script><!-- 6×6 생성 시트 절단본으로 화면 이모지를 치환 -->
-<script src="tune_defaults.js?v=20260823-fallbackmp1"></script>
+<script src="tune_defaults.js?v=20260824-fieldfix1"></script>
 <script src="tune_override.js"></script><!-- 에셋 툴의 관리자가 적는 밸런스 값 — tune_defaults 다음·data.js 앞 -->
 <script src="gangnam_dong.js"></script><!-- 강남 3구 법정동 37개 (SEOUL_GU 변수명은 엔진 호환용) + 빈 SUPPORT_GEO -->
 <script src="js/water.js?v=20260813-straight2"></script><!-- 이름+수면 폴리곤 — 한강 차단과 물 판정. 자동 생성: node tools/gen_water.js -->
@@ -325,34 +400,36 @@
 
 <!-- 舊 game.js 분할 (원본 순서 그대로 — 로드 순서 변경 금지, 각 파일 배너 참조) -->
 <script src="item_defs.js?v=20260823-signpad"></script><!-- 🎁 사람이 관리하는 A/B/C 장비·소모품 표. char_make_tool의 [아이템 넣기]는 사용하지 않는다. data.js 앞 -->
-<script src="js/data.js?v=20260823-fallbackmp1"></script>
-<script src="js/audio.js?v=20260822-arena1"></script><!-- 첫 입력 뒤 전투음, 게임 시작 뒤 BGM을 지연 로드 -->
+<script src="js/data.js?v=20260824-fieldfix1"></script>
+<script src="js/audio.js?v=20260824-introbgm1"></script><!-- 첫 입력 뒤 전투음, 게임 시작 뒤 BGM을 지연 로드 -->
 <script src="js/hit_fx.js?v=20260820-skillshake1"></script>
 <script src="js/util.js?v=20260821-arrowanchor1"></script>
 <script src="js/streak.js?v=20260814-g3-streak1"></script>
-<script src="js/squad.js?v=20260822-troopchatter1"></script>
+<script src="js/squad.js?v=20260824-fieldfix1"></script>
 <script src="js/combat.js?v=20260823-fallbackmp1"></script>
 <script src="js/hud.js?v=20260823-buffdrop"></script>
 <script src="js/loop.js?v=20260823-signpad"></script>
-<script src="js/territory.js?v=20260823-fallbackmp1"></script>
-<script src="js/npcs.js?v=20260823-fallbackmp1"></script><!-- 도사·비전투 NPC 배치. 캐시된 옛 npcs.js를 배포 브라우저가 재사용하지 않게 버전 표식 -->
+<script src="js/territory.js?v=20260824-garrison1"></script>
+<script src="js/npcs.js?v=20260824-npcmob1"></script><!-- 도사·비전투 NPC 배치. 캐시된 옛 npcs.js를 배포 브라우저가 재사용하지 않게 버전 표식 -->
 <script src="js/power.js?v=20260815-equipslot1"></script><!-- ⚡ 전투력 — 강남 전용. hud 가 typeof 로 부른다(부모판엔 이 파일이 없다) -->
 <script src="js/fog.js"></script><!-- 🌫 전장의 안개 — 강남 전용·표시 전용. loop 가 typeof 로 부른다. territory(OWN_RINGS·inOwnArea) 뒤에 와야 한다 -->
 <script src="js/sites_lairs.js?v=20260820-reviewfix1"></script><!-- 초반 사냥 소굴·소굴 몹 배치·전과 — territory 뒤, mob 앞 -->
-<script src="js/mob.js?v=20260823-fallbackmp1"></script>
-<script src="js/raid.js?v=20260822-npcgift2"></script>
-<script src="js/quests.js?v=20260823-ui4"></script>
+<script src="js/mob.js?v=20260824-reviewfix1"></script>
+<script src="js/raid.js?v=20260824-meme1"></script>
+<script src="js/quests.js?v=20260824-fieldfix1"></script>
 <script src="js/sites.js?v=20260822-npcgift2"></script>
-<script src="js/dungeon.js?v=20260823-signpad"></script>
+<script src="js/dungeon.js?v=20260824-npcmob1"></script>
 <script src="js/farming.js?v=20260823-buffdrop"></script><!-- 2026-08-20: 외곽 자원·타격 채집·재료 가방 — territory 뒤, app 앞 -->
 <script src="js/save.js?v=20260820-farming1"></script><!-- 저장본 형식 검증·구버전 정규화 — app 앞 -->
-<script src="js/tutorial.js?v=20260823-nochat"></script><!-- 압구정군 잠실성 공성·적 영웅 목표·병종 선택 -->
-<script src="js/app.js?v=20260823-nochat"></script>
+<script src="js/tutorial.js?v=20260824-meme1"></script><!-- 네 진영 첫 공성·적 영웅 목표·병종 선택 -->
+<script src="js/intro.js?v=20260824-introbgm1"></script><!-- 메인 페이지 · 인트로 연출. app.js 의 initApp 이 부른다 -->
+<script src="js/pick.js?v=20260824-cardstage1"></script><!-- 2026-08-24 — 새 게임 뒤 국가·병종을 카드로 고른다 -->
+<script src="js/app.js?v=20260824-startcore1"></script>
 <script src="js/quick.js?v=20260823-signpad"></script><!-- 4열×2줄 스킬·아이템 조작창 — 강남 전용(부모엔 없다) -->
 <script src="js/doll.js?v=20260822-armor1"></script><!-- 장착창(사람 형상) — 강남 전용. 칸 표가 여기 있다 -->
 <script src="js/uimenu.js?v=20260823-narrow"></script><!-- ⚙ 메뉴 — 강남 전용(부모판엔 없다). 여닫이·표시 토글만 담당 -->
 <script src="js/wide_frame_theme.js?v=20260823-reviewfix1"></script><!-- 인게임 패널 단일 프레임 틀 — 그래픽 에셋 완성 뒤 한 곳에서 지정 -->
 <script src="js/diag.js?v=20260814-crowdgeo1"></script><!-- 진단 표시 — 주소에 ?diag=1 을 붙였을 때만 돈다. 평소엔 첫 줄에서 끝나 아무 일도 안 한다 -->
-<script src="js/wasd_move.js?v=20260821-motionfix1"></script>
+<script src="js/wasd_move.js?v=20260824-fieldfix1"></script>
 </body>
 </html>

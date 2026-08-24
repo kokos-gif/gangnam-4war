@@ -114,6 +114,8 @@ const BLDG_DISP = 60; // 진영무관 3×3 시트의 화면상 기준 칸 크기
 const BLDG_DIR = { wei: 'ban', shu: 'jam', wu: 'ap', jin: 'dae' };
 // 서울 밖 지원거점의 옛 3열 시트(vill·barr)만 쓰는 호환 열. 대치 지원거점은 파랑 열 폴백.
 const BLDG_COL = { wei: 0, shu: 1, wu: 2, jin: 0 };
+// ⚠ 이 열 번호는 **옛 부모 시트(고구려·백제·신라)** 전용이다. 살아 있는 진영 건물은
+//    BLDG_DIR 의 개별 파일을 쓴다 — 깃발 글자(반·압·잠·대)는 그 PNG 안에 그려져 있다.
 const BLDG_FILE = {
   bldg: ['castle', 'depot', 'trade'],
   boat: [null, 'clinic', 'training'],
@@ -631,14 +633,14 @@ function captureGu(name, k) {
   const pn = KINGDOMS[prev] ? KINGDOMS[prev].label.split(' ')[0] : '?';
   if (isCapitalGu(name)) {
     log(`🔥🔥 본성 함락!! ${kn}군이 ${pn}의 본성 ${name}를 점령했습니다!!`, 't-siege');
-    /* 2026-08-23 — 원래 본성을 잃은 국의 인물만 남은 성으로 물린다.
-     * 다른 국이 한때 점령했던 적 본성을 다시 빼앗겨도 그 국 인물까지 이동시키면 안 된다. */
-    const fallen = Object.keys(KINGDOMS).find(key => KINGDOMS[key] && KINGDOMS[key].capital === name);
-    if (prev === fallen && typeof relocateKingdomNpcs === 'function') relocateKingdomNpcs(prev, name);
   } else {
     log(`🚩 ${kn}군이 ${name}를 점령! (${pn} → ${kn})`, 't-siege');
   }
-  floatText(GU_OFFICE[name], name + ' 점령!', k === playerKingdom);
+  /* 2026-08-24 — 원래 본성뿐 아니라 첫 피난처를 다시 잃어도 남은 자기 성으로 물린다.
+   * 현재 거처를 직접 대조하므로, 다른 나라가 잠시 가졌던 본성의 재함락에는 반응하지 않는다. */
+  if (typeof kingdomNpcHomeIs === 'function' && kingdomNpcHomeIs(prev, name)
+      && typeof relocateKingdomNpcs === 'function') relocateKingdomNpcs(prev, name);
+  floatText(GU_OFFICE[name], '📈 ' + name + ' 신고가 갱신!', k === playerKingdom);
   if (typeof playGameSound === 'function') playGameSound('capture');
   if (k === playerKingdom && player && prev !== k
       && haversine(player.pos, GU_OFFICE[name]) <= OFFICE_RADIUS
@@ -969,7 +971,7 @@ function spawnGarrison(gu) {
     const taken = [GU_OFFICE[gu], depotPos(gu), clinicPos(gu), trainPos(gu), ...placed];
     const pos = garrisonSpot(gu, bestAng, taken); // 강물·이웃 영역·이미 선 것을 피해 자리를 고른다
     placed.push(pos);
-    const e = new Squad('enemy', types[i % types.length], pos, `${guShort(gu)} 수비대 ${i + 1}`, troopsPer, owner);
+    const e = new Squad('enemy', types[i % types.length], pos, garrisonName(owner, gu, i), troopsPer, owner);
     e.garrison = gu;
     e.patrolHome = pos.slice(); // 순찰 기준점 — 이 주변 GARRISON_PATROL_R 안을 왔다갔다 한다
     e.patrolTo = null;
@@ -1177,7 +1179,7 @@ function spawnHero(k) {
   const hold = typeof questTourSiegeHoldFor === 'function' ? questTourSiegeHoldFor(k) : null;
   const pos = hold ? hold.slice()
     : (r.path ? pointAlong(r.path, start) : (GU_OFFICE[homeDong] || CAPITAL_POS[homeDong])).slice();
-  const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '장군', TUNE.HERO_TROOPS, k);
+  const h = new Squad('enemy', 'hero', pos, heroFullName(k, 0), TUNE.HERO_TROOPS, k);
   h.hero = true;
   /* 공격력·방어력은 일반 병사의 2배 (TUNE.HERO_ATK_MUL·HERO_DEF_MUL).
    * ⚠ 값을 **부대에 심어 준다** — squad.js(0-diff 공유 파일)는 `(this.heroAtk || 1)` 로
@@ -1199,15 +1201,13 @@ function spawnCapitalHero(k) {
   const homeDong = heroHomeDong(k);
   const pos = homeDong && majorHubSpawnPoint(k, 150, 260, homeDong);
   if (!pos) return null;
-  const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '장군', TUNE.HERO_TROOPS, k);
+  const h = new Squad('enemy', 'hero', pos, heroFullName(k, 1), TUNE.HERO_TROOPS, k);
   h.questHero = true;
   h.hero = true; // 2026-08-22: enemies의 야전 AI 대신 주요거점 순찰 AI만 사용한다.
   h.heroAtk = TUNE.HERO_ATK_MUL;
   h.heroDef = TUNE.HERO_DEF_MUL;
   h.el.classList.add('hero-unit', 'quest-hero');
   h.el.classList.remove('enemy-unit');
-  const tag = h.el.querySelector('.name-tag');
-  if (tag) tag.textContent = `[${KINGDOMS[k].label.split(' ')[0]}-영웅]`;
   h.el.addEventListener('click', ev => {
     ev.preventDefault(); ev.stopImmediatePropagation();
     if (typeof requestNpcNarration === 'function') requestNpcNarration(h, 'hero', 'quest');
@@ -1363,7 +1363,7 @@ function tickHero(gdt, dt) {
         delete heroRespawn[k];
         heroes[k] = null; heroRoute[k] = null;
         spawnHero(k);
-        log(`🏵 ${HERO_NAME[k] || '장군'}이(가) 전열에 복귀했습니다`,
+        log(`🏵 ${heroFullName(k, 0)}이(가) 전열에 복귀했습니다`,
           k === playerKingdom ? 't-win' : 't-info');
       }
       continue;

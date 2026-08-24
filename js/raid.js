@@ -185,7 +185,8 @@ function tickDokkaebiRaidPatrol() {
   }
 }
 
-const CONTINUOUS_RAID_SPEAKER = '포모장군';
+// 2026-08-24 — 튜토리얼 공성의 압구정 순찰 장군과 같은 인물로 통일한다.
+const CONTINUOUS_RAID_SPEAKER = '추매장군 포모';
 const CONTINUOUS_RAID_WARNING = '지금 안 치면 늦는다! 적이 몰려온다!';
 
 const continuousRaidState = {

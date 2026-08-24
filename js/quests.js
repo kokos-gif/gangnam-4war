@@ -159,7 +159,18 @@ function questTourContractCandidate(mob) {
 function questTourContractPoint() {
   const live = [...questTourState.contractMembers].filter(m => m && !m.dead && Array.isArray(m.pos));
   if (!live.length) return null;
-  return live.reduce((p, m) => [p[0] + m.pos[0] / live.length, p[1] + m.pos[1] / live.length], [0, 0]);
+  /* 2026-08-24 — 평균 좌표는 흩어진 적 사이의 빈 땅을 가리켜 가장 가까운 실제 적을 따른다. */
+  if (typeof player === 'undefined' || !player || !Array.isArray(player.pos)) return live[0].pos.slice();
+  let best = live[0];
+  let bestD = Infinity;
+  for (const m of live) {
+    const d = haversine(player.pos, m.pos);
+    if (d < bestD) {
+      bestD = d;
+      best = m;
+    }
+  }
+  return best.pos.slice();
 }
 function questTourRefreshContractMarker() {
   const pos = questTourContractPoint();

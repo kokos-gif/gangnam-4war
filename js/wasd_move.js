@@ -306,8 +306,9 @@
       map.addLayer({
         id: ARCHER_RANGE_LAYER, type: 'line', source: ARCHER_RANGE_SOURCE,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#ffe19a', 'line-width': 2,
-          'line-opacity': 0.48, 'line-dasharray': [0.6, 1.8] },
+        /* 2026-08-24 — 밝은 도로에서도 공격범위가 보이도록 붉고 굵은 점선으로 그린다. */
+        paint: { 'line-color': '#ff2d20', 'line-width': 3,
+          'line-opacity': 0.85, 'line-dasharray': [1, 1.4] },
       });
     }
     return source;

@@ -55,6 +55,13 @@ async function runInitStepAsync(label, action) {
   catch (error) { console.error(`[init] ${label} 실패`, error); return null; }
 }
 
+/* 2026-08-24 — 인트로는 지도 fetch를 기다리지 않고 먼저 보이되, 실제 출정은 지도 레이어와
+ * 거점 초기화가 끝난 뒤에만 시작한다. 페이지 수명 동안 한 번 만들어지는 부트 약속이다. */
+let appMapReadyPromise = null;
+function waitForAppMapReady() {
+  return appMapReadyPromise || Promise.resolve();
+}
+
 async function initMap() {
   const mapStyle = await chooseMapStyle();
   map = new maplibregl.Map({
@@ -151,52 +158,58 @@ async function initMap() {
     if (typeof refreshBattleCrowdOffsets === 'function') refreshBattleCrowdOffsets();
   });
   updateUnitScale();
-  map.on('load', async () => {
-    runInitStep('① 공개 지도 라벨', applyPublicMapLabelsOnly);
-    runInitStep('⑥ initDungeon', () => {
-      if (typeof initDungeon === 'function') initDungeon();
-    });
-    runInitStep('② 로컬 수면 레이어', () => {
-      if (mapStyle.local) {
-        const waterGeo = {
-          type: 'FeatureCollection',
-          features: WATER_POLYS.map((ring) => ({
-            type: 'Feature', properties: {},
-            geometry: { type: 'Polygon', coordinates: [ring] },
-          })),
-        };
-        map.addSource('base-water', {
-          type: 'geojson', data: waterGeo,
-          attribution: '&copy; OpenStreetMap contributors',
+  const mapReady = new Promise(resolve => {
+    map.on('load', async () => {
+      try {
+        runInitStep('① 공개 지도 라벨', applyPublicMapLabelsOnly);
+        runInitStep('⑥ initDungeon', () => {
+          if (typeof initDungeon === 'function') initDungeon();
         });
-        map.addLayer({
-          id: 'base-water-fill', type: 'fill', source: 'base-water',
-          paint: {
-            'fill-color': '#79b9d0',
-            'fill-opacity': 0.92,
-            'fill-outline-color': '#5798b2',
-          },
+        runInitStep('② 로컬 수면 레이어', () => {
+          if (mapStyle.local) {
+            const waterGeo = {
+              type: 'FeatureCollection',
+              features: WATER_POLYS.map((ring) => ({
+                type: 'Feature', properties: {},
+                geometry: { type: 'Polygon', coordinates: [ring] },
+              })),
+            };
+            map.addSource('base-water', {
+              type: 'geojson', data: waterGeo,
+              attribution: '&copy; OpenStreetMap contributors',
+            });
+            map.addLayer({
+              id: 'base-water-fill', type: 'fill', source: 'base-water',
+              paint: {
+                'fill-color': '#79b9d0',
+                'fill-opacity': 0.92,
+                'fill-outline-color': '#5798b2',
+              },
+            });
+          }
         });
-      }
-    });
-    runInitStep('③ 플레이어 경로 레이어', () => {
-      map.addSource('player-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({
-        id: 'player-route-line', type: 'line', source: 'player-route',
-        paint: { 'line-color': '#2f5fb3', 'line-width': 4, 'line-dasharray': [1.5, 1.5], 'line-opacity': .8 },
-      });
-    });
-    await runInitStepAsync('④ loadKingdomLayers', loadKingdomLayers);
-    runInitStep('⑤ initSites', () => initSites()); // 소굴·나룻배·상단·학당·지원 거점은 sites 계통이 한 번에 초기화
-    runInitStep('⑤b initFarming', () => {
-      if (typeof initFarming === 'function') initFarming();
-    });
-    // 3D 건물 반투명화 — 건물 뒤 유닛이 공중에 뜬 것처럼 보이는 착시 방지
-    runInitStep('⑦ 3D 건물 투명도', () => {
-      for (const l of map.getStyle().layers) {
-        if (l.type === 'fill-extrusion') {
-          map.setPaintProperty(l.id, 'fill-extrusion-opacity', 0.45);
-        }
+        runInitStep('③ 플레이어 경로 레이어', () => {
+          map.addSource('player-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+          map.addLayer({
+            id: 'player-route-line', type: 'line', source: 'player-route',
+            paint: { 'line-color': '#2f5fb3', 'line-width': 4, 'line-dasharray': [1.5, 1.5], 'line-opacity': .8 },
+          });
+        });
+        await runInitStepAsync('④ loadKingdomLayers', loadKingdomLayers);
+        runInitStep('⑤ initSites', () => initSites()); // 소굴·나룻배·상단·학당·지원 거점은 sites 계통이 한 번에 초기화
+        runInitStep('⑤b initFarming', () => {
+          if (typeof initFarming === 'function') initFarming();
+        });
+        // 3D 건물 반투명화 — 건물 뒤 유닛이 공중에 뜬 것처럼 보이는 착시 방지
+        runInitStep('⑦ 3D 건물 투명도', () => {
+          for (const l of map.getStyle().layers) {
+            if (l.type === 'fill-extrusion') {
+              map.setPaintProperty(l.id, 'fill-extrusion-opacity', 0.45);
+            }
+          }
+        });
+      } finally {
+        resolve();
       }
     });
   });
@@ -223,6 +236,7 @@ async function initMap() {
     }
     rcDown = null;
   });
+  return mapReady;
 }
 
 /* 2026-08-21 — 설정창의 임시 공격 시험은 장비·재화를 건드리지 않고 전직·전투 자원만 최대로 맞춘다. */
@@ -281,6 +295,11 @@ function initUI() {
     return 'need-aux'; // 객장 소속 미지정 → 선택 UI
   }
   let nationStarting = false;
+  /* 2026-08-24 — 국가 버튼의 짧은 성격 문구는 진영 표를 단일 출처로 삼는다. */
+  document.querySelectorAll('.main-kingdom-btn').forEach(b => {
+    const k = KINGDOMS[b.dataset.k], line = b.querySelector('.mk-line');
+    if (k && line) line.textContent = k.tagline || k.slogan || '';
+  });
   document.querySelectorAll('.main-kingdom-btn').forEach(b => b.addEventListener('click', async () => {
     const k = b.dataset.k;
     if (nationStarting || !KINGDOMS[k]) return;
@@ -292,7 +311,10 @@ function initUI() {
       localStorage.setItem('mainKingdom_v1', k);
       localStorage.setItem('lastAddr', JSON.stringify(g));
     } catch (e) {}
-    try { await startGame(g.name, g.pos, false, selectedJoin(k)); }
+    try {
+      await waitForAppMapReady();
+      await startGame(g.name, g.pos, false, selectedJoin(k));
+    }
     finally { nationStarting = false; }
   }));
 
@@ -516,6 +538,7 @@ function initUI() {
   async function loadGame() {
     const s = readSave();
     if (!s) { log(saveReadError || '저장된 게임이 없습니다', 't-info'); return; }
+    await waitForAppMapReady();
     // 저장된 주둔지에서 새 전장 시작 → 저장된 캐릭터/재산/전적을 덮어씌운다
     const join = selectedJoin(s.kingdom, `${KINGDOMS[s.kingdom].label.split(' ')[0]}군`);
     // 구 주소 기반 옛 저장본도 이제 저장된 국가가 정본이다. 이 값을 갱신하지 않으면
@@ -534,11 +557,20 @@ function initUI() {
   { const b = document.getElementById('save-btn'); if (b) b.addEventListener('click', saveGame); }
   { const b = document.getElementById('load-save-btn'); if (b) b.addEventListener('click', loadGame); }
   refreshLoadBtn();
+  /* 2026-08-24 — 메인 페이지가 저장 UI의 기존 판정·불러오기를 그대로 쓰는 창구다. */
+  window.hasSavedGame = () => !!readSave();
+  window.loadSavedGame = loadGame;
 }
 
 async function initApp() {
-  await initMap();
+  /* 2026-08-24 — 인트로·튜토리얼은 지도를 안 쓴다. 원격 지도 스타일 fetch(app.js:39,
+     최대 4초) 뒤로 밀리면 첫 화면이 그만큼 빈 화면이 된다. 지도 준비는 백그라운드에서
+     시작하고, 첫 화면은 기다리지 않고 바로 띄운다.
+     initUI()가 먼저여야 window.hasSavedGame을 만들어 저장본의 [이어하기]가 표시된다. */
+  appMapReadyPromise = initMap();
   initUI();
   if (typeof initTutorialUI === 'function') initTutorialUI();
+  if (typeof initIntro === 'function') initIntro();
+  await appMapReadyPromise;
 }
 initApp();

@@ -33,7 +33,8 @@ from PIL import Image, ImageDraw
 
 sys.stdout.reconfigure(encoding='utf-8')       # 이 PC 콘솔은 cp949 라 한글·기호가 깨진다
 
-SRC = 'img/sheet/army/{k}/{k}_{cls}_cav_atk_sheet_A.png'
+# 2026-08-24 — 병사 시트를 병종 하위폴더로 옮겨 재생성 도구도 같은 정본 경로를 읽는다.
+SRC = 'img/sheet/army/{k}/{cls}/{k}_{cls}_cav_atk_sheet_A.png'
 KINGDOMS = ('ban', 'jam', 'ap', 'dae')
 CLASSES = ('footman', 'archer', 'spearman')
 FRAMES = 4

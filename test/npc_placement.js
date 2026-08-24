@@ -11,6 +11,16 @@ const { loadGameJoined, TERRITORY_FILES, ITEM_FILES, ROOT } = require('./_load')
 const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
   TUNE, NPC_LOOKS, KINGDOMS, guAt, nearHanRiver, haversine,
   supportNpcArtOf, townNpcArtOf, blockAmbientNpcMapClick,
+  sageLinesEmpty: Object.values(SAGE_LINES).every(pair => pair.every(pool => pool.length === 0)),
+  sageLineCycleProbe() {
+    const pool = SAGE_LINES.wei[0];
+    const before = pool.slice();
+    try {
+      pool.splice(0, pool.length, '첫째', '둘째');
+      const sage = { kingdom: 'wei', slot: 0 };
+      return [sageLineFor(sage), sageLineFor(sage), sageLineFor(sage)];
+    } finally { pool.splice(0, pool.length, ...before); }
+  },
   openNpcTalkSource: String(openNpcTalk),
   supportRoles: SUPPORT_NPC_ROLES.map(r => r.key),
   townKinds: TOWN_NPC_KINDS.map(r => r.key),
@@ -20,6 +30,7 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
     spawnAllSages();
     return {
       sages: sages.length,
+      sageSlots: sages.map(s => s.slot),
       ambient: ambientNpcs.map(n => ({
         scope: n.scope, kingdom: n.kingdom, dong: n.dong, kind: n.kind,
         pos: n.pos.slice(), art: n.el.className.includes('npc-art'),
@@ -44,6 +55,10 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
 
 const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/territory.js', 'js/npcs.js']), `({
   giftKinds: { ...TOWN_NPC_GIFT_KIND },
+  butcherGiftDef: () => {
+    const d = POTION_BY_ID[BUTCHER_GIFT_ID];
+    return d ? { id: d.id, tier: itemTier(d), axis: d.axis } : null;
+  },
   giftTierProbe: roll => townNpcGiftTier(() => roll),
   potionPoolProbe: (kind, tier) => townNpcPotionPool(kind, tier).map(d => ({ id: d.id, tier: itemTier(d), recruit: !!d.recruitPct, mp: !!d.mp })),
   smithPoolProbe: (tier, type) => townNpcSmithPool(tier, type).map(d => ({ id: d.id, tier: itemTier(d), usable: itemUsable(d, type) })),
@@ -189,6 +204,11 @@ const one = G.snapshot(1);
 const supports = one.ambient.filter(n => n.scope === 'support');
 const towns = one.ambient.filter(n => n.scope === 'town');
 assert.strictEqual(one.sages, 8);
+assert.deepStrictEqual(Array.from(one.sageSlots), [0, 1, 0, 1, 0, 1, 0, 1],
+  '도사·거사 개체에 대사표 슬롯이 남지 않았다');
+assert(G.sageLinesEmpty, '등록 전 도사 대사표는 빈 상태여야 한다');
+assert.deepStrictEqual(Array.from(G.sageLineCycleProbe()), ['첫째', '둘째', '첫째'],
+  '도사 대사가 만날 때마다 순서대로 순환하지 않는다');
 assert.strictEqual(supports.length, 16);
 assert.strictEqual(towns.length, 37);
 assert.strictEqual(new Set(one.townDongs).size, 37);
@@ -253,6 +273,14 @@ assert(meat.exists && meat.slot === null && !meat.usable && meat.price > 0 && me
   '생고기가 장착 불가·판매 가능 재료로 배선되지 않았다');
 assert(!fs.existsSync(path.join(ROOT, meat.png)) && G.openNpcTalkSource.includes("--npc-talk-icon"),
   '그림 없는 주민 선물의 이모지 폴백이나 대화 초상화 아이콘 배선이 없다');
+const butcherDef = GiftG.butcherGiftDef();
+assert(butcherDef && butcherDef.id === 'premium_animal_meat'
+    && butcherDef.tier === 6 && butcherDef.axis === 'atk',
+  '푸주한 육포는 기존 상급 동물고기의 6등급·공격력 효과를 그대로 써야 한다');
+const butcherGift = GiftG.giftProbe('butcher');
+assert(butcherGift.result.success && butcherGift.result.itemId === 'premium_animal_meat'
+    && butcherGift.potions.premium_animal_meat === 1 && Object.keys(butcherGift.bag).length === 0,
+  '푸주한 선물이 상급 동물고기로 지급되거나 물약칸으로 들어가지 않는다');
 for (const kind of G.townKinds) {
   const gift = GiftG.giftProbe(kind);
   assert(gift.result.success, `${kind} 주민 선물 지급이 실패했다: ${gift.result.giftText}`);
@@ -297,6 +325,7 @@ for (const key of ['aux-canon', 'aux-drum', 'aux-scholar', 'aux-supply',
 
 const css = readSrc(path.join(ROOT, 'style.css'));
 const html = readSrc(path.join(ROOT, 'index.html'));
+const npcSource = readSrc(path.join(ROOT, 'js/npcs.js'));
 assert(html.includes('id="npc-talk"') && html.includes('id="npc-talk-portrait"') && html.includes('id="npc-talk-thanks"'));
 assert(css.includes('#npc-talk-portrait::before') && css.includes('#npc-talk-actions button'));
 assert(css.includes('.unit .char-wrap, .sage-marker .char-wrap, .ambient-npc-marker .char-wrap'));
@@ -304,5 +333,17 @@ assert(css.includes('.unit.walking .char-png.c-npc'));
 assert(css.includes('.ambient-npc-marker.walking .char-png.c-npc'));
 assert(css.includes('.ambient-npc-marker.flip.walking .char-png.c-npc'));
 assert(css.includes('to   { background-position-x: calc(var(--sheet-frame) * -8); }'));
+assert(/--merch-k:\s*1\.6/.test(css), '국제상인이 아직 1.6배로 커지지 않았다');
+assert(/internationalMerchantWalk[\s\S]{0,180}var\(--merch-k\)/.test(css),
+  '국제상인 걷기 키프레임이 크기 배수를 따라가지 않는다');
+assert(/--cav-idle-frame:\s*2/.test(css), '기병 대기 자세가 걷기 시트 2번 칸이 아니다');
+assert(npcSource.includes('const SAGE_LINES') && npcSource.includes("d.speaker.role !== 'sage'")
+    && npcSource.includes('s.slot = i'),
+  '도사 대사표·공급자·슬롯 배선 중 빠진 것이 있다');
+assert(!npcSource.includes('ITEM_BY_ID.raw_meat') && npcSource.includes('BUTCHER_GIFT_ID'),
+  '푸주한이 아직 생고기 재료를 주거나 선물 ID가 한 곳으로 모이지 않았다');
+assert(html.includes('style.css?v=20260824-cardstage2')
+    && html.includes('js/npcs.js?v=20260824-npcmob1'),
+  'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');

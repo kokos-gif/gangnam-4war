@@ -65,6 +65,9 @@ const GAME_BGM_FILES = Object.freeze([
   'audio/bgm/bgm_rts_west.mp3',
 ]);
 const BGM_SIEGE = 'audio/bgm/bgm_battle_clash.mp3';
+/* 2026-08-24 — 메인 인트로와 국가 선택 화면은 본게임 순환곡과 분리한 전용곡을 쓴다. */
+const BGM_INTRO_MAIN = 'audio/bgm/bgm_intro_fanfare.mp3';
+const BGM_INTRO_PICK = 'audio/bgm/bgm_intro_march.mp3';
 // 2026-08-21 — 던전에서는 밝은 지상 곡과 섞이지 않도록 전용 풀만 순환한다.
 const DUNGEON_BGM_FILES = Object.freeze([
   'audio/bgm/dungeon/bgm_dungeon_deep.mp3',
@@ -249,7 +252,20 @@ function refillGameBgmBag() {
   gameBgm.bag = bag;
 }
 
+/* 2026-08-24 — 카드 화면은 인트로 위에 열리므로 먼저 판정해 화면별 전용곡을 고른다. */
+function introBgmPath() {
+  const vis = id => {
+    const el = document.getElementById(id);
+    return !!el && !el.classList.contains('hidden');
+  };
+  if (vis('pick-overlay')) return BGM_INTRO_PICK;
+  if (vis('intro-overlay')) return BGM_INTRO_MAIN;
+  return null;
+}
+
 function forcedBgmPath() {
+  const intro = introBgmPath();
+  if (intro) return intro;
   if (typeof dungeonActive === 'function' && dungeonActive()) return null;
   if (typeof tutorialModeActive === 'function' && tutorialModeActive()
     && tutorialState && tutorialState.phase === 'battle') return BGM_SIEGE;
@@ -353,6 +369,8 @@ function startGameBgm() {
 }
 
 function startGameBgmIfReady() {
+  /* 2026-08-24 — HUD가 숨은 인트로·카드 화면도 첫 사용자 입력에서 전용곡을 시작한다. */
+  if (introBgmPath()) return startGameBgm();
   const hud = document.getElementById('hud');
   if (!hud || hud.classList.contains('hidden')) return false;
   return startGameBgm();
@@ -360,10 +378,16 @@ function startGameBgmIfReady() {
 
 // 2026-08-21 — 지상과 던전을 오갈 때 이전 풀의 곡이 최대 60초 남지 않도록 즉시 교체한다.
 function syncGameBgmPool() {
-  if (!gameBgm.active) return false;
-  const path = gameBgm.lastPath;
-  if (!path) return false;
   const forced = forcedBgmPath();
+  /* 2026-08-24 — 화면 전환이 첫 곡의 fetch·decode보다 빠르면 lastPath가 아직 없다.
+     그때 이전 화면 곡의 비동기 재생을 취소하고 현재 인트로 화면 곡으로 다시 시작한다. */
+  if (!gameBgm.active) return introBgmPath() ? startGameBgmIfReady() : false;
+  const path = gameBgm.lastPath;
+  if (!path) {
+    if (gameBgm.forcedPath === forced) return false;
+    stopGameBgm(true);
+    return startGameBgmIfReady();
+  }
   const forcedEnded = !!gameBgm.forcedPath && !forced;
   gameBgm.forcedPath = forced;
   if (forced ? path === forced : !forcedEnded && bgmPoolNow().includes(path)) return false;

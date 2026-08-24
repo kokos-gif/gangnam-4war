@@ -203,18 +203,32 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
   mobPowerProbe: floorKey => {
     const beforeSpawn = spawnMob;
     const beforeMobs = DUNGEON_RUNTIME.mobs;
+    const beforeComputed = globalThis.getComputedStyle;
     try {
-      spawnMob = (_kind, key, options) => ({
-        key, pos: options.pos.slice(), boss: options.boss, maxHp: 100, hp: 100,
-        el: { classList: { add() {} } },
+      globalThis.getComputedStyle = sprite => ({
+        getPropertyValue: name => sprite.computed[name] || '',
       });
+      spawnMob = (_kind, key, options) => {
+        const scaled = {};
+        const sprite = {
+          computed: { '--mob-h': '72px', '--mob-boss-h': '72px' },
+          style: { setProperty(name, value) { scaled[name] = value; } },
+        };
+        return {
+          key, pos: options.pos.slice(), boss: options.boss, maxHp: 100, hp: 100, scaled,
+          el: { classList: { add() {} }, querySelector: () => sprite },
+        };
+      };
       dungeonSpawnMobs(DUNGEON_FLOORS[floorKey]);
       return DUNGEON_RUNTIME.mobs.map(mob => ({
         key: mob.key, boss: mob.boss, maxHp: mob.maxHp, hp: mob.hp, power: mob.dungeonPowerMul,
+        mobH: mob.scaled['--mob-h'] || null, bossH: mob.scaled['--mob-boss-h'] || null,
       }));
     } finally {
       spawnMob = beforeSpawn;
       DUNGEON_RUNTIME.mobs = beforeMobs;
+      if (beforeComputed === undefined) delete globalThis.getComputedStyle;
+      else globalThis.getComputedStyle = beforeComputed;
     }
   },
   failureProbe: key => {
@@ -467,8 +481,12 @@ const b3PoweredMobs = G.mobPowerProbe('B3');
 ok(b3PoweredMobs.length === 7 && b3PoweredMobs.every(mob => mob.maxHp === 170 && mob.hp === 170 && mob.power === 1.7),
   `B3 몹 스폰 체력이 maxHp·hp 모두 1.7배여야 한다 (${JSON.stringify(b3PoweredMobs)})`);
 const b4PoweredMobs = G.mobPowerProbe('B4');
-ok(b4PoweredMobs.length === 7 && b4PoweredMobs.every(mob => mob.maxHp === 220 && mob.hp === 220 && mob.power === 2.2),
+ok(b4PoweredMobs.length === 7 && b4PoweredMobs.every(mob => mob.maxHp === 220 && mob.hp === 220
+    && mob.power === 2.2 && mob.mobH === '130px' && mob.bossH === '130px'),
   `B4 몹 스폰 체력이 maxHp·hp 모두 2.2배여야 한다 (${JSON.stringify(b4PoweredMobs)})`);
+ok(b4.mobScale === 1.8 && t3.mobScale === 1.8
+    && [floor, b2, b3, t1, t2].every(dungeonFloor => dungeonFloor.mobScale === undefined),
+  '최종 층 B4·T3만 몹 표시 크기가 1.8배여야 한다');
 ok(!b3.clearNeedsMobs && b4.clearNeedsMobs === true && b4.topDrop === true
     && b4.expeditionCount === 1 && b4.expeditionPx.length === 1,
   'B4만 지하 최심층 전멸·원정대·낙하 조건을 가져야 한다');
@@ -563,7 +581,8 @@ ok(tower2Mobs.length === 6 && tower2Mobs.every(mob => mob.maxHp === 200 && mob.h
   `T2 몹 스폰 체력이 maxHp·hp 모두 2배여야 한다 (${JSON.stringify(tower2Mobs)})`);
 const tower3Mobs = G.mobPowerProbe('T3');
 ok(tower3Mobs.length === 6 && tower3Mobs.filter(mob => mob.boss).length === 1
-    && tower3Mobs.every(mob => mob.maxHp === 260 && mob.hp === 260 && mob.power === 2.6),
+    && tower3Mobs.every(mob => mob.maxHp === 260 && mob.hp === 260 && mob.power === 2.6
+      && mob.mobH === '130px' && mob.bossH === '130px'),
   `T3 몹은 왕 하나를 포함해 체력이 maxHp·hp 모두 2.6배여야 한다 (${JSON.stringify(tower3Mobs)})`);
 const bossRows = Object.entries(G.DUNGEON_FLOORS).flatMap(([floorKey, dungeonFloor]) =>
   (dungeonFloor.mobs || []).filter(row => row.boss === true).map(row => [floorKey, row.key]));
@@ -659,18 +678,18 @@ const sitesLairsSource = readSrc(path.join(ROOT, 'js/sites_lairs.js'));
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260823-signpad')
-    && html.includes('js/dungeon.js?v=20260823-signpad'),
+ok(html.includes('style.css?v=20260824-cardstage2')
+    && html.includes('js/dungeon.js?v=20260824-npcmob1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
-ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
-  && html.includes('tune_defaults.js?v=20260823-fallbackmp1'),
+ok(html.includes('js/wasd_move.js?v=20260824-fieldfix1')
+  && html.includes('tune_defaults.js?v=20260824-fieldfix1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260823-fallbackmp1')
-  && html.includes('js/audio.js?v=20260822-arena1')
-  && html.includes('js/mob.js?v=20260823-fallbackmp1')
-  && html.includes('js/territory.js?v=20260823-fallbackmp1')
+ok(html.includes('js/data.js?v=20260824-fieldfix1')
+  && html.includes('js/audio.js?v=20260824-introbgm1')
+  && html.includes('js/mob.js?v=20260824-reviewfix1')
+  && html.includes('js/territory.js?v=20260824-garrison1')
   && html.includes('js/loop.js?v=20260823-signpad')
-    && html.includes('js/quests.js?v=20260823-ui4'),
+    && html.includes('js/quests.js?v=20260824-fieldfix1'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
 ok(serverSource.includes("'.webp': 'image/webp'"), '던전 WebP 지도를 정적 서버가 올바른 MIME으로 서빙해야 한다');
 ok(mobSource.includes('(TUNE.MOB_HUNT_RADIUS || 60) * 0.5')
@@ -678,7 +697,7 @@ ok(mobSource.includes('(TUNE.MOB_HUNT_RADIUS || 60) * 0.5')
     && mobSource.includes('mob.chaseSlot = null'),
   '몹 추격 산개는 교전 반경 절반 상한·편대 대형 보존·귀환 슬롯 초기화를 지켜야 한다');
 ok(html.includes('id="cavalry-test-row"') && html.includes('id="cavalry-test-btn"')
-    && html.includes('js/app.js?v=20260823-nochat')
+    && html.includes('js/app.js?v=20260824-startcore1')
     && appSource.includes('function activateCavalrySkillTest()')
     && appSource.includes('player.rankIdx = RANKS.length - 1')
     && appSource.includes('player.mounted = true')

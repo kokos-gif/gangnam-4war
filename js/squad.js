@@ -538,7 +538,8 @@ class Squad {
       return;
     }
     if (this.type === 'hero') {
-      tag.textContent = `[${nation}-장군]`;
+      /* 2026-08-24 — 직함만 표시하면 고유 이름이 사라지므로 대장군의 전체 이름을 쓴다. */
+      tag.textContent = this.name || `${nation} 장군`;
       return;
     }
     const mount = this.mounted ? '🐎' : '';

@@ -48,6 +48,8 @@ const KINGDOMS = {
   wei: {
     label: '반포 (盤)', color: '#3b82f6', capital: '반포동',
     slogan: '한강은 원래 우리 앞마당',
+    /* 2026-08-24 — 시작 화면 버튼에는 긴 구호 대신 13자 이하의 짧은 성격 문구를 싣는다. */
+    tagline: '한강은 우리 앞마당',
     gus: ['반포동', '잠원동', '서초동', '방배동', '양재동', '우면동', '원지동', '염곡동', '내곡동', '신원동',
           '이촌동', '서빙고동', '동빙고동', // 한강 북안 동맹성(강 건너 마주보는 반포 동맹). 한남동은 압구정으로 이관(2026-07-30)
           '사당동', '흑석동'],             // 서편 육로 동맹성 (사당동 = 게임 표기 '이수')
@@ -55,6 +57,7 @@ const KINGDOMS = {
   wu: {
     label: '압구정 (狎)', color: '#ef4444', capital: '압구정동',
     slogan: '원조에게 도전하지 마라',
+    tagline: '원조에게 도전하지 마라',
     gus: ['압구정동', '신사동', '논현동', '청담동', '삼성동', // 좁은 시작 영토 + 높은 승점 = 모두가 노리는 왕좌
           // 강 건너 북안 동맹성 — 한남~옥수~금호~행당~응봉~서울숲(성수) 띠. 금호는 3·4가만 '금호동'으로 통합(1·2가 제외)
           '한남동', '옥수동', '금호동', '행당동', '응봉동',
@@ -63,12 +66,14 @@ const KINGDOMS = {
   shu: {
     label: '잠실 (蠶)', color: '#22c55e', capital: '잠실동',
     slogan: '하늘에 제일 가까운 동네',
+    tagline: '하늘에 제일 가깝다',
     gus: ['잠실동', '신천동', '풍납동', '송파동', '석촌동', '삼전동', '방이동', '오금동', '가락동', '문정동', '장지동', '거여동', '마천동',
           '자양동', '구의동', '광장동'], // 뒤 3동 = 한강 북안 동맹성(강 건너 마주보는 잠실 동맹)
   },
   jin: {
     label: '대치 (峙)', color: '#a855f7', capital: '대치동',
     slogan: '대치에서 반포 학원버스 타고 가는도중에 경쟁자는 책장이 몇장이 넘어갈까?',
+    tagline: '학원버스는 멈추지 않는다',
     gus: ['대치동', '역삼동', '도곡동', '개포동', '일원동', '수서동', '세곡동', '자곡동', '율현동'],
   },
   neutral: { label: '중립지대', color: '#94a3b8', capital: null, gus: [] }, // 시즌0: 중립 없음
@@ -213,7 +218,7 @@ const TYPES = {
   inf:   { name: '보병', eliteName: '특임보병', mountName: '기병',   icon: '⚔️', beats: 'arc'   },
   arc:   { name: '궁병', eliteName: '특임궁병', mountName: '마궁수', icon: '🏹', beats: 'spear', range: ARCHER_RANGE },
   spear: { name: '창병', eliteName: '특임창병', mountName: '마창병', icon: '🔱', beats: 'inf'   },
-  /* 영웅 — 진영당 1명의 장군(2026-08-12 명칭 단축). 상성 밖(beats:null)이라 병종 가위바위보에
+  /* 영웅 — 진영당 2명의 장군(2026-08-24 인물명 분리). 상성 밖(beats:null)이라 병종 가위바위보에
    * 끼지 않는다: 장군이 창병에게 진다는 규칙은 이 판의 감정 설계와 안 맞는다.
    * ⚠ **npc:true = 플레이어가 될 수 없는 갈래**다. Object.keys(TYPES) 를 도는 곳은
    *   반드시 `.npc` 를 걸러야 한다 — 안 거르면 적 백인대가 대장군 그림으로 나오고,
@@ -223,11 +228,45 @@ const TYPES = {
 };
 // 2026-08-22 — 실제 병사 대사는 나중에 교체한다. 지금은 말풍선·생성기 연결을 확인할 사극체 폴백만 둔다.
 const TROOP_CHATTER_LINES = ['오늘도 힘냅시다', '장군, 명만 내리십시오', '이 정도 길은 아무것도 아닙니다'];
-/* 진영별 영웅 — 이름은 지역명만 쓴다(아파트 실명·상표 금지: 헌법).
- * 그림은 여기가 아니라 style.css 의 --hero-sheet 가 .f-{진영} 으로 고른다
- * (병사와 같은 방식 — JS 가 파일 이름을 들면 나중에 아트를 갈 때 두 곳을 고쳐야 한다).
- *   반포 파랑 · 잠실 초록 · 압구정 빨강 · 대치 노랑(진영색 보라와 다름 — 2026-08-07 사용자 결정) */
-const HERO_NAME = { wei: '반포 장군', shu: '잠실 장군', wu: '압구정 장군', jin: '대치 장군' };
+/* 2026-08-24 — 국경 순찰과 본성 순찰이 같은 이름을 나눠 쓰지 않도록 진영당 두 명으로 가른다.
+ * [0]은 국경 순찰·튜토리얼, [1]은 본성 순찰이다. 한자는 설정용이며 화면에는 내보내지 않는다. */
+const HERO_NAMES = {
+  wei: [{ title: '호가장군', name: '초품아' },   // 呼價將軍 楚品兒
+        { title: '금리장군', name: '한은' }],    // 金利將軍 韓垠
+  shu: [{ title: '분양장군', name: '완판' },     // 分讓將軍 完販
+        { title: '신축장군', name: '청약' }],    // 新築將軍 淸約 — 압구정 직함 請約과 한자를 가른다
+  wu:  [{ title: '추매장군', name: '포모' },     // 追買將軍 怖慕
+        { title: '청약장군', name: '국평' }],    // 請約將軍 國坪
+  jin: [{ title: '학군장군', name: '선행' },     // 學群將軍 先行
+        { title: '수학장군', name: '의대반' }],  // 數學將軍 醫大班
+};
+/* 2026-08-24 — 성 주변에 상시 보이는 수비대 이름을 짧은 진영별 밈으로 구분한다. */
+const GARRISON_NAMES = {
+  wei: ['호가대', '구축대', '급매대'],
+  shu: ['분양대', '완판대', '실거주대'],
+  wu: ['추매대', '청약대', '존버대'],
+  jin: ['선행대', '내신대', '입결대'],
+};
+function garrisonName(k, gu, i) {
+  const short = typeof guShort === 'function' ? guShort(gu) : '';
+  const pool = GARRISON_NAMES[k];
+  if (!pool || !pool.length) return `${short} 수비대 ${i + 1}`;
+  return `${short} ${pool[i % pool.length]}`;
+}
+function heroFullName(k, i) {
+  const list = HERO_NAMES[k] || [];
+  const h = list[i] || list[0];
+  if (!h) return '장군';
+  return h.name ? `${h.title} ${h.name}` : h.title;
+}
+function heroTitle(k, i) {
+  const list = HERO_NAMES[k] || [];
+  const h = list[i] || list[0];
+  return h ? h.title : '장군';
+}
+/* 2026-08-24 — 기존 호출처에는 각 진영의 첫 장군 이름을 호환값으로 남긴다. */
+const HERO_NAME = Object.fromEntries(
+  Object.keys(HERO_NAMES).map(k => [k, heroFullName(k, 0)]));
 /* 훈련장(test.html)에 세울 수 있는 '싸우지 않는' 그림 — 도사·의원처럼 TYPES(병종)에는
  * 못 들어가지만 걸음걸이·크기는 눈으로 맞춰야 하는 것들. 그림이 채택되면 여기 한 줄 +
  * style.css 에 .char-png.c-{키} 규칙을 넣으면 훈련장 버튼이 저절로 생긴다. */
@@ -1174,6 +1213,8 @@ const DUNGEON_FLOORS = {
       { key: 'skeleton', spots: [[540, 480], [1030, 300]] },
     ],
     mobPowerMul: TUNE.DUNGEON_B4_POWER_MUL,
+    /* 2026-08-24 — 최종 층 몹은 전투 수치와 별개로 크게 그려 위압감을 준다. */
+    mobScale: 1.8,
     clearNeedsMobs: true,
     expeditionPx: [[760, 480]], expeditionCount: 1,
     topDrop: true,
@@ -1235,6 +1276,8 @@ const DUNGEON_FLOORS = {
       { key: 'dokkaebi_earth', spots: [[570, 430]] },
     ],
     mobPowerMul: TUNE.TOWER_T3_POWER_MUL,
+    /* 2026-08-24 — 최종 층 몹은 전투 수치와 별개로 크게 그려 위압감을 준다. */
+    mobScale: 1.8,
     clearNeedsMobs: true,
     /* 2026-08-22 — 탑 정체성을 유지하도록 꼭대기에도 T1과 같은 세뇌군 규칙을 쓴다. */
     expeditionKingdom: 'jin', expeditionNameFmt: k => `세뇌된 ${k}군`,
@@ -1337,8 +1380,9 @@ const DOCK_BOARD_RADIUS = 200; // 나루터 승선 대기 반경(m)
 const FERRY_DOCK_RADIUS = 90;  // 배가 나루터에 정박 판정(m)
 const FERRY_DWELL = TUNE.FERRY_DWELL;        // 각 나루터 정차 시간(게임초) — 이 사이에 승선/하선
 /* 나룻배 1척 — 강남 3구 앞 한강 구간(서래나루~잠실선착장)만 왕복 (시즌0) */
+/* 2026-08-24 — 배 이름표·승선 표시·안내가 같은 벌수(筏水) 이름을 공유한다. */
 const FERRY_ROUTES = [
-  { name: '한강 뱃길', short: '한강' },
+  { name: '한강 벌수 뱃길', short: '한강 벌수' },
 ];
 /* 나루터 — 좌표는 OSM 한강 수면 폴리곤(natural=water)으로 검증된 물 위 지점 (서울판 재활용) */
 const FERRY_DOCKS = [

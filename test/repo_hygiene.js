@@ -468,6 +468,29 @@ checks++;
   }
 }
 
+/* ---------- 진영 건물 그림 36장이 제자리에 있는가 (2026-08-24) ----------
+ * 깃발 글자(반·압·잠·대)는 PNG 안에 그려져 있어 기계가 못 읽는다.
+ * 읽을 수 있는 것 — 파일이 다 있고 300×300 인가 — 만 지킨다. */
+checks++;
+{
+  const KINDS = ['academy', 'armory', 'castle', 'clinic', 'depot',
+                 'stable', 'station', 'trade', 'training'];
+  const DIRS = ['ban', 'ap', 'jam', 'dae'];
+  const bad = [];
+  for (const d of DIRS) for (const k of KINDS) {
+    const rel = `img/bld/${d}/${k}.png`;
+    const abs = path.join(ROOT, rel);
+    if (!fs.existsSync(abs)) { bad.push(`${rel} — 없다`); continue; }
+    const head = fs.readFileSync(abs).subarray(0, 24);
+    const w = head.readUInt32BE(16), h = head.readUInt32BE(20);
+    if (w !== 300 || h !== 300) bad.push(`${rel} — ${w}×${h} (계약 300×300)`);
+  }
+  if (bad.length) {
+    fail('진영 건물 그림 규격이 어긋난다', bad.join(' · '),
+      '깃발 글자만 갈아 끼울 것 — 파일명·300×300·알파는 그대로다 (tocodex/intro/03 지침)');
+  }
+}
+
 /* ---------- 결과 ---------- */
 console.log(`\n리포 위생 — 검사 ${checks}종`);
 if (!fails.length) {
