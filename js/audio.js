@@ -252,15 +252,25 @@ function refillGameBgmBag() {
   gameBgm.bag = bag;
 }
 
-/* 2026-08-24 — 카드 화면은 인트로 위에 열리므로 먼저 판정해 화면별 전용곡을 고른다. */
+/* 2026-08-24 — 오프닝(인트로+카드)은 팡파르 한 곡으로 덮는다.
+ * 행진곡 전환은 보류다 — BGM_INTRO_FANFARE_SEC 를 양수로 올리면 그때부터 다시 넘어간다. */
+let introFanfareAt = 0;   /* 팡파르가 실제로 울리기 시작한 시각. 0 = 아직 */
+
+function introFanfareHoldMs() {
+  const sec = Number(audioTune('BGM_INTRO_FANFARE_SEC', 0));
+  return sec > 0 ? sec * 1000 : Infinity;   /* 0 이하 = 오프닝 내내 안 끊는다 */
+}
+
 function introBgmPath() {
   const vis = id => {
     const el = document.getElementById(id);
     return !!el && !el.classList.contains('hidden');
   };
-  if (vis('pick-overlay')) return BGM_INTRO_PICK;
-  if (vis('intro-overlay')) return BGM_INTRO_MAIN;
-  return null;
+  /* 인트로와 카드 화면을 한 덩어리(오프닝)로 본다 — 화면이 바뀌어도 팡파르가 안 끊긴다. */
+  if (!vis('intro-overlay') && !vis('pick-overlay')) return null;
+  if (!introFanfareAt) return BGM_INTRO_MAIN;
+  if (performance.now() - introFanfareAt < introFanfareHoldMs()) return BGM_INTRO_MAIN;
+  return BGM_INTRO_PICK;
 }
 
 function forcedBgmPath() {
@@ -336,6 +346,14 @@ function playGameBgmBuffer(path, buffer, generation) {
   gameBgm.sources.add(node);
   gameBgm.currentNode = node;
   gameBgm.lastPath = path;
+  if (path === BGM_INTRO_MAIN && !introFanfareAt) {
+    introFanfareAt = performance.now();
+    const hold = introFanfareHoldMs();
+    /* 보장 구간이 유한할 때만 스스로 행진곡으로 넘어간다. */
+    if (Number.isFinite(hold)) {
+      setTimeout(() => { if (introBgmPath()) syncGameBgmPool(); }, hold + 50);
+    }
+  }
   source.onended = () => {
     gameBgm.sources.delete(node);
     if (gameBgm.currentNode === node) gameBgm.currentNode = null;
@@ -413,6 +431,7 @@ function stopGameBgm(clearOrder = false) {
 }
 
 function resetGameBgm() {
+  introFanfareAt = 0;
   stopGameBgm(true);
 }
 

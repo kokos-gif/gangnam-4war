@@ -1,9 +1,8 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 /* ===== 한지 UI 기반 (2026-08-08 UI 총개편 1단계) =====
  * 글씨체: 프리텐드(fonts/PretendardVariable.woff2 동봉 — 오프라인에서도 나온다).
- * 글씨 크기: 아래 5단 계단(--fs-*)만 쓴다. px 직접 지정이 남은 곳은 지도 마커 라벨뿐 —
- *   지도 위 라벨(성·상단·몹 이름표)은 UI가 아니라 지도 요소라 계단·한지색을 적용하지 않는다
- *   (줌 스케일 --bs/--us 소관이고, 키우면 지도가 덕지덕지해진다).
+ * 글씨 크기: 아래 6단 계단(--fs-*)만 쓴다. 1280px 이하에서는 기존 크기를 유지하고
+ *   넓은 화면에서 HUD·지도 라벨까지 함께 자란다.
  * 색: 한지(--hanji)·먹(--ink)·금박(--gilt)·인주(--danju) 네 가지가 UI 전부다. */
 @font-face {
   font-family: Pretendard;
@@ -14,11 +13,13 @@
 /* 버튼·입력창은 body 글꼴을 상속하지 않는다 — 명시해야 프리텐드가 든다 */
 button, input, select, textarea { font-family: inherit; }
 :root {
-  --fs-xs: 14px;  /* 보조 라벨·작은 배지 (舊 9~10px) */
-  --fs-sm: 16px;  /* 본문 (舊 11~12px) */
-  --fs-md: 18px;  /* 강조 본문·버튼 (舊 13~15px) */
-  --fs-lg: 22px;  /* 창 머리·소제목 (舊 16~18px) */
-  --fs-xl: 28px;  /* 제목 (舊 22~26px) */
+  /* 2026-08-24 — 1280px에서는 최소값과 vw 값이 같고, 더 넓은 화면에서만 커진다. */
+  --fs-2xs: clamp(12px, 0.94vw, 15px); /* 지도 위 라벨 — 지형을 가리면 안 되는 것 (舊 9~10px) */
+  --fs-xs: clamp(14px, 1.10vw, 17px);  /* 보조 라벨·작은 배지 (舊 11~12px) */
+  --fs-sm: clamp(16px, 1.25vw, 20px);  /* 본문 (舊 13~15px) */
+  --fs-md: clamp(18px, 1.41vw, 22px);  /* 강조 본문·버튼 (舊 16~17px) */
+  --fs-lg: clamp(22px, 1.72vw, 27px);  /* 창 머리·소제목 */
+  --fs-xl: clamp(28px, 2.19vw, 34px);  /* 제목 */
   --hanji: #f1e8d3;
   --ink: #2f261a;
   --ink-soft: #6e5f49;
@@ -478,7 +479,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
  * 카드 화면 연출은 backwards fill 이 포함된 both 를 사용한다.
  * ============================================================= */
 :root {
-  --pick-w: clamp(120px, 12.6vw, 196px);
+  /* 2026-08-24 — 카드가 작아 화면 위아래가 비어 보여 30% 키운다. */
+  --pick-w: clamp(156px, 16.4vw, 255px);
   --pick-fan-a: 1;
   --pick-deal: .5s;
   --pick-hint-at: 1.3s;
@@ -510,21 +512,22 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   background: linear-gradient(to bottom, rgba(10,12,18,0) 42%, rgba(10,12,18,.58) 100%);
 }
 #pick-hint {
-  position: absolute; left: 50%; top: 9%; z-index: 4; margin: 0;
-  transform: translateX(-50%);
+  /* 2026-08-24 — 화면 비율이 아니라 카드 위끝에서 거꾸로 매달아 간격을 유지한다. */
+  position: absolute; left: 50%; top: calc(62% - var(--pick-w) * 1.4 - 1.1em); z-index: 4; margin: 0;
+  transform: translate(-50%, -100%);
   color: #241c12; font-family: var(--font-display); font-weight: 900;
-  /* 2026-08-24 — 밝은 안개 배경에서도 국가 선택 안내가 또렷하게 보이도록 키운다. */
-  font-size: clamp(22px, 3.2vw, 48px);
-  letter-spacing: .14em;
+  font-size: clamp(33px, 4.8vw, 72px);
+  letter-spacing: .14em; white-space: nowrap;
   text-shadow: 0 0 18px rgba(255,252,240,.95), 0 0 44px rgba(255,250,235,.7),
                0 3px 0 rgba(255,255,255,.5);
   animation: pick-hint-in .45s ease-out var(--pick-hint-at) both;
 }
 @keyframes pick-hint-in {
-  from { opacity: 0; transform: translate(-50%, -8px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+  from { opacity: 0; transform: translate(-50%, calc(-100% - 8px)); }
+  to { opacity: 1; transform: translate(-50%, -100%); }
 }
-#pick-overlay.chosen #pick-hint { opacity: 0; transition: opacity .25s; }
+/* 2026-08-24 — 애니메이션의 both 채움이 opacity를 되살리므로 선택 중에는 표시 자체를 숨긴다. */
+#pick-overlay.chosen #pick-hint { opacity: 0; visibility: hidden; transition: opacity .25s; }
 
 #pick-fan { position: absolute; inset: 0; z-index: 3; }
 .kc {
@@ -622,39 +625,69 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 #pick-stage[data-k="shu"] { background-image: url('img/ui/intro/cards/jam_f.webp'); }
 #pick-stage[data-k="jin"] { background-image: url('img/ui/intro/cards/dae_f.webp'); }
 
-/* 2026-08-24 — 빈 바닥에 국가 한자를 흐린 낙관처럼 남기되 선택 내용은 가리지 않는다. */
-#pick-stage::after {
-  position: absolute; right: 4%; bottom: 2%; z-index: 0; pointer-events: none;
+/* 2026-08-24 — 국가 한자는 왼쪽 위 작은 도장으로 물러나고 오른쪽 아래는 슬로건이 쓴다. */
+#pick-stage::before {
+  position: absolute; left: 3.5%; top: 4%; z-index: 0; pointer-events: none;
   font-family: 'Batang', 'Gungsuh', serif; font-weight: 700;
-  font-size: min(340px, 44vh);
-  line-height: 1; color: #3a2812; opacity: .16;
+  font-size: min(132px, 17vh);
+  line-height: 1; color: #3a2812; opacity: .14;
+}
+#pick-stage[data-k="wei"]::before { content: '盤'; }
+#pick-stage[data-k="wu"]::before  { content: '狎'; }
+#pick-stage[data-k="shu"]::before { content: '蠶'; }
+#pick-stage[data-k="jin"]::before { content: '峙'; }
+
+/* 붓글씨가 들어올 자리 — 그림이 오기 전까지 가진 글꼴로 문구를 표시한다. */
+#pick-stage::after {
+  content: '강남에서\A한판붙자';
+  white-space: pre; text-align: right;
+  position: absolute; right: 4%; bottom: 3.5%; z-index: 0; pointer-events: none;
+  font-family: 'Batang', 'Gungsuh', serif; font-weight: 700;
+  font-size: min(92px, 11.5vh); line-height: 1.04; letter-spacing: .04em;
+  color: #3a2812; opacity: .17;
   text-shadow: 0 0 2px rgba(58,40,18,.5);
 }
-#pick-stage[data-k="wei"]::after { content: '盤'; }
-#pick-stage[data-k="wu"]::after  { content: '狎'; }
-#pick-stage[data-k="shu"]::after { content: '蠶'; }
-#pick-stage[data-k="jin"]::after { content: '峙'; }
-/* 투명 붓글씨 파일을 설치한 뒤 위 폰트판과 바꿔 쓸 대체 규칙:
+/* 붓글씨 파일을 설치한 뒤 위 폰트판과 바꿔 쓸 대체 규칙:
 #pick-stage::after {
-  content: ''; position: absolute; right: 4%; bottom: 2%; z-index: 0; pointer-events: none;
-  width: min(340px, 44vh); aspect-ratio: 1;
-  background: center/contain no-repeat; opacity: .8;
+  content: ''; position: absolute; right: 4%; bottom: 3.5%; z-index: 0; pointer-events: none;
+  width: min(46%, 520px); aspect-ratio: 1496 / 520;
+  background: url('img/ui/intro/cali_stage.png') center/contain no-repeat;
+  opacity: .82;
 }
-#pick-stage[data-k="wei"]::after { background-image: url('img/ui/intro/seal_ban.png'); }
-#pick-stage[data-k="wu"]::after  { background-image: url('img/ui/intro/seal_ap.png'); }
-#pick-stage[data-k="shu"]::after { background-image: url('img/ui/intro/seal_jam.png'); }
-#pick-stage[data-k="jin"]::after { background-image: url('img/ui/intro/seal_dae.png'); }
 */
 
-#pick-stage-head { position: relative; z-index: 1; text-align: center; animation: pick-fade .3s ease-out .5s both; }
+/* 2026-08-24 — 가운데 정렬 flex 안에서 내용 폭으로 줄던 머리를 버튼 줄의 90%에 맞추고,
+ * 왼쪽 위 재선택 버튼이 제목 첫 글자를 덮지 않도록 윗자리를 비운다. */
+#pick-stage-head {
+  position: relative; z-index: 1; width: 90%; padding-top: 34px;
+  text-align: center; animation: pick-fade .3s ease-out .5s both;
+}
+/* 2026-08-24 — 국가 재선택 손잡이를 무대 머리 왼쪽 위에 둔다. */
+#pick-back {
+  position: absolute; left: 0; top: -6px; z-index: 2;
+  padding: 4px 12px; border: 2px solid var(--stage-c, #8a7a5c); border-radius: 8px;
+  color: var(--ink); background: rgba(255,252,242,.86);
+  font-size: var(--fs-xs); font-weight: 800; cursor: pointer;
+  animation: pick-fade .3s ease-out .5s both;
+}
+#pick-back:hover, #pick-back:focus-visible {
+  background: #fff; outline: 2px solid var(--stage-c, #8a7a5c); outline-offset: 2px;
+}
 #pick-stage-head strong {
   display: block; color: #2f2417; font-family: var(--font-display);
-  font-size: var(--fs-lg); font-weight: 900; letter-spacing: .06em;
-  text-shadow: 0 2px 10px rgba(255,252,240,.8);
+  /* 2026-08-24 — 버튼 줄에 비해 작던 무대 제목을 가장 긴 이름이 한 줄에 드는 범위로 키운다. */
+  font-size: clamp(28px, 4.6vw, 56px); font-weight: 900; letter-spacing: .06em;
+  white-space: nowrap;
+  text-shadow: 0 2px 10px rgba(255,252,240,.8), 0 1px 0 rgba(255,255,255,.9);
 }
 #pick-stage-head span {
-  display: block; margin-top: .3em; color: #5a4a33; font-size: var(--fs-md); font-weight: 700;
-  text-shadow: 0 2px 8px rgba(255,252,240,.8);
+  /* 2026-08-24 — 연한 갈색이 베이지 배경에 묻혀 한지 명패 위에 먹색으로 띄운다. */
+  display: inline-block; margin-top: .5em;
+  padding: .18em .8em;
+  color: #241c12; font-size: clamp(18px, 2.5vw, 30px); font-weight: 800;
+  background: rgba(250,244,228,.82);
+  border: 1px solid rgba(120,96,56,.5); border-radius: 4px;
+  text-shadow: 0 1px 0 rgba(255,255,255,.85);
 }
 @keyframes pick-fade { from { opacity: 0; } to { opacity: 1; } }
 
@@ -677,7 +710,12 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .tc strong { font-family: var(--font-display); font-size: var(--fs-lg); font-weight: 900; }
-.tc-line { color: #6b5a3e; font-size: var(--fs-sm); line-height: 1.4; }
+/* 2026-08-24 — 행동은 한 단 키우고 상성은 아랫줄로 갈라 사람이 행동만 바꿀 수 있게 한다. */
+.tc-line { color: #4a3c26; font-size: var(--fs-md); font-weight: 700; line-height: 1.35; }
+.tc-vs {
+  color: #6b5a3e; font-size: var(--fs-sm); font-weight: 700; line-height: 1.3;
+  padding-top: .15em; border-top: 1px solid rgba(107,90,62,.28);
+}
 .tc-key {
   position: absolute; top: 6px; left: 8px;
   width: 1.6em; height: 1.6em; display: grid; place-items: center;
@@ -733,8 +771,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 #pick-overlay.launching #pick-hint { opacity: 0; transition: opacity .2s; }
 
 @media (max-width: 980px) {
-  :root { --pick-w: clamp(96px, 17vw, 150px); --pick-fan-a: .82; }
-  .tc-line { display: none; }
+  :root { --pick-fan-a: .82; }
 }
 @media (max-height: 700px) {
   :root { --pick-tuck-y: calc(28vh + 10px - var(--pick-w) * .3); }
@@ -950,7 +987,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   cursor: help; transition: opacity .2s;
 }
 .buff-slot.on { opacity: 1; border-color: var(--panel-gold); box-shadow: 0 0 6px rgba(201,164,92,.7); }
-.buff-icon { font-size: 15px; line-height: 1; }
+.buff-icon { font-size: var(--fs-sm); line-height: 1; }
 
 .hud-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
 .rank-row { font-size: var(--fs-md); font-weight: 800; justify-content: space-between; margin-bottom: 4px; }
@@ -1053,8 +1090,8 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 #quest-tour-list li.current { color: #7b4a0b; font-weight: 800; }
 #quest-tour-list li.done { color: #28784d; }
 #quest-tour-list li.locked { opacity: .55; }
-#quest-tour-list em { font-style: normal; font-size: 10px; color: #9a6e18; }
-#quest-tour-list small { font-size: 10px; }
+#quest-tour-list em { font-style: normal; font-size: var(--fs-2xs); color: #9a6e18; }
+#quest-tour-list small { font-size: var(--fs-2xs); }
 #quest-siege-btn { width: 100%; padding: 5px 8px; }
 
 /* ===== 시점 버튼 ===== */
@@ -1098,15 +1135,15 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 .capital-marker {
   display: flex; align-items: center; gap: 4px;
   background: rgba(255,255,255,.95); border: 2px solid #888; border-radius: 20px;
-  padding: 3px 10px; font-size: 12px; font-weight: 800; color: #1e2a45;
+  padding: 3px 10px; font-size: var(--fs-xs); font-weight: 800; color: #1e2a45;
   box-shadow: 0 3px 10px rgba(0,0,0,.25); white-space: nowrap;
 }
-.capital-marker .crown { font-size: 14px; }
+.capital-marker .crown { font-size: var(--fs-sm); }
 .capital-marker.neutral { border-style: dashed; color: #556; font-weight: 600; }
 .station-marker { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .station-label {
   background: rgba(30, 36, 52, .92); border: 2px solid #888; border-radius: 12px;
-  padding: 1px 8px; font-size: 11px; font-weight: 800; color: #fff;
+  padding: 1px 8px; font-size: var(--fs-xs); font-weight: 800; color: #fff;
   box-shadow: 0 3px 10px rgba(0,0,0,.3); white-space: nowrap;
 }
 
@@ -1120,7 +1157,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 .gu-office .fortress { filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
 .gu-office-label {
   background: rgba(255,255,255,.95); border: 2.5px solid var(--oc); border-radius: 12px;
-  padding: 2px 10px; font-size: 13px; font-weight: 900; color: #1e2a45;
+  padding: 2px 10px; font-size: var(--fs-sm); font-weight: 900; color: #1e2a45;
   box-shadow: 0 3px 8px rgba(0,0,0,.3); white-space: nowrap;
   pointer-events: none;
 }
@@ -1151,7 +1188,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 }
 .gu-cap-fill { height: 100%; width: 0; transition: width .2s; }
 .gu-cap-label {
-  font-size: 13px; font-weight: 900; color: #fff;
+  font-size: var(--fs-sm); font-weight: 900; color: #fff;
   background: rgba(20,20,20,.88); border-radius: 8px; padding: 2px 8px;
   white-space: nowrap; text-shadow: 0 1px 2px #000;
 }
@@ -1315,7 +1352,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 .depot-icon { font-size: 19px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
 .depot-label {
   background: rgba(255, 246, 224, .95); border: 1.5px solid #d8a13a; border-radius: 9px;
-  padding: 0 6px; font-size: 10px; font-weight: 700; color: #7a4e12;
+  padding: 0 6px; font-size: var(--fs-2xs); font-weight: 700; color: #7a4e12;
   box-shadow: 0 2px 5px rgba(0,0,0,.2); white-space: nowrap;
 }
 
@@ -1330,10 +1367,10 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 
 /* ===== 치료소 마커 ===== */
 .clinic-marker { display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: none; }
-.clinic-icon { font-size: 17px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+.clinic-icon { font-size: var(--fs-md); filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
 .clinic-label {
   background: rgba(255, 255, 255, .95); border: 1.5px solid #e07a7a; border-radius: 9px;
-  padding: 0 6px; font-size: 10px; font-weight: 700; color: #b03434; white-space: nowrap;
+  padding: 0 6px; font-size: var(--fs-2xs); font-weight: 700; color: #b03434; white-space: nowrap;
 }
 
 /* ===== 국제상인 ===== */
@@ -1346,7 +1383,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 .caravan-icon { font-size: 22px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
 .caravan-label {
   background: rgba(90, 60, 20, .95); border: 1.5px solid #e0b45c; border-radius: 9px;
-  padding: 0 7px; font-size: 10px; font-weight: 800; color: #ffe6a8; white-space: nowrap;
+  padding: 0 7px; font-size: var(--fs-2xs); font-weight: 800; color: #ffe6a8; white-space: nowrap;
 }
 .caravan-marker:hover .caravan-label { background: rgba(120, 82, 30, .98); }
 /* 유저 호출로 대기 중인 상단 / 나루터 정차 중인 나룻배 — 눈에 띄게.
@@ -1366,11 +1403,11 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 }
 .vill-label, .barr-label, .upmyun-label {
   background: rgba(255,255,255,.93); border: 2px solid #999; border-radius: 9px;
-  padding: 0 6px; font-size: 10px; font-weight: 800; color: #333;
+  padding: 0 6px; font-size: var(--fs-2xs); font-weight: 800; color: #333;
   box-shadow: 0 2px 5px rgba(0,0,0,.25); white-space: nowrap;
 }
 .barr-label { background: rgba(238,242,255,.93); color: #2a3a5a; }
-.upmyun-label { font-size: 9px; padding: 0 5px; border-radius: 7px; background: rgba(250,250,245,.92); }
+.upmyun-label { font-size: var(--fs-2xs); padding: 0 5px; border-radius: 7px; background: rgba(250,250,245,.92); }
 
 /* ===== 지원군 시청 깃발 ===== */
 .support-flag { display: flex; flex-direction: column; align-items: center; gap: 1px; }
@@ -1378,7 +1415,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 @keyframes flagWave { 0%,100% { transform: skewY(0deg); } 50% { transform: skewY(-3deg); } }
 .sflag-label {
   background: rgba(255,255,255,.9); border: 1.5px solid #999; border-radius: 8px;
-  padding: 0 6px; font-size: 10px; font-weight: 700; color: #333; white-space: nowrap;
+  padding: 0 6px; font-size: var(--fs-2xs); font-weight: 700; color: #333; white-space: nowrap;
 }
 
 /* ===== 기마훈련소 마커 (수도 공원) ===== */
@@ -1386,14 +1423,14 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 .stable-icon { font-size: 22px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
 .stable-label {
   background: rgba(60, 40, 20, .95); border: 2px solid #999; border-radius: 9px;
-  padding: 1px 8px; font-size: 11px; font-weight: 800; color: #ffe0b0; white-space: nowrap;
+  padding: 1px 8px; font-size: var(--fs-xs); font-weight: 800; color: #ffe0b0; white-space: nowrap;
 }
 .stable-marker .stable-advance-btn {
   position: absolute; top: calc(100% + 32px); left: 50%; z-index: 2;
   transform: translateX(-50%) scale(var(--bs, 1)); transform-origin: top center;
   padding: 4px 9px; border: 2px solid #7d5426; border-radius: 8px;
   color: #4a260b; background: #ffe2a3; box-shadow: 0 2px 6px rgba(0,0,0,.45);
-  font-size: 11px; font-weight: 900; line-height: 1.2; white-space: nowrap;
+  font-size: var(--fs-xs); font-weight: 900; line-height: 1.2; white-space: nowrap;
   pointer-events: auto; cursor: pointer;
 }
 .stable-marker .stable-advance-btn:disabled { filter: grayscale(.45); cursor: not-allowed; opacity: .85; }
@@ -1404,10 +1441,10 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 .train-marker {
   display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: none;
 }
-.train-icon { font-size: 17px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+.train-icon { font-size: var(--fs-md); filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
 .train-label {
   background: rgba(30, 40, 25, .92); border: 1.5px solid #8fbf6a; border-radius: 9px;
-  padding: 0 6px; font-size: 10px; font-weight: 700; color: #d3f0b8; white-space: nowrap;
+  padding: 0 6px; font-size: var(--fs-2xs); font-weight: 700; color: #d3f0b8; white-space: nowrap;
 }
 
 /* ===== 무역지점 마커 ===== */
@@ -1417,7 +1454,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 .trade-icon { font-size: 18px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
 .trade-label {
   background: rgba(40, 30, 18, .92); border: 1.5px solid #c9a45c; border-radius: 9px;
-  padding: 0 6px; font-size: 10px; font-weight: 700; color: #ffd98a;
+  padding: 0 6px; font-size: var(--fs-2xs); font-weight: 700; color: #ffd98a;
   box-shadow: 0 2px 5px rgba(0,0,0,.3); white-space: nowrap;
 }
 .trade-marker:hover .trade-label { background: rgba(70, 52, 28, .95); }
@@ -1446,7 +1483,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 .armory-jin { background-image: url('img/bld/dae/armory.png'); }
 .market-label, .armory-label {
   background: rgba(255,255,255,.93); border: 1.5px solid #999; border-radius: 9px;
-  padding: 0 6px; font-size: 10px; font-weight: 700; color: #333; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,.25);
+  padding: 0 6px; font-size: var(--fs-2xs); font-weight: 700; color: #333; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,.25);
 }
 .market-label { background: rgba(255,248,230,.94); color: #7a4e12; border-color: #d8a13a; }
 
@@ -1461,7 +1498,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 }
 .world-label {
   background: rgba(58, 38, 88, .95); border: 1.5px solid #b98cf0; border-radius: 9px;
-  padding: 0 7px; font-size: 10px; font-weight: 800; color: #efe0ff; white-space: nowrap;
+  padding: 0 7px; font-size: var(--fs-2xs); font-weight: 800; color: #efe0ff; white-space: nowrap;
   box-shadow: 0 2px 4px rgba(0,0,0,.3);
   /* 위치·줌 스케일은 거점 라벨 공통 규칙이 갖는다(흐름 밖으로 빼는 블록) — 여기서 transform 을
    * 다시 선언하면 **뒤에 있어서 이긴다**. 그러면 국제무역상만 다시 공중에 뜬다. */
@@ -1543,7 +1580,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 /* ===== 던전 B1 ===== */
 .dungeon-gate {
   display: flex; flex-direction: column; align-items: center; cursor: pointer;
-  color: #e7f7ff; font-weight: 900; font-size: 10px; text-shadow: 0 2px 4px #000;
+  color: #e7f7ff; font-weight: 900; font-size: var(--fs-2xs); text-shadow: 0 2px 4px #000;
 }
 .dungeon-gate-art {
   width: 96px; height: 101px; transform: scale(clamp(.75, var(--bs, 1), 1.5));
@@ -1560,7 +1597,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   transform: scale(max(var(--bs, 1), .5));
   filter: drop-shadow(0 6px 10px rgba(0,0,0,.7)) drop-shadow(0 0 16px rgba(130,200,255,.4));
 }
-.dungeon-gate.landmark-gate { font-size: 12px; }
+.dungeon-gate.landmark-gate { font-size: var(--fs-xs); }
 body.in-dungeon .dungeon-surface-gate { display: none; }
 .dungeon-inside-exit, .dungeon-stairs { display: none; }
 body.in-dungeon .dungeon-inside-exit, body.in-dungeon .dungeon-stairs {
@@ -1582,7 +1619,7 @@ body.in-dungeon .dungeon-stairs {
 }
 .dungeon-inside-exit span { font-size: 30px; line-height: 1; }
 .dungeon-stairs span { font-size: 34px; line-height: 1; }
-.dungeon-inside-exit small, .dungeon-stairs small { font-size: 14px; margin-top: 4px; white-space: nowrap; }
+.dungeon-inside-exit small, .dungeon-stairs small { font-size: var(--fs-sm); margin-top: 4px; white-space: nowrap; }
 .dungeon-expedition .char-wrap { filter: drop-shadow(0 0 7px #f0b23d) drop-shadow(0 4px 4px #000); }
 #building { /* 학당 창과 같은 모양 — 아래 선택자들에 함께 얹는다 */ }
 #armory, #academy, #building {
@@ -1665,13 +1702,13 @@ body.in-dungeon .dungeon-stairs {
 .ferry-icon { font-size: 24px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); animation: ferryRock 2.4s ease-in-out infinite; }
 .ferry-label {
   background: rgba(18, 50, 92, .9); border: 1.5px solid #7db3e8; border-radius: 9px;
-  padding: 0 6px; font-size: 10px; font-weight: 700; color: #cfe6ff; white-space: nowrap;
+  padding: 0 6px; font-size: var(--fs-2xs); font-weight: 700; color: #cfe6ff; white-space: nowrap;
 }
 @keyframes ferryRock { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
 .dock-marker {
   display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer;
 }
-.dock-icon { font-size: 16px; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+.dock-icon { font-size: var(--fs-md); filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
 /* 나루터 아이콘 = naru.png(289×268) 단일 이미지. 줌 스케일 --bs 연동 */
 .dock-sprite {
   /* 치료소(90px 칸)의 약 70% = 63px. 기존 36px은 강 옆에서 너무 작아 안 보였음 (289×268 비율 유지) */
@@ -1682,7 +1719,7 @@ body.in-dungeon .dungeon-stairs {
 }
 .dock-label {
   background: rgba(230, 243, 255, .95); border: 1.5px solid #4a86c8; border-radius: 9px;
-  padding: 0 6px; font-size: 10px; font-weight: 700; color: #1c4f86; white-space: nowrap;
+  padding: 0 6px; font-size: var(--fs-2xs); font-weight: 700; color: #1c4f86; white-space: nowrap;
 }
 .dock-marker:hover .dock-label { background: #fff; }
 
@@ -1734,7 +1771,7 @@ body.in-dungeon .dungeon-stairs {
   position: absolute; top: 100%; left: 50%;
   transform: translateX(-50%) scale(var(--bs, 1)); transform-origin: top center;
   padding: 1px 6px; border: 1.5px solid #6f5135; border-radius: 7px;
-  background: rgba(46,32,23,.9); color: #f4dec0; font-size: 10px; font-weight: 800;
+  background: rgba(46,32,23,.9); color: #f4dec0; font-size: var(--fs-2xs); font-weight: 800;
   white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,.35);
 }
 .mob-lair-marker.lair-deserter .mob-lair-label { border-color: #7c3530; background: rgba(76,28,25,.92); }
@@ -1820,7 +1857,7 @@ body.in-dungeon .dungeon-stairs {
   position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%);
   padding: 1px 6px; border-radius: 7px;
   background: rgba(80, 49, 8, .92); border: 1px solid rgba(255, 211, 90, .75);
-  font-size: 10px; font-weight: 800; white-space: nowrap;
+  font-size: var(--fs-2xs); font-weight: 800; white-space: nowrap;
 }
 @keyframes questContractPulse {
   0%, 100% { transform: scale(.92); opacity: .78; }
@@ -1936,7 +1973,7 @@ body.in-dungeon .dungeon-stairs {
   padding: 5px 9px; border: 1px solid #8b6a3f; border-radius: 8px;
   color: #3d2a18; background: rgba(255, 244, 211, .97);
   box-shadow: 0 2px 7px rgba(45, 27, 9, .42);
-  font-size: 11px; font-weight: 800; line-height: 1.25; white-space: nowrap;
+  font-size: var(--fs-xs); font-weight: 800; line-height: 1.25; white-space: nowrap;
   pointer-events: none;
 }
 .troop-bubble::after {
@@ -2006,7 +2043,7 @@ body.in-dungeon .dungeon-stairs {
 .unit .troops-label {
   position: absolute; left: 50%; top: 50%; z-index: 2;
   transform: translate(-50%, -50%);
-  font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8);
+  font-size: var(--fs-2xs); font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8);
   line-height: 1; margin: 0; white-space: nowrap; pointer-events: none;
 }
 /* margin-bottom: SVG 하단 여백 제거 — 발이 좌표점에 밀착
@@ -2772,7 +2809,7 @@ body.in-dungeon .dungeon-stairs {
 .sage-marker { cursor: pointer; text-align: center; }
 .sage-marker .name-tag {
   /* 2026-08-24 — 말을 걸어야 하는 도사가 주변 NPC보다 잘 읽히도록 이름판을 키운다. */
-  margin-bottom: 3px; font-size: 15px; font-weight: 800; padding: 2px 9px; border-radius: 8px;
+  margin-bottom: 3px; font-size: var(--fs-sm); font-weight: 800; padding: 2px 9px; border-radius: 8px;
   background: rgba(16,20,28,.92); color: var(--sage-color, #e8eef7);
   box-shadow: 0 2px 8px rgba(0,0,0,.55);
   white-space: nowrap; display: inline-block;
@@ -2823,7 +2860,7 @@ body.in-dungeon .dungeon-stairs {
  * 마커 루트는 움직이지 않고 내부 그림만 반전·상하 이동한다. 그림은 개체별 --npc-sheet다. */
 .ambient-npc-marker { text-align: center; }
 .ambient-npc-marker .name-tag {
-  margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  margin-bottom: 2px; font-size: var(--fs-2xs); font-weight: 700; padding: 1px 6px; border-radius: 6px;
   background: rgba(20,24,32,.85); color: var(--npc-label-color, #cbd5e1); white-space: nowrap; display: inline-block;
 }
 .ambient-npc-marker .npc-emoji {
@@ -2885,8 +2922,8 @@ body.in-dungeon .dungeon-stairs {
   color: #fff; background: rgba(25,18,18,.92); box-shadow: 0 8px 30px rgba(0,0,0,.45);
   pointer-events: none;
 }
-.tutorial-guide strong { display: block; color: #ffb6a6; font-size: 14px; }
-.tutorial-guide span { display: block; margin-top: 3px; line-height: 1.45; font-size: 13px; }
+.tutorial-guide strong { display: block; color: #ffb6a6; font-size: var(--fs-sm); }
+.tutorial-guide span { display: block; margin-top: 3px; line-height: 1.45; font-size: var(--fs-sm); }
 .tutorial-siege-message {
   position: fixed; inset: 0; z-index: 1600; display: grid; place-items: center;
   padding: 12px; background: rgba(8, 11, 16, .58); backdrop-filter: blur(2px);
@@ -2899,17 +2936,18 @@ body.in-dungeon .dungeon-stairs {
 .tutorial-siege-message-art { display: block; width: 100%; height: 100%; object-fit: contain; }
 .tutorial-siege-message-copy {
   position: absolute; top: 24%; right: 10%; bottom: 17%; left: 43%;
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-  color: #382719; text-shadow: 0 1px rgba(255, 248, 218, .5);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; color: #382719; text-shadow: 0 1px rgba(255, 248, 218, .5);
 }
 .tutorial-siege-message-copy strong {
-  color: #6b311d; font: 900 clamp(11px, 1.8vw, 18px)/1.2 Georgia, 'Noto Serif KR', serif;
+  color: #6b311d; font: 900 clamp(12px, 2.0vw, 21px)/1.2 Georgia, 'Noto Serif KR', serif;
 }
 .tutorial-siege-message-copy p {
-  margin: clamp(5px, 1.2vw, 12px) 0; font: 900 clamp(13px, 2.3vw, 24px)/1.35 Georgia, 'Noto Serif KR', serif;
+  margin: clamp(5px, 1.2vw, 12px) 0; font: 900 clamp(15px, 2.7vw, 30px)/1.35 Georgia, 'Noto Serif KR', serif;
+  overflow-wrap: anywhere;
 }
 #tutorial-siege-message-next {
-  align-self: flex-end; min-width: clamp(54px, 8vw, 82px); padding: clamp(4px, .8vw, 8px) clamp(8px, 1.4vw, 14px);
+  align-self: center; min-width: clamp(54px, 8vw, 82px); padding: clamp(4px, .8vw, 8px) clamp(8px, 1.4vw, 14px);
   border: 1px solid #76512d; border-radius: 5px; color: #fff5d6; background: #5c3b20;
   font-size: clamp(11px, 1.5vw, 15px); font-weight: 900; cursor: pointer;
 }
@@ -2929,7 +2967,7 @@ body.in-dungeon .dungeon-stairs {
   display: flex; align-items: center; justify-content: center;
   padding: 4px; border: 1px solid rgba(255,255,255,.35); border-radius: 8px;
   color: #fff; background: rgba(17,24,39,.72); cursor: pointer;
-  font-size: 11px; font-weight: 800; line-height: 1.2;
+  font-size: var(--fs-xs); font-weight: 800; line-height: 1.2;
   text-align: center; white-space: normal; word-break: keep-all;
 }
 .tutorial-victory {
@@ -2974,14 +3012,16 @@ body.in-dungeon .dungeon-stairs {
 .siege-ending-box { min-height: 280px; }
 #siege-ending-card { margin: 18px 0; padding: 18px; border-radius: 11px; background: rgba(255,255,255,.07); line-height: 1.75; }
 .tutorial-capture-marker { font-size: 52px; filter: drop-shadow(0 0 12px #f5cf63); }
-.tutorial-mode .unit .name-tag { padding: 2px 5px; font-size: 10px; }
-.tutorial-mode .unit .troops-label { font-size: 11px; }
+.tutorial-mode .unit .name-tag { padding: 2px 5px; font-size: var(--fs-2xs); }
+/* 2026-08-24 — 훈련장에서 병사 이름표만 줄어 도사 이름판이 혼자 커 보였다. */
+.tutorial-mode .sage-marker .name-tag { padding: 2px 6px; font-size: var(--fs-xs); }
+.tutorial-mode .unit .troops-label { font-size: var(--fs-xs); }
 .tutorial-mode .unit.tutorial-objective .gauge {
   display: block; width: 104px; height: 14px; border-width: 2px;
   border-color: #ffd0c4; box-shadow: 0 0 10px rgba(255, 48, 32, .95);
 }
 .tutorial-mode .unit.tutorial-objective .troops-label {
-  display: block; font-size: 13px; color: #ffd8d2;
+  display: block; font-size: var(--fs-sm); color: #ffd8d2;
 }
 .tutorial-mode .unit.tutorial-click-through { pointer-events: none; }
 
@@ -3007,11 +3047,11 @@ body.in-dungeon .dungeon-stairs {
   #shop-items { grid-template-columns: 1fr; }
 }
 .unit .name-tag {
-  margin-bottom: 2px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  margin-bottom: 2px; font-size: var(--fs-2xs); font-weight: 700; padding: 1px 6px; border-radius: 6px;
   color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.5); white-space: nowrap;
 }
 .unit.p-player .name-tag {
-  font-size: 11px; box-shadow: 0 0 0 2px #ffd45c, 0 2px 8px rgba(0,0,0,.45);
+  font-size: var(--fs-xs); box-shadow: 0 0 0 2px #ffd45c, 0 2px 8px rgba(0,0,0,.45);
 }
 .unit.p-enemy .name-tag { background: rgba(180, 40, 40, .88); }
 /* 일반 부대는 병력 숫자와 게이지만 남긴다. 장군은 짧은 식별표를 유지한다. */
@@ -3101,20 +3141,20 @@ body.in-dungeon .dungeon-stairs {
 .inv-slot.equipped { border-color: #2f8f4e; box-shadow: inset 0 0 0 1px rgba(47,143,78,.55); }
 .inv-slot.equipped::after {
   content: '장착'; position: absolute; left: 1px; top: 0;
-  font-size: 10px; font-weight: 800; color: #fff; background: rgba(47,143,78,.9);
+  font-size: var(--fs-2xs); font-weight: 800; color: #fff; background: rgba(47,143,78,.9);
   border-radius: 4px; padding: 0 2px; line-height: 1.35;
 }
 /* 내 병종이 못 끼는 것 — 지우지 않고 잠근다(팔 물건이라 보여야 한다) */
 .inv-slot.locked { filter: grayscale(1); opacity: .62; cursor: default; }
 .inv-slot.locked::after {
-  content: '🔒'; position: absolute; left: 1px; top: 0; font-size: 10px; line-height: 1.3;
+  content: '🔒'; position: absolute; left: 1px; top: 0; font-size: var(--fs-2xs); line-height: 1.3;
 }
 .inv-icon { font-size: 30px; line-height: 1; }
 .item-image-fallback::before { content: var(--item-fallback-icon, '🧪'); }
 /* 아이템 그림칸 — 128x128 정사각(에셋 툴 계약)을 실제 칸 크기에 비례시킨다. contain 이라 안 잘린다. */
 .inv-png { width: 92%; height: 92%; object-fit: contain; display: block; }
 .inv-count {
-  position: absolute; right: 1px; bottom: 0; font-size: 11px; font-weight: 800;
+  position: absolute; right: 1px; bottom: 0; font-size: var(--fs-xs); font-weight: 800;
   color: #fff; background: rgba(30,42,69,.85); border-radius: 5px; padding: 0 3px;
 }
 #inv-hint { padding: 6px 0 2px; font-size: var(--fs-xs); color: #8a7a5e; line-height: 1.4; }
@@ -3128,7 +3168,7 @@ body.in-dungeon .dungeon-stairs {
 
 /* 데미지 플로팅 텍스트 */
 .float-text {
-  position: absolute; translate: -50% 0; font-size: 15px; font-weight: 900; color: #ff4a3c;
+  position: absolute; translate: -50% 0; font-size: var(--fs-sm); font-weight: 900; color: #ff4a3c;
   text-shadow: 0 1px 3px rgba(0,0,0,.6); pointer-events: none; white-space: nowrap;
   animation: floatUp 1s ease-out forwards; z-index: 510;
 }
@@ -3237,7 +3277,7 @@ body.in-dungeon .dungeon-stairs {
 .q-slot.skill-empty { opacity: .55; }
 .q-skill-name {
   padding: 2px 4px; border-radius: 4px; background: rgba(247,240,222,.82);
-  color: var(--ink); font-size: 12px; font-weight: 800; line-height: 1;
+  color: var(--ink); font-size: var(--fs-xs); font-weight: 800; line-height: 1;
   pointer-events: none;
 }
 /* 효과가 걸려 있는 동안 — 舊 .quick-btn.on 의 초록을 그대로 물려받는다 */
@@ -3252,7 +3292,7 @@ body.in-dungeon .dungeon-stairs {
   color: #fff; background: rgba(30,24,16,.85); border-radius: 5px; padding: 0 4px;
 }
 .q-timer {
-  position: absolute; right: 2px; top: 1px; font-size: 11px; font-weight: 800;
+  position: absolute; right: 2px; top: 1px; font-size: var(--fs-xs); font-weight: 800;
   color: #fff; background: rgba(36,160,106,.9); border-radius: 5px; padding: 0 4px;
 }
 #action-dock > .buff-row { max-width: calc(var(--q-size) * 4 + 15px); margin: 5px 0 0; min-height: 0; }
@@ -3342,7 +3382,7 @@ body.in-dungeon .dungeon-stairs {
 /* 아직 안 여는 부위 — 지우지 않고 잠근다(앞으로 뭐가 생기는지 보이는 편이 낫다) */
 .doll-slot.locked { opacity: .42; }
 .doll-slot.locked::after {
-  content: '🔒'; position: absolute; right: 2px; top: 1px; font-size: 10px; line-height: 1.2;
+  content: '🔒'; position: absolute; right: 2px; top: 1px; font-size: var(--fs-2xs); line-height: 1.2;
 }
 .doll-lab { font-size: var(--fs-xs); color: var(--ink-soft); }
 .doll-icon { font-size: 26px; line-height: 1; }

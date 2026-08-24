@@ -62,6 +62,27 @@ function pickChooseType(t) {
   document.getElementById('pick-go').disabled = !(pickK && pickType);
 }
 
+/* 2026-08-24 — 어두워진 카드는 바꿀 수 있는 선택지로 보이지 않아 눈에 보이는 손잡이를 둔다.
+ * 부채꼴로 되돌려 네 장을 다시 고르게 한다. 병종 선택도 함께 지운다. */
+function pickBack() {
+  const ov = document.getElementById('pick-overlay');
+  const stage = document.getElementById('pick-stage');
+  if (!ov || !stage || ov.classList.contains('launching')) return;
+  pickK = null;
+  pickType = null;
+  ov.classList.remove('chosen');
+  stage.classList.add('hidden');
+  stage.removeAttribute('data-k');
+  ov.querySelectorAll('.kc').forEach(c => c.classList.remove('chosen'));
+  const box = document.getElementById('pick-types');
+  if (box) {
+    box.classList.remove('chose');
+    box.querySelectorAll('.tc').forEach(c => c.classList.remove('on'));
+  }
+  const go = document.getElementById('pick-go');
+  if (go) go.disabled = true;
+}
+
 function pickApplyToTutorial() {
   if (typeof tutorialPickKingdom !== 'undefined') tutorialPickKingdom = pickK;
   const b = document.querySelector(`.type-choice[data-type="${pickType}"]`);
@@ -131,6 +152,7 @@ function pickWatchStartOverlay() {
 function pickOnKeydown(e) {
   const ov = document.getElementById('pick-overlay');
   if (!ov || ov.classList.contains('hidden') || ov.classList.contains('launching')) return;
+  if (e.key === 'Escape' && pickK) { e.preventDefault(); pickBack(); return; }
   const t = { '1': 'inf', '2': 'arc', '3': 'spear' }[e.key];
   if (t && pickK) { e.preventDefault(); pickChooseType(t); return; }
   if (e.key === 'Enter' && pickK && pickType) { e.preventDefault(); pickLaunch(); }
@@ -141,11 +163,11 @@ function pickWire() {
   const ov = document.getElementById('pick-overlay');
   if (!ov) return;
   pickWired = true;
-  /* 2026-08-24 — 표가 채워진 병종만 앞 문구를 바꾸고 기존 상성 안내는 보존한다. */
+  /* 2026-08-24 — 상성이 .tc-vs 로 빠져 윗줄만 갈아 끼우면 된다. */
   ov.querySelectorAll('.tc').forEach(c => {
     const line = PICK_TYPE_LINES[c.dataset.type];
     const el = c.querySelector('.tc-line');
-    if (line && el) el.textContent = `${line} · ${el.textContent.split('·').pop().trim()}`;
+    if (line && el) el.textContent = line;
   });
   /* 2026-08-24 — 선택 전의 비활성 버튼이 고장처럼 보이지 않도록 상태에 맞춰 이름을 바꾼다. */
   const goBtn = document.getElementById('pick-go');
@@ -157,6 +179,7 @@ function pickWire() {
   ov.querySelectorAll('.tc').forEach(c =>
     c.addEventListener('click', () => pickChooseType(c.dataset.type)));
   document.getElementById('pick-go').addEventListener('click', pickLaunch);
+  document.getElementById('pick-back').addEventListener('click', pickBack);
   document.getElementById('pick-notrain').addEventListener('click', pickSkipTraining);
   document.getElementById('pick-skip').addEventListener('click', () => ov.classList.add('skipped'));
 }

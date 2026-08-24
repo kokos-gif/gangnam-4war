@@ -342,8 +342,8 @@ assert(npcSource.includes('const SAGE_LINES') && npcSource.includes("d.speaker.r
   '도사 대사표·공급자·슬롯 배선 중 빠진 것이 있다');
 assert(!npcSource.includes('ITEM_BY_ID.raw_meat') && npcSource.includes('BUTCHER_GIFT_ID'),
   '푸주한이 아직 생고기 재료를 주거나 선물 ID가 한 곳으로 모이지 않았다');
-assert(html.includes('style.css?v=20260824-cardstage2')
-    && html.includes('js/npcs.js?v=20260824-npcmob1'),
+assert(html.includes('style.css?v=20260824-cardcopy1')
+    && html.includes('js/npcs.js?v=20260824-sagehanja1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');

@@ -66,6 +66,7 @@ const TUNE_DEFAULTS = {
   SFX_CROWD_CROSSFADE_SEC: 1, SFX_CROWD_NEAR_PX: 320, SFX_SIEGE_IDLE_STOP_MS: 3500,
   /* 배경음악 — 볼륨은 임시값이며 사용자가 귀로 확정. 시간은 실시간 초. */
   BGM_VOLUME: 0.18, BGM_CROSSFADE_SEC: 2.5, BGM_PRELOAD_SEC: 10,
+  BGM_INTRO_FANFARE_SEC: 0,
   /* 연속 상한가 — 아래 수치는 모두 임시값이며 G-8 측정에서 확정. */
   KILL_STREAK_WINDOW_SEC: 20,
   KILL_STREAK_STEP_1: 3, KILL_STREAK_STEP_2: 5, KILL_STREAK_STEP_3: 8,
@@ -741,6 +742,7 @@ const TUNE_GROUPS = [
     ['BGM_VOLUME', '배경음악 크기', '0~1 · 임시값, 사용자가 귀로 확정'],
     ['BGM_CROSSFADE_SEC', '곡 전환 교차 시간', '실시간 초'],
     ['BGM_PRELOAD_SEC', '다음 곡 선행 로드', '실시간 초 · 현재 곡 종료 전'],
+    ['BGM_INTRO_FANFARE_SEC', '오프닝 팡파르 보장 시간', '실시간 초 · 0 이하면 오프닝(인트로+카드) 내내 안 끊는다'],
   ]},
   { cat: 'combat', title: '📈 연속 상한가', note: '임시값 — G-8 측정에서 확정. 유지 시간은 도로를 걸어 다음 몹까지 가는 시간을 견디는 게임초다.', items: [
     ['KILL_STREAK_WINDOW_SEC', '연쇄 유지 시간', '게임초 — 다음 처치가 없으면 0으로 초기화'],

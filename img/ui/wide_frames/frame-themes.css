@@ -352,7 +352,8 @@
 
 /* 바가 넓어진 만큼 키우고 글씨도 함께 — 이게 이 창의 본론이다. */
 #hud.game-ui-frame .bar { height: 22px; margin-bottom: 6px; }
-#hud.game-ui-frame .bar-txt { font-size: 13px; font-weight: 800; }
+/* 2026-08-24 — 뒤에 로드되는 액자 CSS도 큰 화면 글씨 토큰을 보존한다. */
+#hud.game-ui-frame .bar-txt { font-size: var(--fs-sm); font-weight: 800; }
 
 /* 금화가 그냥 갈색 글씨라 안 보였다. 금패로 앉힌다 —
  * 순금색(#d4af37)은 한지 위에서 오히려 안 읽힌다. 진한 금에 밝은 테를 둘렀다. */

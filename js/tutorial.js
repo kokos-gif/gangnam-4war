@@ -42,9 +42,9 @@ const TUTORIAL_ATTACK_ARC = [-105, -88, -70, -52, -35, -18, 2, 20, 39, 58, 76, 9
 const TUTORIAL_DEFEND_ARC = [-118, -92, -73, -48, -27, -7, 16, 34, 55, 79, 103, 125, -58, 68];
 /* 2026-08-24 — 공성 대사의 세 화자를 압구정 인물 대장과 같은 이름으로 맞춘다. */
 const TUTORIAL_SIEGE_MESSAGES = Object.freeze([
-  Object.freeze({ trigger: 'start', speaker: '추매장군 포모', text: '공포에 물러나지 마라!' }),
-  Object.freeze({ trigger: 'engaged', speaker: '청약장군 국평', text: '지금 안 넣으면 평생 못 넣는다!' }),
-  Object.freeze({ trigger: 'half-hp', speaker: '국장도사 고숙피', text: '내 수급을 받으시오!' }),
+  Object.freeze({ trigger: 'start', speaker: '추매장군 포모(怖慕)', text: '공포에 물러나지 마라!' }),
+  Object.freeze({ trigger: 'engaged', speaker: '청약장군 국평(國坪)', text: '지금 안 넣으면 평생 못 넣는다!' }),
+  Object.freeze({ trigger: 'half-hp', speaker: '국장도사 고숙피(高宿疲)', text: '내 수급을 받으시오!' }),
 ]);
 
 let tutorialState = null;
@@ -423,8 +423,8 @@ function tutorialPopulateBattle(options) {
   const openingPairs = [[0, 1], [2, 3], [4, 5]]
     .filter(([ai, fi]) => allied[ai] && foes[fi]);
   for (const [ai, fi] of openingPairs) startBattle(allied[ai], foes[fi]);
-  const sage1 = tutorialCreateSage(options.kingdom, 0, tutorialSiegePos(target, homeBearing, 355, -18), '전담 치료 도사');
-  const sage2 = tutorialCreateSage(options.kingdom, 1, tutorialSiegePos(target, homeBearing, 338, 55), '지원 치료 도사');
+  const sage1 = tutorialCreateSage(options.kingdom, 0, tutorialSiegePos(target, homeBearing, 355, -18), sageName(options.kingdom, 0));
+  const sage2 = tutorialCreateSage(options.kingdom, 1, tutorialSiegePos(target, homeBearing, 338, 55), sageName(options.kingdom, 1));
   tutorialState.sages.push(sage1, sage2);
 
   // 2026-08-20: 성 중심 대신 주인공 쪽을 잡아 첫 화면에서 조작 캐릭터를 바로 식별하게 한다.

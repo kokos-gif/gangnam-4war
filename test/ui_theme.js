@@ -74,10 +74,12 @@ assert(css.includes(':where(#start-overlay > .game-ui-frame, #quest-tour.game-ui
  * frame-vars.css 에 에셋 툴이 숫자를 적는다. 한 쪽만 바뀌면 이미 판 사람이
  * 옛 파일의 옛 값을 잡고 있게 된다 — 둘의 버전을 같은 값으로 묶어 반쪽 갱신을 막는다.
  * ⚠ 둘 중 어느 CSS 를 고치든 index.html 의 두 줄과 이 리터럴을 같이 올린다. */
-const FRAME_CACHE_V = '20260823-dialogframe1';
+const FRAME_CACHE_V = '20260824-fontstage1';
 assert(html.includes(`img/ui/frame-vars.css?v=${FRAME_CACHE_V}`), '프레임 규격 CSS 캐시가 갱신되지 않았다');
 assert(html.includes(`img/ui/wide_frames/frame-themes.css?v=${FRAME_CACHE_V}`),
   '액자 CSS 두 장의 캐시 버전이 어긋난다 — 한 쪽만 갱신하면 새 규격에 옛 그림이 붙는다');
+assert(css.includes('#hud.game-ui-frame .bar-txt { font-size: var(--fs-sm);'),
+  '액자 CSS가 HUD 글씨 토큰을 생 px로 다시 덮는다');
 assert(!source.includes('createElement'), '패널별 장식 DOM을 만들면 안 됨');
 assert(!source.includes('localStorage'), '폐기한 테마 선택값을 저장하면 안 됨');
 assert(!source.includes('data-wide-frame-theme'), '폐기한 테마 버튼 배선이 남았습니다');

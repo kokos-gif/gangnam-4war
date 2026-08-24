@@ -229,16 +229,17 @@ const TYPES = {
 // 2026-08-22 — 실제 병사 대사는 나중에 교체한다. 지금은 말풍선·생성기 연결을 확인할 사극체 폴백만 둔다.
 const TROOP_CHATTER_LINES = ['오늘도 힘냅시다', '장군, 명만 내리십시오', '이 정도 길은 아무것도 아닙니다'];
 /* 2026-08-24 — 국경 순찰과 본성 순찰이 같은 이름을 나눠 쓰지 않도록 진영당 두 명으로 가른다.
- * [0]은 국경 순찰·튜토리얼, [1]은 본성 순찰이다. 한자는 설정용이며 화면에는 내보내지 않는다. */
+ * [0]은 국경 순찰·튜토리얼, [1]은 본성 순찰이다.
+ * 이름 한자는 화면에 내고, 직함 한자는 설정용이라 주석으로만 둔다. */
 const HERO_NAMES = {
-  wei: [{ title: '호가장군', name: '초품아' },   // 呼價將軍 楚品兒
-        { title: '금리장군', name: '한은' }],    // 金利將軍 韓垠
-  shu: [{ title: '분양장군', name: '완판' },     // 分讓將軍 完販
-        { title: '신축장군', name: '청약' }],    // 新築將軍 淸約 — 압구정 직함 請約과 한자를 가른다
-  wu:  [{ title: '추매장군', name: '포모' },     // 追買將軍 怖慕
-        { title: '청약장군', name: '국평' }],    // 請約將軍 國坪
-  jin: [{ title: '학군장군', name: '선행' },     // 學群將軍 先行
-        { title: '수학장군', name: '의대반' }],  // 數學將軍 醫大班
+  wei: [{ title: '호가장군', name: '초품아', hanja: '楚品兒' },   // 呼價將軍
+        { title: '금리장군', name: '한은', hanja: '韓垠' }],      // 金利將軍
+  shu: [{ title: '분양장군', name: '완판', hanja: '完販' },       // 分讓將軍
+        { title: '신축장군', name: '청약', hanja: '淸約' }],      // 新築將軍 — 압구정 직함 請約과 한자를 가른다
+  wu:  [{ title: '추매장군', name: '포모', hanja: '怖慕' },       // 追買將軍
+        { title: '청약장군', name: '국평', hanja: '國坪' }],      // 請約將軍
+  jin: [{ title: '학군장군', name: '선행', hanja: '先行' },       // 學群將軍
+        { title: '수학장군', name: '의대반', hanja: '醫大班' }],  // 數學將軍
 };
 /* 2026-08-24 — 성 주변에 상시 보이는 수비대 이름을 짧은 진영별 밈으로 구분한다. */
 const GARRISON_NAMES = {
@@ -257,7 +258,9 @@ function heroFullName(k, i) {
   const list = HERO_NAMES[k] || [];
   const h = list[i] || list[0];
   if (!h) return '장군';
-  return h.name ? `${h.title} ${h.name}` : h.title;
+  if (!h.name) return h.title;
+  /* 2026-08-24 — 직함은 한글로 두고 이름에만 확정된 한자를 붙인다. */
+  return h.hanja ? `${h.title} ${h.name}(${h.hanja})` : `${h.title} ${h.name}`;
 }
 function heroTitle(k, i) {
   const list = HERO_NAMES[k] || [];

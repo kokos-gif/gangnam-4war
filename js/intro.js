@@ -8,6 +8,9 @@
  * =================================================================== */
 'use strict';
 
+/* 2026-08-24 — 방치 자동 시작은 사용자 입력이 0건이라 브라우저가 오디오를 열어 주지 않는다.
+ * 인트로·카드 화면이 무음으로 지나가며 pointermove도 사용자 활성화가 아니라 못 살린다.
+ * 손으로 [새 게임]을 누르면 정상이다. */
 const INTRO_IDLE_SEC = typeof TUNE === 'object' ? (TUNE.INTRO_IDLE_START_SEC ?? 12) : 12;
 const INTRO_MENU_IN_SEC = 2.95;     /* style.css 의 #intro-menu 등장 완료 시각과 같다
                                        (2.5s 지연 + 0.45s) — 캘리가 다 쓰인 뒤다 */

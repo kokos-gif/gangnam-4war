@@ -306,9 +306,9 @@
       map.addLayer({
         id: ARCHER_RANGE_LAYER, type: 'line', source: ARCHER_RANGE_SOURCE,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        /* 2026-08-24 — 밝은 도로에서도 공격범위가 보이도록 붉고 굵은 점선으로 그린다. */
+        /* 2026-08-24 — 빨강이 지도를 덮지 않도록 색·굵기·점선은 유지하고 투명도만 낮춘다. */
         paint: { 'line-color': '#ff2d20', 'line-width': 3,
-          'line-opacity': 0.85, 'line-dasharray': [1, 1.4] },
+          'line-opacity': 0.42, 'line-dasharray': [1, 1.4] },
       });
     }
     return source;
@@ -439,7 +439,8 @@
   /* ---------- 이동 ---------- */
   let walking = false;
   function movePlayer(realDt) {
-    const v = attackHeld ? null : inputVec();
+    /* 2026-08-24 — 클릭을 놓은 뒤에도 남는 공격 모션 중에는 발이 나가지 않게 한다. */
+    const v = (attackHeld || player.combatMotionTimer) ? null : inputVec();
     if (!v) {
       player.vel = null;
       if (typeof player.tickStamina === 'function') player.tickStamina(realDt, false);

@@ -678,14 +678,16 @@ const sitesLairsSource = readSrc(path.join(ROOT, 'js/sites_lairs.js'));
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260824-cardstage2')
+ok(html.includes('style.css?v=20260824-cardcopy1')
     && html.includes('js/dungeon.js?v=20260824-npcmob1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
-ok(html.includes('js/wasd_move.js?v=20260824-fieldfix1')
-  && html.includes('tune_defaults.js?v=20260824-fieldfix1'),
-  '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260824-fieldfix1')
-  && html.includes('js/audio.js?v=20260824-introbgm1')
+ok(html.includes('js/wasd_move.js?v=20260824-attacklock1'),
+  '던전 줌·이동 변경 스크립트의 캐시버스터가 갱신돼야 한다');
+ok(html.includes('tune_defaults.js?v=20260824-fieldfix1'),
+  '밸런스 기본값 캐시버스터가 예기치 않게 바뀌었다');
+ok(html.includes('js/data.js?v=20260824-herohanja1'),
+  '장군 이름 데이터 캐시버스터가 갱신돼야 한다');
+ok(html.includes('js/audio.js?v=20260824-fanfarehold1')
   && html.includes('js/mob.js?v=20260824-reviewfix1')
   && html.includes('js/territory.js?v=20260824-garrison1')
   && html.includes('js/loop.js?v=20260823-signpad')
@@ -723,11 +725,10 @@ ok(/body\.in-dungeon \.dungeon-inside-exit, body\.in-dungeon \.dungeon-stairs\s*
 /* 2026-08-23 — 안내표가 몹(--mob-h 72px)보다 작아 안 읽혔다. 되돌아가는 것을 막는다. */
 {
   const signWidth = css.match(/--dungeon-sign-w:\s*(\d+)px/);
-  const labelSize = css.match(/\.dungeon-inside-exit small, \.dungeon-stairs small \{[^}]*font-size:\s*(\d+)px/);
   ok(signWidth && Number(signWidth[1]) >= 100,
     '계단 안내표 최소폭이 100px 미만이면 다시 안 읽힌다');
-  ok(labelSize && Number(labelSize[1]) >= 13,
-    '안내표 라벨이 13px 미만이면 다시 안 읽힌다');
+  ok(/\.dungeon-inside-exit small, \.dungeon-stairs small \{[^}]*font-size:\s*var\(--fs-sm\)/.test(css),
+    '안내표 라벨이 본문 글씨 토큰보다 작아지면 다시 안 읽힌다');
 }
 ok(!/body\.in-dungeon \.dungeon-stairs \{[^}]*\bwidth:\s*\d+px/.test(css),
   '고정 폭이 남으면 긴 층 이름이 상자 밖으로 삐져나간다');

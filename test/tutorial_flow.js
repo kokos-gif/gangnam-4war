@@ -42,7 +42,7 @@ const indexV2ScriptSource = readSrc(path.join(__dirname, '..', 'js', 'index_v2.j
 assert(fs.existsSync(path.join(__dirname, '..', 'map-style.json')), '오프라인 지도 폴백 map-style.json 누락');
 assert(indexV2Source.includes('js/index_v2.js?v=20260818-wasd1'));
 assert(indexV2ScriptSource.includes("location.replace('index.html?wasd=1' + location.hash)"));
-assert(indexSource.includes('js/wasd_move.js?v=20260824-fieldfix1'));
+assert(indexSource.includes('js/wasd_move.js?v=20260824-attacklock1'));
 assert(utilSource.includes('function wasdMode()'));
 assert(utilSource.includes('const M_PER_DEG_LAT = 111320'));
 assert(utilSource.includes('function mPerDegLng(lat)'));
@@ -82,7 +82,14 @@ assert(wasdSource.includes("tune('ARCHER_RANGE', 150)"));
 assert(wasdSource.includes("if (!primary && player.type === 'arc') return false;"));
 assert(wasdSource.includes('player.strike(at, primary ? primary.foe : null)'));
 assert(wasdSource.includes("const ARCHER_RANGE_SOURCE = 'wasd-archer-range'"));
-assert(wasdSource.includes("'line-opacity': 0.85, 'line-dasharray': [1, 1.4]"));
+/* 2026-08-24 — 빨강이 지도를 덮지 않도록 투명도만 낮추고 색·점선은 유지한다. */
+assert(wasdSource.includes("'line-opacity': 0.42, 'line-dasharray': [1, 1.4]"),
+  '공격범위 투명도가 다시 올라갔다 — 지도가 빨강에 덮인다');
+/* 2026-08-24 — 클릭을 놓은 뒤 남은 공격 모션 중 이동이 새지 않게 한다. */
+assert(/const v = \(attackHeld \|\| player\.combatMotionTimer\) \? null : inputVec\(\)/.test(wasdSource),
+  '공격 모션 중에 이동이 살아 있다 — 쏘면서 달린다');
+assert(!/const v = attackHeld \? null : inputVec\(\)/.test(wasdSource),
+  '옛 반쪽 이동 게이트가 남아 있다');
 assert(wasdSource.includes("geometry: { type: 'LineString', coordinates }"));
 assert(indexSource.includes('id="control-help"'));
 assert(wasdSource.includes("? 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격"));
@@ -689,14 +696,19 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(g.troops)), {
 });
 assert.strictEqual(g.heroType.name, '장군');
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.heroNames)), {
-  wei: '호가장군 초품아', shu: '분양장군 완판', wu: '추매장군 포모', jin: '학군장군 선행',
+  wei: '호가장군 초품아(楚品兒)', shu: '분양장군 완판(完販)',
+  wu: '추매장군 포모(怖慕)', jin: '학군장군 선행(先行)',
 });
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.heroNamePairs)), {
-  wei: [{ title: '호가장군', name: '초품아' }, { title: '금리장군', name: '한은' }],
-  shu: [{ title: '분양장군', name: '완판' }, { title: '신축장군', name: '청약' }],
-  wu: [{ title: '추매장군', name: '포모' }, { title: '청약장군', name: '국평' }],
-  jin: [{ title: '학군장군', name: '선행' }, { title: '수학장군', name: '의대반' }],
+  wei: [{ title: '호가장군', name: '초품아', hanja: '楚品兒' }, { title: '금리장군', name: '한은', hanja: '韓垠' }],
+  shu: [{ title: '분양장군', name: '완판', hanja: '完販' }, { title: '신축장군', name: '청약', hanja: '淸約' }],
+  wu: [{ title: '추매장군', name: '포모', hanja: '怖慕' }, { title: '청약장군', name: '국평', hanja: '國坪' }],
+  jin: [{ title: '학군장군', name: '선행', hanja: '先行' }, { title: '수학장군', name: '의대반', hanja: '醫大班' }],
 });
+/* 2026-08-24 — 여덟 장군 모두 이름 한자를 갖는지 확인한다. */
+Object.entries(g.heroNamePairs).forEach(([k, list]) => list.forEach((h, i) =>
+  assert(h.hanja && /^[一-鿿]+$/.test(h.hanja),
+    `${k}[${i}] 장군의 이름 한자가 없다 — 그 장군만 괄호 없이 나온다`)));
 for (const kingdom of ['wei', 'shu', 'wu', 'jin']) {
   assert.notStrictEqual(g.heroTitle(kingdom, 0), g.heroTitle(kingdom, 1));
   assert.strictEqual(g.heroNames[kingdom], g.heroFullName(kingdom, 0));
@@ -717,12 +729,15 @@ assert.strictEqual(g.garrisonName('jin', '대치동', 4), '대치 내신대');
 assert.strictEqual(g.garrisonName('unknown', '서초동', 1), '서초 수비대 2');
 assert(territorySource.includes('garrisonName(owner, gu, i)'),
   '수비대 스폰이 아직 옛 번호 이름을 쓴다');
-assert(dataSource.includes('新築將軍 淸約'), '잠실 청약 이름의 설정 한자는 淸約이어야 한다');
-assert(dataSource.includes('請約將軍 國坪'), '압구정 청약 직함의 설정 한자는 請約이어야 한다');
-assert(npcSource.includes("shu: ['호재도사 실거주', '불장거사 마용성']"));
-assert(npcSource.includes("jin: ['기말도사 진도', '등급거사 입결']"));
+assert.strictEqual(g.heroNamePairs.shu[1].hanja, '淸約', '잠실 청약 이름의 한자는 淸約이어야 한다');
+assert.strictEqual(g.heroNamePairs.wu[1].hanja, '國坪', '압구정 국평 이름의 한자는 國坪이어야 한다');
+assert(npcSource.includes("shu: ['호재도사 실거주(實居住)', '불장거사 마용성(馬龍城)']"));
+assert(npcSource.includes("jin: ['기말도사 진도(進度)', '등급거사 입결(入結)']"));
+/* 2026-08-24 — 도사·거사 여덟도 이름 한자를 갖는지 확인한다. */
+assert((npcSource.match(/'[가-힣]+(도사|거사) [가-힣]+\([一-鿿]+\)'/g) || []).length === 8,
+  '도사·거사 여덟 중 한자가 빠진 사람이 있다');
 assert(npcSource.includes('if (fixed) return fixed;'), '새 진영·슬롯용 도사 이름 폴백을 보존해야 한다');
-assert(raidSource.includes("const CONTINUOUS_RAID_SPEAKER = '추매장군 포모'"));
+assert(raidSource.includes("const CONTINUOUS_RAID_SPEAKER = '추매장군 포모(怖慕)'"));
 assert(!raidSource.includes("'포모장군'"));
 /* 2026-08-24 — 본게임 이름표·계약 표식·도사판·나룻배·공격범위 회귀를 막는다. */
 assert(squadSource.includes('tag.textContent = this.name'),
@@ -734,9 +749,15 @@ assert(squadSource.includes('tag.textContent = `[${nation}-${this.typeName}]`;')
 assert(questSource.includes('let bestD = Infinity')
     && !/p\[0\] \+ m\.pos\[0\] \/ live\.length/.test(questSource),
   '남은 적 부대 표식이 아직 흩어진 몹의 평균 좌표를 가리킨다');
-assert(/\.sage-marker \.name-tag \{[^}]*font-size:\s*15px/.test(styleSource),
+assert(/\.sage-marker \.name-tag \{[^}]*font-size:\s*var\(--fs-sm\)/.test(styleSource),
   '도사 이름판이 주변 NPC보다 커지지 않았다');
-assert(/\.ambient-npc-marker \.name-tag \{[^}]*font-size:\s*10px/.test(styleSource),
+/* 2026-08-24 — 훈련장 도사는 밈 이름을 쓰되 본게임보다 이름판을 한 단계 줄인다. */
+assert(/\.tutorial-mode \.sage-marker \.name-tag \{[^}]*font-size:\s*var\(--fs-xs\)/.test(styleSource),
+  '훈련장에서 도사 이름판만 안 줄어 혼자 커 보인다');
+assert(/tutorialCreateSage\([^\n]*sageName\(options\.kingdom, 0\)\)/.test(tutorialSource)
+    && /tutorialCreateSage\([^\n]*sageName\(options\.kingdom, 1\)\)/.test(tutorialSource),
+  '훈련장 도사가 밈 이름표(SAGE_NAMES)를 안 타고 옛 역할 이름을 그대로 쓴다');
+assert(/\.ambient-npc-marker \.name-tag \{[^}]*font-size:\s*var\(--fs-2xs\)/.test(styleSource),
   '책사·마을사람 이름판까지 함께 커졌다');
 assert(dataSource.includes("name: '한강 벌수 뱃길', short: '한강 벌수'"),
   '나룻배의 벌수 이름이 배선되지 않았다');
@@ -744,8 +765,8 @@ assert.strictEqual(g.ferry.speed, 5, '나룻배 속도가 5배가 아니다');
 assert.strictEqual(g.ferry.dwell, 20, '나룻배 정박 시간 20초가 바뀌었다');
 assert(!wasdSource.includes("'line-color': '#ffe19a'")
     && wasdSource.includes("'line-color': '#ff2d20'")
-    && wasdSource.includes("'line-opacity': 0.85"),
-  '주인공 공격범위 원이 붉고 또렷한 규칙을 쓰지 않는다');
+    && wasdSource.includes("'line-opacity': 0.42"),
+  '주인공 공격범위 원의 붉은 점선·낮춘 투명도 규칙이 깨졌다');
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.balance)), {
   melee: 50, archer: 150, critChance: 0.2, critMul: 2, targetLeash: 300, battleBreak: 75,
 });
@@ -852,7 +873,7 @@ assert.strictEqual(g.shouldRetreat(79, 0), true);
 assert.strictEqual(g.shouldRetreat(80, 15), true);
 assert.strictEqual(g.siegeMessages.length, 3);
 assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.speaker),
-  ['추매장군 포모', '청약장군 국평', '국장도사 고숙피']);
+  ['추매장군 포모(怖慕)', '청약장군 국평(國坪)', '국장도사 고숙피(高宿疲)']);
 assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.text),
   ['공포에 물러나지 마라!', '지금 안 넣으면 평생 못 넣는다!', '내 수급을 받으시오!']);
 assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.trigger),
@@ -1292,7 +1313,7 @@ assert(mobSource.includes('Number.isFinite(player.attackTotal) ? player.attackTo
 assert(utilSource.includes("combat && critical ? ' critical' : ''"));
 assert(styleSource.includes("content: 'CRITICAL'"));
 assert(/\.float-text\.combat\.critical::before\s*\{[\s\S]*?font-size: 40px/.test(styleSource));
-assert(styleSource.includes('font-size: 13px'));
+assert(/\.float-text\s*\{[^}]*font-size:\s*var\(--fs-sm\)/.test(styleSource));
 assert(utilSource.includes('async function fetchRoute(from, to)'));
 assert(utilSource.includes('async function fetchRouteRaw(from, to)'));
 assert(utilSource.includes('const ROUTE_CACHE_MAX = 500'));
@@ -1470,9 +1491,9 @@ assert(styleSource.includes('.unit.battle-paired .battle-pair-ring'));
 assert(styleSource.includes('brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1))'));
 assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
-assert(indexSource.includes('js/audio.js?v=20260824-introbgm1'));
+assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260824-cardstage2'));
+assert(indexSource.includes('style.css?v=20260824-cardcopy1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1567,13 +1588,13 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260824-cardstage2'));
+assert(indexSource.includes('style.css?v=20260824-cardcopy1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
 assert(indexSource.includes('tune_defaults.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('item_defs.js?v=20260823-signpad'));
-assert(indexSource.includes('js/data.js?v=20260824-fieldfix1'));
+assert(indexSource.includes('js/data.js?v=20260824-herohanja1'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
@@ -1584,10 +1605,10 @@ assert(indexSource.includes('js/territory.js?v=20260824-garrison1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(indexSource.includes('js/hud.js?v=20260823-buffdrop'));
-assert(indexSource.includes('js/tutorial.js?v=20260824-meme1'));
-assert(indexSource.includes('js/audio.js?v=20260824-introbgm1'));
+assert(indexSource.includes('js/tutorial.js?v=20260824-siegehanja1'));
+assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('js/raid.js?v=20260824-meme1'));
+assert(indexSource.includes('js/raid.js?v=20260824-speakerhanja1'));
 assert(indexSource.includes('id="cavalry-test-row"'));
 assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));
@@ -1607,7 +1628,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
-assert(indexSource.includes('js/npcs.js?v=20260824-npcmob1'));
+assert(indexSource.includes('js/npcs.js?v=20260824-sagehanja1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
 assert(indexSource.includes('js/app.js?v=20260824-startcore1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
@@ -1653,7 +1674,7 @@ assert(indexSource.includes('js/doll.js?v=20260822-armor1'));
 assert(indexSource.includes('js/power.js?v=20260815-equipslot1'));
 assert(indexSource.includes('js/quick.js?v=20260823-signpad'));
 assert(indexSource.includes('js/uimenu.js?v=20260823-narrow'));
-assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260823-dialogframe1'));
+assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260824-fontstage1'));
 assert(indexSource.includes('js/wide_frame_theme.js?v=20260823-reviewfix1'));
 assert(tuneSource.includes('CAPTURE_RATE: 0.30'));
 assert(tuneSource.includes('CAPTURE_DECAY_RATE: 0.06'));
@@ -2003,8 +2024,8 @@ audioScreenVisible.intro = true;
 assert.strictEqual(audioSandbox.__introBgmPath(), 'audio/bgm/bgm_intro_fanfare.mp3',
   '메인 인트로가 팡파르를 고르지 않는다');
 audioScreenVisible.pick = true;
-assert.strictEqual(audioSandbox.__forcedBgmPath(), 'audio/bgm/bgm_intro_march.mp3',
-  '카드 화면이 인트로 위에 열렸을 때 행진곡이 우선하지 않는다');
+assert.strictEqual(audioSandbox.__forcedBgmPath(), 'audio/bgm/bgm_intro_fanfare.mp3',
+  '팡파르를 아직 안 튼 오프닝인데 카드 화면이 행진곡부터 고른다');
 audioScreenVisible.intro = false;
 audioScreenVisible.pick = false;
 assert.strictEqual(audioSandbox.__introBgmPath(), null, '인트로를 닫아도 전용곡이 강제로 남는다');
@@ -2014,9 +2035,18 @@ assert(gameBgmFilesBlock && !gameBgmFilesBlock[1].includes('bgm_intro_'),
 for (const rel of ['audio/bgm/bgm_intro_fanfare.mp3', 'audio/bgm/bgm_intro_march.mp3']) {
   assert(fs.existsSync(path.join(__dirname, '..', rel)), `인트로 BGM 파일이 없다: ${rel}`);
 }
+assert(audioSource.includes('BGM_INTRO_FANFARE_SEC'),
+  '팡파르 보장 시간이 TUNE 으로 안 빠졌다');
+assert(/resetGameBgm[\s\S]{0,120}introFanfareAt = 0/.test(audioSource),
+  '새 게임을 다시 시작해도 팡파르가 안 울린다');
+assert(/introFanfareHoldMs[\s\S]{0,200}Infinity/.test(audioSource),
+  '팡파르 보장 시간에 「끝까지」가 없다 — 0 을 넣으면 즉시 행진곡으로 넘어간다');
+assert(/Number\.isFinite\(hold\)[\s\S]{0,120}setTimeout/.test(audioSource),
+  'setTimeout 에 Infinity 가 들어간다 — 브라우저가 0ms 로 읽어 팡파르가 바로 끊긴다');
 {
   /* 2026-08-24 — 첫 클릭 직후 화면이 바뀌면 팡파르 fetch보다 pickShow가 먼저 끝난다. */
   const pendingIntroLoads = [];
+  let fakeNow = 0;
   const pendingScreen = { intro: true, pick: false, hud: false };
   class RunningAudioContextStub {
     constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
@@ -2036,22 +2066,29 @@ for (const rel of ['audio/bgm/bgm_intro_fanfare.mp3', 'audio/bgm/bgm_intro_march
       pendingIntroLoads.push(rel);
       return new Promise(() => {});
     },
-    performance: { now() { return 0; } },
+    performance: { now: () => fakeNow },
     setTimeout, clearTimeout, Promise, Map, Set, Math, Number,
     TUNE: {},
   };
   vm.runInNewContext(`${audioSource}\n`
     + 'this.__startPendingIntro = () => { gameAudioContext = new window.AudioContext(); return startGameBgmIfReady(); };\n'
-    + 'this.__syncPendingIntro = syncGameBgmPool;', pendingAudioSandbox);
+    + 'this.__syncPendingIntro = syncGameBgmPool;\n'
+    + 'this.__markFanfare = t => { introFanfareAt = t; };', pendingAudioSandbox);
   assert.strictEqual(pendingAudioSandbox.__startPendingIntro(), true,
     '메인 인트로의 팡파르 로드를 시작하지 못한다');
   assert(pendingIntroLoads.includes('audio/bgm/bgm_intro_fanfare.mp3'));
+  pendingAudioSandbox.__markFanfare(1);
   pendingScreen.intro = false;
   pendingAudioSandbox.__syncPendingIntro();
   pendingScreen.pick = true;
   pendingAudioSandbox.__syncPendingIntro();
-  assert(pendingIntroLoads.includes('audio/bgm/bgm_intro_march.mp3'),
-    '팡파르 로드 중 카드 화면이 열리면 행진곡 전환을 놓친다');
+  /* 2026-08-24 — 행진곡 전환은 보류다. 오프닝은 팡파르 한 곡으로 덮는다. */
+  assert(!pendingIntroLoads.includes('audio/bgm/bgm_intro_march.mp3'),
+    '오프닝 도중에 행진곡으로 넘어갔다 — 팡파르가 카드 화면에서 끊긴다');
+  fakeNow = 20000;
+  pendingAudioSandbox.__syncPendingIntro();
+  assert(!pendingIntroLoads.includes('audio/bgm/bgm_intro_march.mp3'),
+    '오프닝 도중에 행진곡으로 넘어갔다 — 팡파르가 카드 화면에서 끊긴다');
 }
 
 /* ---------- 2026-08-24 메인 페이지 · 인트로 ---------- */
@@ -2242,10 +2279,19 @@ assert(indexSource.includes('id="tutorial-skip-btn"'), '훈련 건너뛰기 버�
   assert(pickSrc.includes('PICK_STAGE_LINES[k] ||'),
     '국가 대사가 빈 표일 때 기존 문구로 물러나지 않는다');
   assert(pickSrc.includes('PICK_TYPE_LINES[c.dataset.type]')
-      && pickSrc.includes("split('·').pop().trim()"),
-    '병종 문구 표가 기존 상성 안내를 보존하지 않는다');
+      && /if \(line && el\) el\.textContent = line/.test(pickSrc),
+    '병종 문구 표가 행동 한 줄만 바꾸지 않는다');
+  assert(!pickSrc.includes("split('·')"),
+    '상성이 .tc-vs 로 빠졌는데 옛 가운뎃점 곡예가 남아 있다');
   assert(pickSrc.includes("'병종을 고르시오'"),
     '병종 선택 전 출정 버튼의 안내 문구가 없다');
+  /* 2026-08-24 — 국가 재선택 손잡이. */
+  assert(/function pickBack\(\)[\s\S]{0,400}pickK = null/.test(pickSrc),
+    'pickBack 이 고른 나라를 안 지운다 — 같은 나라를 다시 고르면 연출이 안 돈다');
+  assert(pickSrc.includes("getElementById('pick-back')"),
+    '뒤로 버튼이 배선되지 않았다');
+  assert(/e\.key === 'Escape'[\s\S]{0,80}pickBack\(\)/.test(pickSrc),
+    'ESC 로 국가 선택을 되돌릴 수 없다');
   const introSrc = readSrc(path.join(__dirname, '..', 'js', 'intro.js'));
   assert(introSrc.includes('pickShow'), '인트로가 카드 화면을 안 부른다');
   assert(introSrc.includes('cards/'), '카드를 미리 받아 두지 않는다');
@@ -2262,10 +2308,46 @@ assert(indexSource.includes('id="tutorial-skip-btn"'), '훈련 건너뛰기 버�
       && pickShowSpan.includes("typeof syncGameBgmPool === 'function'"),
     '카드 화면 열기·닫기 중 한쪽이 BGM 화면 전환을 동기화하지 않는다');
 }
+/* 2026-08-24 — 카드 화면 여백·글씨·병종 소개와 국가 재선택 손잡이. */
+assert(indexSource.includes('id="pick-back"'), '국가를 고르면 되돌아갈 버튼이 없다');
+assert((indexSource.match(/class="tc-vs">[^<]*강함 · [^<]*약함<\/span>/g) || []).length === 3,
+  '병종 상성 세 줄이 「강함 · 약함」 꼴로 안 들어갔다');
+assert(!indexSource.includes('쪼아낸다'), '「쪼아낸다」가 남아 있다 — 한국말이 아니다');
+/* 2026-08-24 — HUD·지도 라벨은 토큰을 쓰고, 좁은 창 전용 축소값은 검사에서 뺀다. */
+function stripMediaBlocks(css) {
+  let out = '', i = 0;
+  while (i < css.length) {
+    const at = css.indexOf('@media', i);
+    if (at < 0) { out += css.slice(i); break; }
+    out += css.slice(i, at);
+    let j = css.indexOf('{', at), depth = 0;
+    if (j < 0) break;
+    for (; j < css.length; j++) {
+      if (css[j] === '{') depth++;
+      else if (css[j] === '}') { depth--; if (!depth) { j++; break; } }
+    }
+    i = j;
+  }
+  return out;
+}
+assert(/--fs-2xs:\s*clamp\(/.test(styleSource), '지도 라벨용 글씨 토큰이 없다');
+{
+  const flat = stripMediaBlocks(styleSource);
+  assert(flat.includes('#pick-stage'), '미디어쿼리 제거가 본문까지 지웠다');
+  const left = flat.match(/font-size:\s*(9|10|11|12|13|14|15|16|17)px/g) || [];
+  assert(left.length === 0,
+    `HUD·지도 라벨에 생 px 글씨가 ${left.length}줄 남았다 — 큰 화면에서 안 자란다: ${left.slice(0, 5)}`);
+}
+
 /* 2026-08-24 — 카드 무대의 국가색·낙관과 선택 카드의 최종 자리를 고정한다. */
 assert(styleSource.includes('--stage-c:'), '무대 나라색 변수가 없다');
-assert((styleSource.match(/#pick-stage\[data-k="\w+"\]::after\s+\{ content: '[盤狎蠶峙]'; \}/g) || []).length === 4,
+assert((styleSource.match(/#pick-stage\[data-k="\w+"\]::before\s+\{ content: '[盤狎蠶峙]'; \}/g) || []).length === 4,
   '국가 낙관 네 글자가 모두 배선되지 않았다');
+assert(/#pick-stage::after\s*\{[^}]*content: '강남에서\\A한판붙자'/.test(styleSource),
+  '붓글씨 자리의 임시 문구가 없다');
+assert(!styleSource.includes("url('img/ui/intro/cali_stage.png')")
+    || /\/\*[\s\S]*cali_stage\.png[\s\S]*\*\//.test(styleSource),
+  '붓글씨 그림이 없는데 대체 규칙이 켜졌다 — 404 가 난다');
 assert(styleSource.includes('--stand-dx:'), '고른 카드가 설 자리 변수가 없다');
 assert(!/@keyframes pick-flipout[\s\S]{0,400}?rotateY\(90deg\)/.test(styleSource),
   '고른 카드가 아직 90도로 돌아 사라진다');
@@ -2285,8 +2367,23 @@ assert(/\.kc\s*\{[\s\S]{0,220}top:\s*calc\(62% - var\(--pick-w\) \* \.7\)/.test(
   '카드가 반 장 위로 올라가지 않았다');
 assert(/--pick-tuck-y:[^;]*var\(--pick-w\) \* \.3/.test(styleSource),
   '카드를 올린 만큼 접히는 자리를 보정하지 않았다');
-assert(/#pick-hint\s*\{[^}]*font-size:\s*clamp\(22px, 3\.2vw, 48px\)/.test(styleSource),
-  '국가 선택 안내가 밝은 배경에서 읽을 만큼 커지지 않았다');
+assert(/--pick-w:\s*clamp\(156px, 16\.4vw, 255px\)/.test(styleSource),
+  '카드가 30% 안 커졌다 — 화면 위아래가 빈다');
+assert(/#pick-hint\s*\{[^}]*top:\s*calc\(62% - var\(--pick-w\) \* 1\.4[^}]*translate\(-50%, -100%\)/.test(styleSource),
+  '국가 선택 안내가 카드 위끝에 안 붙었다');
+assert(/#pick-hint\s*\{[^}]*white-space:\s*nowrap/.test(styleSource),
+  '큰 국가 선택 안내가 두 줄로 접혀 화면 밖으로 나가거나 카드와 겹친다');
+assert(/@keyframes pick-hint-in[\s\S]{0,220}to \{[^}]*translate\(-50%, -100%\)/.test(styleSource),
+  '키프레임이 안내문을 제자리로 되돌린다 — 카드 위로 내려앉는다');
+assert(/#pick-overlay\.chosen #pick-hint\s*\{[^}]*visibility:\s*hidden/.test(styleSource),
+  '국가를 고른 뒤 애니메이션 채움 때문에 선택 안내가 무대 위에 남는다');
+assert(/#pick-stage-head\s*\{[^}]*width:\s*90%[^}]*padding-top:\s*34px/.test(styleSource),
+  '무대 제목 영역이 버튼 줄 폭에 안 맞거나 뒤로 버튼 자리를 비우지 않았다');
+assert(/\.tc-vs\s*\{[^}]*font-size:\s*var\(--fs-sm\)/.test(styleSource)
+    && /\.tc-line\s*\{[^}]*font-size:\s*var\(--fs-md\)/.test(styleSource),
+  '병종 버튼의 행동·상성 두 줄이 서로 다른 크기로 안 갈렸다');
+assert(!/@media \(max-width: 980px\)[\s\S]{0,180}\.tc-line\s*\{\s*display:\s*none/.test(styleSource),
+  '900px 카드 화면에서 행동 문구가 숨는다 — 행동·상성 두 줄 개편이 무너진다');
 assert(/\.kc-tag\s*\{[^}]*background:\s*linear-gradient/.test(styleSource)
     && styleSource.includes('#pick-overlay.chosen .kc-tag { font-size: var(--fs-sm); }'),
   '지역 명패 바탕이 없거나 접힌 카드의 작은 이름표 규칙이 사라졌다');
@@ -2307,10 +2404,10 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260824-cardstage2')
-    && indexSource.includes('js/audio.js?v=20260824-introbgm1')
+assert(indexSource.includes('style.css?v=20260824-cardcopy1')
+    && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-introbgm1')
-    && indexSource.includes('js/pick.js?v=20260824-cardstage1'),
+    && indexSource.includes('js/pick.js?v=20260824-pickback1'),
   '인트로 UI·BGM 네 파일의 캐시 표식이 함께 갱신되지 않았다');
 
 assert.strictEqual(pendingSheetFailure, null, pendingSheetFailure || '병사 스킬 시트 규격 정상');
