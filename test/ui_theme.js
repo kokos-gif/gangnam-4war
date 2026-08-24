@@ -18,12 +18,12 @@ const sitesSource = readSrc(path.join(ROOT, 'js/sites.js'));
 const territorySource = readSrc(path.join(ROOT, 'js/territory.js'));
 const menuSource = readSrc(path.join(ROOT, 'js/uimenu.js'));
 
-// 2026-08-23 — 빠른칸 실제 폭과 건너뛰기 위치가 같은 CSS 계산을 써야 한다.
+// 2026-08-24 — 빠른칸은 HUD 옆에 서고 건너뛰기는 그 폭 계산에서 독립한다.
 assert(mainCss.includes('--hud-right: calc(12px + var(--panel-w))'), '상단 UI 단일 출처가 없다');
 assert(mainCss.includes('--dock-w: calc(var(--q-cols)'), '빠른칸 폭 계산이 변수로 안 빠졌다');
-assert(mainCss.includes('--dock-half: calc(var(--dock-w) / 2)'),
-  '건너뛰기 버튼이 아직 숫자를 손으로 들고 있다');
-assert(!/--dock-half:\s*calc\(\(4 \* 58px/.test(mainCss), '옛 하드코딩 --dock-half 가 남았다');
+assert(!mainCss.includes('--dock-half'), '건너뛰기에 죽은 조작창 중심 계산이 남았다');
+assert(/#action-dock \{[^}]*left:\s*calc\(var\(--hud-right\) \+ var\(--ui-gap\)\)/.test(mainCss),
+  '빠른칸이 HUD 옆으로 이동하지 않았다');
 assert(mainCss.includes('padding: var(--dock-pad)'), '빠른칸 여백이 변수가 아니다');
 assert(/:root\s*\{[^}]*--dock-pad:\s*14px/.test(css),
   '액자 여백 14px 이 :root 까지 안 올라가 --dock-w 가 12px 어긋난다');

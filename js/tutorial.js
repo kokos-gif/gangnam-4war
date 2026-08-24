@@ -82,16 +82,25 @@ function tutorialShouldRetreat(elapsed, activeEnemyCount) {
   return elapsed >= TUTORIAL_FORCE_RETREAT_SEC || activeEnemyCount <= 0;
 }
 function tutorialRetreatReady(elapsed) { return elapsed >= TUTORIAL_RETREAT_SEC; }
-function tutorialGuideTopPx(dockBottom, gap = 8) {
-  return Math.max(8, Math.ceil((Number(dockBottom) || 0) + gap));
+/* 2026-08-24 — 정보창은 하단 건너뛰기 버튼 바로 위에 선다. 글자 길이가 바뀌어도 안 겹친다. */
+function tutorialGuideBottomPx(skipTop, viewportH, gap = 8) {
+  const h = Number(viewportH) || 0;
+  const t = Number(skipTop);
+  if (!Number.isFinite(t) || t <= 0) return 14;
+  return Math.max(14, Math.ceil(h - t + gap));
 }
 function tutorialPositionGuide() {
   const guide = document.getElementById('tutorial-guide');
-  const dock = document.getElementById('action-dock');
-  if (!guide || !dock || dock.classList.contains('hidden')) return;
-  const bottom = Number(dock.getBoundingClientRect().bottom);
-  if (!Number.isFinite(bottom) || bottom <= 0) return;
-  guide.style.setProperty('--tutorial-guide-top', `${tutorialGuideTopPx(bottom)}px`);
+  const skip = document.getElementById('tutorial-battle-skip');
+  if (!guide) return;
+  /* 건너뛰기가 안 보이면 화면 밑에서 14px 만 띄운다. */
+  if (!skip || skip.classList.contains('hidden')) {
+    guide.style.setProperty('--tutorial-guide-bottom', '14px');
+    return;
+  }
+  const top = Number(skip.getBoundingClientRect().top);
+  guide.style.setProperty('--tutorial-guide-bottom',
+    `${tutorialGuideBottomPx(top, window.innerHeight)}px`);
 }
 function tutorialModeActive() { return !!(tutorialState && tutorialState.active); }
 function tutorialAiPairAllowed(a, b) {

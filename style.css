@@ -20,6 +20,8 @@ button, input, select, textarea { font-family: inherit; }
   --fs-md: clamp(18px, 1.41vw, 22px);  /* 강조 본문·버튼 (舊 16~17px) */
   --fs-lg: clamp(22px, 1.72vw, 27px);  /* 창 머리·소제목 */
   --fs-xl: clamp(28px, 2.19vw, 34px);  /* 제목 */
+  /* 2026-08-24 — 전투 중 이름표가 병사를 덮어 20% 줄인다. 토큰 사다리는 그대로 둔다. */
+  --nametag-scale: .8;
   --hanji: #f1e8d3;
   --ink: #2f261a;
   --ink-soft: #6e5f49;
@@ -2829,7 +2831,7 @@ body.in-dungeon .dungeon-stairs {
 .sage-marker { cursor: pointer; text-align: center; }
 .sage-marker .name-tag {
   /* 2026-08-24 — 말을 걸어야 하는 도사가 주변 NPC보다 잘 읽히도록 이름판을 키운다. */
-  margin-bottom: 3px; font-size: var(--fs-sm); font-weight: 800; padding: 2px 9px; border-radius: 8px;
+  margin-bottom: 3px; font-size: calc(var(--fs-sm) * var(--nametag-scale)); font-weight: 800; padding: 2px 9px; border-radius: 8px;
   background: rgba(16,20,28,.92); color: var(--sage-color, #e8eef7);
   box-shadow: 0 2px 8px rgba(0,0,0,.55);
   white-space: nowrap; display: inline-block;
@@ -2880,7 +2882,7 @@ body.in-dungeon .dungeon-stairs {
  * 마커 루트는 움직이지 않고 내부 그림만 반전·상하 이동한다. 그림은 개체별 --npc-sheet다. */
 .ambient-npc-marker { text-align: center; }
 .ambient-npc-marker .name-tag {
-  margin-bottom: 2px; font-size: var(--fs-2xs); font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  margin-bottom: 2px; font-size: calc(var(--fs-2xs) * var(--nametag-scale)); font-weight: 700; padding: 1px 6px; border-radius: 6px;
   background: rgba(20,24,32,.85); color: var(--npc-label-color, #cbd5e1); white-space: nowrap; display: inline-block;
 }
 .ambient-npc-marker .npc-emoji {
@@ -2937,7 +2939,9 @@ body.in-dungeon .dungeon-stairs {
 #tutorial-begin-btn:disabled { opacity: .45; cursor: default; }
 .tutorial-skip { position: absolute; top: 12px; right: 14px; border: 0; color: #c8ced8; background: none; cursor: pointer; }
 .tutorial-guide {
-  position: fixed; top: var(--tutorial-guide-top, 58px); left: 50%; z-index: 1300; width: min(540px, calc(100vw - 32px));
+  /* 2026-08-24 — 전투 지점 위를 비우고 건너뛰기 버튼 바로 위에 앉힌다. */
+  position: fixed; top: auto; bottom: var(--tutorial-guide-bottom, 57px);
+  left: 50%; z-index: 1300; width: min(540px, calc(100vw - 32px));
   transform: translateX(-50%); padding: 11px 15px; border: 2px solid #ef4444; border-radius: 11px;
   color: #fff; background: rgba(25,18,18,.92); box-shadow: 0 8px 30px rgba(0,0,0,.45);
   pointer-events: none;
@@ -2974,21 +2978,21 @@ body.in-dungeon .dungeon-stairs {
 #tutorial-siege-message-next:hover, #tutorial-siege-message-next:focus-visible {
   outline: 2px solid #f7d177; outline-offset: 2px; background: #744d28;
 }
-/* 2026-08-23 — 화면 중앙 버튼이 빠른칸 윗변을 덮어 강타 단축키를 가렸다.
- * 빠른칸 변수를 따라 같은 크기로 왼쪽에 세우고 좁은 창에서는 오른쪽으로 넘긴다. */
+/* 2026-08-24 — 빠른칸이 왼쪽으로 갔으므로 그 옆에 붙일 이유가 없다.
+ * 전투 시야 밖인 하단 중앙에 알약 버튼으로 세운다. 글자는 한 단어라 안 접힌다. */
 .tutorial-battle-skip {
-  /* 2026-08-23 — 빠른칸 폭과 건너뛰기 버튼 위치가 같은 계산을 쓴다. */
-  --dock-half: calc(var(--dock-w) / 2);
   position: fixed; z-index: 1300;
-  top: 39px;
-  left: auto; right: calc(50% + var(--dock-half) + 6px);
-  transform: none;
-  width: var(--q-size); height: var(--q-size);
+  top: auto; bottom: 14px;
+  left: 50%; right: auto; transform: translateX(-50%);
+  width: auto; height: auto;
   display: flex; align-items: center; justify-content: center;
-  padding: 4px; border: 1px solid rgba(255,255,255,.35); border-radius: 8px;
-  color: #fff; background: rgba(17,24,39,.72); cursor: pointer;
-  font-size: var(--fs-xs); font-weight: 800; line-height: 1.2;
-  text-align: center; white-space: normal; word-break: keep-all;
+  padding: 7px 16px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px;
+  color: #fff; background: rgba(17,24,39,.82); cursor: pointer;
+  font-size: var(--fs-sm); font-weight: 800; line-height: 1.2;
+  text-align: center; white-space: nowrap;
+}
+.tutorial-battle-skip:hover, .tutorial-battle-skip:focus-visible {
+  background: rgba(30,41,59,.94); outline: 2px solid rgba(255,214,120,.8); outline-offset: 2px;
 }
 .tutorial-victory {
   position: fixed; top: 18%; left: 50%; z-index: 1400; transform: translateX(-50%);
@@ -3032,9 +3036,9 @@ body.in-dungeon .dungeon-stairs {
 .siege-ending-box { min-height: 280px; }
 #siege-ending-card { margin: 18px 0; padding: 18px; border-radius: 11px; background: rgba(255,255,255,.07); line-height: 1.75; }
 .tutorial-capture-marker { font-size: 52px; filter: drop-shadow(0 0 12px #f5cf63); }
-.tutorial-mode .unit .name-tag { padding: 2px 5px; font-size: var(--fs-2xs); }
+.tutorial-mode .unit .name-tag { padding: 2px 5px; font-size: calc(var(--fs-2xs) * var(--nametag-scale)); }
 /* 2026-08-24 — 훈련장에서 병사 이름표만 줄어 도사 이름판이 혼자 커 보였다. */
-.tutorial-mode .sage-marker .name-tag { padding: 2px 6px; font-size: var(--fs-xs); }
+.tutorial-mode .sage-marker .name-tag { padding: 2px 6px; font-size: calc(var(--fs-xs) * var(--nametag-scale)); }
 .tutorial-mode .unit .troops-label { font-size: var(--fs-xs); }
 .tutorial-mode .unit.tutorial-objective .gauge {
   display: block; width: 104px; height: 14px; border-width: 2px;
@@ -3044,11 +3048,6 @@ body.in-dungeon .dungeon-stairs {
   display: block; font-size: var(--fs-sm); color: #ffd8d2;
 }
 .tutorial-mode .unit.tutorial-click-through { pointer-events: none; }
-
-/* 2026-08-23 — 좁은 창에서는 왼쪽 HUD를 피해 빠른칸 오른쪽에 세운다. */
-@media (max-width: 1120px) {
-  .tutorial-battle-skip { right: auto; left: calc(50% + var(--dock-half) + 6px); }
-}
 
 /* 2026-08-23 — 1100px 아래에서는 상단 가로가 부족해 퀘스트창을 빈 우하단으로 뺀다. */
 @media (max-width: 1100px) {
@@ -3063,15 +3062,14 @@ body.in-dungeon .dungeon-stairs {
   .tutorial-box { padding: 22px 16px; }
   .kingdom-grid, .type-grid { grid-template-columns: 1fr; }
   .tutorial-skip { position: static; display: block; margin: 12px 0 0 auto; }
-  .tutorial-guide { --tutorial-guide-top: 54px; }
   #shop-items { grid-template-columns: 1fr; }
 }
 .unit .name-tag {
-  margin-bottom: 2px; font-size: var(--fs-2xs); font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  margin-bottom: 2px; font-size: calc(var(--fs-2xs) * var(--nametag-scale)); font-weight: 700; padding: 1px 6px; border-radius: 6px;
   color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.5); white-space: nowrap;
 }
 .unit.p-player .name-tag {
-  font-size: var(--fs-xs); box-shadow: 0 0 0 2px #ffd45c, 0 2px 8px rgba(0,0,0,.45);
+  font-size: calc(var(--fs-xs) * var(--nametag-scale)); box-shadow: 0 0 0 2px #ffd45c, 0 2px 8px rgba(0,0,0,.45);
 }
 .unit.p-enemy .name-tag { background: rgba(180, 40, 40, .88); }
 /* 일반 부대는 병력 숫자와 게이지만 남긴다. 장군은 짧은 식별표를 유지한다. */
@@ -3266,7 +3264,9 @@ body.in-dungeon .dungeon-stairs {
   --skill4-icon: none;
 }
 #action-dock {
-  position: absolute; top: 30px; left: 50%; transform: translateX(-50%); z-index: 610;
+  /* 2026-08-24 — 상단 정중앙은 곧 전투 지점 위다. HUD 오른쪽 어깨로 비킨다. */
+  position: absolute; top: 30px; left: calc(var(--hud-right) + var(--ui-gap)); transform: none;
+  z-index: 610;
   width: max-content; box-sizing: border-box; padding: var(--dock-pad);
   color: var(--ink); background: rgba(247,240,222,.92);
   border: 1px solid rgba(122,90,36,.42); border-radius: 10px;
@@ -3317,21 +3317,10 @@ body.in-dungeon .dungeon-stairs {
 }
 #action-dock > .buff-row { max-width: calc(var(--q-size) * 4 + 15px); margin: 5px 0 0; min-height: 0; }
 
-/* 2026-08-23 — 980px 아래에서는 가운데 빠른칸이 HUD를 파고들어 HUD 오른쪽에 붙인다.
- * 빠른칸 기본 선언 뒤에 두어 같은 우선순위의 기본값이 이 규칙을 다시 덮지 못하게 한다. */
+/* 2026-08-23 — 980px 아래에서는 빠른칸과 메뉴를 줄여 HUD 옆 공간을 지킨다. */
 @media (max-width: 980px) {
   :root { --q-size: 50px; }
-  #action-dock {
-    left: calc(var(--hud-right) + var(--ui-gap));
-    transform: none;
-  }
   #menu-btn { min-width: 88px; font-size: 16px; padding: 8px 14px; }
-  .tutorial-battle-skip {
-    left: 50%; right: auto; top: auto; bottom: 12px;
-    transform: translateX(-50%);
-    width: auto; height: auto; padding: 7px 12px;
-    font-size: var(--fs-sm); line-height: 1.2;
-  }
 }
 
 /* 2026-08-23 — 620px 아래에서는 HUD 오른쪽에 빠른칸 두 줄을 둘 가로폭이 없다.

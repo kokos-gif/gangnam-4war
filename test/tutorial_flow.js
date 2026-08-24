@@ -170,7 +170,7 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
   weapons: Object.fromEntries(['inf','arc','spear'].map(t => [t, tutorialWeaponIds(t)])),
   shouldRetreat: tutorialShouldRetreat,
   retreatReady: tutorialRetreatReady,
-  guideTop: tutorialGuideTopPx,
+  guideBottom: tutorialGuideBottomPx,
   aiObjectiveProbe: () => {
     const hero = {}, duelAlly = {}, otherAlly = {};
     tutorialState = { active: true, enemyHero: hero, guideEnemyAlly: duelAlly };
@@ -678,7 +678,7 @@ assert.strictEqual(g.constants.startZoom, 17.2);
 assert.strictEqual(g.constants.startLookAhead, 60);
 assert.strictEqual(g.retreatReady(4.999), false);
 assert.strictEqual(g.retreatReady(5), true);
-assert.strictEqual(g.guideTop(189.2), 198);
+assert.strictEqual(g.guideBottom(700, 900), 208);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.aiObjectiveProbe())),
   { designated: true, locked: false, unlocked: true });
 const heroTarget = [127, 37.5];
@@ -750,16 +750,25 @@ assert(squadSource.includes('tag.textContent = `[${nation}-${this.typeName}]`;')
 assert(questSource.includes('let bestD = Infinity')
     && !/p\[0\] \+ m\.pos\[0\] \/ live\.length/.test(questSource),
   '남은 적 부대 표식이 아직 흩어진 몹의 평균 좌표를 가리킨다');
-assert(/\.sage-marker \.name-tag \{[^}]*font-size:\s*var\(--fs-sm\)/.test(styleSource),
-  '도사 이름판이 주변 NPC보다 커지지 않았다');
+assert(/\.sage-marker \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-sm\) \* var\(--nametag-scale\)\)/.test(styleSource),
+  '도사 이름표가 배율을 안 탄다');
 /* 2026-08-24 — 훈련장 도사는 밈 이름을 쓰되 본게임보다 이름판을 한 단계 줄인다. */
-assert(/\.tutorial-mode \.sage-marker \.name-tag \{[^}]*font-size:\s*var\(--fs-xs\)/.test(styleSource),
-  '훈련장에서 도사 이름판만 안 줄어 혼자 커 보인다');
+assert(/\.tutorial-mode \.sage-marker \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
+  '훈련 중 도사 이름표가 배율을 안 탄다');
 assert(/tutorialCreateSage\([^\n]*sageName\(options\.kingdom, 0\)\)/.test(tutorialSource)
     && /tutorialCreateSage\([^\n]*sageName\(options\.kingdom, 1\)\)/.test(tutorialSource),
   '훈련장 도사가 밈 이름표(SAGE_NAMES)를 안 타고 옛 역할 이름을 그대로 쓴다');
-assert(/\.ambient-npc-marker \.name-tag \{[^}]*font-size:\s*var\(--fs-2xs\)/.test(styleSource),
-  '책사·마을사람 이름판까지 함께 커졌다');
+assert(/\.ambient-npc-marker \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-2xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
+  '행인 이름표가 배율을 안 탄다');
+assert(/--nametag-scale:\s*\.8;/.test(styleSource), '네임태그 배율 단일 출처가 없다');
+assert(/\.unit \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-2xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
+  '부대 이름표가 배율을 안 탄다');
+assert(/\.unit\.p-player \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
+  '주인공 이름표가 배율을 안 탄다');
+assert(/\.tutorial-mode \.unit \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-2xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
+  '훈련 중 부대 이름표가 배율을 안 탄다');
+assert(/\.unit \.troops-label \{[^}]*font-size:\s*var\(--fs-2xs\)/.test(styleSource),
+  '병력 숫자는 이번 범위가 아닌데 같이 줄었다');
 assert(dataSource.includes("name: '한강 벌수 뱃길', short: '한강 벌수'"),
   '나룻배의 벌수 이름이 배선되지 않았다');
 assert.strictEqual(g.ferry.speed, 5, '나룻배 속도가 5배가 아니다');
@@ -943,10 +952,12 @@ assert(squadSource.includes("!this.path && !this.tutorialRetreatTo"));
 assert(combatSource.includes('if (e && e.tutorialUnit) return;'));
 assert(!raidSource.includes("kingdom === 'wu' && typeof STABLE_POS"));
 assert(combatSource.includes("typeof tutorialAiPairAllowed === 'function' && !tutorialAiPairAllowed(a, b)"));
-assert(styleSource.includes('position: fixed; top: var(--tutorial-guide-top, 58px); left: 50%;'));
-assert(tutorialSource.includes("document.getElementById('action-dock')")
-  && tutorialSource.includes('dock.getBoundingClientRect().bottom')
+assert(styleSource.includes('position: fixed; top: auto; bottom: var(--tutorial-guide-bottom, 57px);'),
+  '정보창이 아직 상단에 못 박혀 전투를 가린다');
+assert(tutorialSource.includes("document.getElementById('tutorial-battle-skip')")
+  && tutorialSource.includes('skip.getBoundingClientRect().top')
   && tutorialSource.includes('tutorialPositionGuide();'));
+assert(!tutorialSource.includes('tutorialGuideTopPx'), '위 기준 계산이 안 지워졌다');
 assert(tutorialSource.includes('function tutorialMoveActor(actor, dest, meters, keepFacing = false, showWalk = true)'));
 assert(tutorialSource.includes('if (!keepFacing) applyMarchFlip(actor, screenXOf(actor.pos) - screenXOf(prev));'));
 assert(tutorialSource.includes('function tutorialPressStep(s, foe, maxStep)'));
@@ -1190,6 +1201,15 @@ assert(!squadSource.includes('skill1HitCount'));
 assert(!indexSource.includes('id="skill1-btn"'));
 assert(indexSource.includes('id="action-dock"'));
 assert(indexSource.includes('id="quick-grid"'));
+const actionDockBase = styleSource.slice(
+  styleSource.indexOf('#action-dock {'),
+  styleSource.indexOf('}', styleSource.indexOf('#action-dock {')) + 1,
+);
+assert(/left:\s*calc\(var\(--hud-right\) \+ var\(--ui-gap\)\)/.test(actionDockBase),
+  '조작창이 아직 화면 정중앙이라 전투를 가린다');
+assert(/transform:\s*none/.test(actionDockBase)
+  && !/transform:\s*translateX\(-50%\)/.test(actionDockBase),
+  '조작창 기본 가운데 정렬이 안 풀렸다');
 assert(combatSource.includes('function usePlayerSkill1()'));
 assert(combatSource.includes('function playerSkill1Battle()'));
 assert(combatSource.includes('function usePlayerSkill2()'));
@@ -1412,22 +1432,18 @@ assert(indexSource.includes('id="siege-ending-close"'));
 assert(styleSource.includes('.quest-contract-inner'));
 assert(styleSource.includes('animation: questContractPulse var(--quest-contract-pulse, 900ms)'));
 assert(!styleSource.includes('.quest-contract-marker { animation:'));
-// 2026-08-23 — 훈련 건너뛰기 버튼은 빠른칸을 덮지 않고 같은 크기로 옆에 서야 한다.
-assert(styleSource.includes('right: calc(50% + var(--dock-half) + 6px)'),
-  '[훈련 건너뛰기]가 빠른칸 왼쪽으로 안 옮겨졌다');
+// 2026-08-24 — 조작창이 왼쪽으로 갔으므로 건너뛰기는 전투 시야 밖 하단 중앙에 선다.
+assert(!styleSource.includes('--dock-half'), '조작창 중심 기준 계산이 아직 남았다');
 const battleSkipBase = styleSource.slice(
   styleSource.indexOf('.tutorial-battle-skip {'),
   styleSource.indexOf('}', styleSource.indexOf('.tutorial-battle-skip {')) + 1,
 );
-assert(!/left:\s*50%/.test(battleSkipBase),
-  '[훈련 건너뛰기]가 아직 화면 정중앙이라 빠른칸을 가린다');
-const narrowSkipCss = styleSource.slice(
-  styleSource.lastIndexOf('@media (max-width: 980px)'),
-  styleSource.indexOf('/* ===== 장착창', styleSource.lastIndexOf('@media (max-width: 980px)')),
-);
-assert(/\.tutorial-battle-skip\s*\{[^}]*left:\s*50%/.test(narrowSkipCss),
-  '980px 아래에서 훈련 건너뛰기가 하단 가운데 알약으로 돌아오지 않는다');
-assert(styleSource.includes('word-break: keep-all'), '건너뛰기 글자가 58px 폭에서 잘린다');
+assert(/left:\s*50%/.test(battleSkipBase) && /bottom:\s*14px/.test(battleSkipBase),
+  '[건너뛰기]가 하단 중앙에 안 섰다');
+assert(/width:\s*auto/.test(battleSkipBase) && !/var\(--q-size\)/.test(battleSkipBase),
+  '[건너뛰기]가 아직 58px 정사각이라 글자가 접힌다');
+assert(indexSource.includes('class="tutorial-battle-skip hidden">건너뛰기<'),
+  '[건너뛰기] 글자가 아직 두 단어다');
 // 2026-08-23 — 시작·엔딩의 정적 제목과 런타임 제목이 새 게임 이름으로 일치해야 한다.
 assert(!indexSource.includes('강남 4국 대장전'), 'index.html에 옛 이름이 남았다');
 assert(!questSource.includes('강남 4국 대장전'), 'quests.js에 옛 이름이 남았다');
@@ -1494,7 +1510,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260824-pickfit1'));
+assert(indexSource.includes('style.css?v=20260824-viewclear1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1589,7 +1605,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260824-pickfit1'));
+assert(indexSource.includes('style.css?v=20260824-viewclear1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -1606,7 +1622,7 @@ assert(indexSource.includes('js/territory.js?v=20260824-garrison1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(indexSource.includes('js/hud.js?v=20260823-buffdrop'));
-assert(indexSource.includes('js/tutorial.js?v=20260824-siegehanja1'));
+assert(indexSource.includes('js/tutorial.js?v=20260824-guidebottom1'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
 assert(indexSource.includes('js/raid.js?v=20260824-speakerhanja1'));
@@ -2424,7 +2440,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260824-pickfit1')
+assert(indexSource.includes('style.css?v=20260824-viewclear1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
