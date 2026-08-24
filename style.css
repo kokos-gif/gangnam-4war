@@ -2043,6 +2043,18 @@ body.in-dungeon .dungeon-stairs {
   top: var(--player-info-drop, 20px);
   z-index: 7;
 }
+/* 2026-08-24 — 기병 그림이 --cav-grow(40px)만큼 위로 자라 병력 숫자가 기수 얼굴에 얹힌다.
+ * 자란 높이의 일부만큼 이름표·게이지를 함께 올린다. */
+.unit.mounted { --mounted-info-lift: calc(var(--cav-grow, 0px) * .6); }
+.unit.mounted .name-tag,
+.unit.mounted .gauge {
+  position: relative; top: calc(-1 * var(--mounted-info-lift)); z-index: 7;
+}
+/* 2026-08-24 — 주인공은 정보를 몸쪽으로 내려 두어 내림과 기병 올림을 한 식에서 합친다. */
+.unit.p-player.mounted .name-tag,
+.unit.p-player.mounted .gauge {
+  top: calc(var(--player-info-drop, 20px) - var(--mounted-info-lift));
+}
 .unit.crowd-ease > .unit-inner {
   transition: transform var(--crowd-ease-ms, 300ms) ease-out;
 }
@@ -2934,7 +2946,7 @@ body.in-dungeon .dungeon-stairs {
   box-shadow: 0 20px 70px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.06);
 }
 .tutorial-box h1 { margin: 4px 0 10px; font-size: clamp(22px, 4vw, 34px); }
-.tutorial-kicker { margin: 0; color: #f1cf78; font-weight: 900; letter-spacing: .12em; }
+.tutorial-kicker { margin: 0; color: #f1cf78; font-size: var(--fs-md); font-weight: 900; letter-spacing: .12em; }
 .tutorial-box .desc { color: #d6d9df; line-height: 1.55; }
 .tutorial-choice-grid { display: grid; gap: 10px; margin: 20px 0; }
 .kingdom-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2947,7 +2959,7 @@ body.in-dungeon .dungeon-stairs {
 .tutorial-choice.selected { box-shadow: 0 0 0 2px rgba(255,223,131,.35); }
 .tutorial-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
 .tutorial-actions button { padding: 10px 16px; border-radius: 9px; cursor: pointer; }
-.tutorial-sub-btn { border: 1px solid #778195; color: #eef2f7; background: #303849; }
+.tutorial-sub-btn { border: 1px solid #778195; color: #eef2f7; background: #303849; font-size: var(--fs-sm); }
 #tutorial-begin-btn, #tutorial-summary-next, #siege-ending-close { min-height: 42px; padding: 9px 18px; background: #9a7229; }
 #tutorial-begin-btn:disabled { opacity: .45; cursor: default; }
 .tutorial-skip { position: absolute; top: 12px; right: 14px; border: 0; color: #c8ced8; background: none; cursor: pointer; }
@@ -2972,21 +2984,25 @@ body.in-dungeon .dungeon-stairs {
 }
 .tutorial-siege-message-art { display: block; width: 100%; height: 100%; object-fit: contain; }
 .tutorial-siege-message-copy {
-  position: absolute; top: 24%; right: 10%; bottom: 17%; left: 43%;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  /* 2026-08-24 — 셋을 가운데 뭉치지 말고 종이 전체에 걸쳐 세운다. 상자도 넓힌다. */
+  position: absolute; top: 19%; right: 8%; bottom: 13%; left: 41%;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
   text-align: center; color: #382719; text-shadow: 0 1px rgba(255, 248, 218, .5);
 }
 .tutorial-siege-message-copy strong {
-  color: #6b311d; font: 900 clamp(12px, 2.0vw, 21px)/1.2 Georgia, 'Noto Serif KR', serif;
+  /* 2026-08-24 — 화자를 본문보다 한 단계만 작게 올려 종이의 첫 줄로 읽히게 한다. */
+  color: #6b311d; font: 900 clamp(16px, 2.9vw, 32px)/1.25 Georgia, 'Noto Serif KR', serif;
 }
 .tutorial-siege-message-copy p {
-  margin: clamp(5px, 1.2vw, 12px) 0; font: 900 clamp(15px, 2.7vw, 30px)/1.35 Georgia, 'Noto Serif KR', serif;
+  /* 2026-08-24 — 기존 30px의 120%까지 키우되 15자 대사가 한 줄에 남도록 상한을 둔다. */
+  margin: 0; font: 900 clamp(18px, 3.24vw, 36px)/1.35 Georgia, 'Noto Serif KR', serif;
   overflow-wrap: anywhere;
 }
 #tutorial-siege-message-next {
-  align-self: center; min-width: clamp(54px, 8vw, 82px); padding: clamp(4px, .8vw, 8px) clamp(8px, 1.4vw, 14px);
+  align-self: center; min-width: clamp(54px, 8vw, 82px);
+  padding: clamp(6px, 1vw, 10px) clamp(12px, 1.8vw, 20px);
   border: 1px solid #76512d; border-radius: 5px; color: #fff5d6; background: #5c3b20;
-  font-size: clamp(11px, 1.5vw, 15px); font-weight: 900; cursor: pointer;
+  font-size: clamp(13px, 1.8vw, 18px); font-weight: 900; cursor: pointer;
 }
 #tutorial-siege-message-next:hover, #tutorial-siege-message-next:focus-visible {
   outline: 2px solid #f7d177; outline-offset: 2px; background: #744d28;
@@ -3045,7 +3061,11 @@ body.in-dungeon .dungeon-stairs {
 }
 #inv-detail { min-height: 30px; margin: 5px 0; color: #5f513d; line-height: 1.35; }
 .tutorial-summary-box { min-height: 300px; }
-#tutorial-summary-card { margin: 18px 0; padding: 18px; border-radius: 11px; background: rgba(255,255,255,.07); line-height: 1.65; }
+#tutorial-summary-card {
+  /* 2026-08-24 — 본문이 브라우저 기본 16px이라 제목의 절반도 안 돼 토큰 사다리에 올린다. */
+  margin: 18px 0; padding: 20px; border-radius: 11px; background: rgba(255,255,255,.07);
+  font-size: var(--fs-lg); line-height: 1.55;
+}
 .siege-ending-box { min-height: 280px; }
 #siege-ending-card { margin: 18px 0; padding: 18px; border-radius: 11px; background: rgba(255,255,255,.07); line-height: 1.75; }
 .tutorial-capture-marker { font-size: 52px; filter: drop-shadow(0 0 12px #f5cf63); }

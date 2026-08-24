@@ -11,7 +11,7 @@ const { loadGameJoined, TERRITORY_FILES, ITEM_FILES, ROOT } = require('./_load')
 const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
   TUNE, NPC_LOOKS, KINGDOMS, guAt, nearHanRiver, haversine,
   supportNpcArtOf, townNpcArtOf, blockAmbientNpcMapClick,
-  sageLinesEmpty: Object.values(SAGE_LINES).every(pair => pair.every(pool => pool.length === 0)),
+  sageLinesFilled: Object.values(SAGE_LINES).every(pair => pair.length === 2 && pair.every(pool => pool.length === 1)),
   sageLineCycleProbe() {
     const pool = SAGE_LINES.wei[0];
     const before = pool.slice();
@@ -211,7 +211,7 @@ const towns = one.ambient.filter(n => n.scope === 'town');
 assert.strictEqual(one.sages, 8);
 assert.deepStrictEqual(Array.from(one.sageSlots), [0, 1, 0, 1, 0, 1, 0, 1],
   '도사·거사 개체에 대사표 슬롯이 남지 않았다');
-assert(G.sageLinesEmpty, '등록 전 도사 대사표는 빈 상태여야 한다');
+assert(G.sageLinesFilled, '도사·거사 대사표 여덟 자리가 한 줄씩 채워져야 한다');
 assert.deepStrictEqual(Array.from(G.sageLineCycleProbe()), ['첫째', '둘째', '첫째'],
   '도사 대사가 만날 때마다 순서대로 순환하지 않는다');
 assert.strictEqual(supports.length, 16);
@@ -347,8 +347,8 @@ assert(npcSource.includes('const SAGE_LINES') && npcSource.includes("d.speaker.r
   '도사 대사표·공급자·슬롯 배선 중 빠진 것이 있다');
 assert(!npcSource.includes('ITEM_BY_ID.raw_meat') && npcSource.includes('BUTCHER_GIFT_ID'),
   '푸주한이 아직 생고기 재료를 주거나 선물 ID가 한 곳으로 모이지 않았다');
-assert(html.includes('style.css?v=20260824-titlefit1')
-    && html.includes('js/npcs.js?v=20260824-meme3'),
+assert(html.includes('style.css?v=20260824-dialogfit1')
+    && html.includes('js/npcs.js?v=20260824-sageline1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');

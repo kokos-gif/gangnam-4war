@@ -43,7 +43,7 @@ const TUTORIAL_DEFEND_ARC = [-118, -92, -73, -48, -27, -7, 16, 34, 55, 79, 103, 
 /* 2026-08-24 — 공성 대사의 세 화자를 압구정 인물 대장과 같은 이름으로 맞춘다. */
 const TUTORIAL_SIEGE_MESSAGES = Object.freeze([
   Object.freeze({ trigger: 'start', speaker: '추매장군 포모(怖慕)', text: '공포에 물러나지 마라!' }),
-  Object.freeze({ trigger: 'engaged', speaker: '청약장군 국평(國坪)', text: '지금 안 넣으면 평생 못 넣는다!' }),
+  Object.freeze({ trigger: 'engaged', speaker: '청약장군 국평(國坪)', text: '나의 대규모 공급을 받으시오!' }),
   Object.freeze({ trigger: 'half-hp', speaker: '국장도사 고숙피(高宿疲)', text: '내 수급을 받으시오!' }),
 ]);
 
@@ -760,13 +760,16 @@ function tutorialBeginCapture() {
 }
 
 const TUTORIAL_SUMMARY_CARDS = [
-  { id: 'tutorial-territory', title: '영토와 성', text: '지도 위 성은 각 나라의 영토를 지킵니다. 적 수비대를 물리치고 성을 점령하면 전선과 순위가 달라집니다.' },
+  { id: 'tutorial-territory', title: '영토와 성',
+    text: '성을 점령하면 그 동네가 내 땅이 됩니다. 땅이 넓어질수록 순위가 올라갑니다.' },
   { id: 'tutorial-assist', title: '이동·전투·협공',
     text: (typeof wasdMode === 'function' && wasdMode())
-      ? 'W·A·S·D 로 이동하고(Shift 질주) 좌클릭으로 공격합니다. 앞쪽 부채꼴 안의 적은 한 번에 맞습니다. 적을 아군 가까이 유인하면 주변 아군이 함께 싸웁니다.'
-      : '지도를 눌러 이동하고 적 부대를 눌러 공격합니다. 적을 아군 가까이 유인하면 주변 아군이 함께 싸웁니다.' },
-  { id: 'tutorial-items', title: '아이템·상점·장비', text: '가방에서 장비를 교체하고 소모품을 빠른칸에 배치할 수 있습니다. 가방의 소모품을 빠른칸으로 끌어 놓으면 칸이 바뀝니다. Q/E/R/T는 빠른칸 아이템, 숫자 1/2/3/4는 스킬을 사용합니다.' },
-  { id: 'tutorial-save', title: '저장과 목표', text: '메뉴에서 캐릭터와 재산을 저장할 수 있습니다. 성을 확보하고 전과를 쌓아 강남의 대장 자리를 노리세요.' },
+      ? 'W A S D 로 움직이고 Shift 로 달립니다. 좌클릭하면 앞쪽의 적이 한꺼번에 맞습니다. 아군 곁으로 적을 끌어오면 같이 싸워 줍니다.'
+      : '지도를 눌러 이동하고 적을 눌러 공격합니다. 아군 곁으로 적을 끌어오면 같이 싸워 줍니다.' },
+  { id: 'tutorial-items', title: '아이템·상점·장비',
+    text: '가방에서 장비를 두 번 누르면 입습니다. 소모품은 아래 빠른칸으로 끌어 놓고 Q E R T 로 씁니다. 숫자 1 2 3 4 는 스킬입니다.' },
+  { id: 'tutorial-save', title: '저장과 목표',
+    text: '메뉴에서 저장할 수 있습니다. 성을 하나씩 늘려 강남 네 나라 가운데 1등이 되세요.' },
 ];
 function tutorialRenderSummary() {
   const c = TUTORIAL_SUMMARY_CARDS[tutorialState.summaryIndex];

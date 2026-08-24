@@ -96,7 +96,7 @@ assert(wasdSource.includes("geometry: { type: 'LineString', coordinates }"));
 assert(indexSource.includes('id="control-help"'));
 assert(wasdSource.includes("? 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격"));
 assert(tutorialSource.includes("text: (typeof wasdMode === 'function' && wasdMode())"));
-assert(tutorialSource.includes('W·A·S·D 로 이동하고(Shift 질주) 좌클릭으로 공격합니다.'));
+assert(tutorialSource.includes('W A S D 로 움직이고 Shift 로 달립니다. 좌클릭하면 앞쪽의 적이 한꺼번에 맞습니다.'));
 assert(loopSource.includes("? '⌨ W·A·S·D로 이동하고 Shift로 질주하세요. 좌클릭은 앞쪽 부채꼴 공격입니다.'"));
 assert(wasdSource.includes('player.vel = {'));
 assert(!wasdSource.includes('player.pos = next'));
@@ -928,7 +928,7 @@ assert.strictEqual(g.siegeMessages.length, 3);
 assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.speaker),
   ['추매장군 포모(怖慕)', '청약장군 국평(國坪)', '국장도사 고숙피(高宿疲)']);
 assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.text),
-  ['공포에 물러나지 마라!', '지금 안 넣으면 평생 못 넣는다!', '내 수급을 받으시오!']);
+  ['공포에 물러나지 마라!', '나의 대규모 공급을 받으시오!', '내 수급을 받으시오!']);
 assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.trigger),
   ['start', 'engaged', 'half-hp']);
 assert.strictEqual(g.siegeMessages[0].speaker, g.heroFullName('wu', 0));
@@ -957,6 +957,32 @@ assert(wasdSource.includes('if (gameplayBlocked()) {'));
 assert(wasdSource.includes('keys.clear();\n      attackHeld = false;'));
 assert(hudSource.includes("typeof gameplayInputBlocked === 'function' && gameplayInputBlocked()"));
 assert(styleSource.includes('.tutorial-siege-message-panel {'));
+/* §1 — 대사창이 종이를 채운다 */
+assert(/\.tutorial-siege-message-copy \{[^}]*justify-content:\s*space-between/.test(styleSource),
+  '대사창 셋이 아직 가운데 뭉쳐 위아래가 빈다');
+assert(/\.tutorial-siege-message-copy p \{[^}]*font:\s*900 clamp\(18px, 3\.24vw, 36px\)/.test(styleSource),
+  '대사 본문이 기존의 120%로 안 커졌다');
+assert(/\.tutorial-siege-message-copy strong \{[^}]*font:\s*900 clamp\(16px, 2\.9vw, 32px\)/.test(styleSource),
+  '화자 이름이 본문 급으로 안 올라갔다');
+/* §2 — 대사 문구 */
+assert(tutorialSource.includes("text: '나의 대규모 공급을 받으시오!'"),
+  '두 번째 공성 대사가 아직 무엇을 넣는지 알 수 없다');
+assert(!tutorialSource.includes('지금 안 넣으면 평생 못 넣는다'), '옛 대사가 남았다');
+assert(/SAGE_LINES = \{[\s\S]{0,400}재건축은 기다리는 자의 것이오/.test(npcSource),
+  '도사 대사표가 아직 비어 있다');
+/* §3 — 설명 카드 */
+assert(/#tutorial-summary-card \{[^}]*font-size:\s*var\(--fs-lg\)/.test(styleSource),
+  '설명 카드 본문이 아직 브라우저 기본 16px이다');
+assert(/\.tutorial-sub-btn \{[^}]*font-size:\s*var\(--fs-sm\)/.test(styleSource),
+  '[설명 건너뛰기]가 아직 [다음]보다 한참 작다');
+assert(tutorialSource.includes('성을 점령하면 그 동네가 내 땅이 됩니다'), '설명 문장이 안 바뀌었다');
+assert((tutorialSource.match(/id: 'tutorial-(territory|assist|items|save)'/g) || []).length === 4,
+  '나레이션이 물린 카드 id가 바뀌었다');
+/* §4 — 기병 정보 올림 */
+assert(/\.unit\.mounted \{[^}]*--mounted-info-lift:\s*calc\(var\(--cav-grow, 0px\) \* \.\d+\)/.test(styleSource),
+  '기병 정보 올림 변수가 없다');
+assert(/\.unit\.p-player\.mounted \.name-tag,\s*\.unit\.p-player\.mounted \.gauge \{[^}]*var\(--player-info-drop, 20px\) - var\(--mounted-info-lift\)/.test(styleSource),
+  '주인공 기병에서 내림과 올림이 서로를 지운다');
 assert(tutorialSource.includes("tutorialState.elapsed >= TUTORIAL_MAX_SEC"));
 assert(tutorialSource.includes("'tutorial-final-retreat'"));
 assert(tutorialSource.includes('s.startRetreat = function () { tutorialStartUnitRetreat(this); }'));
@@ -1553,7 +1579,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260824-titlefit1'));
+assert(indexSource.includes('style.css?v=20260824-dialogfit1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1609,9 +1635,9 @@ assert(squadSource.includes("typeof playerSkill4Multiplier === 'function'"));
 assert(hudSource.includes('Digit3: 3, Numpad3: 3, Digit4: 4, Numpad4: 4'));
 assert(hudSource.includes('KeyQ: 0, KeyE: 1, KeyR: 2, KeyT: 3'));
 assert(!tutorialSource.includes('function tutorialHotkey'));
-assert(tutorialSource.includes('Q/E/R/T는 빠른칸 아이템, 숫자 1/2/3/4는 스킬을 사용합니다.'));
+assert(tutorialSource.includes('Q E R T 로 씁니다. 숫자 1 2 3 4 는 스킬입니다.'));
 assert(tutorialSource.includes("title: 'T · 공력 물약'"));
-assert(tutorialSource.includes('가방의 소모품을 빠른칸으로 끌어 놓으면 칸이 바뀝니다.'));
+assert(tutorialSource.includes('소모품은 아래 빠른칸으로 끌어 놓고'));
 const tutorialGuidesBlock = /const TUTORIAL_GUIDES = \[([\s\S]*?)\n\];/.exec(tutorialSource);
 assert(tutorialGuidesBlock);
 assert.strictEqual((tutorialGuidesBlock[1].match(/\{ id:/g) || []).length, 6);
@@ -1648,7 +1674,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260824-titlefit1'));
+assert(indexSource.includes('style.css?v=20260824-dialogfit1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -1665,7 +1691,7 @@ assert(indexSource.includes('js/territory.js?v=20260824-meme3'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(indexSource.includes('js/hud.js?v=20260824-meme3'));
-assert(indexSource.includes('js/tutorial.js?v=20260824-guidebottom1'));
+assert(indexSource.includes('js/tutorial.js?v=20260824-summarycopy1'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
 assert(indexSource.includes('js/raid.js?v=20260824-speakerhanja1'));
@@ -1688,7 +1714,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
-assert(indexSource.includes('js/npcs.js?v=20260824-meme3'));
+assert(indexSource.includes('js/npcs.js?v=20260824-sageline1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
 assert(indexSource.includes('js/app.js?v=20260824-startcore1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
@@ -2488,7 +2514,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260824-titlefit1')
+assert(indexSource.includes('style.css?v=20260824-dialogfit1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
