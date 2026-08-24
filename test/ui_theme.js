@@ -32,10 +32,19 @@ assert(!/#action-dock\.game-ui-frame\s*\{[^}]*padding:\s*14px/.test(css),
 assert(mainCss.includes('@media (max-width: 1100px)'), '퀘스트창 우하단 전환이 없다');
 assert(mainCss.includes('@media (max-width: 980px)'), '빠른칸 좌측 정렬 전환이 없다');
 assert(mainCss.includes('@media (max-width: 620px)'), '아주 좁은 창의 빠른칸 하단 전환이 없다');
+/* 2026-08-25 — 넓은 화면과 720px 높이에서도 선택 무대 내용 사이 여백을 남긴다. */
+assert(mainCss.includes('height: min(660px, 80vh)'),
+  '선택 무대가 아직 70vh라 넓은 화면에서 내용이 넘친다');
+assert(/#pick-stage \{[^}]*padding:\s*clamp\(16px, 2\.4vh, 28px\) 4%/.test(mainCss),
+  '선택 무대 상하 여백이 화면 가로폭 기준 %다');
+assert(!/@media \(max-height: 700px\)[\s\S]*?#pick-stage \{ height: 78vh; \}/.test(mainCss),
+  '짧은 창 규칙이 새 기본 높이보다 무대를 줄인다');
 assert(mainCss.includes('max-height: calc(100vh - var(--compact-dock-reserve) - 24px)'),
   '아주 좁은 창에서 HUD가 하단 빠른칸을 덮는다');
-assert(mainCss.includes('bottom: calc(var(--compact-dock-reserve) + 20px)'),
-  '튜토리얼 건너뛰기가 하단 빠른칸을 덮는다');
+/* 2026-08-24(2차) — 건너뛰기 하나만 올리면 안 된다. 순서를 뒤집어 정보창이 맨 아래로 갔으므로
+ * **하단 더미 전체**(정보창 + 그 위 건너뛰기)를 빠른칸 위로 올린다. */
+assert(mainCss.includes('--tutorial-stack-bottom: calc(var(--compact-dock-reserve) + 20px)'),
+  '좁은 화면에서 튜토리얼 하단 더미가 빠른칸을 덮는다');
 assert(mainCss.includes('max-height: calc(100vh - 24px)'), 'HUD 가 화면 밖으로 넘친다');
 assert(mainCss.includes('#panel-ticker.off, #quest-tour.off'), '퀘스트 표시 토글 규칙이 없다');
 assert(html.includes('id="quest-toggle"'), '퀘스트 표시 버튼이 없다');

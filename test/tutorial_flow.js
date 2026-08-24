@@ -171,7 +171,7 @@ const g = loadGameJoined(ITEM_FILES.concat(['js/tutorial.js']), `({
   weapons: Object.fromEntries(['inf','arc','spear'].map(t => [t, tutorialWeaponIds(t)])),
   shouldRetreat: tutorialShouldRetreat,
   retreatReady: tutorialRetreatReady,
-  guideBottom: tutorialGuideBottomPx,
+  skipBottom: tutorialSkipBottomPx,
   aiObjectiveProbe: () => {
     const hero = {}, duelAlly = {}, otherAlly = {};
     tutorialState = { active: true, enemyHero: hero, guideEnemyAlly: duelAlly };
@@ -690,7 +690,12 @@ assert.strictEqual(g.constants.startZoom, 17.2);
 assert.strictEqual(g.constants.startLookAhead, 60);
 assert.strictEqual(g.retreatReady(4.999), false);
 assert.strictEqual(g.retreatReady(5), true);
-assert.strictEqual(g.guideBottom(700, 900), 208);
+/* 정보창 윗변이 700, 화면 900 이면 건너뛰기는 바닥에서 900-700+8 = 208px 위에 선다.
+ * 정보창 높이를 못 읽으면(0·NaN) null 을 돌려 CSS 바닥값에 맡긴다 — 0px 을 넣으면
+ * 좁은 화면에서 빠른칸에 깔린다. */
+assert.strictEqual(g.skipBottom(700, 900), 208);
+assert.strictEqual(g.skipBottom(0, 900), null);
+assert.strictEqual(g.skipBottom(NaN, 900), null);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.aiObjectiveProbe())),
   { designated: true, locked: false, unlocked: true });
 const heroTarget = [127, 37.5];
@@ -1021,12 +1026,20 @@ assert(squadSource.includes("!this.path && !this.tutorialRetreatTo"));
 assert(combatSource.includes('if (e && e.tutorialUnit) return;'));
 assert(!raidSource.includes("kingdom === 'wu' && typeof STABLE_POS"));
 assert(combatSource.includes("typeof tutorialAiPairAllowed === 'function' && !tutorialAiPairAllowed(a, b)"));
-assert(styleSource.includes('position: fixed; top: auto; bottom: var(--tutorial-guide-bottom, 57px);'),
-  '정보창이 아직 상단에 못 박혀 전투를 가린다');
-assert(tutorialSource.includes("document.getElementById('tutorial-battle-skip')")
-  && tutorialSource.includes('skip.getBoundingClientRect().top')
-  && tutorialSource.includes('tutorialPositionGuide();'));
-assert(!tutorialSource.includes('tutorialGuideTopPx'), '위 기준 계산이 안 지워졌다');
+/* 2026-08-24(2차) — 하단 더미의 순서를 뒤집었다: **정보창이 맨 아래, 건너뛰기가 그 위.**
+ * 그래서 키를 읽는 쪽도 뒤집힌다 — 이제 건너뛰기가 정보창 높이를 읽는다. */
+assert(styleSource.includes('position: fixed; top: auto; bottom: var(--tutorial-stack-bottom, 14px);'),
+  '정보창이 하단 더미 바닥에 안 섰다');
+assert(tutorialSource.includes("document.getElementById('tutorial-guide')")
+  && tutorialSource.includes('guide.getBoundingClientRect().top')
+  && tutorialSource.includes('tutorialPositionSkip();'));
+assert(tutorialSource.includes("window.addEventListener('resize', tutorialPositionSkip")
+    && tutorialSource.includes('new ResizeObserver(tutorialPositionSkip)')
+    && tutorialSource.includes("window.removeEventListener('resize', tutorialPositionSkip)")
+    && /function tutorialResetRuntimeState\(\)\s*\{[\s\S]{0,220}?tutorialStopSkipLayoutWatch\(\)/.test(tutorialSource),
+  '화면·정보창 크기가 바뀐 뒤 건너뛰기 위치를 다시 재거나 정리하지 않는다');
+assert(!tutorialSource.includes('tutorialGuideTopPx') && !tutorialSource.includes('--tutorial-guide-bottom'),
+  '옛 정보창 기준 계산이 안 지워졌다');
 assert(tutorialSource.includes('function tutorialMoveActor(actor, dest, meters, keepFacing = false, showWalk = true)'));
 assert(tutorialSource.includes('if (!keepFacing) applyMarchFlip(actor, screenXOf(actor.pos) - screenXOf(prev));'));
 assert(tutorialSource.includes('function tutorialPressStep(s, foe, maxStep)'));
@@ -1241,6 +1254,17 @@ assert(!/\.unit\.f-\w+ \s*\.char-wrap\.skill1 \.char-png\.c-inf \{ --sk-shift/.t
  *   서쪽을 볼 때 캐릭터가 반대로 튄다 — 눈으로는 한참 뒤에야 잡히는 종류의 회귀다. */
 assert(styleSource.includes('.unit .char-png { --flip: 1; }')
     && styleSource.includes('.unit.flip .char-png { --flip: -1; }'), '--flip 정의가 없다');
+/* --art-k — 시트를 다시 뽑지 않고 수치로 그림 크기를 되돌리는 손잡이(2026-08-24 실측).
+ * ⚠ 반전과 **같은 줄**에 있어야 한다. transform 은 마지막 선언 하나만 남으므로 따로 두면
+ *   서쪽을 볼 때 반전이 통째로 사라진다. 그래서 여기서 한 줄인지를 못 박는다. */
+assert(styleSource.includes(
+  '.unit .char-png { transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)); transform-origin: 50% 100%; }'),
+  '--art-k 가 반전과 한 줄에 없다 — 따로 쓰면 앞의 transform 이 지워진다');
+assert(!/\.unit\.flip \.char-png \{ transform: scaleX\(-1\); \}/.test(styleSource),
+  '옛 반전 전용 규칙이 되살아났다 — --art-k 가 그 줄에 덮여 무효가 된다');
+/* 발끝이 원점이어야 키워도 발이 안 뜬다(background-position 이 --sheet-foot 만큼 내려 붙여
+ * 아트의 발끝 줄이 상자 아래변에 온다). 50% 50% 로 '정리'하면 병사가 공중에 뜬다. */
+assert(/--art-k[^]*?transform-origin: 50% 100%/.test(styleSource), '--art-k 원점이 발끝이 아니다');
 /* ⚠ 되밀기는 반드시 **@keyframes 안**에 있어야 한다. 클래스 선택자(.char-wrap.skillN)에 두면
  *   squad.js 의 `--char-sk{n} + 30ms` 초과분 동안 transform 만 안 풀려, 걷기 그림이 67px 앞으로
  *   튄 채 두 프레임 번쩍인다(2026-08-19 실제로 겪었다). 그 배치가 되살아나면 여기서 막는다. */
@@ -1249,12 +1273,24 @@ assert(!/\.char-wrap\.skill\d[^{]*\{\s*transform:[^}]*--sk-shift/.test(styleSour
 for (const kf of ['sheetSkill1Inf', 'sheetSkill2Inf', 'sheetSkill3Inf', 'sheetSkill4Inf']) {
   const body = new RegExp(`@keyframes ${kf}\\s*\\{[\\s\\S]*?\\n\\}`).exec(styleSource);
   assert(body, `${kf} 없음`);
-  const hits = body[0].match(/transform: scaleX\(var\(--flip, 1\)\) translateX\(var\(--sk-shift, 0px\)\);/g) || [];
+  /* 아트 크기 보정 scale(--art-k)은 반드시 **scaleX 와 translateX 사이**다(2026-08-24 실측).
+   * 오른쪽부터 적용되므로 '되밀기 → 확대' 순서가 되고, 그래야 칸 왼쪽에 치우친 캐릭터를
+   * 제자리로 되민 **뒤에** 키운다. scale 을 translateX 뒤에 두면 치우침이 배수만큼 커진 채
+   * 고정량만 되밀어, 기병 스킬 순간 말이 26~70px 뒤로 튄다(리뷰에서 실측). */
+  const hits = body[0].match(/transform: scaleX\(var\(--flip, 1\)\) scale\(var\(--art-k, 1\)\) translateX\(var\(--sk-shift, 0px\)\);/g) || [];
   assert.strictEqual(hits.length, 2, `${kf} 의 되밀기가 from·to 양쪽에 있어야 한다`);
   /* scaleX 를 **앞**에 두어야 뒤집힌 좌표계에서 밀려 값 하나로 좌우가 맞는다.
    * 순서를 '정리'해 translateX 를 앞에 두면 서쪽을 볼 때 반대로 튄다 — 눈으로는 늦게 잡힌다. */
   assert(!/transform:\s*translateX\([^;]*\)\s*scaleX\(/.test(body[0]),
     `${kf} 에서 translateX 가 scaleX 앞에 있다`);
+}
+/* 기병 틀도 같은 순서 계약이다 — 말은 1360 칸 왼쪽에 치우쳐 있어(--cav-atk-shift 의 존재 이유)
+ * 여기가 틀리면 어긋남이 26~70px 로 보병보다 훨씬 크다. */
+for (const kf of ['sheetAtkCav', 'sheetSkill1Cav']) {
+  const body = new RegExp(`@keyframes ${kf}\\s*\\{[\\s\\S]*?\\n\\}`).exec(styleSource);
+  assert(body, `${kf} 없음`);
+  const hits = body[0].match(/transform: scaleX\(var\(--flip, 1\)\) scale\(var\(--art-k, 1\)\) translateX\(var\(--cav-atk-shift, 0px\)\);/g) || [];
+  assert.strictEqual(hits.length, 2, `${kf} 의 '되밀기 앞 확대' 순서가 from·to 양쪽에 있어야 한다`);
 }
 for (const kf of ['sheetSkill2Spear', 'sheetSkill2Arc']) {
   const body = new RegExp(`@keyframes ${kf}\\s*\\{[\\s\\S]*?\\n\\}`).exec(styleSource);
@@ -1507,10 +1543,25 @@ const battleSkipBase = styleSource.slice(
   styleSource.indexOf('.tutorial-battle-skip {'),
   styleSource.indexOf('}', styleSource.indexOf('.tutorial-battle-skip {')) + 1,
 );
-assert(/left:\s*50%/.test(battleSkipBase) && /bottom:\s*14px/.test(battleSkipBase),
-  '[건너뛰기]가 하단 중앙에 안 섰다');
-assert(/width:\s*auto/.test(battleSkipBase) && !/var\(--q-size\)/.test(battleSkipBase),
+assert(/left:\s*50%/.test(battleSkipBase)
+  && /bottom:\s*var\(--tutorial-skip-bottom, var\(--tutorial-stack-bottom, 14px\)\)/.test(battleSkipBase),
+  '[건너뛰기]가 하단 중앙 · 정보창 위에 안 섰다');
+assert(!/var\(--q-size\)/.test(battleSkipBase),
   '[건너뛰기]가 아직 58px 정사각이라 글자가 접힌다');
+/* 2026-08-25 — fixed 요소의 % 패딩이 화면 폭으로 풀려 버튼이 307px로 벌어지지 않게 폭 기준으로 센다. */
+assert(/--skip-w:\s*clamp\(132px, 17vw, 178px\)/.test(battleSkipBase)
+  && /width:\s*var\(--skip-w\)/.test(battleSkipBase),
+  '[건너뛰기] 폭이 변수로 안 빠졌다');
+assert(/padding:\s*0 calc\(var\(--skip-w\) \* \.12\) calc\(var\(--skip-w\) \* \.092\)/.test(battleSkipBase),
+  '[건너뛰기] 여백이 화면 폭 기준 %다');
+assert(!/padding:\s*0 12% 9\.2%/.test(battleSkipBase), '옛 % 여백이 남아 있다');
+/* 2026-08-24(2차) — 알약 대신 이미 있던 액자 버튼을 쓴다. 이 게임 UI 어디에도 알약은 없다.
+ * aspect-ratio 는 원본 500×152 그대로여야 액자 모서리 무늬가 안 눌린다. */
+assert(/background:\s*url\('img\/ui\/button\/basic_button\.webp'\)/.test(battleSkipBase)
+  && /aspect-ratio:\s*500 \/ 152/.test(battleSkipBase),
+  '[건너뛰기]가 아직 알약 버튼이다 — basic_button.webp 액자를 쓸 것');
+assert(fs.existsSync(path.join(__dirname, '..', 'img', 'ui', 'button', 'basic_button.webp')),
+  '[건너뛰기] 액자 그림이 없다');
 assert(indexSource.includes('class="tutorial-battle-skip hidden">건너뛰기<'),
   '[건너뛰기] 글자가 아직 두 단어다');
 // 2026-08-23 — 시작·엔딩의 정적 제목과 런타임 제목이 새 게임 이름으로 일치해야 한다.
@@ -1579,7 +1630,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260824-dialogfit1'));
+assert(indexSource.includes('style.css?v=20260825-stagefit1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1674,7 +1725,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260824-dialogfit1'));
+assert(indexSource.includes('style.css?v=20260825-stagefit1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -1691,7 +1742,7 @@ assert(indexSource.includes('js/territory.js?v=20260824-meme3'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(indexSource.includes('js/hud.js?v=20260824-meme3'));
-assert(indexSource.includes('js/tutorial.js?v=20260824-summarycopy1'));
+assert(indexSource.includes('js/tutorial.js?v=20260825-guidestack1'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
 assert(indexSource.includes('js/raid.js?v=20260824-speakerhanja1'));
@@ -2514,7 +2565,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260824-dialogfit1')
+assert(indexSource.includes('style.css?v=20260825-stagefit1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

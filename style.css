@@ -618,7 +618,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 
 #pick-stage {
   position: absolute; left: 50%; top: 47%; z-index: 6;
-  width: min(1020px, 88vw); height: min(600px, 70vh);
+  /* 2026-08-25 — 넓은 화면과 720px 높이에서 내용이 무대보다 커져 카드 여백이 사라져 높이를 늘린다. */
+  width: min(1020px, 88vw); height: min(660px, 80vh);
   transform: translate(-50%, -50%);
   border-radius: 10px; overflow: hidden;
   background-size: cover; background-position: center 42%;
@@ -628,7 +629,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
               0 30px 70px rgba(0,0,0,.66),
               inset 0 0 0 3px var(--gilt), inset 0 0 0 6px rgba(30,20,8,.6);
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-  padding: 3.2% 4%;
+  /* 2026-08-25 — 상하 %가 화면 가로폭으로 계산돼 넓을수록 세로를 잠식하므로 세로 기준으로 제한한다. */
+  padding: clamp(16px, 2.4vh, 28px) 4%;
   animation: pick-unfold .42s cubic-bezier(.2,.8,.3,1.02) .26s both;
 }
 /* 2026-08-24 — 왼쪽에 선 카드만큼 선택 본문을 오른쪽으로 비킨다. */
@@ -804,7 +806,6 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
     --pick-tuck-y: calc(28vh + 10px - var(--pick-w) * .3);
   }
   #pick-hint { font-size: clamp(26px, 3.4vw, 46px); }
-  #pick-stage { height: 78vh; }
 }
 
 /* ===== 시작 화면 / 게임오버 ===== */
@@ -2384,7 +2385,14 @@ body.in-dungeon .dungeon-stairs {
   --cav-atk-sheet: var(--spr-cav-atk-sheet, var(--spr-atk-sheet));
   background-image: var(--cav-sheet);
 }
-.unit.flip .char-png { transform: scaleX(-1); }
+/* 좌우 반전과 **아트 보정 배수(--art-k)** 를 한 줄에서 함께 건다.
+ * transform 은 마지막 선언 하나만 남으므로 따로 쓰면 앞의 것이 지워진다 —
+ * --flip 을 변수로 뽑아 둔 것과 같은 이유다(아래 '스킬 칸 위치 보정' 절 참조).
+ * --art-k = 그 나라·병종·동작의 **그림이 걷기보다 작게 그려진 만큼**을 되돌리는 배수(기본 1).
+ *   시트를 다시 뽑지 않고 수치로만 잡는 손잡이다 — 값은 아래 '아트 크기 보정' 절에 모아 둔다.
+ * ⚠ transform-origin 이 발끝인 근거: background-position 이 그림을 --sheet-foot 만큼 아래로
+ *   내려 붙여서 **아트의 발끝 줄이 정확히 상자 아래변**에 온다. 그래서 여기서 키워도 발이 안 뜬다. */
+.unit .char-png { transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)); transform-origin: 50% 100%; }
 .unit.p-enemy .char-png { filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 3px rgba(220,50,40,.8)) drop-shadow(0 4px 3px rgba(0,0,0,.35)) brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1)); }
 .unit.p-player .char-png {
   filter: brightness(var(--unit-tone, 1)) drop-shadow(0 0 2px #ffe08a)
@@ -2488,6 +2496,135 @@ body.in-dungeon .dungeon-stairs {
 .unit .char-wrap.skill4 .char-png.c-inf   { --skill-sheet: var(--inf-sk4-sheet); animation: sheetSkill4Inf var(--char-sk4, .56s) step-end both; }
 .unit .char-wrap.skill4 .char-png.c-spear { --skill-sheet: var(--spr-sk4-sheet); animation: sheetSkill4Spear var(--char-sk4, .56s) step-end both; }
 .unit .char-wrap.skill4 .char-png.c-arc   { --skill-sheet: var(--arc-sk4-sheet); animation: sheetSkill4Arc var(--char-sk4, .56s) step-end both; }
+/* 2026-08-24 — 공격·스킬 그림의 몸 크기 편차를 걷기의 1.2배로 보정하고 발끝 기준 확대를 유지한다. */
+/* 반포 — 기본 블록(f- 클래스가 없는 부대도 반포 아트를 쓴다) */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill2 .char-png.c-inf:not(.c-cav),
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill3 .char-png.c-inf:not(.c-cav),
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill4 .char-png.c-inf:not(.c-cav) { --art-k: 1.20; }  /* 보병 스킬2·스킬3·스킬4 — 걷기 대비 -0%·-0%·-0% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.strike .char-png.c-inf:not(.c-cav) { --art-k: 1.21; }  /* 보병 평타 — 걷기 대비 -1% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill1 .char-png.c-inf:not(.c-cav) { --art-k: 1.30; }  /* 보병 스킬1 — 걷기 대비 -8% · ⚠이펙트에 가려 믿을 칸 적음 */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.strike .char-png.c-cav.c-inf { --art-k: 1.18; }  /* 보병 기병 평타 — 걷기 대비 +1% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill1 .char-png.c-cav.c-inf,
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill2 .char-png.c-cav.c-inf,
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill3 .char-png.c-cav.c-inf,
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill4 .char-png.c-cav.c-inf { --art-k: 1.27; }  /* 보병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -6% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.strike .char-png.c-arc:not(.c-cav) { --art-k: 1.08; }  /* 궁병 평타 — 걷기 대비 +12% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill1 .char-png.c-arc:not(.c-cav) { --art-k: 1.21; }  /* 궁병 스킬1 — 걷기 대비 -1% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill2 .char-png.c-arc:not(.c-cav),
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill3 .char-png.c-arc:not(.c-cav),
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill4 .char-png.c-arc:not(.c-cav) { --art-k: 1.47; }  /* 궁병 스킬2·스킬3·스킬4 — 걷기 대비 -18%·-18%·-18% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.strike .char-png.c-cav.c-arc { --art-k: 1.30; }  /* 궁병 기병 평타 — 걷기 대비 -8% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill1 .char-png.c-cav.c-arc,
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill2 .char-png.c-cav.c-arc,
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill3 .char-png.c-cav.c-arc,
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill4 .char-png.c-cav.c-arc { --art-k: 1.60; }  /* 궁병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -25% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.29; }  /* 창병 평타 — 걷기 대비 -7% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill2 .char-png.c-spear:not(.c-cav),
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill3 .char-png.c-spear:not(.c-cav),
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.43; }  /* 창병 스킬2·스킬3·스킬4 — 걷기 대비 -16%·-16%·-16% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin) .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.96; }  /* 창병 스킬1 — 걷기 대비 -39% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.strike .char-png.c-cav.c-spear { --art-k: 1.42; }  /* 창병 기병 평타 — 걷기 대비 -16% */
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill1 .char-png.c-cav.c-spear,
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill2 .char-png.c-cav.c-spear,
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill3 .char-png.c-cav.c-spear,
+.unit:not(.f-shu):not(.f-wu):not(.f-jin).mounted .char-wrap.skill4 .char-png.c-cav.c-spear { --art-k: 1.69; }  /* 창병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -29% */
+
+/* 잠실 */
+.unit.f-shu .char-wrap.skill1 .char-png.c-inf:not(.c-cav),
+.unit.f-shu .char-wrap.skill2 .char-png.c-inf:not(.c-cav),
+.unit.f-shu .char-wrap.skill3 .char-png.c-inf:not(.c-cav),
+.unit.f-shu .char-wrap.skill4 .char-png.c-inf:not(.c-cav) { --art-k: 1.11; }  /* 보병 스킬1·스킬2·스킬3·스킬4 — 걷기 대비 +8%·+8%·+8%·+8% */
+.unit.f-shu .char-wrap.strike .char-png.c-inf:not(.c-cav) { --art-k: 1.29; }  /* 보병 평타 — 걷기 대비 -7% */
+.unit.f-shu.mounted .char-wrap.strike .char-png.c-cav.c-inf { --art-k: 1.26; }  /* 보병 기병 평타 — 걷기 대비 -4% */
+.unit.f-shu.mounted .char-wrap.skill1 .char-png.c-cav.c-inf,
+.unit.f-shu.mounted .char-wrap.skill2 .char-png.c-cav.c-inf,
+.unit.f-shu.mounted .char-wrap.skill3 .char-png.c-cav.c-inf,
+.unit.f-shu.mounted .char-wrap.skill4 .char-png.c-cav.c-inf { --art-k: 1.28; }  /* 보병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -6% */
+.unit.f-shu .char-wrap.skill1 .char-png.c-arc:not(.c-cav) { --art-k: 1.17; }  /* 궁병 스킬1 — 걷기 대비 +2% */
+.unit.f-shu .char-wrap.skill2 .char-png.c-arc:not(.c-cav),
+.unit.f-shu .char-wrap.skill3 .char-png.c-arc:not(.c-cav),
+.unit.f-shu .char-wrap.skill4 .char-png.c-arc:not(.c-cav) { --art-k: 1.39; }  /* 궁병 스킬2·스킬3·스킬4 — 걷기 대비 -14%·-14%·-14% */
+.unit.f-shu .char-wrap.strike .char-png.c-arc:not(.c-cav) { --art-k: 1.43; }  /* 궁병 평타 — 걷기 대비 -16% */
+.unit.f-shu.mounted .char-wrap.strike .char-png.c-cav.c-arc { --art-k: 1.39; }  /* 궁병 기병 평타 — 걷기 대비 -14% */
+.unit.f-shu.mounted .char-wrap.skill1 .char-png.c-cav.c-arc,
+.unit.f-shu.mounted .char-wrap.skill2 .char-png.c-cav.c-arc,
+.unit.f-shu.mounted .char-wrap.skill3 .char-png.c-cav.c-arc,
+.unit.f-shu.mounted .char-wrap.skill4 .char-png.c-cav.c-arc { --art-k: 1.17; }  /* 궁병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 +2% */
+.unit.f-shu .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.23; }  /* 창병 평타 — 걷기 대비 -2% */
+.unit.f-shu .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.57; }  /* 창병 스킬1 — 걷기 대비 -24% */
+.unit.f-shu .char-wrap.skill2 .char-png.c-spear:not(.c-cav),
+.unit.f-shu .char-wrap.skill3 .char-png.c-spear:not(.c-cav),
+.unit.f-shu .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.76; }  /* 창병 스킬2·스킬3·스킬4 — 걷기 대비 -32%·-32%·-32% */
+.unit.f-shu.mounted .char-wrap.strike .char-png.c-cav.c-spear { --art-k: 1.20; }  /* 창병 기병 평타 — 걷기 대비 -0% */
+.unit.f-shu.mounted .char-wrap.skill1 .char-png.c-cav.c-spear,
+.unit.f-shu.mounted .char-wrap.skill2 .char-png.c-cav.c-spear,
+.unit.f-shu.mounted .char-wrap.skill3 .char-png.c-cav.c-spear,
+.unit.f-shu.mounted .char-wrap.skill4 .char-png.c-cav.c-spear { --art-k: 1.81; }  /* 창병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -34% */
+
+/* 압구정 */
+.unit.f-wu .char-wrap.skill1 .char-png.c-inf:not(.c-cav),
+.unit.f-wu .char-wrap.skill2 .char-png.c-inf:not(.c-cav),
+.unit.f-wu .char-wrap.skill3 .char-png.c-inf:not(.c-cav),
+.unit.f-wu .char-wrap.skill4 .char-png.c-inf:not(.c-cav) { --art-k: 1.13; }  /* 보병 스킬1·스킬2·스킬3·스킬4 — 걷기 대비 +6%·+6%·+6%·+6% · ⚠이펙트에 가려 믿을 칸 적음 */
+.unit.f-wu .char-wrap.strike .char-png.c-inf:not(.c-cav) { --art-k: 1.21; }  /* 보병 평타 — 걷기 대비 -1% */
+.unit.f-wu.mounted .char-wrap.strike .char-png.c-cav.c-inf { --art-k: 1.13; }  /* 보병 기병 평타 — 걷기 대비 +7% */
+.unit.f-wu.mounted .char-wrap.skill1 .char-png.c-cav.c-inf,
+.unit.f-wu.mounted .char-wrap.skill2 .char-png.c-cav.c-inf,
+.unit.f-wu.mounted .char-wrap.skill3 .char-png.c-cav.c-inf,
+.unit.f-wu.mounted .char-wrap.skill4 .char-png.c-cav.c-inf { --art-k: 1.25; }  /* 보병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -4% */
+.unit.f-wu .char-wrap.strike .char-png.c-arc:not(.c-cav) { --art-k: 1.24; }  /* 궁병 평타 — 걷기 대비 -3% */
+.unit.f-wu .char-wrap.skill1 .char-png.c-arc:not(.c-cav) { --art-k: 1.27; }  /* 궁병 스킬1 — 걷기 대비 -6% */
+.unit.f-wu .char-wrap.skill4 .char-png.c-arc:not(.c-cav) { --art-k: 1.36; }  /* 궁병 스킬4 — 걷기 대비 -12% · ⚠이펙트에 가려 믿을 칸 적음 */
+.unit.f-wu .char-wrap.skill2 .char-png.c-arc:not(.c-cav),
+.unit.f-wu .char-wrap.skill3 .char-png.c-arc:not(.c-cav) { --art-k: 1.41; }  /* 궁병 스킬2·스킬3 — 걷기 대비 -15%·-15% */
+.unit.f-wu.mounted .char-wrap.strike .char-png.c-cav.c-arc { --art-k: 1.14; }  /* 궁병 기병 평타 — 걷기 대비 +6% */
+.unit.f-wu.mounted .char-wrap.skill1 .char-png.c-cav.c-arc,
+.unit.f-wu.mounted .char-wrap.skill2 .char-png.c-cav.c-arc,
+.unit.f-wu.mounted .char-wrap.skill3 .char-png.c-cav.c-arc,
+.unit.f-wu.mounted .char-wrap.skill4 .char-png.c-cav.c-arc { --art-k: 1.14; }  /* 궁병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 +5% */
+.unit.f-wu .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.37; }  /* 창병 평타 — 걷기 대비 -13% */
+.unit.f-wu .char-wrap.skill2 .char-png.c-spear:not(.c-cav),
+.unit.f-wu .char-wrap.skill3 .char-png.c-spear:not(.c-cav),
+.unit.f-wu .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.40; }  /* 창병 스킬2·스킬3·스킬4 — 걷기 대비 -14%·-14%·-14% */
+.unit.f-wu .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.81; }  /* 창병 스킬1 — 걷기 대비 -34% */
+.unit.f-wu.mounted .char-wrap.strike .char-png.c-cav.c-spear { --art-k: 1.35; }  /* 창병 기병 평타 — 걷기 대비 -11% */
+.unit.f-wu.mounted .char-wrap.skill1 .char-png.c-cav.c-spear,
+.unit.f-wu.mounted .char-wrap.skill2 .char-png.c-cav.c-spear,
+.unit.f-wu.mounted .char-wrap.skill3 .char-png.c-cav.c-spear,
+.unit.f-wu.mounted .char-wrap.skill4 .char-png.c-cav.c-spear { --art-k: 1.77; }  /* 창병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -32% */
+
+/* 대치 */
+.unit.f-jin .char-wrap.skill1 .char-png.c-inf:not(.c-cav),
+.unit.f-jin .char-wrap.skill2 .char-png.c-inf:not(.c-cav),
+.unit.f-jin .char-wrap.skill3 .char-png.c-inf:not(.c-cav),
+.unit.f-jin .char-wrap.skill4 .char-png.c-inf:not(.c-cav) { --art-k: 1.18; }  /* 보병 스킬1·스킬2·스킬3·스킬4 — 걷기 대비 +2%·+2%·+2%·+2% */
+.unit.f-jin .char-wrap.strike .char-png.c-inf:not(.c-cav) { --art-k: 1.32; }  /* 보병 평타 — 걷기 대비 -9% */
+.unit.f-jin.mounted .char-wrap.strike .char-png.c-cav.c-inf { --art-k: 1.38; }  /* 보병 기병 평타 — 걷기 대비 -13% */
+.unit.f-jin.mounted .char-wrap.skill1 .char-png.c-cav.c-inf,
+.unit.f-jin.mounted .char-wrap.skill2 .char-png.c-cav.c-inf,
+.unit.f-jin.mounted .char-wrap.skill3 .char-png.c-cav.c-inf,
+.unit.f-jin.mounted .char-wrap.skill4 .char-png.c-cav.c-inf { --art-k: 1.46; }  /* 보병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -18% */
+.unit.f-jin .char-wrap.skill1 .char-png.c-arc:not(.c-cav) { --art-k: 1.20; }  /* 궁병 스킬1 — 걷기 대비 +0% */
+.unit.f-jin .char-wrap.strike .char-png.c-arc:not(.c-cav) { --art-k: 1.21; }  /* 궁병 평타 — 걷기 대비 -1% */
+.unit.f-jin .char-wrap.skill2 .char-png.c-arc:not(.c-cav),
+.unit.f-jin .char-wrap.skill3 .char-png.c-arc:not(.c-cav),
+.unit.f-jin .char-wrap.skill4 .char-png.c-arc:not(.c-cav) { --art-k: 1.80; }  /* 궁병 스킬2·스킬3·스킬4 — 걷기 대비 -33%·-33%·-33% */
+.unit.f-jin.mounted .char-wrap.strike .char-png.c-cav.c-arc { --art-k: 1.10; }  /* 궁병 기병 평타 — 걷기 대비 +9% */
+.unit.f-jin.mounted .char-wrap.skill1 .char-png.c-cav.c-arc,
+.unit.f-jin.mounted .char-wrap.skill2 .char-png.c-cav.c-arc,
+.unit.f-jin.mounted .char-wrap.skill3 .char-png.c-cav.c-arc,
+.unit.f-jin.mounted .char-wrap.skill4 .char-png.c-cav.c-arc { --art-k: 1.44; }  /* 궁병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -17% */
+.unit.f-jin .char-wrap.strike .char-png.c-spear:not(.c-cav) { --art-k: 1.39; }  /* 창병 평타 — 걷기 대비 -14% */
+.unit.f-jin .char-wrap.skill2 .char-png.c-spear:not(.c-cav),
+.unit.f-jin .char-wrap.skill3 .char-png.c-spear:not(.c-cav),
+.unit.f-jin .char-wrap.skill4 .char-png.c-spear:not(.c-cav) { --art-k: 1.50; }  /* 창병 스킬2·스킬3·스킬4 — 걷기 대비 -20%·-20%·-20% */
+.unit.f-jin .char-wrap.skill1 .char-png.c-spear:not(.c-cav) { --art-k: 1.92; }  /* 창병 스킬1 — 걷기 대비 -37% */
+.unit.f-jin.mounted .char-wrap.strike .char-png.c-cav.c-spear { --art-k: 1.54; }  /* 창병 기병 평타 — 걷기 대비 -22% */
+.unit.f-jin.mounted .char-wrap.skill1 .char-png.c-cav.c-spear,
+.unit.f-jin.mounted .char-wrap.skill2 .char-png.c-cav.c-spear,
+.unit.f-jin.mounted .char-wrap.skill3 .char-png.c-cav.c-spear,
+.unit.f-jin.mounted .char-wrap.skill4 .char-png.c-cav.c-spear { --art-k: 1.88; }  /* 창병 기병 스킬1~4(시트는 sk1 하나) — 걷기 대비 -36% */
+
 /* ── 스킬 칸 안에서 캐릭터 위치 보정 (--sk-shift) — 2026-08-18 ─────────────────
  * 스킬 이펙트는 **앞쪽으로만** 뻗는다. 그래서 캐릭터를 칸 한가운데 두면 앞쪽 절반에서 잘리고,
  * 살리려고 그림에서 캐릭터를 칸 왼쪽으로 밀면 이번엔 **스킬을 쓰는 순간 그만큼 뒤로 물러난다**
@@ -2608,13 +2745,13 @@ body.in-dungeon .dungeon-stairs {
          width: var(--cav-atk-frame);
          margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
          margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--cav-atk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--cav-atk-shift, 0px));
          background-position-x: 0; }
   to   { background-image: var(--cav-atk-sheet); background-size: auto var(--cav-h);
          width: var(--cav-atk-frame);
          margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
          margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--cav-atk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--cav-atk-shift, 0px));
          background-position-x: calc(var(--cav-atk-frame) * -4); }
 }
 /* 기병 스킬1 = 6칸. 칸은 공격과 **같은 1360 규격**이다(툴 config.CAV_ATK_W 계약 —
@@ -2627,13 +2764,13 @@ body.in-dungeon .dungeon-stairs {
          width: var(--cav-atk-frame);
          margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
          margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--cav-atk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--cav-atk-shift, 0px));
          background-position-x: 0; }
   to   { background-image: var(--cav-sk1-sheet); background-size: auto var(--cav-h);
          width: var(--cav-atk-frame);
          margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
          margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--cav-atk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--cav-atk-shift, 0px));
          background-position-x: calc(var(--cav-atk-frame) * -6); }
 }
 .skill-btn {
@@ -2657,13 +2794,13 @@ body.in-dungeon .dungeon-stairs {
          width: var(--sk-inf-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--sk-shift, 0px));
          background-position-x: 0; }
   to   { background-image: var(--inf-sk1-sheet); background-size: auto var(--sheet-h);
          width: var(--sk-inf-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--sk-shift, 0px));
          background-position-x: calc(var(--sk-inf-frame) * -6); }
 }
 /* 창병 스킬1도 보병과 표시 규격이 같다 — 칸 680×270 · **6칸**(시전 4 + 이펙트 잔상 2).
@@ -2708,13 +2845,13 @@ body.in-dungeon .dungeon-stairs {
          width: var(--sk-inf-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--sk-shift, 0px));
          background-position-x: 0; }
   to   { background-image: var(--inf-sk2-sheet); background-size: auto var(--sheet-h);
          width: var(--sk-inf-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--sk-shift, 0px));
          background-position-x: calc(var(--sk-inf-frame) * -6); }
 }
 @keyframes sheetSkill2Spear {
@@ -2741,13 +2878,13 @@ body.in-dungeon .dungeon-stairs {
          width: var(--sk-inf-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--sk-shift, 0px));
          background-position-x: 0; }
   to   { background-image: var(--skill-sheet); background-size: auto var(--sheet-h);
          width: var(--sk-inf-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--sk-shift, 0px));
          background-position-x: calc(var(--sk-inf-frame) * -6); }
 }
 @keyframes sheetSkill4Inf {
@@ -2756,13 +2893,13 @@ body.in-dungeon .dungeon-stairs {
          width: var(--sk-inf-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--sk-shift, 0px));
          background-position-x: 0; }
   to   { background-image: var(--skill-sheet); background-size: auto var(--sheet-h);
          width: var(--sk-inf-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk-inf-frame)) / 2);
-         transform: scaleX(var(--flip, 1)) translateX(var(--sk-shift, 0px));
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--sk-shift, 0px));
          background-position-x: calc(var(--sk-inf-frame) * -6); }
 }
 /* 창병·궁병 스킬3·4 — 옛 공용 틀 그대로다(기본 340×270 8칸). 이름만 갈라졌다. */
@@ -2964,8 +3101,11 @@ body.in-dungeon .dungeon-stairs {
 #tutorial-begin-btn:disabled { opacity: .45; cursor: default; }
 .tutorial-skip { position: absolute; top: 12px; right: 14px; border: 0; color: #c8ced8; background: none; cursor: pointer; }
 .tutorial-guide {
-  /* 2026-08-24 — 전투 지점 위를 비우고 건너뛰기 버튼 바로 위에 앉힌다. */
-  position: fixed; top: auto; bottom: var(--tutorial-guide-bottom, 57px);
+  /* 2026-08-24(2차) — **정보창이 맨 아래**, 건너뛰기가 그 위다(사용자 지시로 순서를 뒤집었다).
+   * 읽을 글이 화면 끝에 붙어야 눈이 한 곳에 머물고, 누를 것이 그 위로 올라와야 손이 글을
+   * 안 가린다. 옛 판은 반대라 정보창이 버튼 높이만큼 떠 있었다.
+   * --tutorial-stack-bottom = 하단 더미의 바닥(좁은 화면에서는 빠른칸 위로 올라간다). */
+  position: fixed; top: auto; bottom: var(--tutorial-stack-bottom, 14px);
   left: 50%; z-index: 1300; width: min(540px, calc(100vw - 32px));
   transform: translateX(-50%); padding: 11px 15px; border: 2px solid #ef4444; border-radius: 11px;
   color: #fff; background: rgba(25,18,18,.92); box-shadow: 0 8px 30px rgba(0,0,0,.45);
@@ -2983,20 +3123,32 @@ body.in-dungeon .dungeon-stairs {
   filter: drop-shadow(0 18px 28px rgba(0, 0, 0, .65));
 }
 .tutorial-siege-message-art { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* 글상자는 **그림 속 종이 안에** 갇혀야 한다 — 밖으로 나가면 화자 이름이 액자 위 허공에 뜨고
+ * 긴 대사가 왼쪽 인물화를 덮는다(2026-08-24 사용자 지적 · 둘 다 실제로 났다).
+ * 아래 네 수는 눈대중이 아니라 tutorial_siege_message_sample.png(1032×574) 알파·색 실측이다:
+ *   종이(크림색 덩어리) = 가로 46.2%~90.6% · 세로 34.8%~84.8%.
+ * 여기에 사방 2%대 여백을 둔 값이라, 종이 테두리(대나무 액자)를 절대 안 넘는다.
+ * ⚠ 그림을 갈면 이 넷을 **다시 재서** 고칠 것. 아트가 바뀌면 %도 같이 바뀐다. */
 .tutorial-siege-message-copy {
-  /* 2026-08-24 — 셋을 가운데 뭉치지 말고 종이 전체에 걸쳐 세운다. 상자도 넓힌다. */
-  position: absolute; top: 19%; right: 8%; bottom: 13%; left: 41%;
+  position: absolute; top: 37.5%; right: 11%; bottom: 17%; left: 48.5%;
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
   text-align: center; color: #382719; text-shadow: 0 1px rgba(255, 248, 218, .5);
 }
 .tutorial-siege-message-copy strong {
-  /* 2026-08-24 — 화자를 본문보다 한 단계만 작게 올려 종이의 첫 줄로 읽히게 한다. */
+  /* 2026-08-24 — 화자를 본문보다 한 단계만 작게 올려 종이의 첫 줄로 읽히게 한다.
+   * 크기는 그대로 둔다 — '추매장군 포모(怖慕)' 는 32px 에서도 약 284px 라 종이 폭(417px)에
+   * 한 줄로 들어간다. 밖으로 나갔던 원인은 글자 크기가 아니라 상자 위치였다. */
   color: #6b311d; font: 900 clamp(16px, 2.9vw, 32px)/1.25 Georgia, 'Noto Serif KR', serif;
+  word-break: keep-all;
 }
 .tutorial-siege-message-copy p {
-  /* 2026-08-24 — 기존 30px의 120%까지 키우되 15자 대사가 한 줄에 남도록 상한을 둔다. */
-  margin: 0; font: 900 clamp(18px, 3.24vw, 36px)/1.35 Georgia, 'Noto Serif KR', serif;
-  overflow-wrap: anywhere;
+  /* 2026-08-24 — 한 줄에 욱여넣지 않는다. 종이보다 긴 대사는 **두 줄로 접는 것이 정답**이고,
+   * 글자를 줄이거나 상자를 넓혀 인물화를 침범하는 것은 오답이다(사용자 지시).
+   * word-break: keep-all 이 있어야 한국어가 어절 단위로 접힌다 — 없으면 '받으시오!' 가
+   * 아무 데서나 잘린다. overflow-wrap 은 띄어쓰기 없는 긴 이름을 위한 최후 수단이다. */
+  margin: 0; max-width: 100%;
+  font: 900 clamp(18px, 3.24vw, 36px)/1.35 Georgia, 'Noto Serif KR', serif;
+  word-break: keep-all; overflow-wrap: anywhere;
 }
 #tutorial-siege-message-next {
   align-self: center; min-width: clamp(54px, 8vw, 82px);
@@ -3007,21 +3159,34 @@ body.in-dungeon .dungeon-stairs {
 #tutorial-siege-message-next:hover, #tutorial-siege-message-next:focus-visible {
   outline: 2px solid #f7d177; outline-offset: 2px; background: #744d28;
 }
-/* 2026-08-24 — 빠른칸이 왼쪽으로 갔으므로 그 옆에 붙일 이유가 없다.
- * 전투 시야 밖인 하단 중앙에 알약 버튼으로 세운다. 글자는 한 단어라 안 접힌다. */
+/* 2026-08-24 — 빠른칸이 왼쪽으로 갔으므로 그 옆에 붙일 이유가 없다. 하단 중앙에 세운다.
+ * 2026-08-24(2차) — 맨 아래를 정보창에 내주고 **그 위로** 올라왔다(사용자 지시).
+ *   --tutorial-skip-bottom 은 js/tutorial.js 의 tutorialPositionSkip() 이 정보창 높이를 읽어
+ *   넣는다. 정보창이 없거나 숨었으면 변수가 비어 하단 더미 바닥으로 떨어진다.
+ * 생김새는 이미 있던 액자 버튼(basic_button.webp)을 쓴다 — 알약은 이 게임 UI 어디에도 없다.
+ * ⚠ 세로 가운데가 아니라 **조금 위**에 글을 둔다: 그림의 크림색 속지는 세로 17.1%~73.7%
+ *   (실측 500×152)라 한가운데(45.4%)가 상자 한가운데(50%)보다 위다. padding-bottom 이
+ *   그 4.6% 차이를 메운다 — 없으면 글자가 액자 아래턱에 닿아 보인다. */
 .tutorial-battle-skip {
+  /* 2026-08-25 — fixed 요소의 % 패딩이 화면 폭으로 풀려 버튼이 307×137px로 부풀어 폭 기준값으로 센다. */
+  --skip-w: clamp(132px, 17vw, 178px);
   position: fixed; z-index: 1300;
-  top: auto; bottom: 14px;
+  top: auto; bottom: var(--tutorial-skip-bottom, var(--tutorial-stack-bottom, 14px));
   left: 50%; right: auto; transform: translateX(-50%);
-  width: auto; height: auto;
+  width: var(--skip-w); height: auto; aspect-ratio: 500 / 152;
   display: flex; align-items: center; justify-content: center;
-  padding: 7px 16px; border: 1px solid rgba(255,255,255,.35); border-radius: 999px;
-  color: #fff; background: rgba(17,24,39,.82); cursor: pointer;
-  font-size: var(--fs-sm); font-weight: 800; line-height: 1.2;
+  padding: 0 calc(var(--skip-w) * .12) calc(var(--skip-w) * .092); border: 0; border-radius: 0;
+  background: url('img/ui/button/basic_button.webp') center/100% 100% no-repeat;
+  color: #3a2814; cursor: pointer;
+  font-family: var(--font-display);
+  font-size: var(--fs-sm); font-weight: 900; line-height: 1.2;
   text-align: center; white-space: nowrap;
+  text-shadow: 0 1px 0 rgba(255,250,232,.75);
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,.5));
 }
 .tutorial-battle-skip:hover, .tutorial-battle-skip:focus-visible {
-  background: rgba(30,41,59,.94); outline: 2px solid rgba(255,214,120,.8); outline-offset: 2px;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)) brightness(1.09);
+  outline: 2px solid rgba(255,214,120,.8); outline-offset: 2px;
 }
 .tutorial-victory {
   position: fixed; top: 18%; left: 50%; z-index: 1400; transform: translateX(-50%);
@@ -3361,6 +3526,9 @@ body.in-dungeon .dungeon-stairs {
 @media (max-width: 620px) {
   :root {
     --compact-dock-reserve: calc(var(--q-size) * 2 + 5px + var(--dock-pad) * 2 + 58px);
+    /* 하단 더미(정보창 + 그 위 건너뛰기)를 통째로 빠른칸 위로 올린다 — 2026-08-24(2차).
+     * 옛 판은 건너뛰기만 올려서, 순서를 뒤집은 뒤라면 정보창이 빠른칸에 깔렸을 것이다. */
+    --tutorial-stack-bottom: calc(var(--compact-dock-reserve) + 20px);
   }
   #hud {
     max-height: calc(100vh - var(--compact-dock-reserve) - 24px);
@@ -3370,9 +3538,6 @@ body.in-dungeon .dungeon-stairs {
     left: 50%; right: auto; top: auto; bottom: 12px;
     transform: translateX(-50%);
     z-index: 630;
-  }
-  .tutorial-battle-skip {
-    bottom: calc(var(--compact-dock-reserve) + 20px);
   }
 }
 

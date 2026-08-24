@@ -51,6 +51,8 @@ let tutorialState = null;
 let tutorialPickKingdom = TUTORIAL_KINGDOM;
 let tutorialPickType = null;
 let tutorialSelectedStartType = 'inf';
+let tutorialSkipLayoutWatching = false;
+let tutorialSkipLayoutObserver = null;
 
 function tutorialSafeGet(key) {
   try { return localStorage.getItem(key); } catch (e) { return null; }
@@ -82,25 +84,50 @@ function tutorialShouldRetreat(elapsed, activeEnemyCount) {
   return elapsed >= TUTORIAL_FORCE_RETREAT_SEC || activeEnemyCount <= 0;
 }
 function tutorialRetreatReady(elapsed) { return elapsed >= TUTORIAL_RETREAT_SEC; }
-/* 2026-08-24 — 정보창은 하단 건너뛰기 버튼 바로 위에 선다. 글자 길이가 바뀌어도 안 겹친다. */
-function tutorialGuideBottomPx(skipTop, viewportH, gap = 8) {
+/* 2026-08-24(2차) — **정보창이 맨 아래, 건너뛰기가 그 위**다(사용자 지시로 순서를 뒤집었다).
+ * 옛 판은 반대여서 읽을 글이 버튼 높이만큼 떠 있었다.
+ * 정보창은 글자 수에 따라 한 줄~세 줄로 키가 변하므로, 위에 서는 쪽이 그 키를 읽어 비켜야 한다. */
+function tutorialSkipBottomPx(guideTop, viewportH, gap = 8) {
   const h = Number(viewportH) || 0;
-  const t = Number(skipTop);
-  if (!Number.isFinite(t) || t <= 0) return 14;
+  const t = Number(guideTop);
+  if (!Number.isFinite(t) || t <= 0) return null;   // null = CSS 기본 바닥에 맡긴다
   return Math.max(14, Math.ceil(h - t + gap));
 }
-function tutorialPositionGuide() {
+function tutorialPositionSkip() {
   const guide = document.getElementById('tutorial-guide');
   const skip = document.getElementById('tutorial-battle-skip');
-  if (!guide) return;
-  /* 건너뛰기가 안 보이면 화면 밑에서 14px 만 띄운다. */
-  if (!skip || skip.classList.contains('hidden')) {
-    guide.style.setProperty('--tutorial-guide-bottom', '14px');
+  if (!skip) return;
+  /* 정보창이 없거나 숨었으면 변수를 지워 CSS 의 하단 더미 바닥(--tutorial-stack-bottom)에 맡긴다.
+   * 0px 같은 값을 억지로 넣으면 좁은 화면에서 빠른칸에 깔린다. */
+  if (!guide || guide.classList.contains('hidden')) {
+    skip.style.removeProperty('--tutorial-skip-bottom');
     return;
   }
-  const top = Number(skip.getBoundingClientRect().top);
-  guide.style.setProperty('--tutorial-guide-bottom',
-    `${tutorialGuideBottomPx(top, window.innerHeight)}px`);
+  const px = tutorialSkipBottomPx(guide.getBoundingClientRect().top, window.innerHeight);
+  if (px == null) skip.style.removeProperty('--tutorial-skip-bottom');
+  else skip.style.setProperty('--tutorial-skip-bottom', `${px}px`);
+}
+/* 2026-08-25 — 화면 폭과 안내문 높이가 바뀌어도 건너뛰기가 정보창 위에 머물도록 다시 잰다. */
+function tutorialWatchSkipLayout() {
+  if (!tutorialSkipLayoutWatching) {
+    window.addEventListener('resize', tutorialPositionSkip, { passive: true });
+    tutorialSkipLayoutWatching = true;
+  }
+  const guide = document.getElementById('tutorial-guide');
+  if (!tutorialSkipLayoutObserver && guide && typeof ResizeObserver === 'function') {
+    tutorialSkipLayoutObserver = new ResizeObserver(tutorialPositionSkip);
+    tutorialSkipLayoutObserver.observe(guide);
+  }
+}
+function tutorialStopSkipLayoutWatch() {
+  if (tutorialSkipLayoutWatching) {
+    window.removeEventListener('resize', tutorialPositionSkip);
+    tutorialSkipLayoutWatching = false;
+  }
+  if (tutorialSkipLayoutObserver) {
+    tutorialSkipLayoutObserver.disconnect();
+    tutorialSkipLayoutObserver = null;
+  }
 }
 function tutorialModeActive() { return !!(tutorialState && tutorialState.active); }
 function tutorialAiPairAllowed(a, b) {
@@ -442,6 +469,7 @@ function tutorialPopulateBattle(options) {
     zoom: TUTORIAL_START_ZOOM, pitch: 45, duration: 1600,
   });
   document.getElementById('tutorial-battle-skip').classList.remove('hidden');
+  tutorialPositionSkip();
   document.getElementById('save-btn').disabled = true;
   document.getElementById('hud-addr').textContent = `${cfg.target.replace(/동$/, '')}성 전투`;
   document.querySelectorAll('.speed-btn').forEach(b => { b.disabled = +b.dataset.s !== 1; });
@@ -468,6 +496,7 @@ function tutorialClearPulse() {
 }
 function tutorialStartGuide() {
   if (!tutorialModeActive()) return;
+  tutorialWatchSkipLayout();
   tutorialState.guideIndex = 0;
   tutorialShowGuide(TUTORIAL_GUIDES[0]);
 }
@@ -488,7 +517,7 @@ function tutorialShowGuide(step) {
   }
   if (step.selector) { const el = document.querySelector(step.selector); if (el) el.classList.add('tutorial-pulse'); }
   renderQuick(); renderInventory();
-  tutorialPositionGuide();
+  tutorialPositionSkip();
 }
 function tutorialAdvanceGuide(action, detail) {
   if (!tutorialModeActive() || tutorialState.phase !== 'battle') return;
@@ -508,6 +537,8 @@ function tutorialNextGuide() {
   if (tutorialState.guideIndex >= TUTORIAL_GUIDES.length) {
     tutorialClearPulse();
     document.getElementById('tutorial-guide').classList.add('hidden');
+    tutorialPositionSkip();
+    tutorialStopSkipLayoutWatch();
     return;
   }
   tutorialShowGuide(TUTORIAL_GUIDES[tutorialState.guideIndex]);
@@ -516,6 +547,7 @@ function tutorialNoteAttack(enemy) {
   if (!tutorialModeActive() || enemy !== tutorialState.enemyHero) return;
   enemy.tutorialObjectiveEngaged = true;
   document.getElementById('tutorial-guide-text').textContent = '적 영웅을 쓰러뜨리면 적군이 후퇴한 뒤 성을 점령합니다.';
+  tutorialPositionSkip();
 }
 function tutorialNoteAction(action, detail) { tutorialAdvanceGuide(action, detail); }
 
@@ -696,6 +728,8 @@ function tutorialBeginRetreat(reason) {
   tutorialEmitEvent(reason === 'time-limit' ? 'tutorial-final-retreat' : 'tutorial-enemy-cleared');
   tutorialClearPulse();
   document.getElementById('tutorial-guide').classList.add('hidden');
+  tutorialPositionSkip();
+  tutorialStopSkipLayoutWatch();
   const foes = enemies.filter(s => s.kingdom === tutorialState.enemyKingdom && s.state !== 'dead');
   for (const s of foes) {
     endBattlesOf(s); s.path = null; s.state = 'retreat'; s.el.classList.add('retreating');
@@ -802,6 +836,7 @@ function tutorialSkipBattle() {
 }
 function tutorialResetRuntimeState() {
   // 새 전역 상태는 튜토리얼 종료 후 본게임에 새어 나오지 않도록 여기에 등록한다.
+  tutorialStopSkipLayoutWatch();
   tutorialHideSiegeMessage();
   ginsengUntil = 0; jerkyUntil = 0; POTION_ON = {}; potionBag = {}; bag = {};
   HEAL_OVER = { until: 0, rate: 0, carry: 0 };
@@ -819,6 +854,7 @@ function tutorialLeaveForMain() {
   tutorialClearPulse();
   tutorialHideSiegeMessage();
   document.getElementById('tutorial-guide').classList.add('hidden');
+  tutorialPositionSkip();
   document.getElementById('tutorial-battle-skip').classList.add('hidden');
   document.getElementById('tutorial-victory').classList.add('hidden');
   document.getElementById('tutorial-summary').classList.add('hidden');
