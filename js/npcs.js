@@ -45,14 +45,34 @@ const SUPPORT_NPC_ROLES = [
   { key: 'scholar', name: '책사',   icon: '📜' },
   { key: 'supply',  name: '배달의보급병', icon: '📦' },
 ];
-/* 2026-08-25 — 지원 NPC 대사는 사람이 채울 때까지 조용히 비활성화한다. */
+/* 2026-08-25 — 지원 NPC 역할별 아군 대사와 적국 공용 응대를 채운다. */
 const SUPPORT_NPC_LINES = Object.freeze({
-  canon: Object.freeze([]),
-  drum: Object.freeze([]),
-  scholar: Object.freeze([]),
-  supply: Object.freeze([]),
+  canon: Object.freeze([
+    '불장에는 돌덩이도 날아다니는 법이오.',
+    '한 방이면 성벽도 접히오. 겨냥만 잘 하시오.',
+    '멀리서 때리는 것이 남는 장사요.',
+  ]),
+  drum: Object.freeze([
+    '북이 멎으면 발도 멎는 법이오.',
+    '장단만 맞으면 없던 기운도 나오.',
+    '소리로 먼저 이기고 들어가는 것이오.',
+  ]),
+  scholar: Object.freeze([
+    '이 판은 숫자가 아니라 심리요.',
+    '남들이 다 아는 호재는 이미 호재가 아니오.',
+    '물러설 자리를 먼저 정하고 들어가시오.',
+  ]),
+  supply: Object.freeze([
+    '보급이 끊기면 아무리 센 부대도 굶소.',
+    '주문하신 군량이오. 문 앞에 두고 가겠소.',
+    '멀리 갈수록 먼저 챙길 것은 짐이오.',
+  ]),
 });
-const SUPPORT_NPC_FOREIGN_LINES = Object.freeze([]);
+const SUPPORT_NPC_FOREIGN_LINES = Object.freeze([
+  '남의 나라 장수에게 내어 줄 말은 없소.',
+  '우리 것부터 지키는 게 순서요.',
+  '길을 물으실 것이면 저쪽으로 가시오.',
+]);
 function supportNpcArtOf(k, kind) {
   const color = SUPPORT_NPC_COLORS[k];
   if (!color || !SUPPORT_NPC_ROLES.some(r => r.key === kind)) return null;
@@ -762,6 +782,13 @@ function npcTalkRangeOf(actor) {
   const n = Number(sageRange);
   return Math.max(1, Number.isFinite(n) ? n : 130);
 }
+/** 2026-08-25 — 대사 없는 지원 NPC는 눌리지 않는 단추가 뜨지 않게 숨긴다. */
+function npcHasLine(actor) {
+  if (!actor || actor.scope !== 'support') return true;
+  const mine = actor.kingdom === playerKingdom;
+  const pool = mine ? (SUPPORT_NPC_LINES[actor.kind] || []) : SUPPORT_NPC_FOREIGN_LINES;
+  return pool.length > 0;
+}
 function nearestTalkableNpc() {
   if (!player || player.state === 'dead') return null;
   let best = null;
@@ -770,6 +797,7 @@ function nearestTalkableNpc() {
     if (!actor || !Array.isArray(actor.pos) || !actor.el) return;
     if (actor.kingdom && SAGE_SHEETS[actor.kingdom] && actor.scope === undefined
         && actor.kingdom !== playerKingdom) return;
+    if (!npcHasLine(actor)) return;
     const d = haversine(player.pos, actor.pos);
     if (d <= npcTalkRangeOf(actor) && d < bestD) {
       best = actor;

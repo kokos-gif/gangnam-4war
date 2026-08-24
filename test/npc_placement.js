@@ -62,7 +62,8 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
       player = { state: 'idle', pos: origin.slice() };
       ambientNpcs = [
         { scope: 'town', name: '주민', pos: offsetPoint(origin, 80, 90), el },
-        { scope: 'support', kingdom: 'shu', name: '지원병', pos: offsetPoint(origin, 70, 90), el },
+        { scope: 'support', kingdom: 'shu', kind: 'supply', name: '지원병',
+          pos: offsetPoint(origin, 70, 90), el },
       ];
       sages = [
         { kingdom: 'wei', name: '적국 도사', pos: offsetPoint(origin, 5, 90), el },
@@ -71,9 +72,15 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
       const closest = nearestTalkableNpc();
       sages[1].pos = offsetPoint(origin, 140, 90);
       const withoutSage = nearestTalkableNpc();
+      ambientNpcs = [
+        { scope: 'support', kingdom: 'shu', kind: 'missing', name: '빈 지원병',
+          pos: offsetPoint(origin, 10, 90), el },
+      ];
+      sages = [];
+      const emptySupport = nearestTalkableNpc();
       player.state = 'dead';
       return { closest: closest && closest.name, withoutSage: withoutSage && withoutSage.name,
-        whileDead: nearestTalkableNpc() };
+        emptySupport: emptySupport && emptySupport.name, whileDead: nearestTalkableNpc() };
     } finally {
       player = oldPlayer; ambientNpcs = oldAmbient; sages = oldSages; playerKingdom = oldKingdom;
     }
@@ -209,23 +216,26 @@ const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/
       document.getElementById = oldGet;
     }
   },
-  supportSilenceProbe: () => {
+  supportTalkProbe: () => {
     const oldPlayer = player, oldKingdom = playerKingdom, oldTime = gameTime;
-    const oldOpen = openNpcTalk, oldLog = log;
-    let opened = 0;
+    const oldOpen = openNpcTalk, oldLog = log, oldFloat = floatText;
+    const opened = [];
     const npc = { scope: 'support', kingdom: 'shu', kind: 'scholar', name: '책사',
       pos: [127, 37], talkAt: -1e9 };
     try {
-      player = { state: 'idle', pos: npc.pos.slice() };
-      playerKingdom = 'shu'; gameTime = 1000; openNpcTalk = () => { opened++; };
-      log = () => {};
+      player = { state: 'idle', pos: npc.pos.slice(), gold: 7 };
+      playerKingdom = 'shu'; gameTime = 1000;
+      openNpcTalk = data => { opened.push({ line: data.line, giftText: data.giftText || '' }); return true; };
+      log = () => {}; floatText = () => ({});
       const own = supportNpcTalk(npc, () => 0);
+      const cooling = supportNpcTalk(npc, () => 0);
+      gameTime = 1090;
       playerKingdom = 'wei';
       const foreign = supportNpcTalk(npc, () => 0);
-      return { own, foreign, opened, talkAt: npc.talkAt };
+      return { own, cooling, foreign, opened, talkAt: npc.talkAt, gold: player.gold };
     } finally {
       player = oldPlayer; playerKingdom = oldKingdom; gameTime = oldTime;
-      openNpcTalk = oldOpen; log = oldLog;
+      openNpcTalk = oldOpen; log = oldLog; floatText = oldFloat;
     }
   },
 })`);
@@ -287,7 +297,7 @@ for (const n of towns) {
 }
 assert.deepStrictEqual(Array.from(G.auditMovement(800)), [], '배회 중 자기 동 밖이나 한강 위를 밟은 NPC가 있다');
 assert.deepStrictEqual({ ...G.nearestTalkProbe() },
-  { closest: '아군 도사', withoutSage: '지원병', whileDead: null },
+  { closest: '아군 도사', withoutSage: '지원병', emptySupport: null, whileDead: null },
   '근접 말 걸기가 적국 도사를 제외한 가장 가까운 한 명을 고르지 않는다');
 
 const off = G.snapshot(0).ambient;
@@ -359,9 +369,15 @@ assert(!talkDistance.far.returned && talkDistance.far.hidden && talkDistance.far
 assert(talkDistance.near.returned && !talkDistance.near.hidden, '90m 안 주민 대화가 열리지 않았다');
 assert(talkDistance.closedAt130, '열린 주민 대화창이 126m 밖에서 닫히지 않았다');
 assert(talkDistance.openAt100, '90~126m 히스테리시스 구간에서 주민 대화창이 닫혔다');
-assert.deepStrictEqual({ ...GiftG.supportSilenceProbe() },
-  { own: false, foreign: false, opened: 0, talkAt: -1e9 },
-  '빈 지원 NPC 대사표가 대화창이나 재대화 대기를 만들었다');
+const supportTalk = JSON.parse(JSON.stringify(GiftG.supportTalkProbe()));
+assert(supportTalk.own && !supportTalk.cooling && supportTalk.foreign,
+  '지원 NPC의 아군 대화·90초 재대화 제한·적국 대화가 함께 동작하지 않는다');
+assert.deepStrictEqual(supportTalk.opened, [
+  { line: '이 판은 숫자가 아니라 심리요.', giftText: '' },
+  { line: '남의 나라 장수에게 내어 줄 말은 없소.', giftText: '' },
+], '지원 NPC 대사창이 열리지 않거나 적국 지원 NPC가 선물을 준다');
+assert.strictEqual(supportTalk.talkAt, 1090, '지원 NPC 재대화 시간이 기록되지 않았다');
+assert.strictEqual(supportTalk.gold, 7, '지원 NPC 대화가 돈을 지급했다');
 
 for (const role of G.supportRoles) {
   for (const color of Object.values(colorByKingdom)) {
@@ -415,8 +431,16 @@ assert(/\['SUPPORT_NPC_TALK_R',/.test(tuneSource) && /\['SUPPORT_NPC_TALK_CD',/.
 assert(/function supportNpcTalk\(/.test(npcSource), '지원 NPC 말 걸기가 없다');
 assert(/npc\.scope === 'support'\) supportNpcTalk\(npc\)/.test(npcSource),
   '지원 NPC 클릭이 대화로 이어지지 않는다');
-assert(/const SUPPORT_NPC_LINES = Object\.freeze\(\{[\s\S]*?canon:\s*Object\.freeze\(\[\]\)/.test(npcSource),
-  '사람이 쓸 지원 NPC 대사표가 비어 있지 않다');
+/* 2026-08-25 — 대사 없는 지원 NPC의 눌리지 않는 근접 단추를 막는다. */
+assert(/function npcHasLine\(/.test(npcSource) && /if \(!npcHasLine\(actor\)\) return;/.test(npcSource),
+  '대사 없는 상대에게도 근접 단추가 뜬다 — 눌러도 아무 일이 없어 고장으로 보인다');
+assert(/canon: Object\.freeze\(\[\s*'/.test(npcSource)
+    && /drum: Object\.freeze\(\[\s*'/.test(npcSource)
+    && /scholar: Object\.freeze\(\[\s*'/.test(npcSource)
+    && /supply: Object\.freeze\(\[\s*'/.test(npcSource),
+  '지원 NPC 4종 대사표가 비어 있다');
+assert(/const SUPPORT_NPC_FOREIGN_LINES = Object\.freeze\(\[\s*'/.test(npcSource),
+  '적국 지원 NPC가 할 말이 없다');
 assert(/\.ambient-npc-marker \{[^}]*cursor:\s*pointer/.test(css),
   '주민·지원 NPC가 눌러도 되는 커서를 쓰지 않는다');
 assert(/function resetNpcCue\(/.test(npcSource)
@@ -425,7 +449,7 @@ assert(/function resetNpcCue\(/.test(npcSource)
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
 assert(html.includes('style.css?v=20260825-npccue1')
     && html.includes('tune_defaults.js?v=20260825-npctalk1')
-    && html.includes('js/npcs.js?v=20260825-npctalk1'),
+    && html.includes('js/npcs.js?v=20260825-supportline1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');
