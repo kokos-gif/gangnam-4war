@@ -22,6 +22,8 @@ button, input, select, textarea { font-family: inherit; }
   --fs-xl: clamp(28px, 2.19vw, 34px);  /* 제목 */
   /* 2026-08-24 — 전투 중 이름표가 병사를 덮어 20% 줄인다. 토큰 사다리는 그대로 둔다. */
   --nametag-scale: .8;
+  /* 2026-08-24 — 좁은 화면에서 20%를 곱해도 12px 토큰의 읽기 하한이 무너지지 않게 받친다. */
+  --nametag-min: 11px;
   /* 2026-08-24 — 길어진 건물 밈 이름이 좁은 화면에서 지도를 덮지 않도록 따로 줄인다. */
   --map-meme-label-scale: .85;
   --map-meme-label-max-scale: 1.35;
@@ -695,8 +697,9 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 #pick-stage-head strong {
   display: block; color: #2f2417; font-family: var(--font-display);
-  /* 2026-08-24 — 버튼 줄에 비해 작던 무대 제목을 가장 긴 이름이 한 줄에 드는 범위로 키운다. */
-  font-size: clamp(28px, 4.6vw, 56px); font-weight: 900; letter-spacing: .06em;
+  /* 2026-08-24 — 버튼 줄 폭에 맞춘다. 1280은 vw가, 1920은 상한이 각각 걸리도록 둘 다 올렸다.
+   * 버튼 줄은 넓은 화면에서 오히려 좁아지므로 상한을 더 올리면 제목이 넘어선다. */
+  font-size: clamp(28px, 6.6vw, 78px); font-weight: 900; letter-spacing: .06em;
   white-space: nowrap;
   text-shadow: 0 2px 10px rgba(255,252,240,.8), 0 1px 0 rgba(255,255,255,.9);
 }
@@ -2892,7 +2895,7 @@ body.in-dungeon .dungeon-stairs {
  * 마커 루트는 움직이지 않고 내부 그림만 반전·상하 이동한다. 그림은 개체별 --npc-sheet다. */
 .ambient-npc-marker { text-align: center; }
 .ambient-npc-marker .name-tag {
-  margin-bottom: 2px; font-size: calc(var(--fs-2xs) * var(--nametag-scale)); font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  margin-bottom: 2px; font-size: max(var(--nametag-min), calc(var(--fs-2xs) * var(--nametag-scale))); font-weight: 700; padding: 1px 6px; border-radius: 6px;
   background: rgba(20,24,32,.85); color: var(--npc-label-color, #cbd5e1); white-space: nowrap; display: inline-block;
 }
 .ambient-npc-marker .npc-emoji {
@@ -3046,7 +3049,7 @@ body.in-dungeon .dungeon-stairs {
 .siege-ending-box { min-height: 280px; }
 #siege-ending-card { margin: 18px 0; padding: 18px; border-radius: 11px; background: rgba(255,255,255,.07); line-height: 1.75; }
 .tutorial-capture-marker { font-size: 52px; filter: drop-shadow(0 0 12px #f5cf63); }
-.tutorial-mode .unit .name-tag { padding: 2px 5px; font-size: calc(var(--fs-2xs) * var(--nametag-scale)); }
+.tutorial-mode .unit .name-tag { padding: 2px 5px; font-size: max(var(--nametag-min), calc(var(--fs-2xs) * var(--nametag-scale))); }
 /* 2026-08-24 — 훈련장에서 병사 이름표만 줄어 도사 이름판이 혼자 커 보였다. */
 .tutorial-mode .sage-marker .name-tag { padding: 2px 6px; font-size: calc(var(--fs-xs) * var(--nametag-scale)); }
 .tutorial-mode .unit .troops-label { font-size: var(--fs-xs); }
@@ -3075,7 +3078,7 @@ body.in-dungeon .dungeon-stairs {
   #shop-items { grid-template-columns: 1fr; }
 }
 .unit .name-tag {
-  margin-bottom: 2px; font-size: calc(var(--fs-2xs) * var(--nametag-scale)); font-weight: 700; padding: 1px 6px; border-radius: 6px;
+  margin-bottom: 2px; font-size: max(var(--nametag-min), calc(var(--fs-2xs) * var(--nametag-scale))); font-weight: 700; padding: 1px 6px; border-radius: 6px;
   color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.5); white-space: nowrap;
 }
 .unit.p-player .name-tag {

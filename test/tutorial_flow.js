@@ -795,8 +795,14 @@ assert(/\.tutorial-mode \.sage-marker \.name-tag \{[^}]*font-size:\s*calc\(var\(
 assert(/tutorialCreateSage\([^\n]*sageName\(options\.kingdom, 0\)\)/.test(tutorialSource)
     && /tutorialCreateSage\([^\n]*sageName\(options\.kingdom, 1\)\)/.test(tutorialSource),
   '훈련장 도사가 밈 이름표(SAGE_NAMES)를 안 타고 옛 역할 이름을 그대로 쓴다');
-assert(/\.ambient-npc-marker \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-2xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
-  '행인 이름표가 배율을 안 탄다');
+/* §2 — 네임태그 읽기 하한 */
+assert(/--nametag-min:\s*11px;/.test(styleSource), '네임태그 읽기 하한이 없다');
+assert(/\.unit \.name-tag \{[^}]*font-size:\s*max\(var\(--nametag-min\), calc\(var\(--fs-2xs\) \* var\(--nametag-scale\)\)\)/.test(styleSource)
+    && /\.tutorial-mode \.unit \.name-tag \{[^}]*font-size:\s*max\(var\(--nametag-min\), calc\(var\(--fs-2xs\) \* var\(--nametag-scale\)\)\)/.test(styleSource)
+    && /\.ambient-npc-marker \.name-tag \{[^}]*font-size:\s*max\(var\(--nametag-min\), calc\(var\(--fs-2xs\) \* var\(--nametag-scale\)\)\)/.test(styleSource),
+  '가장 작은 이름표 세 줄이 하한을 안 탄다 — 1280에서 9.6px가 된다');
+assert(/\.unit\.p-player \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
+  '하한이 필요 없는 줄까지 max()로 감쌌다');
 assert(/--map-meme-label-scale:\s*\.85;/.test(styleSource)
     && /--map-meme-label-max-scale:\s*1\.35;/.test(styleSource)
     && /\.station-marker \.station-label, \.academy-marker \.train-label \{[^}]*font-size:\s*calc\(var\(--fs-2xs\) \* var\(--map-meme-label-scale\)\)[^}]*scale\(min\(var\(--bs, 1\), var\(--map-meme-label-max-scale\)\)\)/.test(styleSource),
@@ -804,12 +810,6 @@ assert(/--map-meme-label-scale:\s*\.85;/.test(styleSource)
 assert(/\.mob-label \{[^}]*font-size:\s*9\.5px/.test(styleSource),
   '길어진 몹 이름표가 9.5px 제한을 벗어났다');
 assert(/--nametag-scale:\s*\.8;/.test(styleSource), '네임태그 배율 단일 출처가 없다');
-assert(/\.unit \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-2xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
-  '부대 이름표가 배율을 안 탄다');
-assert(/\.unit\.p-player \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
-  '주인공 이름표가 배율을 안 탄다');
-assert(/\.tutorial-mode \.unit \.name-tag \{[^}]*font-size:\s*calc\(var\(--fs-2xs\) \* var\(--nametag-scale\)\)/.test(styleSource),
-  '훈련 중 부대 이름표가 배율을 안 탄다');
 assert(/\.unit \.troops-label \{[^}]*font-size:\s*var\(--fs-2xs\)/.test(styleSource),
   '병력 숫자는 이번 범위가 아닌데 같이 줄었다');
 assert(dataSource.includes("name: '한강 벌수 뱃길', short: '한강 벌수'"),
@@ -1553,7 +1553,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260824-meme3'));
+assert(indexSource.includes('style.css?v=20260824-titlefit1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1648,7 +1648,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260824-meme3'));
+assert(indexSource.includes('style.css?v=20260824-titlefit1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -2449,6 +2449,11 @@ assert(/@keyframes pick-hint-in[\s\S]{0,220}to \{[^}]*translate\(-50%, -100%\)/.
   '키프레임이 안내문을 제자리로 되돌린다 — 카드 위로 내려앉는다');
 assert(/#pick-overlay\.chosen #pick-hint\s*\{[^}]*visibility:\s*hidden/.test(styleSource),
   '국가를 고른 뒤 애니메이션 채움 때문에 선택 안내가 무대 위에 남는다');
+/* §1 — 무대 제목이 버튼 줄 폭에 맞는다 */
+assert(/#pick-stage-head strong \{[^}]*font-size:\s*clamp\(28px, 6\.6vw, 78px\)/.test(styleSource),
+  '무대 제목이 버튼 줄에 비해 작다 — 1280에서 vw, 1920에서 상한이 걸려야 한다');
+assert(/#pick-stage-head strong \{[^}]*white-space:\s*nowrap/.test(styleSource),
+  '무대 제목이 두 줄로 접히면 폭 계약이 깨진다');
 assert(/#pick-stage-head\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/.test(styleSource),
   '무대 머리가 재선택 버튼과 제목을 세로 흐름으로 쌓지 않는다');
 assert(/#pick-back\s*\{[^}]*align-self:\s*flex-start/.test(styleSource)
@@ -2483,7 +2488,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260824-meme3')
+assert(indexSource.includes('style.css?v=20260824-titlefit1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
