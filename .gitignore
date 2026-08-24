@@ -16,3 +16,6 @@ tools/seoul_dong.json
 # 외부 서비스 키 — 커밋되면 히스토리에서 못 지운다. private 저장소라도 넣지 말 것.
 tools/.eleven_key
 .env
+
+# 2026-08-24 — 포토샵 건물 수정용 복사본이며 게임은 원본 경로를 읽는다.
+img/png/bld/
