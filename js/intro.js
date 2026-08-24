@@ -72,12 +72,33 @@ function introClose() {
   if (typeof syncGameBgmPool === 'function') syncGameBgmPool();
 }
 
+/* 2026-08-24 — 첫 사용자 제스처 뒤에 인트로를 열어 붓글씨와 팡파르를 함께 시작한다. */
+function introArm() {
+  window.removeEventListener('keydown', introArmOnKey, true);
+  const gate = document.getElementById('intro-gate');
+  if (gate) gate.classList.add('hidden');
+  introRun();
+}
+function introArmOnKey(e) {
+  if (e.key === 'Tab') return;
+  introArm();
+}
 function initIntro() {
   const overlay = document.getElementById('intro-overlay');
   if (!overlay) return;
-  /* 자동 재출정·세션 복귀로 이미 게임이 돌고 있으면 덮지 않는다.
-     tutorial.js 와 같은 판정을 쓴다. */
   if (typeof running !== 'undefined' && (running || player)) return;
+  const gate = document.getElementById('intro-gate');
+  const armed = typeof gameAudioContext !== 'undefined'
+    && gameAudioContext && gameAudioContext.state === 'running';
+  if (!gate || armed) { introRun(); return; }
+  gate.classList.remove('hidden');
+  gate.addEventListener('pointerdown', introArm, { once: true });
+  window.addEventListener('keydown', introArmOnKey, true);
+}
+
+function introRun() {
+  const overlay = document.getElementById('intro-overlay');
+  if (!overlay) return;
 
   const cont = document.getElementById('intro-continue-btn');
   const info = document.getElementById('intro-save-info');
@@ -102,6 +123,7 @@ function initIntro() {
   overlay.style.setProperty('--intro-auto-sec', INTRO_IDLE_SEC + 's');
 
   overlay.classList.remove('hidden');
+  if (typeof syncGameBgmPool === 'function') syncGameBgmPool();
 
   /* 2026-08-24 — 새 게임 뒤 카드가 빈칸으로 펼쳐지지 않도록 인트로 동안 받는다. */
   if (typeof Image === 'function') {

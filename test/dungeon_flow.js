@@ -678,13 +678,13 @@ const sitesLairsSource = readSrc(path.join(ROOT, 'js/sites_lairs.js'));
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260824-cardcopy1')
+ok(html.includes('style.css?v=20260824-pickfit1')
     && html.includes('js/dungeon.js?v=20260824-npcmob1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260824-attacklock1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 갱신돼야 한다');
-ok(html.includes('tune_defaults.js?v=20260824-fieldfix1'),
-  '밸런스 기본값 캐시버스터가 예기치 않게 바뀌었다');
+ok(html.includes('tune_defaults.js?v=20260824-fanfaretune1'),
+  '밸런스 기본값 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/data.js?v=20260824-herohanja1'),
   '장군 이름 데이터 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/audio.js?v=20260824-fanfarehold1')

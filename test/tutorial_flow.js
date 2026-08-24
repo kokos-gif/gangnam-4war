@@ -11,6 +11,7 @@ let pendingSheetFailure = null;
 
 const tutorialSource = readSrc(path.join(__dirname, '..', 'js', 'tutorial.js'));
 const indexSource = readSrc(path.join(__dirname, '..', 'index.html'));
+const introSource = readSrc(path.join(__dirname, '..', 'js', 'intro.js'));
 const indexV2Source = readSrc(path.join(__dirname, '..', 'index_v2.html'));
 const tuneSource = readSrc(path.join(__dirname, '..', 'tune_defaults.js'));
 const squadSource = readSrc(path.join(__dirname, '..', 'js', 'squad.js'));
@@ -1493,7 +1494,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260824-cardcopy1'));
+assert(indexSource.includes('style.css?v=20260824-pickfit1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1588,11 +1589,11 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260824-cardcopy1'));
+assert(indexSource.includes('style.css?v=20260824-pickfit1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260824-fieldfix1'));
+assert(indexSource.includes('tune_defaults.js?v=20260824-fanfaretune1'));
 assert(indexSource.includes('item_defs.js?v=20260823-signpad'));
 assert(indexSource.includes('js/data.js?v=20260824-herohanja1'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
@@ -2093,6 +2094,12 @@ assert(/Number\.isFinite\(hold\)[\s\S]{0,120}setTimeout/.test(audioSource),
 
 /* ---------- 2026-08-24 메인 페이지 · 인트로 ---------- */
 assert(indexSource.includes('id="intro-overlay"'), '메인 페이지 오버레이가 없다');
+assert(indexSource.includes('id="intro-gate"'), '첫 제스처를 받는 인트로 관문이 없다');
+assert(introSource.includes('function introRun'), '인트로 본 연출이 관문 뒤 실행 함수로 분리되지 않았다');
+assert(/overlay\.classList\.remove\('hidden'\);\s*if \(typeof syncGameBgmPool === 'function'\) syncGameBgmPool\(\);/.test(introSource),
+  '인트로가 보인 직후 팡파르 화면 곡을 다시 동기화하지 않는다');
+assert(/#intro-gate\s*\{[^}]*position:\s*fixed[^}]*z-index:\s*1900/.test(styleSource),
+  '인트로 관문이 화면 전체를 덮거나 카드·튜토리얼보다 위에 있지 않다');
 assert(indexSource.includes('img/ui/intro/main_logo.webp'), '인트로 로고 경로가 없다');
 assert(indexSource.includes('js/intro.js?v='), 'js/intro.js 가 index.html 에 안 실렸다');
 assert(indexSource.indexOf('js/intro.js') < indexSource.indexOf('js/app.js'),
@@ -2130,11 +2137,13 @@ assert(tuneSource.includes('INTRO_IDLE_START_SEC'), '인트로 자동 진행 시
     'intro-auto': { classList: classes([]) }, 'intro-auto-bar': { classList: classes([]) },
     'intro-new-btn': {}, 'intro-continue-btn': { classList: classes(['hidden']) },
     'intro-save-info': {}, 'save-info': { textContent: '' },
+    'intro-gate': { classList: classes(['hidden']), addEventListener() {} },
   };
   let introBgmSyncCalls = 0;
   const introSandbox = {
     TUNE: { INTRO_IDLE_START_SEC: 12 },
     running: false, player: null,
+    gameAudioContext: { state: 'running' },
     window: null,
     document: { getElementById: id => nodes[id] || null },
     syncGameBgmPool: () => { introBgmSyncCalls++; },
@@ -2149,19 +2158,21 @@ assert(tuneSource.includes('INTRO_IDLE_START_SEC'), '인트로 자동 진행 시
   };
   vm.runInNewContext(`${introSrc}\nthis.__introInit = initIntro; this.__introClose = introClose;`, introSandbox);
   introSandbox.__introInit();
+  assert.strictEqual(introBgmSyncCalls, 1,
+    '인트로를 연 직후 팡파르 화면 곡을 동기화하지 않는다');
   assert.strictEqual(listeners.get('keydown')?.size, 2,
     '인트로 중 keydown은 닫기와 방치취소 리스너 각 1개여야 한다');
   introSandbox.__introClose();
   assert.strictEqual(listeners.get('keydown')?.size || 0, 0,
     '인트로 닫기 뒤 keydown 리스너가 남는다');
-  assert.strictEqual(introBgmSyncCalls, 1,
+  assert.strictEqual(introBgmSyncCalls, 2,
     '인트로를 닫을 때 화면 전용곡을 본게임·카드 곡으로 동기화하지 않는다');
 }
 assert(appSource.includes('appMapReadyPromise = initMap()')
   && appSource.includes('await waitForAppMapReady()')
   && tutorialSource.includes('await waitForAppMapReady()'),
   '인트로에서 빠르게 출정하면 지도 레이어 초기화 전에 startGame이 실행된다');
-assert(indexSource.includes('js/intro.js?v=20260824-introbgm1'));
+assert(indexSource.includes('js/intro.js?v=20260824-audiogate1'));
 assert(!tutorialSource.includes('intro-overlay'),
   '1차 범위: js/tutorial.js 는 인트로를 모른다');
 
@@ -2363,13 +2374,15 @@ assert(styleSource.includes("url('img/ui/intro/pick_bg.webp')"), '카드 화면 
 assert(styleSource.includes('cards/ban_f.webp'), '카드 앞면이 안 걸렸다');
 assert(styleSource.includes('var(--pick-tuck-y)'),
   '고르지 않은 카드가 고정 퍼센트로 화면 밖에 밀린다');
-assert(/\.kc\s*\{[\s\S]{0,220}top:\s*calc\(62% - var\(--pick-w\) \* \.7\)/.test(styleSource),
+assert(/\.kc\s*\{[\s\S]{0,220}top:\s*calc\(var\(--pick-anchor\) - var\(--pick-w\) \* \.7\)/.test(styleSource),
   '카드가 반 장 위로 올라가지 않았다');
 assert(/--pick-tuck-y:[^;]*var\(--pick-w\) \* \.3/.test(styleSource),
   '카드를 올린 만큼 접히는 자리를 보정하지 않았다');
 assert(/--pick-w:\s*clamp\(156px, 16\.4vw, 255px\)/.test(styleSource),
   '카드가 30% 안 커졌다 — 화면 위아래가 빈다');
-assert(/#pick-hint\s*\{[^}]*top:\s*calc\(62% - var\(--pick-w\) \* 1\.4[^}]*translate\(-50%, -100%\)/.test(styleSource),
+assert(/--pick-anchor:\s*62%/.test(styleSource),
+  '카드와 안내가 공유할 기본 세로 기준점이 없다');
+assert(/#pick-hint\s*\{[^}]*top:\s*max\(1\.55em, calc\(var\(--pick-anchor\) - var\(--pick-w\) \* 1\.4[^}]*translate\(-50%, -100%\)/.test(styleSource),
   '국가 선택 안내가 카드 위끝에 안 붙었다');
 assert(/#pick-hint\s*\{[^}]*white-space:\s*nowrap/.test(styleSource),
   '큰 국가 선택 안내가 두 줄로 접혀 화면 밖으로 나가거나 카드와 겹친다');
@@ -2377,8 +2390,15 @@ assert(/@keyframes pick-hint-in[\s\S]{0,220}to \{[^}]*translate\(-50%, -100%\)/.
   '키프레임이 안내문을 제자리로 되돌린다 — 카드 위로 내려앉는다');
 assert(/#pick-overlay\.chosen #pick-hint\s*\{[^}]*visibility:\s*hidden/.test(styleSource),
   '국가를 고른 뒤 애니메이션 채움 때문에 선택 안내가 무대 위에 남는다');
-assert(/#pick-stage-head\s*\{[^}]*width:\s*90%[^}]*padding-top:\s*34px/.test(styleSource),
-  '무대 제목 영역이 버튼 줄 폭에 안 맞거나 뒤로 버튼 자리를 비우지 않았다');
+assert(/#pick-stage-head\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/.test(styleSource),
+  '무대 머리가 재선택 버튼과 제목을 세로 흐름으로 쌓지 않는다');
+assert(/#pick-back\s*\{[^}]*align-self:\s*flex-start/.test(styleSource)
+    && !/#pick-back\s*\{[^}]*position:\s*absolute/.test(styleSource),
+  '재선택 버튼이 자체 줄의 왼쪽에 있지 않거나 다시 절대 배치됐다');
+assert(/@media \(max-height: 700px\)[\s\S]{0,420}--pick-anchor:\s*60%/.test(styleSource),
+  '짧은 창에서 카드·안내 공통 기준점을 올리지 않는다');
+assert(!/@media \(max-height: 700px\)[\s\S]{0,420}\.kc\s*\{/.test(styleSource),
+  '짧은 창에서 카드만 따로 움직여 안내와 간격이 다시 어긋난다');
 assert(/\.tc-vs\s*\{[^}]*font-size:\s*var\(--fs-sm\)/.test(styleSource)
     && /\.tc-line\s*\{[^}]*font-size:\s*var\(--fs-md\)/.test(styleSource),
   '병종 버튼의 행동·상성 두 줄이 서로 다른 크기로 안 갈렸다');
@@ -2404,9 +2424,9 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260824-cardcopy1')
+assert(indexSource.includes('style.css?v=20260824-pickfit1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
-    && indexSource.includes('js/intro.js?v=20260824-introbgm1')
+    && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
   '인트로 UI·BGM 네 파일의 캐시 표식이 함께 갱신되지 않았다');
 

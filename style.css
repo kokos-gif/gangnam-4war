@@ -185,6 +185,21 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   --intro-slam-at: .63s;      /* 로고가 바닥에 닿아 섬광이 터지는 시각 */
   --intro-slam-burst: .70s;   /* 2026-08-24 — 멈칫 뒤 펀치·흔들림·먹선·먼지가 터지는 시각 */
 }
+/* 2026-08-24 — 인트로 연출을 여는 관문. 첫 제스처를 받아야 소리가 열린다. */
+#intro-gate {
+  position: fixed; inset: 0; z-index: 1900; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .8em; background: #0b0906; color: #f0e2c2; text-align: center;
+  animation: pick-fade .5s ease-out both;
+}
+#intro-gate.hidden { display: none; }
+#intro-gate-line {
+  margin: 0; font-family: var(--font-display); font-weight: 900;
+  font-size: clamp(26px, 3.6vw, 52px); letter-spacing: .12em;
+  animation: intro-gate-pulse 2.2s ease-in-out infinite;
+}
+#intro-gate-sub { margin: 0; color: #b9a67e; font-size: var(--fs-md); letter-spacing: .06em; }
+@keyframes intro-gate-pulse { 0%, 100% { opacity: .62; } 50% { opacity: 1; } }
 #intro-overlay {
   position: fixed; inset: 0; z-index: 1700; /* 2026-08-24 — 튜토리얼(1500)·요약(1600) 위 */
   overflow: hidden; background: #0b0f1a; display: block;
@@ -481,6 +496,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 :root {
   /* 2026-08-24 — 카드가 작아 화면 위아래가 비어 보여 30% 키운다. */
   --pick-w: clamp(156px, 16.4vw, 255px);
+  --pick-anchor: 62%;
   --pick-fan-a: 1;
   --pick-deal: .5s;
   --pick-hint-at: 1.3s;
@@ -513,7 +529,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 #pick-hint {
   /* 2026-08-24 — 화면 비율이 아니라 카드 위끝에서 거꾸로 매달아 간격을 유지한다. */
-  position: absolute; left: 50%; top: calc(62% - var(--pick-w) * 1.4 - 1.1em); z-index: 4; margin: 0;
+  position: absolute; left: 50%; top: max(1.55em, calc(var(--pick-anchor) - var(--pick-w) * 1.4 - 1.1em)); z-index: 4; margin: 0;
   transform: translate(-50%, -100%);
   color: #241c12; font-family: var(--font-display); font-weight: 900;
   font-size: clamp(33px, 4.8vw, 72px);
@@ -531,7 +547,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 
 #pick-fan { position: absolute; inset: 0; z-index: 3; }
 .kc {
-  position: absolute; left: 50%; top: calc(62% - var(--pick-w) * .7);
+  position: absolute; left: 50%; top: calc(var(--pick-anchor) - var(--pick-w) * .7);
   width: var(--pick-w); aspect-ratio: 5 / 7;
   margin: 0; padding: 0; border: 0; cursor: pointer;
   border-radius: calc(var(--pick-w) * .05);
@@ -656,15 +672,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 }
 */
 
-/* 2026-08-24 — 가운데 정렬 flex 안에서 내용 폭으로 줄던 머리를 버튼 줄의 90%에 맞추고,
- * 왼쪽 위 재선택 버튼이 제목 첫 글자를 덮지 않도록 윗자리를 비운다. */
 #pick-stage-head {
-  position: relative; z-index: 1; width: 90%; padding-top: 34px;
-  text-align: center; animation: pick-fade .3s ease-out .5s both;
+  position: relative; z-index: 1; text-align: center;
+  /* 2026-08-24 — 재선택 버튼을 제목과 같은 흐름에 두어 네 국가 제목을 덮지 않는다. */
+  display: flex; flex-direction: column; align-items: center;
+  animation: pick-fade .3s ease-out .5s both;
 }
-/* 2026-08-24 — 국가 재선택 손잡이를 무대 머리 왼쪽 위에 둔다. */
 #pick-back {
-  position: absolute; left: 0; top: -6px; z-index: 2;
+  align-self: flex-start; margin-bottom: .3em; z-index: 2;
   padding: 4px 12px; border: 2px solid var(--stage-c, #8a7a5c); border-radius: 8px;
   color: var(--ink); background: rgba(255,252,242,.86);
   font-size: var(--fs-xs); font-weight: 800; cursor: pointer;
@@ -774,9 +789,14 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   :root { --pick-fan-a: .82; }
 }
 @media (max-height: 700px) {
-  :root { --pick-tuck-y: calc(28vh + 10px - var(--pick-w) * .3); }
+  /* 2026-08-24 — 짧은 창에서는 카드와 안내를 함께 올리고 폭도 줄여 위아래 잘림을 막는다. */
+  :root {
+    --pick-anchor: 60%;
+    --pick-w: clamp(120px, 12vw, 190px);
+    --pick-tuck-y: calc(28vh + 10px - var(--pick-w) * .3);
+  }
+  #pick-hint { font-size: clamp(26px, 3.4vw, 46px); }
   #pick-stage { height: 78vh; }
-  .kc { top: calc(58% - var(--pick-w) * .7); }
 }
 
 /* ===== 시작 화면 / 게임오버 ===== */
