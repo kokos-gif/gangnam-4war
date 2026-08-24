@@ -32,8 +32,7 @@ const TUNE_DEFAULTS = {
   TOWER_EXPEDITION_STRENGTH_MUL: 2.4, // 세뇌군 병력 — 지상 야전부대 기준
   TOWER_EXPEDITION_COUNT: 3,          // 세뇌군 부대 수
   MOB_HP_GANGSI: 50, MOB_HP_SKELETON: 55,
-  MOB_HP_GHOUL: 70, MOB_HP_WRAITH: 95, MOB_HP_IMP: 60, MOB_HP_ONI: 120,
-  /* 2026-08-23 — 새 도깨비 6종. 지하(땅·솥)는 강시~구울 사이, 탑(얼음·붉은뚱·술사)은
+  /* 2026-08-23 — 새 도깨비 6종. 지하(땅·솥)는 강시·해골보다 강하고 탑 종은
    * 그 위, 장수는 왕 다음가는 준우두머리다. 층 배수는 층 표가 따로 곱한다. */
   MOB_HP_DOKKAEBI_EARTH: 85, MOB_HP_DOKKAEBI_POT: 110,
   MOB_HP_DOKKAEBI_ICE: 90, MOB_HP_DOKKAEBI_FAT: 105,
@@ -175,7 +174,10 @@ const TUNE_DEFAULTS = {
   MOB_ITEM_DROP: 0.32,      // 일반 몹 처치당 장비 드롭 확률 — 임시값, G-8 측정에서 확정
   MOB_RING1_ITEM_DROP: 0.55,// 쥐·개구리·뱀 T1 장비 드롭률 — 임시값, G-8 측정에서 확정
   RECRUIT_BOOK_DROP: 0.15,  // 모병책 별도 드롭률 — 임시값, G-8 측정에서 확정
-  BUFF_ITEM_DROP: 0.15,     // 모병책 외 소모품 별도 드롭률 — 임시값, G-8 측정에서 확정
+  BUFF_ITEM_DROP: 0.15,     // 모병책·공력 외 소모품 별도 드롭률 — 임시값, G-8 측정에서 확정
+  MP_POTION_DROP: 0.12,     // 2026-08-23 — 공력 물약 전용 굴림. 버프템 추첨과 별개
+  MP_POTION_SQUAD_DROP: 0.3,// 적 부대 격파당 공력 물약 굴림
+  MP_POTION_CITY: 2,        // 성 함락 확정 공력 물약 개수
   SQUAD_BUFF_ITEM_DROP: 0.2,   // 적 부대 격파당 버프템 확률 — 임시값, G-8 측정에서 확정
   SQUAD_BUFF_T3_RATE: 0.25,    // 그중 중급이 나올 확률
   SQUAD_BUFF_T6_RATE: 0.05,    // 그중 상급이 나올 확률 (중급보다 먼저 판정한다)
@@ -200,6 +202,7 @@ const TUNE_DEFAULTS = {
    * ⚠ 같이 넓어지는 것: 점령 ×3 범위와 순찰 허용 범위. 점령이 조금 쉬워진다 —
    *   admin(🛠 밸런스)에서 되돌릴 수 있는 값이고, 좁히면 다시 모여 선다. */
   CAPTURE_RATE: 0.30, // 2026-08-22 — 0.12는 구청 안 2부대로도 139게임초가 걸렸다
+  CAPTURE_PLAYER_W: 3, // 2026-08-23 — 주인공이 구청에 직접 서 있을 때 수비 1부대만큼 추가
   CAPTURE_DECAY_RATE: 0.06, // 2026-08-22 — 옛 0.15는 점령 상승보다 빨리 진행도를 지웠다
   OFFICE_RADIUS: 450,
   OFFICE_HEAL_RADIUS: 150, // 아군 성 부상병 회복 반경 — 점령·수비대 배치 반경과 분리
@@ -344,6 +347,7 @@ const TUNE_DEFAULTS = {
   MP_MAX: 100,              // 공력 최대치
   MP_START: 50,             // 2026-08-22 — 만땅 시작은 초반 공력 부족을 느끼지 못해 최대치의 절반으로 조정
   START_MP_POTION: 10,      // 새 게임 시작 시 공력 물약 (소) 지급 수
+  START_HEAL_POTION: 10,    // 새 게임 시작 시 고급 탕약(부상병 회복) 지급 수 — item_defs의 hold가 상한이다
   MP_REGEN: 1,              // 2026-08-22 — 3은 쿨다운 5게임초 동안 스킬 비용보다 많이 회복했다
   MP_ON_KILL: 3,            // 2026-08-22 — 10은 처치 한 번이 스킬 한 발을 통째로 환급했다
   SKILL1_MP_COST: 0.1,      // 스킬1 공력 비용 — 최대 공력의 비율
@@ -665,10 +669,6 @@ const TUNE_GROUPS = [
     ['DUNGEON_B4_POWER_MUL', '지하 4층 몹 체력 배수', '× — 최하층'],
     ['MOB_HP_GANGSI', '강시 체력', '병사 명분'],
     ['MOB_HP_SKELETON', '해골 체력', '병사 명분'],
-    ['MOB_HP_GHOUL', '구울 체력', '병사 명분 — 그림 제작 중(이모지)'],
-    ['MOB_HP_WRAITH', '원귀 체력', '병사 명분 — 그림 제작 중(이모지)'],
-    ['MOB_HP_IMP', '잡귀 체력', '병사 명분 — 그림 제작 중(이모지)'],
-    ['MOB_HP_ONI', '야차 체력', '병사 명분 — 그림 제작 중(이모지)'],
     ['MOB_HP_DOKKAEBI_EARTH', '땅 도깨비 체력', '병사 명분 — 지하 2층'],
     ['MOB_HP_DOKKAEBI_POT', '솥 진 뚱도깨비 체력', '병사 명분 — 지하 3층'],
     ['MOB_HP_DOKKAEBI_ICE', '얼음 도깨비 체력', '병사 명분 — 탑 2층'],
@@ -949,6 +949,7 @@ const TUNE_GROUPS = [
   ]},
   { cat: 'terr', title: '🚩 점령·수비대', items: [
     ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준 — 구청 안에서는 부대당 가중치 3'],
+    ['CAPTURE_PLAYER_W', '주인공 점령 가산', '수비 1부대 = 3 — 0이면 옛 동작'],
     ['CAPTURE_DECAY_RATE', '점령도 감소', '초당 — 공격이 끊겼을 때. 상승값보다 크면 잠깐 밀려도 다 녹는다'],
     ['OFFICE_RADIUS', '거점 영향 반경', 'm(안에서 ×3)'],
     ['OFFICE_HEAL_RADIUS', '성 회복 반경', 'm — 아군 성 부상병 일괄 회복'],
@@ -1016,10 +1017,14 @@ const TUNE_GROUPS = [
   ]},
   { cat: 'item', title: '🎒 아이템 · 가방/드롭/매입', note: '⚠ 아이템의 티어·종류·수치는 사람이 관리하는 item_defs.js 표에 있다. 여기는 "그것을 얼마나 자주 떨어뜨리고 얼마에 사고파는가" 만 정한다.', items: [
     ['BAG_SLOTS', '인벤토리 칸', '칸 — 무기·장착품·소모품을 다 합쳐 센다'],
+    ['START_HEAL_POTION', '시작 고급 탕약', '개 — 부상병 회복. item_defs의 hold(10)를 넘으면 잘린다'],
     ['MOB_ITEM_DROP', '야외 몹 장비 드롭률', '0.32 = 처치당 32% — 임시값, G-8 측정에서 확정'],
     ['MOB_RING1_ITEM_DROP', '링1 T1 장비 드롭률', '0.55 = 쥐·개구리·뱀 전용 — 임시값, G-8 측정에서 확정'],
     ['RECRUIT_BOOK_DROP', '모병책 별도 드롭률', '0.15 = 장비와 별개로 처치당 15% — 임시값, G-8 측정에서 확정'],
-    ['BUFF_ITEM_DROP', '버프템 별도 드롭률', '0.15 = 모병책 제외 소모품 — 임시값, G-8 측정에서 확정'],
+    ['BUFF_ITEM_DROP', '버프템 별도 드롭률', '0.15 = 모병책·공력 제외 소모품 — 임시값, G-8 측정에서 확정'],
+    ['MP_POTION_DROP', '공력 물약 몹 드롭률', '0.12 = 처치당 12% — 버프템 추첨과 별개 굴림'],
+    ['MP_POTION_SQUAD_DROP', '공력 물약 부대 드롭률', '0.3 = 적 부대 격파 3~4번에 1개'],
+    ['MP_POTION_CITY', '성 함락 확정 공력 물약', '개 — 굴림 없이 확정'],
     ['SQUAD_BUFF_ITEM_DROP', '부대 격파 버프템 확률', '0.2 = 적 부대 격파 5번에 1번 — 던전 원정대도 같다'],
     ['SQUAD_BUFF_T3_RATE', '└ 그중 중급 비율', '0.25'],
     ['SQUAD_BUFF_T6_RATE', '└ 그중 상급 비율', '0.05 — 중급보다 먼저 판정한다'],

@@ -328,7 +328,12 @@ checks++;
   /* 2026-08-23 — 채팅을 걷어냈다. 조각이 하나라도 남으면 정적 호스팅에서
    * "오프라인" 죽은 창이 되거나 getElementById(null) 로 게임 시작이 죽는다. */
   for (const rel of ['index.html', 'style.css', 'js/app.js', 'js/loop.js',
-    'js/tutorial.js', 'js/uimenu.js', 'js/wide_frame_theme.js', 'server.js']) {
+    'js/tutorial.js', 'js/uimenu.js', 'js/wide_frame_theme.js', 'server.js',
+    /* 2026-08-23 — 에셋 툴이 통째로 다시 쓰는 파일이라 이 목록 밖이었다.
+     * 그 틈으로 #chat.game-ui-frame 이 되살아났다 — 채팅을 걷어낸 다음에도
+     * 툴의 PANELS 에 채팅 칸이 남아 있어, 다음 [게임에 넣기] 가 그 줄을 다시 적었다.
+     * 생산물이라고 검사 밖에 두면 지운 것이 저절로 돌아온다. 이제 여기서 잡힌다. */
+    'img/ui/frame-vars.css']) {
     const src = readSrc(path.join(ROOT, rel));
     const hit = /chatWs|chatNick|initChat|getElementById\('chat'\)|id="chat|#chat[-.\s{]|WebSocketServer/.exec(src);
     if (hit) fail('걷어낸 채팅 조각이 남아 있다', `${rel}: ${hit[0]}`, '0822HOME/10 지침을 다시 볼 것');

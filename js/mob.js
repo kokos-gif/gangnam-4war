@@ -506,13 +506,13 @@ function mobRecruitBookDrop(mob, tier, roll = Math.random()) {
   if (typeof renderInventory === 'function') renderInventory();
   return true;
 }
-/** 장비·모병책과 별도 굴림인 소모품. 몹과 같은 유통 등급에서 모병책만 제외한다. */
+/** 장비·모병책과 별도 굴림인 소모품. 공력 물약은 grantMpPotion이 따로 굴린다. */
 function mobBuffItemDrop(mob, tier, roll = Math.random()) {
   const rate = Math.max(0, Math.min(1, mobTune('BUFF_ITEM_DROP', 0.15)));
   if (!mob || roll >= rate || typeof addPotion !== 'function'
       || typeof POTION_DEFS === 'undefined') return false;
   const snapped = snapItemTier(tier);
-  const pool = POTION_DEFS.filter(d => itemTier(d) === snapped && !d.recruitPct
+  const pool = POTION_DEFS.filter(d => itemTier(d) === snapped && !d.recruitPct && !d.mp
     && typeof POTION_BY_ID === 'object' && POTION_BY_ID[d.id]);
   const d = pool.length ? rand(pool) : null;
   if (!d || addPotion(d.id, 1) < 1) return false;
@@ -579,6 +579,9 @@ function mobLootDrop(mob, flees) {
   }
   mobRecruitBookDrop(mob, tier);                     // 장비 가방·드롭 성공과 무관한 별도 굴림
   mobBuffItemDrop(mob, tier);                        // 모병책과도 겹치지 않는 소모품 별도 굴림
+  if (typeof grantMpPotion === 'function') {
+    grantMpPotion(mob.pos, tier, `[${mob.type.name}]`, mobTune('MP_POTION_DROP', 0.12));
+  }
   const renderGuaranteedDrop = () => {
     if (guaranteedDropAdded && typeof renderInventory === 'function') renderInventory();
   };

@@ -31,9 +31,9 @@ function updateCapitalLabels() {
     capitalLabels[key].textContent = capitalLabelText(key, k);
   }
 }
-/* 주요거점 등장점 — 성 그림과 포개지지 않게 같은 수도 동 안에서 무작위로 고른다. */
-function majorHubSpawnPoint(k, minM = 120, maxM = 260) {
-  const cap = KINGDOMS[k] && KINGDOMS[k].capital;
+/* 주요거점 등장점 — 성 그림과 포개지지 않게 지정한 거처 동 안에서 무작위로 고른다. */
+function majorHubSpawnPoint(k, minM = 120, maxM = 260, homeDong = null) {
+  const cap = homeDong || (KINGDOMS[k] && KINGDOMS[k].capital);
   const center = cap && (CAPITAL_POS[cap] || GU_OFFICE[cap]);
   if (!center) return null;
   const lo = Math.max(0, Number(minM) || 0), hi = Math.max(lo, Number(maxM) || lo);
@@ -53,6 +53,7 @@ function resetGuOwnership() {
       guState[n].attacker = null;
       guState[n].progress = 0;
       guState[n].frontlineAdded = false;
+      guState[n].holdLogged = false;
     }
   }
   updateGuPaint();
@@ -292,7 +293,7 @@ async function loadKingdomLayers() {
       const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
         .setLngLat(officePos).addTo(map);
       guState[name] = {
-        owner, attacker: null, progress: 0, frontlineAdded: false,
+        owner, attacker: null, progress: 0, frontlineAdded: false, holdLogged: false,
         marker, el, fortEl, doorEl, fillEl: el.querySelector('.gu-cap-fill'), barEl: el.querySelector('.gu-cap-bar'),
         capLabelEl: el.querySelector('.gu-cap-label'), captureEl: el.querySelector('.gu-capture-status'),
       };
@@ -545,7 +546,12 @@ function tickCapture(gdt, dt) {
     if (!k || k === 'neutral') continue;
     // 2026-08-18 — 적군도 플레이어 영토를 침공하고, 구청 주둔 시 정상적으로 점령에 기여한다.
     const office = GU_OFFICE[s.guName];
-    const w = office && haversine(s.pos, office) < OFFICE_RADIUS ? 3 : 1;
+    const near = office && haversine(s.pos, office) < OFFICE_RADIUS;
+    let w = near ? 3 : 1;
+    /* 2026-08-23 — 주인공이 직접 성에 서 있으면 수비 한 부대만큼 더 센다.
+     * 없으면 대장이 수비병 한 줄과 동급이라 수비를 무너뜨린 뒤에도 점령이 지나치게 길었다. */
+    if (s === player && near) w += Math.max(0, Number(
+      typeof TUNE === 'object' ? (TUNE.CAPTURE_PLAYER_W ?? 0) : 0));
     (presence[s.guName] = presence[s.guName] || {})[k] = (presence[s.guName][k] || 0) + w;
   }
   for (const [name, st] of Object.entries(guState)) {
@@ -564,6 +570,7 @@ function tickCapture(gdt, dt) {
       log(`🏯 ${dongShort(name)}성은 정면 공성으로만 함락할 수 있습니다 — 퀘스트의 [공성으로 이동]`, 't-info');
     }
     if (atkK && atkW > defW && !capLocked) {
+      st.holdLogged = false;
       // 점령도는 공격 진영의 성과다. 공격자가 바뀌면 앞 진영이 쌓은 진행도를 승계하지 않는다.
       if (st.attacker !== atkK) { st.attacker = atkK; st.progress = 0; }
       st.progress += (atkW - defW) * CAPTURE_RATE * gdt;
@@ -574,6 +581,15 @@ function tickCapture(gdt, dt) {
       }
       if (st.progress >= 100) captureGu(name, atkK);
     } else {
+      /* 2026-08-23 — 적 동에 서 있어도 수비 가중치가 더 크면 화면이 완전히 침묵했다.
+       * 동마다 한 번 이유를 말하고, 자리를 떠나거나 점령이 시작되면 다시 알릴 수 있게 푼다. */
+      const meHere = player && player.guName === name && st.owner !== playerKingdom;
+      if (meHere && !st.holdLogged && defW >= (pres[playerKingdom] || 0) && defW > 0) {
+        st.holdLogged = true;
+        const n = typeof garrisonSquadsOf === 'function' ? garrisonSquadsOf(name).length : 0;
+        log(`🛡 ${dongShort(name)} 수비대 ${n}부대가 버티고 있습니다 — 먼저 무너뜨려야 점령도가 오릅니다`, 't-battle');
+      }
+      if (!meHere) st.holdLogged = false;
       st.progress = Math.max(0, st.progress - DECAY_RATE * gdt);
       if (st.progress === 0) { st.attacker = null; st.frontlineAdded = false; }
     }
@@ -603,7 +619,8 @@ function captureGu(name, k) {
   const st = guState[name];
   const prev = st.owner;
   st.owner = k; guOwner[name] = k;
-  st.progress = 0; st.attacker = null; st.frontlineAdded = false; st.capLockedLogged = false;
+  st.progress = 0; st.attacker = null; st.frontlineAdded = false;
+  st.capLockedLogged = false; st.holdLogged = false;
   updateGuPaint();
   updateLegend();
   updateCapitalLabels();
@@ -614,6 +631,10 @@ function captureGu(name, k) {
   const pn = KINGDOMS[prev] ? KINGDOMS[prev].label.split(' ')[0] : '?';
   if (isCapitalGu(name)) {
     log(`🔥🔥 본성 함락!! ${kn}군이 ${pn}의 본성 ${name}를 점령했습니다!!`, 't-siege');
+    /* 2026-08-23 — 원래 본성을 잃은 국의 인물만 남은 성으로 물린다.
+     * 다른 국이 한때 점령했던 적 본성을 다시 빼앗겨도 그 국 인물까지 이동시키면 안 된다. */
+    const fallen = Object.keys(KINGDOMS).find(key => KINGDOMS[key] && KINGDOMS[key].capital === name);
+    if (prev === fallen && typeof relocateKingdomNpcs === 'function') relocateKingdomNpcs(prev, name);
   } else {
     log(`🚩 ${kn}군이 ${name}를 점령! (${pn} → ${kn})`, 't-siege');
   }
@@ -1058,6 +1079,16 @@ const HERO_SEG = 20;
 const HERO_SNAP = 60;     // 순찰선 복귀 판정(m) — 이보다 멀면 걸어서 돌아간다(순간이동 금지)
 
 function heroOwn(k) { return Object.keys(GU_OFFICE).filter(n => n !== '용산구' && guFaction(n) === k); }
+/* 2026-08-23 — 본성을 빼앗긴 영웅은 아직 가진 성 중 가장 큰 곳을 새 거점으로 삼는다. */
+function heroHomeDong(k, from = null) {
+  const cap = KINGDOMS[k] && KINGDOMS[k].capital;
+  if (cap && guFaction(cap) === k) return cap;
+  if (typeof kingdomFallbackDong === 'function') return kingdomFallbackDong(k, from || cap);
+  const mine = heroOwn(k);
+  const base = from && GU_OFFICE[from] ? GU_OFFICE[from] : (cap && GU_OFFICE[cap]);
+  return mine.sort((a, b) => (GU_POINTS[b] || 0) - (GU_POINTS[a] || 0)
+    || (base ? haversine(GU_OFFICE[a], base) - haversine(GU_OFFICE[b], base) : 0))[0] || null;
+}
 function heroSig(k) { return heroOwn(k).join('|'); }
 
 /** 국경 동 = 내 동 중 다른 진영·중립 동과 가까운 것 */
@@ -1135,7 +1166,8 @@ function heroRouteOf(k) {
 function spawnHero(k) {
   if (heroes[k] && heroes[k].state !== 'dead') return;
   const r = heroRouteOf(k);
-  const cap = KINGDOMS[k] && KINGDOMS[k].capital;
+  const homeDong = heroHomeDong(k);
+  if (!homeDong) return;
   /* ⚠ 순찰선의 0m 지점은 국경 동의 **거점 좌표 그 자체**다 — 거기서 그냥 세우면 영웅이
    *   성 스프라이트 안에 파묻혀 선다(실측 2026-08-08: 잠실·대치 대장군이 성과 거리 0m).
    *   그래서 조금 걸어 들어간 자리에서 시작한다. heroAt 도 같은 값이어야 순찰이 안 튄다. */
@@ -1144,7 +1176,7 @@ function spawnHero(k) {
    * 순찰선은 국경이라 수 km 밖일 수 있고, 그동안 함락 조건이 안 채워진 채 멈춘다. */
   const hold = typeof questTourSiegeHoldFor === 'function' ? questTourSiegeHoldFor(k) : null;
   const pos = hold ? hold.slice()
-    : (r.path ? pointAlong(r.path, start) : (GU_OFFICE[cap] || CAPITAL_POS[cap])).slice();
+    : (r.path ? pointAlong(r.path, start) : (GU_OFFICE[homeDong] || CAPITAL_POS[homeDong])).slice();
   const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '장군', TUNE.HERO_TROOPS, k);
   h.hero = true;
   /* 공격력·방어력은 일반 병사의 2배 (TUNE.HERO_ATK_MUL·HERO_DEF_MUL).
@@ -1164,7 +1196,8 @@ function spawnHero(k) {
 }
 function spawnCapitalHero(k) {
   if (capitalHeroes[k]) return capitalHeroes[k];
-  const pos = majorHubSpawnPoint(k, 150, 260);
+  const homeDong = heroHomeDong(k);
+  const pos = homeDong && majorHubSpawnPoint(k, 150, 260, homeDong);
   if (!pos) return null;
   const h = new Squad('enemy', 'hero', pos, HERO_NAME[k] || '장군', TUNE.HERO_TROOPS, k);
   h.questHero = true;
@@ -1181,6 +1214,7 @@ function spawnCapitalHero(k) {
   }, true);
   h.questTo = null;
   h.questHold = 2 + Math.random() * 4;
+  h.homeDong = homeDong;
   enemies.push(h);   // 이게 없으면 tryStartBattles가 영영 못 본다
   capitalHeroes[k] = h;
   return h;
@@ -1207,6 +1241,13 @@ function tickCapitalHero(k, h, gdt) {
   if (!h || h.state === 'dead') return;
   // 교전·퇴각 중에는 전투 코드가 주인이다 — 순찰이 stop()과 싸우면 제자리에서 떤다.
   if (h.state === 'battle' || h.state === 'retreat') { h.questTo = null; h.questHold = TUNE.HERO_HOLD; return; }
+  const homeDong = heroHomeDong(k);
+  if (!homeDong) { h.el.classList.remove('walking'); return; }
+  if (h.homeDong !== homeDong || factionAt(h.pos) !== k) {
+    const home = majorHubSpawnPoint(k, 150, 260, homeDong) || GU_OFFICE[homeDong];
+    h.homeDong = homeDong; h.pos = home.slice(); h.questTo = null; h.questHold = TUNE.HERO_HOLD;
+    h.marker.setLngLat(h.pos); h.shadowMarker.setLngLat(h.pos);
+  }
   if (typeof tickNpcNarration === 'function') tickNpcNarration(h, 'hero');
   if (h.questHold > 0) {
     h.questHold -= gdt;
@@ -1214,10 +1255,9 @@ function tickCapitalHero(k, h, gdt) {
     return;
   }
   if (!h.questTo) {
-    const cap = KINGDOMS[k] && KINGDOMS[k].capital;
-    for (let n = 0; cap && n < 12; n++) {
-      const next = majorHubSpawnPoint(k, 100, 300);
-      if (next && heroSegOK(h.pos, next, [cap])) { h.questTo = next; break; }
+    for (let n = 0; n < 12; n++) {
+      const next = majorHubSpawnPoint(k, 100, 300, homeDong);
+      if (next && heroSegOK(h.pos, next, [homeDong])) { h.questTo = next; break; }
     }
     if (!h.questTo) { h.questHold = 3; return; }
   }
@@ -1350,7 +1390,9 @@ function tickHero(gdt, dt) {
       if (factionAt(h.pos) !== k) {
         heroRoute[k] = null;
         const r0 = heroRouteOf(k);
-        h.heroTo = r0.path ? pointAlong(r0.path, 0).slice() : null;
+        const homeDong = heroHomeDong(k);
+        h.heroTo = r0.path ? pointAlong(r0.path, 0).slice()
+          : (homeDong && GU_OFFICE[homeDong] ? GU_OFFICE[homeDong].slice() : null);
         h.heroAt = 0; h.heroDir = 1; h.heroBack = null;
       }
     }

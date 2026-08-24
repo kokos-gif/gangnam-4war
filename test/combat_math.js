@@ -459,6 +459,7 @@ for (let cycle = 1; cycle <= 6; cycle++) {
 const loopSource = readSrc(path.join(__dirname, '..', 'js', 'loop.js'));
 ok(loopSource.includes('playerMp = TUNE.MP_START'), '새 게임 공력이 MP_START를 읽지 않는다');
 near(TUNE.START_MP_POTION, 10, '새 게임 시작 공력 물약 지급 수');
+near(TUNE.START_HEAL_POTION, 10, '새 게임 시작 고급 탕약 지급 수');
 const combatMotionSource = String(Squad.prototype.playCombatMotion);
 ok(combatMotionSource.indexOf('w.classList.add(kind)')
     < combatMotionSource.indexOf("this.el.classList.toggle('flip', left)"),

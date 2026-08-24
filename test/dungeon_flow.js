@@ -445,7 +445,7 @@ for (const [floorKey, dungeonFloor] of underground) {
   const floorPoints = [
     ...['upStairsPx', 'arrivalPx', 'stairsPx'].filter(name => Array.isArray(dungeonFloor[name]))
       .map(name => [name, dungeonFloor[name], true]),
-    ...dungeonFloor.mobs.flatMap(row => row.spots.map((spot, i) => [`${row.key}[${i}]`, spot, floorKey !== 'B3'])),
+    ...dungeonFloor.mobs.flatMap(row => row.spots.map((spot, i) => [`${row.key}[${i}]`, spot, true])),
     ...(dungeonFloor.expeditionPx || []).map((spot, i) => [`expedition[${i}]`, spot, true]),
   ];
   for (const [name, px, checkWall] of floorPoints) {
@@ -472,10 +472,36 @@ ok(b4PoweredMobs.length === 7 && b4PoweredMobs.every(mob => mob.maxHp === 220 &&
 ok(!b3.clearNeedsMobs && b4.clearNeedsMobs === true && b4.topDrop === true
     && b4.expeditionCount === 1 && b4.expeditionPx.length === 1,
   'B4만 지하 최심층 전멸·원정대·낙하 조건을 가져야 한다');
+for (const [floorKey, dungeonFloor] of Object.entries(G.DUNGEON_FLOORS)) {
+  for (const row of dungeonFloor.mobs) {
+    const type = G.MOB_TYPES[row.key];
+    ok(type && type.sheet && Array.isArray(type.sheet.vars) && type.sheet.vars.length > 0,
+      `${floorKey} ${row.key}는 실제 그림 시트가 있는 몹이어야 한다`);
+    for (const spot of row.spots) {
+      ok(!G.pointInDungeonWall(G.dungeonFloorPoint(dungeonFloor, spot), floorKey),
+        `${floorKey} ${row.key} 배치점이 석벽 안이다: ${spot}`);
+    }
+  }
+  for (const name of ['upStairsPx', 'arrivalPx', 'stairsPx']) {
+    const px = dungeonFloor[name];
+    if (!Array.isArray(px)) continue;
+    ok(!G.pointInDungeonWall(G.dungeonFloorPoint(dungeonFloor, px), floorKey),
+      `${floorKey} ${name} 좌표가 석벽 안이다: ${px}`);
+  }
+}
 for (const key of ['ghoul', 'wraith', 'imp', 'oni']) {
-  const type = G.MOB_TYPES[key];
-  ok(type && type.kind === 'monster' && type.noBoss === true && !type.sheet,
-    `${key}는 그림 시트 없는 이모지 전용 일반 몹이어야 한다`);
+  ok(!G.MOB_TYPES[key], `${key} 이모지 전용 몹이 MOB_TYPES에 남아 있으면 안 된다`);
+}
+for (const floorKey of ['B2', 'B3', 'B4']) {
+  const dungeonFloor = G.DUNGEON_FLOORS[floorKey];
+  ok(G.haversine(G.dungeonFloorPoint(dungeonFloor, dungeonFloor.upStairsPx),
+    G.dungeonFloorPoint(dungeonFloor, [832, 150])) <= 15,
+  `${floorKey} 위층 계단이 지도 그림의 위 계단에서 15m 이상 벗어났다`);
+  if (Array.isArray(dungeonFloor.stairsPx)) {
+    ok(G.haversine(G.dungeonFloorPoint(dungeonFloor, dungeonFloor.stairsPx),
+      G.dungeonFloorPoint(dungeonFloor, [835, 719])) <= 15,
+    `${floorKey} 아래층 계단이 지도 그림의 아래 계단에서 15m 이상 벗어났다`);
+  }
 }
 
 // 2026-08-22 — 재사용 지도 위에서 탑 세 층의 연결·좌표·전투·보상 계약을 함께 검증한다.
@@ -533,7 +559,7 @@ ok(towerMobs.length === 7 && towerMobs.filter(mob => mob.boss).length === 0
     && towerMobs.every(mob => mob.maxHp === 150 && mob.hp === 150 && mob.power === 1.5),
   `탑던전은 1.5배 던전용 돈깨비 7마리를 스폰해야 한다 (${JSON.stringify(towerMobs)})`);
 const tower2Mobs = G.mobPowerProbe('T2');
-ok(tower2Mobs.length === 8 && tower2Mobs.every(mob => mob.maxHp === 200 && mob.hp === 200 && mob.power === 2),
+ok(tower2Mobs.length === 6 && tower2Mobs.every(mob => mob.maxHp === 200 && mob.hp === 200 && mob.power === 2),
   `T2 몹 스폰 체력이 maxHp·hp 모두 2배여야 한다 (${JSON.stringify(tower2Mobs)})`);
 const tower3Mobs = G.mobPowerProbe('T3');
 ok(tower3Mobs.length === 6 && tower3Mobs.filter(mob => mob.boss).length === 1
@@ -633,17 +659,17 @@ const sitesLairsSource = readSrc(path.join(ROOT, 'js/sites_lairs.js'));
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260823-reviewfix1')
-    && html.includes('js/dungeon.js?v=20260823-buffdrop'),
+ok(html.includes('style.css?v=20260823-signpad')
+    && html.includes('js/dungeon.js?v=20260823-signpad'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260821-motionfix1')
-  && html.includes('tune_defaults.js?v=20260823-dokkaebi6'),
+  && html.includes('tune_defaults.js?v=20260823-fallbackmp1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 함께 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260823-reviewfix1')
+ok(html.includes('js/data.js?v=20260823-fallbackmp1')
   && html.includes('js/audio.js?v=20260822-arena1')
-  && html.includes('js/mob.js?v=20260823-reviewfix1')
-  && html.includes('js/territory.js?v=20260822-siege2')
-  && html.includes('js/loop.js?v=20260823-nochat')
+  && html.includes('js/mob.js?v=20260823-fallbackmp1')
+  && html.includes('js/territory.js?v=20260823-fallbackmp1')
+  && html.includes('js/loop.js?v=20260823-signpad')
     && html.includes('js/quests.js?v=20260823-ui4'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
 ok(serverSource.includes("'.webp': 'image/webp'"), '던전 WebP 지도를 정적 서버가 올바른 MIME으로 서빙해야 한다');
@@ -675,6 +701,20 @@ ok(dungeonSource.includes('[dungeon] 전환 거부: 이미 다른 전환이 진�
   '위층 전환의 이른 반환이 다시 침묵하면 원인 진단을 할 수 없다');
 ok(/body\.in-dungeon \.dungeon-inside-exit, body\.in-dungeon \.dungeon-stairs\s*\{[\s\S]{0,600}z-index:\s*700\s*!important;/.test(css),
   'MapLibre 인라인 z-index 때문에 좁은 화면 HUD(z 620)가 던전 계단·출구 클릭을 가로챈다');
+/* 2026-08-23 — 안내표가 몹(--mob-h 72px)보다 작아 안 읽혔다. 되돌아가는 것을 막는다. */
+{
+  const signWidth = css.match(/--dungeon-sign-w:\s*(\d+)px/);
+  const labelSize = css.match(/\.dungeon-inside-exit small, \.dungeon-stairs small \{[^}]*font-size:\s*(\d+)px/);
+  ok(signWidth && Number(signWidth[1]) >= 100,
+    '계단 안내표 최소폭이 100px 미만이면 다시 안 읽힌다');
+  ok(labelSize && Number(labelSize[1]) >= 13,
+    '안내표 라벨이 13px 미만이면 다시 안 읽힌다');
+}
+ok(!/body\.in-dungeon \.dungeon-stairs \{[^}]*\bwidth:\s*\d+px/.test(css),
+  '고정 폭이 남으면 긴 층 이름이 상자 밖으로 삐져나간다');
+ok(/element: stair, anchor: 'bottom'/.test(dungeonSource)
+    && /element: up, anchor: 'bottom'/.test(dungeonSource),
+  '계단 안내표는 계단 좌표를 덮지 않고 그 위에 서야 한다');
 ok(mobSource.includes("mobDmg(mob.type, mob.kind) * (mob.dungeonPowerMul || 1)"),
   'B2 몹 물기 피해가 층 배수를 적용하고 B1 기본값 1을 보존해야 한다');
 ok(mobSource.includes("mobTune('DUNGEON_MOB_SPEED_MUL', 1)")

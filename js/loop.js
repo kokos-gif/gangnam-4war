@@ -315,9 +315,16 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
   if (keep) { player.ginseng = keep.ginseng; player.jerky = keep.jerky; }
   if (keep) { player.tacticsBonus = keep.tacticsBonus || 0; player.formationBonus = keep.formationBonus || 0; }
   if (!keepStats && typeof addPotion === 'function') {
-    const startMpPotion = Math.max(0, Math.floor(Number(typeof TUNE === 'object'
-      ? (TUNE.START_MP_POTION ?? 10) : 10)));
-    if (startMpPotion > 0) addPotion('mp_potion_s', startMpPotion);
+    /* 2026-08-23 — 시작 지급은 빠른칸 기본 배치와 짝이다. 한쪽만 고치면 칸은 있는데
+     * 0개이거나 가방에는 있는데 칸이 비어 있으므로 같은 표에서 함께 지급한다. */
+    const startGrant = [
+      ['mp_potion_s', 'START_MP_POTION', 10],
+      ['herbal_decoction', 'START_HEAL_POTION', 10],
+    ];
+    for (const [id, key, dflt] of startGrant) {
+      const n = Math.max(0, Math.floor(Number(typeof TUNE === 'object' ? (TUNE[key] ?? dflt) : dflt)));
+      if (n > 0) addPotion(id, n);
+    }
   }
   if (player.elite || player.mounted) player.renderChar();
   player.renderGauge();

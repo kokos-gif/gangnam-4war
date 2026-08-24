@@ -773,8 +773,8 @@ function addPotion(id, n) {
 }
 
 /* 2026-08-23 — 버프템을 몹 처치뿐 아니라 부대 격파·성 함락·던전 최상층·채집에서도 준다.
- * 굴림·풀 고르기·로그를 한 곳에 모으고, 농부 선물과 같은 기준(cat buff·모병책/공력물약 제외)을 쓴다.
- * mob.js의 기존 드롭표는 이번 범위에서 바꾸지 않는다. 부모판 호출부는 반드시 typeof로 막는다. */
+ * 굴림·풀 고르기·로그를 한 곳에 모은다. 공력 물약은 전용 굴림이라 여기서 또 뽑지 않는다.
+ * 공유 파일의 호출부는 typeof로 막고, 지급 본문은 이 파일 한 곳에만 둔다. */
 function grantBuffItem(pos, tier, sourceLabel, rate = 1, roll = Math.random()) {
   if (roll >= Math.max(0, Math.min(1, rate))) return false;
   if (typeof addPotion !== 'function' || typeof POTION_DEFS === 'undefined') return false;
@@ -794,6 +794,28 @@ function grantBuffItem(pos, tier, sourceLabel, rate = 1, roll = Math.random()) {
     return true;
   }
   return false;
+}
+/* 2026-08-23 — 공력은 스킬 넷이 모두 쓰는 핵심 자원인데 보급이 상점과 시작 지급뿐이었다.
+ * 버프템 추첨에 섞으면 확률이 후보 수만큼 희석되므로 등급별 물약을 전용 굴림으로 준다. */
+const MP_POTION_BY_TIER = { 1: 'mp_potion_s', 3: 'mp_potion_m', 6: 'mp_potion_l' };
+function grantMpPotion(pos, tier, sourceLabel, rate = 1, roll = Math.random()) {
+  if (roll >= Math.max(0, Math.min(1, rate))) return false;
+  if (typeof addPotion !== 'function') return false;
+  const snapped = typeof snapItemTier === 'function' ? snapItemTier(tier) : tier;
+  const id = MP_POTION_BY_TIER[snapped] || MP_POTION_BY_TIER[1];
+  const d = typeof POTION_BY_ID === 'object' ? POTION_BY_ID[id] : null;
+  if (!d || addPotion(id, 1) < 1) {
+    if (d && typeof potionCount === 'function' && typeof TIMED_ITEMS === 'object' && TIMED_ITEMS[id]
+        && potionCount(TIMED_ITEMS[id]) > 0) {
+      log(`🧪 ${d.name}을(를) 더 들 수 없습니다 (소지 상한 ${d.hold}개) — 먼저 쓰세요`, 't-info');
+    }
+    return false;
+  }
+  const icon = d.icon || '🧪';
+  if (pos && typeof floatText === 'function') floatText(pos, `${icon} ${d.name}!`, true);
+  log(`${icon} ${sourceLabel} — ${d.name} 획득`, 't-win');
+  if (typeof renderInventory === 'function') renderInventory();
+  return true;
 }
 /** 2026-08-23 — 등급표가 없는 부대·성 전리품을 우두머리 굴림과 같은 세 단계로 고른다. */
 function squadDropTier(roll = Math.random()) {
@@ -1127,12 +1149,12 @@ const DUNGEON_FLOORS = {
     imageSize: DUNGEON_B2_IMAGE_SIZE, bbox: DUNGEON_B2_BBOX,
     walls: DUNGEON_B2_WALL_RECTS.map(r => dungeonWallRect(DUNGEON_B2_BBOX, r, DUNGEON_B2_IMAGE_SIZE)),
     fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
-    /* 2026-08-22 — 기존 지하 지도를 재사용하되 계단을 대각선 반대편에 놓아 층 이동을 구분한다. */
-    upTo: 'B2', upStairsPx: [300, 150], arrivalPx: [300, 250], stairsPx: [1380, 760],
+    /* 2026-08-23 — 재사용 지도의 실제 계단 그림과 같은 자리를 써 빈 방 안내표를 없앤다. */
+    upTo: 'B2', upStairsPx: [836, 150], arrivalPx: [836, 250], stairsPx: [836, 718],
     downTo: 'B4',
     mobs: [
-      { key: 'gangsi', spots: [[620, 250], [1050, 700]] },
-      { key: 'ghoul', spots: [[430, 620], [900, 300], [1240, 480]] },
+      { key: 'gangsi', spots: [[590, 250], [1040, 700]] },
+      { key: 'skeleton', spots: [[430, 600], [1030, 200], [1240, 480]] },
       { key: 'dokkaebi_pot', spots: [[700, 440], [1000, 480]] },
     ],
     mobPowerMul: TUNE.DUNGEON_B3_POWER_MUL,
@@ -1143,12 +1165,13 @@ const DUNGEON_FLOORS = {
     imageSize: DUNGEON_B2_IMAGE_SIZE, bbox: DUNGEON_B2_BBOX,
     walls: DUNGEON_B2_WALL_RECTS.map(r => dungeonWallRect(DUNGEON_B2_BBOX, r, DUNGEON_B2_IMAGE_SIZE)),
     fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
-    /* 2026-08-22 — 지하 최심층은 몹 전멸 뒤 원정대까지 정리해야 지상으로 떨어진다. */
-    upTo: 'B3', upStairsPx: [1380, 180], arrivalPx: [1380, 280],
+    /* 2026-08-23 — 최심층 복귀 안내표도 재사용 지도의 실제 위층 계단에 맞춘다. */
+    upTo: 'B3', upStairsPx: [836, 150], arrivalPx: [836, 250],
     mobs: [
-      { key: 'ghoul', spots: [[300, 300], [300, 680]] },
-      { key: 'wraith', spots: [[760, 200], [760, 760], [1150, 480]] },
-      { key: 'skeleton', spots: [[540, 480], [980, 300]] },
+      { key: 'gangsi', spots: [[300, 300], [300, 680]] },
+      { key: 'dokkaebi_ice', spots: [[640, 200], [760, 760]] },
+      { key: 'dokkaebi_general', spots: [[1150, 480]] },
+      { key: 'skeleton', spots: [[540, 480], [1030, 300]] },
     ],
     mobPowerMul: TUNE.DUNGEON_B4_POWER_MUL,
     clearNeedsMobs: true,
@@ -1182,15 +1205,15 @@ const DUNGEON_FLOORS = {
     imageSize: TOWER_T1_IMAGE_SIZE, bbox: TOWER_T1_BBOX,
     walls: TOWER_T1_WALL_RECTS.map(r => dungeonWallRect(TOWER_T1_BBOX, r, TOWER_T1_IMAGE_SIZE)),
     fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
-    /* 2026-08-22 — 탑도 층 번호가 커지는 방향을 downTo로 처리하는 기존 전환 계약을 따른다. */
-    upTo: 'T1', upStairsPx: [900, 540], arrivalPx: [820, 600],
-    stairsPx: [280, 540], upward: true, downTo: 'T3',
+    /* 2026-08-23 — 위·아래 안내표와 도착점을 탑 그림의 실제 계단과 열린 바닥에 맞춘다. */
+    upTo: 'T1', upStairsPx: [900, 540], arrivalPx: [860, 660],
+    stairsPx: [570, 635], upward: true, downTo: 'T3',
     mobs: [
-      /* 2026-08-23 — 좌우 네 자리를 새 도깨비로 갈아끼운다. 마릿수(8)는 그대로다. */
-      { key: 'dokkaebi', spots: [[575, 950]] },
-      { key: 'dokkaebi_ice', spots: [[330, 620], [820, 620]] },
+      /* 2026-08-23 — 벽 밖의 열린 바닥 여섯 자리에 시트가 있는 도깨비만 배치한다. */
+      { key: 'dokkaebi', spots: [[570, 950]] },
+      { key: 'dokkaebi_ice', spots: [[330, 620], [700, 480]] },
       { key: 'dokkaebi_fat', spots: [[330, 860], [820, 860]] },
-      { key: 'imp', spots: [[470, 500], [690, 500], [575, 720]] },
+      { key: 'dokkaebi_pot', spots: [[470, 460]] },
     ],
     mobPowerMul: TUNE.TOWER_T2_POWER_MUL,
     /* 2026-08-22 — 통과층은 보상이 없어 전멸 조건을 두지 않고 다음 계단을 바로 유지한다. */
@@ -1201,15 +1224,15 @@ const DUNGEON_FLOORS = {
     imageSize: TOWER_T1_IMAGE_SIZE, bbox: TOWER_T1_BBOX,
     walls: TOWER_T1_WALL_RECTS.map(r => dungeonWallRect(TOWER_T1_BBOX, r, TOWER_T1_IMAGE_SIZE)),
     fixedZoom: () => TUNE.DUNGEON_FIXED_ZOOM,
-    /* 2026-08-22 — 꼭대기는 다음 계단을 만들지 않고 위층 복귀점만 둔다. */
-    upTo: 'T2', upStairsPx: [280, 540], arrivalPx: [360, 600],
+    /* 2026-08-23 — 꼭대기 복귀 안내표와 도착점을 아래층의 실제 계단에 맞춘다. */
+    upTo: 'T2', upStairsPx: [570, 635], arrivalPx: [470, 720],
     mobs: [
-      { key: 'dokkaebi', spots: [[575, 950]], boss: true },
-      /* 2026-08-23 — 야차 네 자리 중 셋을 새 도깨비에게 넘긴다. 마릿수(6)는 그대로다. */
-      { key: 'dokkaebi_general', spots: [[330, 620]] },
-      { key: 'oni', spots: [[820, 620]] },
-      { key: 'dokkaebi_sage', spots: [[470, 860], [690, 860]] },
-      { key: 'imp', spots: [[575, 480]] },
+      { key: 'dokkaebi', spots: [[570, 950]], boss: true },
+      /* 2026-08-23 — 꼭대기 여섯 자리는 시트가 있는 도깨비 종으로만 구성한다. */
+      { key: 'dokkaebi_general', spots: [[300, 610]] },
+      { key: 'dokkaebi_pot', spots: [[820, 620]] },
+      { key: 'dokkaebi_sage', spots: [[370, 900], [740, 840]] },
+      { key: 'dokkaebi_earth', spots: [[570, 430]] },
     ],
     mobPowerMul: TUNE.TOWER_T3_POWER_MUL,
     clearNeedsMobs: true,
@@ -1430,7 +1453,10 @@ const MOB_TYPES = {
             // 목록은 **실제로 있는 파일**이다. 없는 것을 가리키면 404 로 빈 칸이 된다.
             sheet: { fam: 'dokkaebi', vars: ['', 'fat', 'red'], atk: ['', 'fat', 'red'], boss: ['big'], bossAtk: ['big'] },
             // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
-            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+            look: { atkK: 1.0002, bossAtkK: 1.1021, h: 139.7, walk: 1.021 },
+            // CMT-LOOKVARS 변종별 덮어쓰기 — mob.js 가 look 위에 겹쳐 읽는다. 제 줄이 없는 변종은 look 그대로다.
+            lookVars: { 'fat': { atkK: 1.1357 }, 'red': { atkK: 1.1816 } }
+          },
   // 2026-08-20 — 강시·해골 기본형과 변형 2종씩, 걷기·공격 시트 12개를 배선했다.
   gangsi:   { name: '강시', icon: '🧟', kind: 'monster', hp: 'MOB_HP_GANGSI', noBoss: true, png: null, itemTier: 3,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
@@ -1444,13 +1470,6 @@ const MOB_TYPES = {
             sheet: { fam: 'skeleton', vars: ['', 'axe', 'bow'], atk: ['', 'axe', 'bow'], boss: [], bossAtk: [] },
             // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
             look: { h: 104.4 } },
-  /* 2026-08-22 — 지하 3·4층과 탑 2·3층 배선용. 그림은 사용자가 제작 중이라
-   * sheet 를 일부러 넣지 않았다 — 없는 파일을 가리키면 404 로 몹이 투명해진다.
-   * 그림 파일이 나오면 그때 sheet 줄을 붙인다(강시·해골과 같은 모양). */
-  ghoul:    { name: '구울', icon: '🧌', kind: 'monster', hp: 'MOB_HP_GHOUL', noBoss: true, png: null, itemTier: 3 },
-  wraith:   { name: '원귀', icon: '👻', kind: 'monster', hp: 'MOB_HP_WRAITH', noBoss: true, png: null, itemTier: 4 },
-  imp:      { name: '잡귀', icon: '😈', kind: 'monster', hp: 'MOB_HP_IMP', noBoss: true, png: null, itemTier: 3 },
-  oni:      { name: '야차', icon: '👹', kind: 'monster', hp: 'MOB_HP_ONI', noBoss: true, png: null, itemTier: 4 },
   /* 2026-08-23 — 새 도깨비 6종(에셋 툴 `dokkaebi_big_*`). 그림 폴더는 돈깨비와 같지만
    * 종은 따로 낸다 — 층마다 어느 도깨비가 나오는지 정해야 하기 때문이다.
    * 돈깨비 항목의 변종으로 넣으면 지하 1층·탑 전 층에서 무작위로 섞여 배치가 불가능해진다.
@@ -1461,27 +1480,33 @@ const MOB_TYPES = {
   dokkaebi_earth:   { name: '땅 도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_EARTH',
             noBoss: true, png: null, itemTier: 3,
             sheet: { fam: 'dokkaebi', vars: ['big_earth'], atk: ['big_earth'], boss: [], bossAtk: [], optional: true },
-            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+            // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
+            look: { atkK: 1.3854, h: 139.7, walk: 1.021 } },
   dokkaebi_pot:     { name: '솥 진 뚱도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_POT',
             noBoss: true, png: null, itemTier: 3,
             sheet: { fam: 'dokkaebi', vars: ['big_pot'], atk: ['big_pot'], boss: [], bossAtk: [], optional: true },
-            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+            // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
+            look: { atkK: 1.1782, h: 139.7, walk: 1.021 } },
   dokkaebi_ice:     { name: '얼음 도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_ICE',
             noBoss: true, png: null, itemTier: 4,
             sheet: { fam: 'dokkaebi', vars: ['big_ice'], atk: ['big_ice'], boss: [], bossAtk: [], optional: true },
-            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+            // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
+            look: { atkK: 1.2891, h: 139.7, walk: 1.021 } },
   dokkaebi_fat:     { name: '붉은 뚱도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_FAT',
             noBoss: true, png: null, itemTier: 4,
             sheet: { fam: 'dokkaebi', vars: ['big_fat'], atk: ['big_fat'], boss: [], bossAtk: [], optional: true },
-            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+            // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
+            look: { atkK: 1.1614, h: 139.7, walk: 1.021 } },
   dokkaebi_sage:    { name: '도깨비 술사', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_SAGE',
             noBoss: true, png: null, itemTier: 4,
             sheet: { fam: 'dokkaebi', vars: ['big_sage'], atk: ['big_sage'], boss: [], bossAtk: [], optional: true },
-            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+            // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
+            look: { atkK: 1.0931, h: 139.7, walk: 1.021 } },
   dokkaebi_general: { name: '도깨비 장수', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_GENERAL',
             noBoss: true, png: null, itemTier: 4,
             sheet: { fam: 'dokkaebi', vars: ['big_general'], atk: ['big_general'], boss: [], bossAtk: [], optional: true },
-            look: { atkK: 1.0528, h: 139.7, walk: 1.021 } },
+            // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
+            look: { atkK: 1.1659, h: 139.7, walk: 1.021 } },
 };
 const MOB_KIND = {
   beast:  { gold: 'BEAST_GOLD',  ginseng: 'BEAST_GINSENG',  dmg: 'BEAST_DMG',  count: 'MOB_BEAST_COUNT' },

@@ -20,6 +20,15 @@
     '#quest-tour',
     '#action-dock',
     '#gameover-overlay > .start-box',
+    /* 2026-08-23 — 본성 함락 카드. 형제 둘(#tutorial-overlay·#tutorial-summary)은
+     * 같은 .tutorial-box 인데 이것만 빠져 있었다. 게임의 결말 화면이다. */
+    '#siege-ending > .tutorial-box',
+    /* 2026-08-23 — 확인·대화 상자 셋. 셋 다 예전 액자(먹 outline 2px + 금 inset 3px)를
+     * 들고 있어 다른 창이 나무 액자로 바뀐 뒤로 여기만 톤이 갈렸다.
+     * .game-ui-frame 이 outline·box-shadow 를 0 으로 누르므로 저절로 갈린다. */
+    '#npc-talk',
+    '#dungeon-confirm',
+    '#castle-shop-confirm',
     /* 2026-08-23 — 시작 화면도 액자로. 2026-08-19 에는 빼 뒀던 자리다:
      * .start-box 가 스스로 먹 테두리 + 금 속선을 갖고 있어 액자와 겹쳤기 때문이다.
      * 지금은 .game-ui-frame 이 outline·box-shadow 를 0 으로 눌러 겹치지 않는다. */

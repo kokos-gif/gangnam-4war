@@ -19,9 +19,9 @@ const QUICK_SLOTS = QUICK_SKILL_SLOTS + QUICK_ITEM_KEYS.length;
 let quickBar = new Array(QUICK_SLOTS).fill(null);
 
 /** 2026-08-23 — 튜토리얼에서 배운 T 공력 물약이 본게임에서도 같은 자리에 있어야 한다.
- *  R은 본게임에서 모병책을 주지 않으므로 사용자용 빈칸으로 남긴다.
+ *  R은 사용자 지시로 고급 탕약(부상병 회복)을 기본 배치한다.
  *  물약 표 전체를 자동 배치하지 않아 새 물약이 생겨도 사용자가 잡은 자리를 보존한다. */
-const QUICK_DEFAULT_KEYS = ['ginseng', 'jerky', null, 'mp_potion_s'];
+const QUICK_DEFAULT_KEYS = ['ginseng', 'jerky', 'herbal_decoction', 'mp_potion_s'];
 function quickDefaults() {
   quickBar = new Array(QUICK_SLOTS).fill(null);
   QUICK_DEFAULT_KEYS.slice(0, QUICK_ITEM_KEYS.length).forEach((k, i) => {

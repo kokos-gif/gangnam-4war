@@ -136,6 +136,7 @@ const SAGE_FIELDS = SAGE_BUFFS.map(b => b.field);
 let sages = [];        // { kingdom, pos, name, marker, el, to, wait, metAt, talkAt, fleeing }
 let sageBuffUntil = 0; // 지금 걸린 축복의 만료 시각(gameTime). 0 = 없음
 let ambientNpcs = [];  // 2026-08-19: { scope, kingdom?, dong, kind, pos, marker, el, to, wait }
+let npcHomeDong = {};  // 2026-08-23 — 본성 함락 뒤 지원 NPC·도사가 함께 읽는 국별 현재 거처
 let npcTalkActor = null; // 2026-08-22 — 열린 주민 대화창을 거리 기준으로 닫기 위한 대상
 
 /* ---------- 근접 대화/나레이션 연결점 ----------
@@ -229,18 +230,19 @@ function sageName(k, i) {
   const base = (typeof guShort === 'function' && KINGDOMS[k]) ? guShort(KINGDOMS[k].capital) : '';
   return `${base} 도사${i > 0 ? ' ' + (i + 1) : ''}`;
 }
-/** 도사 둘은 각 진영의 주요거점 주변에서 등장하고 수도 동 안에서만 배회한다. */
+/** 도사 둘은 각 진영의 현재 거처 주변에서 등장한다. */
 function sageSpot(k) {
-  if (typeof majorHubSpawnPoint === 'function') return majorHubSpawnPoint(k, 120, 280);
   const cap = KINGDOMS[k] && KINGDOMS[k].capital;
-  const center = cap && (CAPITAL_POS[cap] || GU_OFFICE[cap]);
-  return center ? center.slice() : null;
+  const dong = npcHomeDong[k] || cap;
+  if (dong === cap && typeof majorHubSpawnPoint === 'function') return majorHubSpawnPoint(k, 120, 280);
+  const center = dong && (CAPITAL_POS[dong] || GU_OFFICE[dong]);
+  return spreadAmbientNpcSpot(dong, center, 120, 280, `${k}:sage-home`);
 }
-/** 이 점이 도사가 있어도 되는 땅인가 — 자기 진영의 수도 동 안 */
+/** 이 점이 도사가 있어도 되는 땅인가 — 자기 진영의 현재 거처 동 안 */
 function sageLandOK(k, p) {
   if (nearHanRiver(p) || factionAt(p) !== k) return false;
-  const cap = KINGDOMS[k] && KINGDOMS[k].capital;
-  return !!cap && typeof guAt === 'function' && guAt(p) === cap;
+  const dong = npcHomeDong[k] || (KINGDOMS[k] && KINGDOMS[k].capital);
+  return !!dong && typeof guAt === 'function' && guAt(p) === dong;
 }
 function spawnSage(k, i) {
   const pos = sageSpot(k);
@@ -264,7 +266,7 @@ function spawnSage(k, i) {
     el.style.setProperty('--sage-heal-sheet', art.heal);
   }
   const s = {
-    kingdom: k, pos: pos.slice(), name: sageName(k, i), el,
+    kingdom: k, idx: i, dong: npcHomeDong[k] || K.capital, pos: pos.slice(), name: sageName(k, i), el,
     to: null, wait: Math.random() * TUNE.SAGE_PAUSE, metAt: -1e9, talkAt: -1e9, fleeing: false,
   };
   // ⚠ 이름은 textContent 로 넣는다 — 유저 입력이 아니어도 규칙을 한 곳에서 깨면 다음이 따라 깨진다(헌법)
@@ -307,8 +309,9 @@ function spreadAmbientNpcSpot(dong, center, minM, maxM, seedText) {
 /** 병사 NPC는 주요거점 바깥쪽에서 역할별로 서로 다른 자리를 고른다. */
 function supportNpcSpot(k, roleKey = '') {
   const cap = KINGDOMS[k] && KINGDOMS[k].capital;
-  const center = cap && (CAPITAL_POS[cap] || GU_OFFICE[cap]);
-  return spreadAmbientNpcSpot(cap, center, 150, 420, `${k}:${roleKey}`);
+  const dong = npcHomeDong[k] || cap;
+  const center = dong && (CAPITAL_POS[dong] || GU_OFFICE[dong]);
+  return spreadAmbientNpcSpot(dong, center, 150, 420, `${k}:${roleKey}`);
 }
 const TOWN_NPC_DONG_COUNT = 37; // 2026-08-20: 기존 총원은 유지하고 52동 전체에서 자리를 나눈다.
 /** 2026-08-20: 52동 중 서로 가장 먼 37동을 골라 특정 권역 밀집 없이 같은 총원을 배치한다. */
@@ -400,13 +403,55 @@ function spawnAllSages() {
   const n = Math.max(0, Math.round(TUNE.SAGE_PER_KINGDOM));
   for (const k of Object.keys(KINGDOMS)) {
     if (k === 'neutral' || !KINGDOMS[k].capital) continue;
+    npcHomeDong[k] = KINGDOMS[k].capital;
     for (let i = 0; i < n; i++) spawnSage(k, i);
   }
   spawnAllAmbientNpcs();
 }
+/* 2026-08-23 — 본성이 함락되면 지원 NPC·도사는 적 땅 한복판에 남는다.
+ * 아직 가진 성 중 점수가 가장 높고, 동점이면 잃은 본성에 가까운 동으로 통째로 물린다. */
+function kingdomFallbackDong(k, from) {
+  if (typeof guFaction !== 'function' || typeof GU_OFFICE !== 'object') return null;
+  const mine = Object.keys(GU_OFFICE).filter(g => g !== '용산구' && guFaction(g) === k);
+  if (!mine.length) return null;
+  const score = g => (typeof GU_POINTS === 'object' ? (GU_POINTS[g] || 0) : 0);
+  const base = from && GU_OFFICE[from] ? GU_OFFICE[from] : null;
+  return mine.sort((a, b) => score(b) - score(a)
+    || (base ? haversine(GU_OFFICE[a], base) - haversine(GU_OFFICE[b], base) : 0))[0];
+}
+/** 한 국의 지원 NPC·도사를 남은 성으로 옮긴다. 옮길 성이 없으면 지도에서 내린다. */
+function relocateKingdomNpcs(k, from = null) {
+  const dong = kingdomFallbackDong(k, from);
+  if (dong) npcHomeDong[k] = dong;
+  else delete npcHomeDong[k];
+  let moved = 0;
+  for (const npc of ambientNpcs) {
+    if (npc.scope !== 'support' || npc.kingdom !== k) continue;
+    if (!dong) { npc.marker.remove(); npc.gone = true; continue; }
+    const p = spreadAmbientNpcSpot(dong, GU_OFFICE[dong], 150, 420, `${k}:${npc.kind}`);
+    if (!p) continue;
+    npc.dong = dong; npc.pos = p.slice(); npc.to = null; npc.wait = TUNE.SAGE_PAUSE;
+    npc.marker.setLngLat(p); moved++;
+  }
+  for (const s of sages) {
+    if (s.kingdom !== k) continue;
+    if (!dong) { s.marker.remove(); s.gone = true; continue; }
+    const p = spreadAmbientNpcSpot(dong, GU_OFFICE[dong], 120, 280, `${k}:sage${s.idx || 0}`);
+    if (!p) continue;
+    s.dong = dong; s.pos = p.slice(); s.to = null; s.wait = TUNE.SAGE_PAUSE; s.fleeing = false;
+    s.marker.setLngLat(p); moved++;
+  }
+  ambientNpcs = ambientNpcs.filter(npc => !npc.gone);
+  sages = sages.filter(s => !s.gone);
+  if (dong && moved) {
+    log(`🏳 ${KINGDOMS[k].label.split(' ')[0]}군의 인물 ${moved}명이 ${dongShort(dong)}으로 물러났습니다`, 't-info');
+  }
+  return moved;
+}
 function clearSages() {
   for (const s of sages) s.marker.remove();
   sages = [];
+  npcHomeDong = {};
   clearAmbientNpcs();
   sageClearBuffs();
 }
@@ -627,9 +672,7 @@ function sageMove(s, np) {
 
 function ambientNpcLandOK(npc, p) {
   if (nearHanRiver(p) || typeof guAt !== 'function') return false;
-  const dong = npc.scope === 'support'
-    ? (KINGDOMS[npc.kingdom] && KINGDOMS[npc.kingdom].capital)
-    : npc.dong;
+  const dong = npc.dong;
   return !!dong && guAt(p) === dong;
 }
 function tickAmbientNpcs(gdt) {

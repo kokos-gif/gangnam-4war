@@ -231,6 +231,10 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   --prof-size: 72px;      /* 초상 한 변 */
   --bar-h: 18px;          /* 바 높이 — 글씨 계단(xs 14px)이 들어가는 최소 높이 */
   --panel-w: 340px;       /* 패널 폭 (그림 폭 ÷ 2) */
+  /* 2026-08-23 — 던전 안내표가 몹보다 작아 계단 앞에서도 안 읽혔다.
+   * 더 키우려면 이 네 값만 만진다(마커는 줌에 안 딸려 CSS px이 그대로 화면 px이다). */
+  --dungeon-sign-w: 116px; --dungeon-sign-h: 88px;
+  --dungeon-exit-w: 96px;  --dungeon-exit-h: 74px;
   /* 2026-08-23 — 상단 UI 세 덩어리의 자리를 여기 한 곳에서 계산한다. 좁은 창에서
    * 서로를 덮던 원인이 "폭을 아는 사람이 파일마다 달랐던 것" 이다. */
   --ui-gap: 8px;
@@ -965,10 +969,18 @@ body.in-dungeon .dungeon-inside-exit, body.in-dungeon .dungeon-stairs {
    * 매 프레임 다시 쓰므로 기능 마커의 클릭 우선권에는 !important가 필요하다. */
   z-index: 700 !important;
 }
-body.in-dungeon .dungeon-inside-exit { display: flex; width: 58px; height: 44px; }
-body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; border-color: #c8a354; color: #ffe8a4; }
-.dungeon-inside-exit span, .dungeon-stairs span { font-size: 20px; line-height: 1; }
-.dungeon-inside-exit small, .dungeon-stairs small { font-size: 9px; margin-top: 3px; white-space: nowrap; }
+body.in-dungeon .dungeon-inside-exit {
+  display: flex; box-sizing: border-box; padding: 6px 10px;
+  min-width: var(--dungeon-exit-w); min-height: var(--dungeon-exit-h);
+}
+body.in-dungeon .dungeon-stairs {
+  display: flex; box-sizing: border-box; padding: 6px 10px;
+  min-width: var(--dungeon-sign-w); min-height: var(--dungeon-sign-h);
+  border-color: #c8a354; color: #ffe8a4;
+}
+.dungeon-inside-exit span { font-size: 30px; line-height: 1; }
+.dungeon-stairs span { font-size: 34px; line-height: 1; }
+.dungeon-inside-exit small, .dungeon-stairs small { font-size: 14px; margin-top: 4px; white-space: nowrap; }
 .dungeon-expedition .char-wrap { filter: drop-shadow(0 0 7px #f0b23d) drop-shadow(0 4px 4px #000); }
 #building { /* 학당 창과 같은 모양 — 아래 선택자들에 함께 얹는다 */ }
 #armory, #academy, #building {
@@ -2534,10 +2546,13 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 #view-btns { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 #menu-btn { min-width: 112px; font-size: 20px; line-height: 1.2; padding: 12px 20px; }
 #menu-pop {
-  width: 320px; background: var(--hanji); color: var(--ink); border-radius: 4px;
+  /* 2026-08-23 — 액자 두께(14/13px)와 여백이 같아 글자가 나무에 닿아 있었다.
+   * 여백을 10px 늘리는 만큼 폭도 20px 늘려 안쪽 288px은 그대로 둔다. */
+  width: min(340px, calc(100vw - 24px));
+  background: var(--hanji); color: var(--ink); border-radius: 4px;
   outline: 2px solid var(--ink); outline-offset: -2px;
   box-shadow: inset 0 0 0 3px var(--gilt), 0 8px 24px rgba(0,0,0,.35);
-  padding: 14px 16px;
+  padding: 24px 26px;
 }
 .menu-row { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
 .menu-row .mini-btn { flex: 1; }
@@ -2771,6 +2786,15 @@ body.in-dungeon .dungeon-stairs { display: flex; width: 74px; height: 58px; bord
 .unit:not(.f-jin):not(.f-shu):not(.f-wu):has(.c-spear):not(:has(.c-cav)) .char-wrap.skill1 { --char-k: 1.5; }  /* 반포 창병 스킬1 */
 .unit:not(.f-jin):not(.f-shu):not(.f-wu):has(.c-spear):not(:has(.c-cav)) .char-wrap.skill2 { --char-k: 1.2; }  /* 반포 창병 스킬2 */
 /* mob:dokkaebi: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+/* mob:dokkaebi:boss: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+/* mob:dokkaebi:fat: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+/* mob:dokkaebi:red: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+/* mob:dokkaebi_earth: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+/* mob:dokkaebi_fat: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+/* mob:dokkaebi_general: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+/* mob:dokkaebi_ice: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+/* mob:dokkaebi_pot: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
+/* mob:dokkaebi_sage: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
 /* mob:gangsi: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
 /* mob:skeleton: CSS 선택자가 없다(몹은 js/data.js 의 MOB_TYPES 로 나간다) */
 .unit.f-wu:has(.c-spear):not(:has(.c-cav)) { --char-atk-k: 1.25; }  /* 압구정 창병 */

@@ -67,7 +67,7 @@ window.POTION_DEFS = [
   { id: "assorted_nuts", name: "모듬 견과류", png: "img/item/buff/etc/assorted_nuts.png", cat: "buff", tier: 1, axis: "atkspd", v: 0.15, dur: 30, stack: 3, hold: 5, buy: 12 },
   { id: "dried_rockfish", name: "건조 우럭", png: "img/item/buff/etc/dried_rockfish.png", cat: "buff", tier: 3, axis: "atkspd", v: 0.30, dur: 30, stack: 3, hold: 5, buy: 35 },
   { id: "ginseng_soup", name: "인삼탕", png: "img/item/buff/etc/ginseng_soup.png", cat: "buff", tier: 1, axis: "move", v: 0.15, dur: 30, stack: 3, hold: 5, buy: 12 },
-  { id: "herbal_decoction", name: "고급 탕약", png: "img/item/buff/etc/herbal_decoction.png", cat: "buff", tier: 3, axis: null, v: 0, dur: 10, stack: 3, hold: 5, healRate: 3 },
+  { id: "herbal_decoction", name: "고급 탕약", png: "img/item/buff/etc/herbal_decoction.png", cat: "buff", tier: 3, axis: null, v: 0, dur: 10, stack: 3, hold: 10, healRate: 3 },
   { id: "low_rice_ball", name: "저급 주먹밥", png: "img/item/buff/etc/low_rice_ball.png", cat: "buff", tier: 1, axis: "atk", v: 0.12, dur: 30, stack: 3, hold: 5, buy: 12 },
   { id: "premium_animal_meat", name: "상급 동물고기", png: "img/item/buff/etc/premium_animal_meat.png", cat: "buff", tier: 6, axis: "atk", v: 0.55, dur: 30, stack: 3, hold: 5, buy: 80 },
 

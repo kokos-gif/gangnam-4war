@@ -98,7 +98,9 @@
 }
 
 /* 진한 단추는 창마다 하나뿐이어야 한다 — 나머지가 보조로 내려가야 이게 산다. */
-.tutorial-box.game-ui-frame #tutorial-begin-btn {
+.tutorial-box.game-ui-frame #tutorial-begin-btn,
+.tutorial-box.game-ui-frame #tutorial-summary-next,
+.tutorial-box.game-ui-frame #siege-ending-close {
   color: #fff8e6;
   background: linear-gradient(#b98c33, #8a6520);
   border: 1px solid #6d4f18;
@@ -142,7 +144,9 @@
 /* 진한 단추 — 크기만 키우고 가운데로. 오른쪽 끝에 붙어 있으면 가운데 정렬한
  * 나머지와 축이 어긋난다. */
 .tutorial-box.game-ui-frame .tutorial-actions { justify-content: center; }
-.tutorial-box.game-ui-frame #tutorial-begin-btn {
+.tutorial-box.game-ui-frame #tutorial-begin-btn,
+.tutorial-box.game-ui-frame #tutorial-summary-next,
+.tutorial-box.game-ui-frame #siege-ending-close {
   min-height: 50px;
   padding: 12px 34px;
   font-size: 18px;
@@ -152,9 +156,9 @@
 
 /* ── HUD (2026-08-23) ────────────────────────────────────────────────────────
  * 액자를 6 -> 12px 로 올렸다. 속줄(.panel-inner)의 위아래 여백이 딱 12px 이라
- * 두께와 같아져 글자가 액자에 닿는다 — 4px 을 더 준다. 좌우는 26px 이라 넉넉하다.
+ * 두께와 같아져 글자가 액자에 닿았다. 20px로 올려 위아래 숨을 8px 남긴다.
  * 여백을 늘리는 것은 게임 쪽 일이라는 계약 그대로다(uikit/README.md). */
-#hud.game-ui-frame .panel-inner { padding-top: 16px; padding-bottom: 16px; }
+#hud.game-ui-frame .panel-inner { padding-top: 20px; padding-bottom: 20px; }
 
 /* ① 빈 칸과 든 칸을 가른다.
  * 가방 16칸·장비 6칸이 전부 같은 베이지 사각형이라 15개 든 칸과 빈 칸이 같은
@@ -219,7 +223,8 @@
  * 액자 대상에 새로 넣었다(js/wide_frame_theme.js). 액자 12px 을 받으려면 여백이
  * 그만큼 있어야 한다 — 원래 10px 12px 이었다. */
 #quest-tour.game-ui-frame {
-  padding: 16px 18px 14px;
+  /* 2026-08-23 — 아래 숨이 2px이라 마지막 줄이 나무에 얹혀 있었다. */
+  padding: 20px 20px 18px;
   border-color: transparent;              /* 액자가 테두리를 대신한다 */
   box-shadow: 0 6px 20px rgba(0, 0, 0, .26);
 }
@@ -413,4 +418,72 @@
   background: linear-gradient(#fbf5e6, #ecdfc4) !important;
   border: 1px solid rgba(122, 90, 36, .5) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 1px 3px rgba(47, 38, 26, .24);
+}
+
+/* ── 확인·대화 상자 셋 (2026-08-23) ──────────────────────────────────────────
+ * #npc-talk · #dungeon-confirm · #castle-shop-confirm 은 style.css 에서 CSS 가
+ * 한 글자도 다르지 않다(870·890·912행). 예전 액자 — 먹 outline 2px + 금 inset 3px —
+ * 를 마지막까지 들고 있던 자리라, 다른 창이 나무 액자로 바뀐 뒤 여기만 톤이 갈렸다.
+ * .game-ui-frame 이 outline·box-shadow 를 0 으로 누르므로 옛 테는 저절로 사라진다.
+ *
+ * 남는 일은 **여백**이다. 액자 두께가 12px 인데 머리줄 여백이 10px 이라 제목이
+ * 나무 위로 올라간다 — 계약 그대로 두께는 여백의 상한이다. 세 창이 같은 값을
+ * 쓰므로 한 규칙으로 셋을 같이 민다(창마다 갈라 두면 한 곳만 고치는 사고가 난다). */
+#npc-talk.game-ui-frame,
+#dungeon-confirm.game-ui-frame,
+#castle-shop-confirm.game-ui-frame {
+  padding-bottom: 16px;
+  border-radius: 0;   /* 액자가 각지므로 둥근 모서리가 나무 밑으로 삐져나온다 */
+}
+
+/* 머리줄 — 먹색 실선 대신 다른 창과 같은 금 밑줄. */
+#npc-talk.game-ui-frame #npc-talk-head,
+#dungeon-confirm.game-ui-frame #dungeon-confirm-head,
+#castle-shop-confirm.game-ui-frame #castle-shop-confirm-head {
+  padding: 15px 18px 11px;
+  border-bottom: 0;
+  color: #4a3517;
+  background: linear-gradient(90deg,
+    transparent, rgba(154, 114, 41, .78) 6%, rgba(154, 114, 41, .78) 94%, transparent)
+    center bottom / 100% 2px no-repeat;
+}
+
+#npc-talk.game-ui-frame #npc-talk-content { padding: 16px 18px; }
+#dungeon-confirm.game-ui-frame p { margin: 15px 18px 6px; }
+#dungeon-confirm.game-ui-frame small { margin: 0 18px 15px; }
+#castle-shop-confirm.game-ui-frame p { margin: 15px 18px; }
+/* 셋 다 반드시 .game-ui-frame 안으로 묶는다. 이 파일은 액자가 붙은 창만
+ * 건드리는 게 계약이고, 안 묶으면 style.css 와 특이도가 같아져 이기는 이유가
+ * '<link> 순서' 뿐이 된다 — 줄 하나 옮기면 조용히 뒤집힌다. */
+#npc-talk.game-ui-frame #npc-talk-actions,
+#dungeon-confirm.game-ui-frame .dungeon-confirm-actions,
+#castle-shop-confirm.game-ui-frame .castle-shop-confirm-actions { padding: 0 18px; }
+
+/* 보조 단추는 종이 조각으로, 진한 단추는 창마다 하나만 — 다른 창과 같은 규칙이다. */
+#npc-talk.game-ui-frame button,
+#dungeon-confirm.game-ui-frame button,
+#castle-shop-confirm.game-ui-frame button {
+  border: 1px solid rgba(122, 90, 36, .45);
+  background: linear-gradient(#fbf5e6, #ecdfc4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .75), 0 1px 2px rgba(47, 38, 26, .20);
+}
+#npc-talk.game-ui-frame #npc-talk-close,
+#dungeon-confirm.game-ui-frame #dungeon-confirm-close,
+#castle-shop-confirm.game-ui-frame #castle-shop-confirm-close {
+  border: 0; background: none; box-shadow: none; color: #6b5330;
+}
+#npc-talk.game-ui-frame #npc-talk-thanks,
+#dungeon-confirm.game-ui-frame #dungeon-enter,
+#castle-shop-confirm.game-ui-frame #castle-shop-enter {
+  color: #fff8e6;
+  border: 1px solid #6d4f18;
+  background: linear-gradient(#b98c33, #8a6520);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 2px 4px rgba(47, 38, 26, .28);
+}
+
+/* 주민 초상 칸도 한지 위에서 파이게 — HUD 칸과 같은 방식이다. */
+#npc-talk.game-ui-frame #npc-talk-portrait {
+  border: 1px solid rgba(122, 90, 36, .4);
+  background-color: rgba(47, 38, 26, .07);
+  box-shadow: inset 0 2px 3px rgba(47, 38, 26, .20);
 }

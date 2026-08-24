@@ -572,7 +572,7 @@ function initDungeon() {
       action: { kind: 'descend', toFloor: floor.downTo },
     });
   });
-  DUNGEON_RUNTIME.stairMarker = new maplibregl.Marker({ element: stair, anchor: 'center' }).setLngLat([0, 0]).addTo(map);
+  DUNGEON_RUNTIME.stairMarker = new maplibregl.Marker({ element: stair, anchor: 'bottom' }).setLngLat([0, 0]).addTo(map);
 
   const up = document.createElement('button');
   up.type = 'button'; up.className = 'dungeon-stairs dungeon-stairs-up';
@@ -588,7 +588,7 @@ function initDungeon() {
     }
     changeDungeonFloor(floor.upTo);
   });
-  DUNGEON_RUNTIME.upStairMarker = new maplibregl.Marker({ element: up, anchor: 'center' })
+  DUNGEON_RUNTIME.upStairMarker = new maplibregl.Marker({ element: up, anchor: 'bottom' })
     .setLngLat([0, 0]).addTo(map);
 
   const close = () => {

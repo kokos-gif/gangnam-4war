@@ -237,6 +237,28 @@ const stackG = loadGameJoined(ITEM_FILES.concat(['js/hud.js']), `({
     const c = TIMED_ITEMS.recruit_book_c;
     return { registered, pct: c && c.inst && c.inst.recruitPct, effect: c && potionEffectText(c) };
   },
+  healPotionMax: () => {
+    registerPotions();
+    return TIMED_ITEMS.herbal_decoction && TIMED_ITEMS.herbal_decoction.max;
+  },
+  mpPotionGrantProbe: () => {
+    registerPotions();
+    const before = potionBag;
+    try {
+      potionBag = {};
+      const tierIds = [1, 3, 6].map(tier => {
+        potionBag = {};
+        grantMpPotion(null, tier, '검사', 1, 0);
+        return Object.keys(potionBag).find(id => potionBag[id] > 0 && id.startsWith('mp_potion_'));
+      });
+      potionBag = {};
+      const blockedByRoll = grantMpPotion(null, 1, '검사', 0.12, 0.12);
+      const added = Array.from({ length: 10 }, () => grantMpPotion(null, 1, '검사', 1, 0));
+      const blockedByHold = grantMpPotion(null, 1, '검사', 1, 0);
+      return { tierIds, blockedByRoll, added: added.filter(Boolean).length,
+        blockedByHold, count: potionCount(TIMED_ITEMS.mp_potion_s) };
+    } finally { potionBag = before; }
+  },
   potionStrengthProbe: () => {
     registerPotions();
     POTION_ON = {};
@@ -1258,9 +1280,13 @@ assert(!indexSource.includes('강남 4국 대장전'), 'index.html에 옛 이름
 assert(!questSource.includes('강남 4국 대장전'), 'quests.js에 옛 이름이 남았다');
 assert(indexSource.includes('본성 함락 — 강남 4국지'), '엔딩 기본 제목이 안 바뀌었다');
 assert(questSource.includes('함락 — 강남 4국지'), '엔딩 실제 제목이 안 바뀌었다');
-// 2026-08-23 — 새 게임은 T에 공력 물약을 두고 등록 뒤에 기본 빠른칸을 만든다.
-assert(quickSource.includes("const QUICK_DEFAULT_KEYS = ['ginseng', 'jerky', null, 'mp_potion_s']"),
-  '본게임 기본 단축키에 공력 물약이 없다');
+// 2026-08-23 — 새 게임은 R에 탕약, T에 공력 물약을 두고 등록 뒤에 기본 빠른칸을 만든다.
+assert(quickSource.includes("const QUICK_DEFAULT_KEYS = ['ginseng', 'jerky', 'herbal_decoction', 'mp_potion_s']"),
+  '본게임 기본 단축키에 고급 탕약·공력 물약이 없다');
+for (const id of ['herbal_decoction', 'mp_potion_s']) {
+  assert(quickSource.includes(`'${id}'`) && loopSource.includes(`'${id}'`),
+    `${id} 가 빠른칸 기본 배치와 시작 지급 중 한쪽에만 있다 — 빈 칸이나 유령 재고가 된다`);
+}
 assert(loopSource.indexOf('registerPotions()') < loopSource.indexOf('quickDefaults()'),
   'registerPotions가 quickDefaults보다 뒤면 T 칸이 조용히 빈다');
 // 2026-08-23 — 계약 문구는 맥박치는 원을 건드리지 않고 원 위 라벨에 표시한다.
@@ -1315,10 +1341,10 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260822-arena1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260823-reviewfix1'));
+assert(indexSource.includes('style.css?v=20260823-signpad'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260822-troopchatter1'));
-assert(indexSource.includes('js/mob.js?v=20260823-reviewfix1'));
+assert(indexSource.includes('js/mob.js?v=20260823-fallbackmp1'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
 assert(audioSource.includes('primeGameAudioContext();'));
@@ -1410,22 +1436,22 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260823-reviewfix1'));
+assert(indexSource.includes('style.css?v=20260823-signpad'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260823-dokkaebi6'));
-assert(indexSource.includes('item_defs.js?v=20260822-npcgift2'));
-assert(indexSource.includes('js/data.js?v=20260823-reviewfix1'));
-assert(indexSource.includes('js/loop.js?v=20260823-nochat'));
+assert(indexSource.includes('tune_defaults.js?v=20260823-fallbackmp1'));
+assert(indexSource.includes('item_defs.js?v=20260823-signpad'));
+assert(indexSource.includes('js/data.js?v=20260823-fallbackmp1'));
+assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260822-troopchatter1'));
-assert(indexSource.includes('js/combat.js?v=20260823-buffdrop'));
+assert(indexSource.includes('js/combat.js?v=20260823-fallbackmp1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260822-siege2'));
+assert(indexSource.includes('js/territory.js?v=20260823-fallbackmp1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
-assert(indexSource.includes('js/mob.js?v=20260823-reviewfix1'));
+assert(indexSource.includes('js/mob.js?v=20260823-fallbackmp1'));
 assert(indexSource.includes('js/hud.js?v=20260823-buffdrop'));
 assert(indexSource.includes('js/tutorial.js?v=20260823-nochat'));
 assert(indexSource.includes('js/audio.js?v=20260822-arena1'));
@@ -1436,7 +1462,7 @@ assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));
 assert(appSource.includes('function activateCavalrySkillTest()'));
 assert(indexSource.includes('js/quests.js?v=20260823-ui4'));
-assert(indexSource.includes('js/dungeon.js?v=20260823-buffdrop'));
+assert(indexSource.includes('js/dungeon.js?v=20260823-signpad'));
 assert(indexSource.includes('js/farming.js?v=20260823-buffdrop'));
 assert(indexSource.includes('js/sites.js?v=20260822-npcgift2'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
@@ -1450,7 +1476,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
-assert(indexSource.includes('js/npcs.js?v=20260822-npcgift2'));
+assert(indexSource.includes('js/npcs.js?v=20260823-fallbackmp1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
 assert(indexSource.includes('js/app.js?v=20260823-nochat'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
@@ -1494,9 +1520,9 @@ assert(appSource.includes('B0 * Math.pow(2, (z - Z0) * 0.35)'));
 assert(appSource.includes('const Z0 = 15.3;'));
 assert(indexSource.includes('js/doll.js?v=20260822-armor1'));
 assert(indexSource.includes('js/power.js?v=20260815-equipslot1'));
-assert(indexSource.includes('js/quick.js?v=20260823-ui4'));
+assert(indexSource.includes('js/quick.js?v=20260823-signpad'));
 assert(indexSource.includes('js/uimenu.js?v=20260823-narrow'));
-assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260823-reviewfix1'));
+assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260823-dialogframe1'));
 assert(indexSource.includes('js/wide_frame_theme.js?v=20260823-reviewfix1'));
 assert(tuneSource.includes('CAPTURE_RATE: 0.30'));
 assert(tuneSource.includes('CAPTURE_DECAY_RATE: 0.06'));
@@ -1530,7 +1556,7 @@ assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MIN_M ?? 520"));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MAX_M ?? 700"));
 assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, spawnMinM, spawnMaxM)'));
-assert(indexSource.includes('js/combat.js?v=20260823-buffdrop'));
+assert(indexSource.includes('js/combat.js?v=20260823-fallbackmp1'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));
@@ -1652,8 +1678,9 @@ for (const rel of ['img/item/buff/ginseng/high_quality_ginseng.png',
 assert.strictEqual((mobSource.match(/rewardPlayerKillMp\(\)/g) || []).length, 1);
 assert.strictEqual((combatSource.match(/rewardPlayerKillMp\(\)/g) || []).length, 2);
 assert(tuneSource.includes('MP_START: 50') && tuneSource.includes('MP_REGEN: 1')
-  && tuneSource.includes('MP_ON_KILL: 3') && tuneSource.includes('START_MP_POTION: 10'));
-assert(loopSource.includes("addPotion('mp_potion_s', startMpPotion)"));
+  && tuneSource.includes('MP_ON_KILL: 3') && tuneSource.includes('START_MP_POTION: 10')
+  && tuneSource.includes('START_HEAL_POTION: 10'));
+assert(loopSource.includes("['mp_potion_s', 'START_MP_POTION', 10]"));
 assert(potionDefs.find(d => d.id === 'mp_potion_s').hold === 10);
 assert(dataSource.includes('permaLost = Math.max(0, player.permaLost'));
 assert(mobSource.includes('mobRecruitBookDrop(mob, tier)') && mobSource.includes('mobBuffItemDrop(mob, tier)'));
@@ -1666,6 +1693,28 @@ assert(tuneSource.includes('RECRUIT_BOOK_DROP: 0.15') && tuneSource.includes('BU
 // 2026-08-23 — 몹 밖의 전투·탐험·채집에서도 버프템 지급 경로를 유지한다.
 assert(dataSource.includes('function grantBuffItem('), '공용 버프템 지급 헬퍼가 없다');
 assert(dataSource.includes('function squadDropTier('), '부대 전리품 등급 굴림이 없다');
+// 2026-08-23 — 공력은 스킬 넷이 쓰는 핵심 자원이라 전용 드롭 경로를 유지한다.
+assert(dataSource.includes('function grantMpPotion('), '공력 물약 전용 지급 헬퍼가 없다');
+assert(mobSource.includes("typeof grantMpPotion === 'function'"), '몹 처치에서 공력 물약이 안 나온다');
+assert(combatSource.includes('MP_POTION_SQUAD_DROP'), '부대 격파에서 공력 물약이 안 나온다');
+assert(combatSource.includes('MP_POTION_CITY'), '성 함락 확정 공력 물약이 없다');
+assert(!combatSource.includes('function grantMpPotion('), 'combat.js는 공유 파일이다 — 본문을 넣지 말 것');
+assert(!mobSource.includes('function grantMpPotion('), 'mob.js는 공유 파일이다 — 본문을 넣지 말 것');
+assert(dataSource.includes('!d.recruitPct && !d.mp'),
+  'grantBuffItem이 공력을 다시 품으면 전용 굴림과 이중 지급이 된다');
+assert(mobSource.includes('!d.recruitPct && !d.mp'),
+  'mobBuffItemDrop이 공력을 다시 품으면 몹에서 이중 지급이 된다');
+assert(tuneSource.includes('MP_POTION_DROP: 0.12'));
+assert(npcSource.includes('function relocateKingdomNpcs('), '본성 함락 시 NPC 재배치 함수가 없다');
+assert(territorySource.includes('relocateKingdomNpcs('), 'captureGu가 NPC 재배치를 안 부른다');
+assert(territorySource.includes('holdLogged'), '수비대가 버티는 이유를 알려 주는 로그가 없다');
+assert(tuneSource.includes('CAPTURE_PLAYER_W: 3'));
+const mpPotionGrant = stackG.mpPotionGrantProbe();
+assert.strictEqual(Array.from(mpPotionGrant.tierIds).join(','), 'mp_potion_s,mp_potion_m,mp_potion_l');
+assert.strictEqual(mpPotionGrant.blockedByRoll, false);
+assert.strictEqual(mpPotionGrant.added, 10);
+assert.strictEqual(mpPotionGrant.blockedByHold, false);
+assert.strictEqual(mpPotionGrant.count, 10);
 assert(combatSource.includes("typeof grantBuffItem === 'function'"),
   '적 부대 격파에서 버프템이 안 나온다');
 assert(combatSource.includes('CITY_BUFF_ITEMS'), '성 함락 전리품이 없다');
@@ -1757,6 +1806,9 @@ assert.strictEqual(g.potions.recruit_book_b.recruitPct, 0.50);
 assert.strictEqual(g.potions.recruit_book_a.recruitPct, 1.00);
 assert.strictEqual(g.potions.herbal_decoction.healRate, 3);
 assert.strictEqual(g.potions.herbal_decoction.dur, 10);
+/* 2026-08-23 — hold가 시작 지급 수보다 작으면 addTimedItem이 조용히 자른다. */
+assert.strictEqual(stackG.healPotionMax(), 10,
+  '고급 탕약 소지 상한이 시작 지급 10개보다 작으면 조용히 잘린다');
 assert.strictEqual(g.potions.mp_potion_s.mp, 20);
 assert.strictEqual(g.potions.mp_potion_m.mp, 40);
 assert.strictEqual(g.potions.mp_potion_l.mp, 70);
