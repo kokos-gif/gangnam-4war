@@ -1669,7 +1669,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-dosaart1'));
+assert(indexSource.includes('style.css?v=20260825-genart1'));
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1764,13 +1764,13 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-dosaart1'));
+assert(indexSource.includes('style.css?v=20260825-genart1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260825-npctalk1'));
+assert(indexSource.includes('tune_defaults.js?v=20260825-herotalk1'));
 assert(indexSource.includes('item_defs.js?v=20260823-signpad'));
-assert(indexSource.includes('js/data.js?v=20260824-meme3'));
+assert(indexSource.includes('js/data.js?v=20260825-meme4'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
@@ -1804,7 +1804,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
-assert(indexSource.includes('js/npcs.js?v=20260825-dosaart1'));
+assert(indexSource.includes('js/npcs.js?v=20260825-genart1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
 assert(indexSource.includes('js/app.js?v=20260824-startcore1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
@@ -1823,7 +1823,9 @@ assert(![indexSource, hudSource, territorySource, appSource, squadSource].some(s
 assert(squadSource.includes("${this.faction === 'player' ? '<div class=\"troop-bubble hidden\" aria-live=\"polite\"></div>' : ''}"));
 assert.strictEqual((squadSource.match(/<div class="troop-bubble/g) || []).length, 1,
   '병사 말풍선 DOM은 주인공 분기에만 한 번 있어야 한다');
-assert(dataSource.includes("const TROOP_CHATTER_LINES = ['오늘도 힘냅시다', '장군, 명만 내리십시오', '이 정도 길은 아무것도 아닙니다'];"));
+assert(dataSource.includes('const TROOP_CHATTER_LINES = [')
+    && dataSource.includes("'장군, 이번 성만 먹으면 정말 본전 오는 것 맞습니까?'"),
+  '병사 잡담이 확정 원고가 아니다');
 assert(squadSource.includes("new CustomEvent('gangnam:troop-chatter'")
   && squadSource.includes("!['idle', 'moving'].includes(this.state)"));
 assert(tuneSource.includes('MOB_HP_DOKKAEBI: 140'));
@@ -2611,7 +2613,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-dosaart1')
+assert(indexSource.includes('style.css?v=20260825-genart1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

@@ -245,7 +245,7 @@ function openNpcTalk({ actor = null, name, icon, line, giftText = '', art = '' }
   gift.textContent = String(giftText || '');
   gift.classList.toggle('hidden', !giftText);
   npcTalkActor = actor;
-  // 2026-08-25 — 도사만 창 전체가 그림이다. 주민·지원 NPC는 art가 비어 기존 모양 그대로다.
+  // 2026-08-25 — 도사·장군만 창 전체가 그림이다. 주민·지원 NPC는 art가 비어 기존 모양 그대로다.
   panel.classList.toggle('sage-art', !!art);
   if (art) panel.style.setProperty('--sage-art', `url('${art}')`);
   panel.classList.remove('hidden');
@@ -308,6 +308,20 @@ const SAGE_TALK_ART = {
 function sageTalkArtOf(sage) {
   const file = (SAGE_TALK_ART[sage && sage.kingdom] || [])[sage && sage.slot];
   return file ? `${SAGE_TALK_ART_DIR}${file}` : '';
+}
+/* 2026-08-25 — 장군 대화창 배경 그림. 지금은 진영당 한 장을 장군 둘이 나눠 쓴다(사용자 결정).
+ * 그림이 여덟 장으로 늘면 값을 배열로 바꾸고 heroSlotOf(h)로 고르면 된다.
+ * 글자 자리는 도사와 같은 #npc-talk.sage-art 규칙을 쓴다 — 12장 전부를 만족하는 값이다. */
+const HERO_TALK_ART_DIR = 'img/ui/general/';
+const HERO_TALK_ART = {
+  wei: 'banpo_ge.webp',
+  shu: 'jam_ge.webp',
+  wu:  'ap_ge.webp',
+  jin: 'dae_ge.webp',
+};
+function heroTalkArtOf(h) {
+  const file = HERO_TALK_ART[h && h.kingdom];
+  return file ? `${HERO_TALK_ART_DIR}${file}` : '';
 }
 /* 2026-08-25 — 도사·거사 여덟에게 진영 밈 대사를 다섯 줄씩 준다. 사람이 고른 확정 원고다.
  * 키는 [진영][슬롯]이며 0은 도사, 1은 거사다. 한 줄은 접근할 때마다 순서대로 돈다(sageLineFor).
@@ -392,6 +406,31 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (!d || !d.speaker || d.speaker.role !== 'sage' || typeof d.speak !== 'function') return;
     const sage = sages.find(s => s.name === d.speaker.name);
     const line = sage ? sageLineFor(sage) : null;
+    if (line) d.speak(line);
+  });
+}
+/* 2026-08-25 — 장군 대사표 공급자. 도사와 같은 순환 방식이며 자리는 questHero 로 가른다.
+ * 본성 순찰 장군의 클릭(territory.js)이 보내는 narration-request 도 여기로 들어온다. */
+function heroSlotOf(h) { return h && h.questHero ? 1 : 0; }
+function isHeroActor(a) { return !!(a && a.hero && a.kingdom); }
+function heroLinePool(h) {
+  if (typeof HERO_LINES !== 'object' || !h) return [];
+  return (HERO_LINES[h.kingdom] || [])[heroSlotOf(h)] || [];
+}
+function heroLineFor(h) {
+  const pool = heroLinePool(h);
+  if (!pool.length) return null;
+  const index = Number.isInteger(h.heroLineIdx) ? h.heroLineIdx : 0;
+  h.heroLineIdx = (index + 1) % pool.length;
+  return pool[index];
+}
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('gangnam:narration-request', (ev) => {
+    const d = ev && ev.detail;
+    if (!d || !d.speaker || d.speaker.role !== 'hero' || typeof d.speak !== 'function') return;
+    const k = d.speaker.kingdom;
+    const found = [heroes[k], capitalHeroes[k]].find(h => h && h.name === d.speaker.name);
+    const line = found ? heroLineFor(found) : null;
     if (line) d.speak(line);
   });
 }
@@ -816,6 +855,35 @@ function sageTalk(s) {
   if (typeof updateHUD === 'function') updateHUD();
 }
 
+/** 2026-08-25 — 장군은 선물도 노잣돈도 없이 대사만 준다. 적국 장군과는 말을 섞지 않는다(도사와 같은 규칙). */
+function heroTalkRange() {
+  const n = Number(typeof TUNE === 'object' ? (TUNE.HERO_TALK_R ?? 130) : 130);
+  return Math.max(1, Number.isFinite(n) ? n : 130);
+}
+function heroTalkable(h) {
+  if (!isHeroActor(h)) return false;
+  if (h.state === 'dead' || h.state === 'battle' || h.state === 'retreat') return false;
+  if (h.kingdom !== playerKingdom) return false;
+  return heroLinePool(h).length > 0;
+}
+function heroTalk(h) {
+  if (!player || player.state === 'dead' || !heroTalkable(h)) return false;
+  const range = heroTalkRange();
+  const d = haversine(player.pos, h.pos);
+  if (d > range) {
+    log(`💬 [${h.name}] 이 너무 멉니다 (${Math.round(d)}m — ${Math.round(range)}m 안으로)`, 't-info');
+    return false;
+  }
+  const cd = Math.max(0, Number(typeof TUNE === 'object' ? (TUNE.HERO_TALK_CD ?? 90) : 90));
+  if (gameTime - (Number.isFinite(h.heroTalkAt) ? h.heroTalkAt : -1e9) < cd) return false;
+  const line = heroLineFor(h);
+  if (!line) return false;
+  h.heroTalkAt = gameTime;
+  showNpcNarration(h, line, false);
+  openNpcTalk({ actor: h, name: h.name, icon: '⚔', line, art: heroTalkArtOf(h) });
+  return true;
+}
+
 /* ---------- 틱 ---------- */
 function tickSages(gdt) {
   tickAmbientNpcs(gdt);
@@ -890,12 +958,14 @@ function npcTalkRangeOf(actor) {
   if (!actor) return 0;
   if (actor.scope === 'town') return Math.max(1, townNpcTune('TOWN_NPC_TALK_R', 90));
   if (actor.scope === 'support') return Math.max(1, townNpcTune('SUPPORT_NPC_TALK_R', 90));
+  if (isHeroActor(actor)) return heroTalkRange();
   const sageRange = typeof TUNE === 'object' ? (TUNE.SAGE_TALK_R ?? 130) : 130;
   const n = Number(sageRange);
   return Math.max(1, Number.isFinite(n) ? n : 130);
 }
 /** 2026-08-25 — 대사 없는 지원 NPC는 눌리지 않는 단추가 뜨지 않게 숨긴다. */
 function npcHasLine(actor) {
+  if (isHeroActor(actor)) return heroTalkable(actor);
   if (!actor || actor.scope !== 'support') return true;
   const mine = actor.kingdom === playerKingdom;
   const pool = mine ? (SUPPORT_NPC_LINES[actor.kind] || []) : SUPPORT_NPC_FOREIGN_LINES;
@@ -907,6 +977,7 @@ function nearestTalkableNpc() {
   let bestD = Infinity;
   const consider = (actor) => {
     if (!actor || !Array.isArray(actor.pos) || !actor.el) return;
+    if (isHeroActor(actor) && !heroTalkable(actor)) return;
     if (actor.kingdom && SAGE_SHEETS[actor.kingdom] && actor.scope === undefined
         && actor.kingdom !== playerKingdom) return;
     if (!npcHasLine(actor)) return;
@@ -918,12 +989,15 @@ function nearestTalkableNpc() {
   };
   for (const npc of ambientNpcs) consider(npc);
   for (const s of sages) consider(s);
+  for (const k of Object.keys(heroes)) consider(heroes[k]);
+  for (const k of Object.keys(capitalHeroes)) consider(capitalHeroes[k]);
   return best;
 }
 function npcTalkTo(actor) {
   if (!actor) return false;
   if (actor.scope === 'town') return townNpcTalk(actor);
   if (actor.scope === 'support') return supportNpcTalk(actor);
+  if (isHeroActor(actor)) return heroTalk(actor);
   sageTalk(actor);
   return true;
 }

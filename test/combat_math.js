@@ -1320,7 +1320,7 @@ ok(cavalry.ok && cavalry.mounted && cavalry.rendered === 1,
   '기마훈련소의 명시적 기병 전직이 전직과 외형 갱신을 함께 하지 못했다');
 const chatter = G.troopChatterProbe();
 ok(chatter.fallback.eventName === 'gangnam:troop-chatter'
-    && chatter.fallback.text === '오늘도 힘냅시다' && chatter.fallback.visible,
+    && chatter.fallback.text === '장군, 이번 성만 먹으면 정말 본전 오는 것 맞습니까?' && chatter.fallback.visible,
   '병사 말풍선 이벤트가 생성기 없는 상태에서 테스트 대사로 폴백하지 못했다');
 ok(chatter.battleHidden, '전투에 들어간 병사의 기존 말풍선이 즉시 숨지 않았다');
 ok(chatter.generated === '생성기 시험 대사' && chatter.eventName === 'gangnam:troop-chatter',

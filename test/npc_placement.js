@@ -14,6 +14,11 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
   sageLinesFilled: Object.values(SAGE_LINES).every(pair => pair.length === 2 && pair.every(pool => pool.length >= 1)),
   sageTalkArtPaths: ['wei', 'shu', 'wu', 'jin']
     .flatMap(kingdom => [0, 1].map(slot => sageTalkArtOf({ kingdom, slot }))),
+  heroLinesFilled: Object.values(HERO_LINES)
+    .every(pair => pair.length === 2 && pair.every(pool => pool.length === 5)),
+  heroTalkArtPaths: ['wei', 'shu', 'wu', 'jin'].map(kingdom => heroTalkArtOf({ kingdom })),
+  heroNames: ['wei', 'shu', 'wu', 'jin']
+    .flatMap(kingdom => [0, 1].map(slot => heroFullName(kingdom, slot))),
   sageLineCycleProbe() {
     const pool = SAGE_LINES.wei[0];
     const before = pool.slice();
@@ -22,6 +27,57 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
       const sage = { kingdom: 'wei', slot: 0 };
       return [sageLineFor(sage), sageLineFor(sage), sageLineFor(sage)];
     } finally { pool.splice(0, pool.length, ...before); }
+  },
+  heroTalkProbe() {
+    const oldPlayer = player, oldKingdom = playerKingdom, oldTime = gameTime;
+    const oldAmbient = ambientNpcs, oldSages = sages, oldOpen = openNpcTalk;
+    const oldLog = log, oldFloat = floatText;
+    const oldHeroes = { ...heroes }, oldCapitalHeroes = { ...capitalHeroes };
+    const opened = [];
+    const el = { classList: { add() {}, remove() {} } };
+    const origin = [127, 37];
+    const border = { hero: true, kingdom: 'wei', questHero: false, state: 'idle',
+      name: heroFullName('wei', 0), pos: offsetPoint(origin, 60, 90), el };
+    const capital = { hero: true, kingdom: 'wei', questHero: true, state: 'idle',
+      name: heroFullName('wei', 1), pos: offsetPoint(origin, 90, 90), el };
+    const enemy = { hero: true, kingdom: 'shu', questHero: false, state: 'idle',
+      name: heroFullName('shu', 0), pos: offsetPoint(origin, 10, 90), el };
+    try {
+      player = { state: 'idle', pos: origin.slice() };
+      playerKingdom = 'wei'; gameTime = 1000; ambientNpcs = []; sages = [];
+      for (const key of Object.keys(heroes)) delete heroes[key];
+      for (const key of Object.keys(capitalHeroes)) delete capitalHeroes[key];
+      heroes.wei = border; heroes.shu = enemy; capitalHeroes.wei = capital;
+      openNpcTalk = data => {
+        opened.push({ name: data.name, line: data.line, art: data.art || '', giftText: data.giftText || '' });
+        return true;
+      };
+      log = () => {}; floatText = () => ({});
+
+      const nearest = nearestTalkableNpc();
+      border.state = 'battle';
+      const whileBorderBattles = nearestTalkableNpc();
+      border.state = 'idle';
+      const foreign = heroTalk(enemy);
+      const first = npcTalkTo(border);
+      const cooling = npcTalkTo(border);
+      const capitalFirst = npcTalkTo(capital);
+      gameTime = 1090;
+      const second = npcTalkTo(border);
+      return {
+        nearest: nearest && nearest.name,
+        whileBorderBattles: whileBorderBattles && whileBorderBattles.name,
+        foreign, first, cooling, capitalFirst, second, opened,
+        talkAt: border.heroTalkAt, lineIdx: border.heroLineIdx,
+      };
+    } finally {
+      player = oldPlayer; playerKingdom = oldKingdom; gameTime = oldTime;
+      ambientNpcs = oldAmbient; sages = oldSages; openNpcTalk = oldOpen;
+      log = oldLog; floatText = oldFloat;
+      for (const key of Object.keys(heroes)) delete heroes[key];
+      for (const key of Object.keys(capitalHeroes)) delete capitalHeroes[key];
+      Object.assign(heroes, oldHeroes); Object.assign(capitalHeroes, oldCapitalHeroes);
+    }
   },
   openNpcTalkSource: String(openNpcTalk),
   closeNpcTalkSource: String(closeNpcTalk),
@@ -282,6 +338,23 @@ const sageTalkArtPaths = [
 assert.deepStrictEqual(Array.from(G.sageTalkArtPaths), sageTalkArtPaths,
   '도사·거사 여덟 자리와 대화창 그림의 순서가 어긋났다');
 assert.strictEqual(new Set(G.sageTalkArtPaths).size, 8, '도사 대화창 그림이 중복 배선됐다');
+const heroTalkArtPaths = [
+  'img/ui/general/banpo_ge.webp', 'img/ui/general/jam_ge.webp',
+  'img/ui/general/ap_ge.webp', 'img/ui/general/dae_ge.webp',
+];
+const heroNames = [
+  '호가장군 초품아(楚品兒)', '금리장군 한은(韓垠)',
+  '분양장군 완판(完販)', '신축장군 청약(淸約)',
+  '추매장군 포모(怖慕)', '청약장군 국평(國坪)',
+  '학군장군 선행(先行)', '수학장군 정시(鄭時)',
+];
+assert.deepStrictEqual(Array.from(G.heroTalkArtPaths), heroTalkArtPaths,
+  '네 진영 장군 대화창 그림 순서가 어긋났다');
+assert.strictEqual(new Set(G.heroTalkArtPaths).size, 4,
+  '진영당 한 장씩 쓰는 장군 그림이 중복 배선됐다');
+assert.deepStrictEqual(Array.from(G.heroNames), heroNames,
+  '장군 대사표 자리와 화면 이름의 순서가 어긋났다');
+assert(G.heroLinesFilled, '장군 여덟 자리 중 확정 대사 다섯 줄이 비어 있다');
 
 const colorByKingdom = { wei: 'blue', shu: 'green', wu: 'red', jin: 'yellow' };
 for (const [kingdom, color] of Object.entries(colorByKingdom)) {
@@ -304,6 +377,23 @@ assert.deepStrictEqual(Array.from(one.sageSlots), [0, 1, 0, 1, 0, 1, 0, 1],
 assert(G.sageLinesFilled, '도사·거사 대사표 여덟 자리 중 빈 자리가 있다');
 assert.deepStrictEqual(Array.from(G.sageLineCycleProbe()), ['첫째', '둘째', '첫째'],
   '도사 대사가 만날 때마다 순서대로 순환하지 않는다');
+const heroTalk = JSON.parse(JSON.stringify(G.heroTalkProbe()));
+assert.strictEqual(heroTalk.nearest, heroNames[0],
+  '더 가까운 적국 장군을 제외하고 가장 가까운 아군 장군을 고르지 않는다');
+assert.strictEqual(heroTalk.whileBorderBattles, heroNames[1],
+  '교전 중인 장군을 제외한 본성 순찰 장군으로 후보가 넘어가지 않는다');
+assert(!heroTalk.foreign && heroTalk.first && !heroTalk.cooling && heroTalk.capitalFirst && heroTalk.second,
+  '장군 대화의 적국 차단·첫 대화·90게임초 쿨다운·재대화가 함께 동작하지 않는다');
+assert.deepStrictEqual(heroTalk.opened, [
+  { name: heroNames[0], line: '전군, 학군부터 지켜라! 호가는 그다음 문제다.',
+    art: heroTalkArtPaths[0], giftText: '' },
+  { name: heroNames[1], line: '전군 속도를 늦춰라. 이자가 오르면 행군도 길어진다.',
+    art: heroTalkArtPaths[0], giftText: '' },
+  { name: heroNames[0], line: '저 초등학교를 사수하라. 성문보다 저 담장이 더 귀하다.',
+    art: heroTalkArtPaths[0], giftText: '' },
+], '같은 진영 장군 둘이 같은 그림·서로 다른 이름과 대사를 쓰지 않는다');
+assert.strictEqual(heroTalk.talkAt, 1090, '장군 재대화 시간이 게임초로 기록되지 않았다');
+assert.strictEqual(heroTalk.lineIdx, 2, '장군 대사가 쿨다운 실패 때 건너뛰거나 순서대로 돌지 않는다');
 assert.strictEqual(supports.length, 16);
 assert.strictEqual(towns.length, 37);
 assert.strictEqual(new Set(one.townDongs).size, 37);
@@ -441,6 +531,10 @@ for (const rel of sageTalkArtPaths) {
   assert(!/\s/.test(rel), `도사 대화창 그림 파일명에 공백이 있다: ${rel}`);
   assert(fs.existsSync(path.join(ROOT, rel)), `도사 대화창 그림이 없다: ${rel}`);
 }
+for (const rel of heroTalkArtPaths) {
+  assert(!/\s/.test(rel), `장군 대화창 그림 파일명에 공백이 있다: ${rel}`);
+  assert(fs.existsSync(path.join(ROOT, rel)), `장군 대화창 그림이 없다: ${rel}`);
+}
 
 for (const key of ['aux-canon', 'aux-drum', 'aux-scholar', 'aux-supply',
   'town-farmer', 'town-farmwife', 'town-porter', 'town-maiden',
@@ -456,10 +550,10 @@ assert(html.includes('id="npc-talk"') && html.includes('id="npc-talk-portrait"')
 assert(css.includes('#npc-talk-portrait::before') && css.includes('#npc-talk-actions button'));
 assert(/#npc-talk\.game-ui-frame\.sage-art \{[^}]*width:\s*min\(880px, calc\(100vw - 24px\)\)[^}]*aspect-ratio:\s*1681 \/ 936/.test(css),
   '도사 대화창이 16:9 원본 비율과 화면 안전 폭을 유지하지 않는다');
-assert(/#npc-talk\.game-ui-frame\.sage-art #npc-talk-head \{[^}]*inset:\s*31% 9% auto 60%/.test(css)
-    && /#npc-talk\.game-ui-frame\.sage-art #npc-talk-content \{[^}]*inset:\s*42% 9% 30% 60%/.test(css)
-    && /#npc-talk\.game-ui-frame\.sage-art #npc-talk-actions \{[^}]*inset:\s*auto 9% 25% 60%/.test(css),
-  '도사 그림 8종의 공통 글자 안전 구역이 바뀌었다');
+assert(/#npc-talk\.game-ui-frame\.sage-art #npc-talk-head \{[^}]*inset:\s*32% 10% auto 60%[^}]*font-size:\s*clamp\(12px, 1\.5vw, 17px\)[^}]*line-height:\s*1\.25/.test(css)
+    && /#npc-talk\.game-ui-frame\.sage-art #npc-talk-content \{[^}]*inset:\s*43% 10% 31% 60%/.test(css)
+    && /#npc-talk\.game-ui-frame\.sage-art #npc-talk-actions \{[^}]*inset:\s*auto 10% 26% 60%/.test(css),
+  '도사·장군 그림 12종의 공통 글자 안전 구역이 바뀌었다');
 assert(/#npc-talk\.game-ui-frame\.sage-art #npc-talk-portrait \{ display:\s*none; \}/.test(css),
   '도사 그림 모드에서 이모지 초상화 칸이 그림 위에 남는다');
 assert(/#npc-talk\.game-ui-frame\.sage-art \{[^}]*background:[^;}]*var\(--sage-art\)[^;}]*!important/.test(css)
@@ -473,6 +567,14 @@ assert(G.closeNpcTalkSource.includes("classList.remove('sage-art')"),
   '도사 창을 닫은 뒤 그림 모드 클래스가 남는다');
 assert(/function sageArtOf\(k, i\)/.test(npcSource) && /function sageTalkArtOf\(sage\)/.test(npcSource),
   '지도 도사 시트와 대화창 그림 선택기가 이름 충돌로 합쳐졌다');
+assert(/function heroTalkArtOf\(h\)/.test(npcSource) && /function heroSlotOf\(h\)/.test(npcSource)
+    && /function heroTalk\(h\)/.test(npcSource),
+  '장군 그림 선택·대사 자리·근접 대화 배선 중 빠진 것이 있다');
+assert(/d\.speaker\.role !== 'hero'/.test(npcSource)
+    && /\[heroes\[k\], capitalHeroes\[k\]\]/.test(npcSource)
+    && /for \(const k of Object\.keys\(heroes\)\) consider\(heroes\[k\]\)/.test(npcSource)
+    && /for \(const k of Object\.keys\(capitalHeroes\)\) consider\(capitalHeroes\[k\]\)/.test(npcSource),
+  '본성 장군 클릭 대사나 아군 장군 두 종류의 근접 후보 배선이 빠졌다');
 assert(css.includes('.unit .char-wrap, .sage-marker .char-wrap, .ambient-npc-marker .char-wrap'));
 assert(css.includes('.unit.walking .char-png.c-npc'));
 assert(css.includes('.ambient-npc-marker.walking .char-png.c-npc'));
@@ -499,6 +601,9 @@ assert(/TOWN_NPC_TALK_R:\s*90\b/.test(tuneSource),
   '주민 말 걸기 거리가 시작 줌에서 그림보다 좁다');
 assert(/SUPPORT_NPC_TALK_R:\s*90\b/.test(tuneSource) && /SUPPORT_NPC_TALK_CD:/.test(tuneSource),
   '지원 NPC 말 걸기 값이 TUNE에 없다');
+assert(/HERO_TALK_R:\s*130\b/.test(tuneSource) && /HERO_TALK_CD:\s*90\b/.test(tuneSource)
+    && /\['HERO_TALK_R',/.test(tuneSource) && /\['HERO_TALK_CD',/.test(tuneSource),
+  '장군 말 걸기 거리·재대화 값이 TUNE과 관리자 표에 함께 없다');
 assert(/\['SUPPORT_NPC_TALK_R',/.test(tuneSource) && /\['SUPPORT_NPC_TALK_CD',/.test(tuneSource),
   '지원 NPC 말 걸기 값이 관리자 조절 항목에 없다');
 assert(/function supportNpcTalk\(/.test(npcSource), '지원 NPC 말 걸기가 없다');
@@ -520,9 +625,9 @@ assert(/function resetNpcCue\(/.test(npcSource)
     && /document\.removeEventListener\('keydown', npcCueKeydown\)/.test(npcSource)
     && /function clearAmbientNpcs\(\) \{\s*resetNpcCue\(\)/.test(npcSource),
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
-assert(html.includes('style.css?v=20260825-dosaart1')
-    && html.includes('tune_defaults.js?v=20260825-npctalk1')
-    && html.includes('js/npcs.js?v=20260825-dosaart1'),
+assert(html.includes('style.css?v=20260825-genart1')
+    && html.includes('tune_defaults.js?v=20260825-herotalk1')
+    && html.includes('js/npcs.js?v=20260825-genart1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');

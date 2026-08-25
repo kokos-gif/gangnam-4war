@@ -19,8 +19,8 @@ const ROOT_FILES = Object.freeze([
   'index_v2.html',
 ]);
 const HEADER_FILE = '_headers';
-const EXPECTED_TRACKED_DIR_FILES = 515;   // 2026-08-25 — 도사 대화창 그림 8종 추적 전환
-const EXPECTED_TRACKED_DIR_MIB = 114.1;
+const EXPECTED_TRACKED_DIR_FILES = 519;   // 2026-08-25 — 장군 대화창 그림 4종 추적 전환
+const EXPECTED_TRACKED_DIR_MIB = 115.3;   // 2026-08-25 — 도사 8종과 장군 4종 대화창 원화 반영
 const TRACKED_DIR_MIB_TOLERANCE = 1;
 const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;
 
