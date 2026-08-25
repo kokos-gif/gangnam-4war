@@ -15,7 +15,7 @@ function ok(cond, msg) { if (cond) pass++; else fails.push(msg); }
 function count(xs, pred) { return xs.filter(pred).length; }
 
 const G = loadGameJoined(LAIR_FILES, `({
-  TUNE, RANKS, DONG_CENTER, STABLE_POS, MOB_TYPES, GU_OFFICE, MOB_PARK_HABITATS, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife,
+  TUNE, RANKS, DONG_CENTER, STABLE_POS, MOB_TYPES, MOB_TALK_LINES, GU_OFFICE, MOB_PARK_HABITATS, MOB_LAIR_BLUEPRINTS, MOB_LAIRS, mobLairPoint, mobLairLife,
   mobIconHTML, mobRegionalSpreadMul, mobSpawnRangeAt,
   bossItemTierFromRoll, normalMobItemDropRate, normalMobItemTier,
   playerAtMaxRank, playerCanAttackMob, dokkaebiRaidTopItemDrop,
@@ -704,16 +704,33 @@ ok(html.includes('id="enemy-entry-warning"') && html.includes('적진에 들어�
     && territory.includes('updateEnemyEntryWarning()'),
   '적 영토 진입 경고창 또는 영토 전환 연결이 없다');
 
-/* 2026-08-25 — 도적·탈주병 밈 대사 수와 틱 연결 계약을 고정한다. */
-['deserter', 'bandit'].forEach(k => {
+/* 2026-08-25 — 도적·탈주병 + 던전몹(강시·해골) 밈 대사 수와 틱 연결 계약을 고정한다. */
+['deserter', 'bandit', 'gangsi', 'skeleton'].forEach(k => {
   const m = npc.match(new RegExp(k + ':\\s*Object\\.freeze\\(\\[([\\s\\S]*?)\\]\\)'));
   ok(!!m, `${k} 대사표가 없다`);
   ok(!!m && (m[1].match(/'/g) || []).length / 2 === 5, `${k} 대사가 다섯 줄이 아니다`);
 });
+/* 2026-08-25 — 거대 도깨비 여섯 종이 한 표를 나눠 쓰는 계약을 고정한다. */
+const bigTalk = npc.match(/const BIG_DOKKAEBI_TALK = Object\.freeze\(\[([\s\S]*?)\]\)/);
+ok(!!bigTalk && (bigTalk[1].match(/'/g) || []).length / 2 === 5,
+  '거대 도깨비 대사가 다섯 줄이 아니다');
+['dokkaebi_earth', 'dokkaebi_pot', 'dokkaebi_ice',
+ 'dokkaebi_fat', 'dokkaebi_sage', 'dokkaebi_general'].forEach(k =>
+  ok(G.MOB_TALK_LINES[k] && G.MOB_TALK_LINES[k].length === 5,
+    `${k} 가 거대 도깨비 대사표에 안 걸렸다 — 오타는 404 도 안 나고 벙어리가 된다`));
+ok(!G.MOB_TALK_LINES.dokkaebi,
+  '돈깨비(수도 순찰 일반몹)에 거대 도깨비 대사가 새어 들어갔다');
 ok(npc.includes('tickMobTalk();'), '도적 말대꾸가 틱에 안 걸렸다');
 ok(/tickSageBuff\(\);\s*\n\s*tickMobTalk\(\);/.test(npc),
   '도적 말대꾸가 sages.length 조기 반환 뒤로 밀렸다 — 도사 없는 판에서 벙어리가 된다');
 ok(npc.includes('MOB_TALK_LINES[m.key]'), '몹 종류를 key 로 안 가른다');
+ok(npc.includes('function showMobBubble(') && /showMobBubble\(best, line\)/.test(npc),
+  '몹 대사가 머리 위 말풍선이 아니라 옛 floatText 로 돌아갔다');
+ok(!/tickMobTalk\(\)[\s\S]{0,600}showNpcNarration\(best/.test(npc),
+  'tickMobTalk 이 1초 만에 사라지는 floatText 경로를 다시 쓴다');
+ok(css.includes('.mob-bubble') && css.includes('--mob-bubble-lift')
+    && css.includes('.far-zoom .mob-marker .mob-bubble'),
+  '몹 말풍선 CSS 또는 줌아웃 숨김이 없다');
 ok(/function clearSages\(\)[\s\S]{0,180}mobTalkReadyAt = 0;/.test(npc),
   '새 게임에서 도적 대사 전역 대기시간이 초기화되지 않는다');
 

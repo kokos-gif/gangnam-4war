@@ -411,7 +411,37 @@ const MOB_TALK_LINES = {
     '금은보화는 됐소. 요즘은 좋은 매물부터 챙기오.',
     '털러 나왔는데 우리보다 먼저 털린 얼굴이구려.',
   ]),
+  /* 2026-08-25 — 강시는 '물려서 못 떠나는 투자자'로 성격을 고정한다. */
+  gangsi: Object.freeze([
+    '본전만 오면 성불하려 했는데 아직 이승이오.',
+    '물린 지 오래되어 이제 움직이는 것도 귀찮소.',
+    '장기투자라 부르시오. 강제로 오래 들고 있을 뿐이오.',
+    '내 평단을 듣고 놀라지 마시오. 나도 이미 놀랐소.',
+    '한 번만 반등하면 간다 했는데 벌써 몇 해째구려.',
+  ]),
+  /* 2026-08-25 — 해골은 '계좌가 말라버린 투자자'로 성격을 고정한다. */
+  skeleton: Object.freeze([
+    '계좌도 비었고 살도 빠졌소. 남은 건 뼈뿐이오.',
+    '손절을 미뤘더니 이렇게 되었소. 참고하시오.',
+    '시드는 어디 갔냐고? 나도 찾는 중이오.',
+    '깡통을 찼더니 갑옷보다 잘 어울리는구려.',
+    '살아 있을 때는 저점이라 믿었소. 참 오래된 이야기요.',
+  ]),
 };
+/* 2026-08-25 — 거대 도깨비 여섯 종은 '큰손·강남 허세'라는 한 성격을 나눠 쓴다.
+ * 종마다 표를 복사하면 같은 다섯 줄이 서른 줄로 늘어나 손볼 때 반드시 어긋난다.
+ * 표는 하나로 두고 키만 걸며, 순환 색인(m.talkIdx)은 개체마다 따로라 겹치지 않는다. */
+const BIG_DOKKAEBI_TALK = Object.freeze([
+  '큰손을 찾았느냐? 손 크기만 보면 내가 대장이오.',
+  '국평 하나 내놓으시오. 방망이보다 그게 더 귀하더군.',
+  '호가가 너무 높아 방망이로도 닿질 않는구려.',
+  '금은보화는 됐소. 한강 보이는 성채나 하나 내놓으시오.',
+  '내가 도깨비라지만 요즘 강남 호가가 더 신기하오.',
+]);
+for (const key of ['dokkaebi_earth', 'dokkaebi_pot', 'dokkaebi_ice',
+                   'dokkaebi_fat', 'dokkaebi_sage', 'dokkaebi_general']) {
+  MOB_TALK_LINES[key] = BIG_DOKKAEBI_TALK;
+}
 let mobTalkReadyAt = 0; // 2026-08-25 — 다음 전역 대사 허용 시각(gameTime, 게임초)
 function mobTalkLineFor(m) {
   const pool = MOB_TALK_LINES[m && m.key] || [];
@@ -419,6 +449,33 @@ function mobTalkLineFor(m) {
   const i = Number.isInteger(m.talkIdx) ? m.talkIdx : 0;
   m.talkIdx = (i + 1) % pool.length;
   return pool[i];
+}
+/* 2026-08-25 — 몹 대사를 머리 위에 세워 읽을 시간을 준다.
+ * 옛 floatText 는 1초 뒤 사라지고 화면 좌표에 고정돼 몹을 안 따라갔다(사용자 지적).
+ * js/mob.js 는 공유 파일이라 마커 HTML 에 손댈 수 없다 — 여기서 자식으로 붙인다.
+ * 마커가 지워질 때 자식도 함께 사라지므로 별도 정리가 필요 없다. */
+function showMobBubble(m, line) {
+  if (!m || !m.el || !line) return false;
+  let bubble = m.el.querySelector('.mob-bubble');
+  if (!bubble) {
+    bubble = document.createElement('div');
+    bubble.className = 'mob-bubble';
+    bubble.setAttribute('aria-live', 'polite');
+    m.el.appendChild(bubble);
+  }
+  /* 스프라이트는 .mob-inner 의 transform 으로만 커진다(줌 --us · 편대 배율).
+   * transform 은 레이아웃 상자를 안 바꾸므로 상자 위에 붙이면 큰 몹은 배를 가리고
+   * 작은 몹은 허공에 뜬다. 실제로 그려진 높이와 상자 높이의 차이를 재서 그만큼 올린다. */
+  const inner = m.el.querySelector('.mob-inner');
+  const drawn = inner ? inner.getBoundingClientRect().height : 0;
+  const box = inner ? inner.offsetHeight : 0;
+  if (drawn > 0 && box > 0) bubble.style.setProperty('--mob-bubble-lift', `${(drawn - box).toFixed(1)}px`);
+  bubble.textContent = line;
+  if (m.talkBubbleTimer) clearTimeout(m.talkBubbleTimer);
+  const msRaw = typeof TUNE === 'object' ? (TUNE.MOB_TALK_MS ?? 4200) : 4200;
+  const ms = Math.max(400, Number.isFinite(msRaw) ? msRaw : 4200);
+  m.talkBubbleTimer = setTimeout(() => { bubble.remove(); m.talkBubbleTimer = 0; }, ms);
+  return true;
 }
 /* 2026-08-25 — 소굴 개체의 동시 말풍선·기록 범람을 막아 가장 가까운 하나만 말한다. */
 function tickMobTalk() {
@@ -438,7 +495,7 @@ function tickMobTalk() {
   if (gameTime < mobTalkReadyAt) return;
   const line = mobTalkLineFor(best);
   if (!line) return;
-  showNpcNarration(best, line, true);
+  if (showMobBubble(best, line) && typeof log === 'function') log(`💬 [${best.name}] "${line}"`, 't-info');
   const cooldownRaw = typeof TUNE === 'object' ? (TUNE.MOB_TALK_CD ?? 6) : 6;
   const cooldown = Math.max(0, Number.isFinite(cooldownRaw) ? cooldownRaw : 6);
   mobTalkReadyAt = gameTime + cooldown;

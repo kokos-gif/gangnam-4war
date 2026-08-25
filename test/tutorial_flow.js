@@ -1613,6 +1613,17 @@ assert(tutorialSource.includes("typeof resetQuestTour === 'function'"));
 assert(indexSource.includes('id="quest-tour"'));
 assert(indexSource.includes('<b>퀘스트</b>'));
 assert(indexSource.includes('id="menu-btn" class="view-btn" title="메뉴">메뉴</button>'));
+const menuButtonBase = styleSource.slice(
+  styleSource.indexOf('#menu-btn {'),
+  styleSource.indexOf('}', styleSource.indexOf('#menu-btn {')) + 1,
+);
+assert(/--menu-btn-w:\s*148px/.test(menuButtonBase)
+    && /aspect-ratio:\s*500 \/ 152/.test(menuButtonBase)
+    && /background:\s*url\('img\/ui\/button\/basic_button\.webp'\)/.test(menuButtonBase)
+    && /padding:\s*calc\(var\(--menu-btn-w\) \* \.014\)/.test(menuButtonBase),
+  '[메뉴]가 공통 액자 비율·속지 여백을 쓰지 않는다');
+assert(styleSource.includes('#menu-btn { --menu-btn-w: 112px; font-size: var(--fs-sm); }'),
+  '좁은 화면 메뉴 액자 폭이 함께 줄지 않는다');
 assert(!indexSource.includes('id="buff-slots"'));
 assert(indexSource.includes('id="doll-wrap"'));
 assert(indexSource.includes('id="quest-siege-btn"'));
@@ -1718,7 +1729,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260826-arrow1'));
+assert(indexSource.includes('style.css?v=20260826-mobtalk1'));
 assert(styleSource.includes('width: 34px; height: 10px;')
     && styleSource.includes('margin-left: -7px; margin-top: -3.5px;')
     && styleSource.includes("background: url('img/ui/hwasal.webp') center/contain no-repeat;")
@@ -1833,11 +1844,11 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-arrow1'));
+assert(indexSource.includes('style.css?v=20260826-mobtalk1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-outskirt2'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-mobtalk1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
@@ -1893,7 +1904,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
-assert(indexSource.includes('js/npcs.js?v=20260825-spearmob1'));
+assert(indexSource.includes('js/npcs.js?v=20260826-mobtalk1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
 assert(indexSource.includes('js/app.js?v=20260824-startcore1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
@@ -2729,7 +2740,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-arrow1')
+assert(indexSource.includes('style.css?v=20260826-mobtalk1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

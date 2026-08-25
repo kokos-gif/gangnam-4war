@@ -1986,7 +1986,8 @@ body.in-dungeon .dungeon-stairs {
 .mob-marker.mob-thief.aggro .mob-emoji { animation: thiefRun .32s ease-in-out infinite; }
 @keyframes thiefRun { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-3px) rotate(4deg); } }
 .mob-marker:hover .mob-emoji, .mob-marker:hover .mob-png { filter: drop-shadow(0 0 4px rgba(255,90,60,.95)); }
-.far-zoom .mob-marker .mob-label, .far-zoom .mob-marker .mob-hp { display: none; }
+.far-zoom .mob-marker .mob-label, .far-zoom .mob-marker .mob-hp,
+.far-zoom .mob-marker .mob-bubble { display: none; }
 /* 체력바 — 한 대라도 맞은 뒤에만 나온다 (평소 화면이 지저분해지지 않게) */
 .mob-hp {
   display: none; width: 30px; height: 4px; overflow: hidden;
@@ -2094,6 +2095,26 @@ body.in-dungeon .dungeon-stairs {
   pointer-events: none;
 }
 .troop-bubble::after {
+  content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  border: 5px solid transparent; border-top-color: #8b6a3f;
+}
+/* 2026-08-25 — 몹 말풍선. 병사 말풍선과 생김새를 맞추되 글자를 한 단 키우고(--fs-sm)
+ * 줄바꿈을 허용한다 — 몹 대사는 20자가 넘어 nowrap 이면 화면 밖으로 나간다.
+ * --mob-bubble-lift 는 js/npcs.js 의 showMobBubble() 이 실측해서 넣는다(스프라이트가
+ * 줌·편대 배율로 커진 만큼). 값이 없으면 0 이라 상자 바로 위에 선다. */
+.mob-bubble {
+  position: absolute; left: 50%; z-index: 9;
+  bottom: calc(100% + var(--mob-bubble-lift, 0px) + 6px);
+  transform: translateX(-50%);
+  max-width: min(230px, 46vw);
+  padding: 6px 10px; border: 1px solid #8b6a3f; border-radius: 8px;
+  color: #3d2a18; background: rgba(255, 244, 211, .97);
+  box-shadow: 0 2px 7px rgba(45, 27, 9, .42);
+  font-size: var(--fs-sm); font-weight: 800; line-height: 1.3;
+  text-align: center; white-space: normal; word-break: keep-all;
+  pointer-events: none;
+}
+.mob-bubble::after {
   content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
   border: 5px solid transparent; border-top-color: #8b6a3f;
 }
@@ -3618,7 +3639,25 @@ body.in-dungeon .dungeon-stairs {
  * 상시 노출 4가지(자원·프로필·전투버튼·⚙) 합의에 따라 나머지를 여기로 모았다.
  * 알림 띠·채팅은 기본 숨김(.off) — 이 메뉴의 토글이 .off 를 붙였다 뗀다. */
 #view-btns { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-#menu-btn { min-width: 112px; font-size: 20px; line-height: 1.2; padding: 12px 20px; }
+/* 2026-08-25 — 흰 알약을 게임 UI 공통 액자(basic_button.webp)로 바꾼다.
+ * 여백·글자 앉힘은 .tutorial-battle-skip 과 같은 계약이다(속지 중심 세로 52.3%,
+ * 위여백 = 높이의 4.6% = 폭의 1.4%). 그림을 갈면 두 곳을 같이 고칠 것. */
+#menu-btn {
+  --menu-btn-w: 148px;
+  width: var(--menu-btn-w); min-width: 0; height: auto; aspect-ratio: 500 / 152;
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(var(--menu-btn-w) * .014) calc(var(--menu-btn-w) * .12) 0;
+  border: 0; border-radius: 0; box-shadow: none;
+  background: url('img/ui/button/basic_button.webp') center/100% 100% no-repeat;
+  color: #3a2814; font-family: var(--font-display);
+  font-size: var(--fs-md); font-weight: 900; line-height: 1.2;
+  text-shadow: 0 1px 0 rgba(255,250,232,.75);
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,.35));
+}
+#menu-btn:hover, #menu-btn:focus-visible {
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,.35)) brightness(1.09);
+  outline: 2px solid rgba(255,214,120,.8); outline-offset: 2px;
+}
 #menu-pop {
   /* 2026-08-23 — 액자 두께(14/13px)와 여백이 같아 글자가 나무에 닿아 있었다.
    * 여백을 10px 늘리는 만큼 폭도 20px 늘려 안쪽 288px은 그대로 둔다. */
@@ -3708,7 +3747,7 @@ body.in-dungeon .dungeon-stairs {
 /* 2026-08-23 — 980px 아래에서는 빠른칸과 메뉴를 줄여 HUD 옆 공간을 지킨다. */
 @media (max-width: 980px) {
   :root { --q-size: 50px; }
-  #menu-btn { min-width: 88px; font-size: 16px; padding: 8px 14px; }
+  #menu-btn { --menu-btn-w: 112px; font-size: var(--fs-sm); }
 }
 
 /* 2026-08-23 — 620px 아래에서는 HUD 오른쪽에 빠른칸 두 줄을 둘 가로폭이 없다.
