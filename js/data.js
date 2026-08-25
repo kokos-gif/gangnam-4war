@@ -1523,7 +1523,7 @@ let lastTs = null;
  *   거기서 좀도둑 경로를 들어내면 부모와 어긋나고, TUNE.MOB_THIEF_* 는 그 파일이 직접 읽어서
  *   지우면 undefined 곱셈으로 번진다. 되살리려면 이 표에 줄을 도로 넣으면 된다. */
 const MOB_TYPES = {
-  wolf:     { name: '늑대',   boss: '우두머리 늑대',   icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 2.6, itemTier: 2,
+  wolf:     { name: '늑대출', boss: '우두머리 늑대출', icon: '🐺', kind: 'beast',  hp: 'MOB_HP_WOLF',     png: null, dmg: 2.6, itemTier: 2,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'wolf', vars: [''], atk: [''], boss: [], bossAtk: [] } },
   // 초반 사냥 5종 — 쥐·뱀은 공원, 개구리는 물가, 벌·멧돼지는 시작 링. 수치는 G-8 측정에서 확정.
@@ -1544,7 +1544,7 @@ const MOB_TYPES = {
               itemDrop: 'MOB_RING1_ITEM_DROP', noBoss: true, png: null,
             // 개구리와 같은 초반 사냥 몹이지만 물가 전용은 아니다. 수치는 G-8 측정에서 확정.
             sheet: { fam: 'snake', vars: [''], atk: [''], boss: [], bossAtk: [] } },
-  bee:      { name: '벌',     icon: '🐝', kind: 'beast', hp: 'MOB_BEE_HP',  gold: 'MOB_BEE_GOLD',
+  bee:      { name: '배당벌', icon: '🐝', kind: 'beast', hp: 'MOB_BEE_HP',  gold: 'MOB_BEE_GOLD',
               count: 'MOB_BEE_COUNT', spawnRing: 2, speedMul: 'MOB_BEE_SPEED_MUL', itemTier: 2,
               noBoss: true, png: null,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
@@ -1555,7 +1555,7 @@ const MOB_TYPES = {
   fox:      { name: '작전여우', boss: '우두머리 작전여우', icon: '🦊', kind: 'beast', hp: 15, png: null, dmg: 2.6, gold: 2, ginseng: 1, itemTier: 2,
             // 에셋 툴(char_make_tool)이 넣음 — 시트가 없으면 icon 이모지로 돌아간다
             sheet: { fam: 'fox', vars: [''], atk: [''], boss: [], bossAtk: [] } },
-  bear:     { name: '곰',     boss: '우두머리 곰',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 4.2, gold: 3, ginseng: 2, weight: 0.5, itemTier: 3,
+  bear:     { name: '물린곰', boss: '물린곰 대장',     icon: '🐻', kind: 'beast',  hp: 35, png: null, dmg: 4.2, gold: 3, ginseng: 2, weight: 0.5, itemTier: 3,
             // 에셋 툴(char_make_tool) 시트로 그린다 — 없으면 icon 이모지로 돌아간다.
             // vars = 그 종의 변종들. 스폰할 때 하나를 무작위로 골라 걷기·공격에 같이 쓴다.
             sheet: { fam: 'bear', vars: ['black', 'brown'], atk: ['black', 'brown'], boss: ['black', 'brown'], bossAtk: ['black', 'brown'] } },

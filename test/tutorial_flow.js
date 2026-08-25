@@ -1705,7 +1705,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-itemmeme1'));
+assert(indexSource.includes('style.css?v=20260825-mobmeme1'));
 /* 2026-08-25 — 도사·장군 대화창 글씨 키우기. 옛 값으로 돌아가면 본문이 16px 로 작아진다.
  * 칸을 안 넓히고 폰트만 올리면 글자가 종이를 넘으므로 둘을 함께 못 박는다. */
 const sageArtBlock = styleSource.slice(styleSource.indexOf('#npc-talk.game-ui-frame.sage-art {'));
@@ -1813,7 +1813,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-itemmeme1'));
+assert(indexSource.includes('style.css?v=20260825-mobmeme1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -1821,7 +1821,7 @@ assert(indexSource.includes('tune_defaults.js?v=20260825-herotalk1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
-assert(indexSource.includes('js/data.js?v=20260825-itemmeme1'));
+assert(indexSource.includes('js/data.js?v=20260825-mobmeme1'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
@@ -2348,6 +2348,8 @@ assert(styleSource.includes('@keyframes intro-logo-float'), '로고 둥둥 연�
 assert(styleSource.includes('prefers-reduced-motion'), '인트로에 움직임 줄이기 대비가 없다');
 assert(indexSource.includes('id="intro-epigraph"') && /#intro-epigraph\s*\{/.test(styleSource),
   '인트로 격언 자리가 없다');
+assert(/#intro-epigraph\s*\{[^}]*width:\s*min\(860px, calc\(100vw - 48px\)\)[^}]*font-size:\s*clamp\(18px, 2\.4vw, 30px\)/.test(styleSource),
+  '인트로 격언의 넓이와 글자 크기가 함께 커지지 않았다');
 assert((introSource.match(/'[^']+',/g) || []).length >= 15
     && introSource.includes("'천하를 얻어도 잔금은 남는다'"),
   '인트로 격언 15줄이 줄었다');
@@ -2414,7 +2416,7 @@ assert(appSource.includes('appMapReadyPromise = initMap()')
   && appSource.includes('await waitForAppMapReady()')
   && tutorialSource.includes('await waitForAppMapReady()'),
   '인트로에서 빠르게 출정하면 지도 레이어 초기화 전에 startGame이 실행된다');
-assert(indexSource.includes('js/intro.js?v=20260825-itemmeme1'));
+assert(indexSource.includes('js/intro.js?v=20260825-mobmeme1'));
 assert(!tutorialSource.includes('intro-overlay'),
   '1차 범위: js/tutorial.js 는 인트로를 모른다');
 
@@ -2651,17 +2653,24 @@ assert(/\.tc-vs\s*\{[^}]*font-size:\s*var\(--fs-sm\)/.test(styleSource)
   '병종 버튼의 행동·상성 두 줄이 서로 다른 크기로 안 갈렸다');
 assert(!/@media \(max-width: 980px\)[\s\S]{0,180}\.tc-line\s*\{\s*display:\s*none/.test(styleSource),
   '900px 카드 화면에서 행동 문구가 숨는다 — 행동·상성 두 줄 개편이 무너진다');
-/* 2026-08-25 — 국가 이름표 그림·어두운 글자·속지 중심 정렬을 함께 지킨다. */
+/* 2026-08-25 — 국가 이름표 크기와 부채 간격을 한 계약으로 지킨다. */
 const kcTag = styleSource.slice(styleSource.indexOf('.kc-tag {'), styleSource.indexOf('.kc.chosen'));
 assert(/background: url\('img\/ui\/button\/nation_button\.webp'\)/.test(kcTag),
   '국가 이름표가 아직 CSS 명패다');
-assert(/width: calc\(var\(--pick-w\) \* \.70\)/.test(kcTag) && /aspect-ratio: 500 \/ 152/.test(kcTag),
-  '이름표 폭이 .70 이 아니다 — 키우면 이웃 이름표와 겹친다');
-assert(/padding: calc\(var\(--pick-w\) \* \.70 \* \.012\) 0 0/.test(kcTag),
+assert(/width: calc\(var\(--pick-w\) \* \.90\)/.test(kcTag) && /aspect-ratio: 500 \/ 152/.test(kcTag),
+  '이름표 폭이 카드 폭의 .90이 아니다');
+assert(/padding: calc\(var\(--pick-w\) \* \.90 \* \.012\) 0 0/.test(kcTag),
   '위여백이 없어 글자가 속지 중심보다 위로 뜬다');
+assert(/font-size: calc\(var\(--pick-w\) \* \.1131\)/.test(kcTag),
+  '확대한 이름표 글자가 카드 폭 비례 크기를 잃었다');
+assert(styleSource.includes("--x: calc(var(--pick-w) * -1.368)")
+    && styleSource.includes("--x: calc(var(--pick-w) * -.456)")
+    && styleSource.includes("--x: calc(var(--pick-w) * .456)")
+    && styleSource.includes("--x: calc(var(--pick-w) * 1.368)"),
+  '확대한 이름표에 맞춘 국가 카드 부채 간격이 아니다');
 assert(/color: #2e2317/.test(kcTag), '크림 속지 위에는 어두운 글자가 필요하다');
 assert(!/background: linear-gradient\(180deg, rgba\(24,18,12/.test(kcTag), '옛 CSS 명패 배경이 남아 있다');
-assert(styleSource.includes('#pick-overlay.chosen .kc-tag { font-size: calc(var(--pick-w) * .088); }'),
+assert(styleSource.includes('#pick-overlay.chosen .kc-tag { font-size: calc(var(--pick-w) * .1131); }'),
   '선택 뒤 이름표 글자가 카드 폭 비례 크기를 잃었다');
 assert(fs.existsSync(path.join(__dirname, '..', 'img', 'ui', 'button', 'nation_button.webp')),
   '명패 그림 파일이 없다');
@@ -2682,9 +2691,9 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-itemmeme1')
+assert(indexSource.includes('style.css?v=20260825-mobmeme1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
-    && indexSource.includes('js/intro.js?v=20260825-itemmeme1')
+    && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
   '인트로 UI·BGM 네 파일의 캐시 표식이 함께 갱신되지 않았다');
 
