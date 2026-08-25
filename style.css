@@ -3313,6 +3313,33 @@ body.in-dungeon .dungeon-stairs {
 #tutorial-begin-btn, #tutorial-summary-next, #siege-ending-close { min-height: 42px; padding: 9px 18px; background: #9a7229; }
 #tutorial-begin-btn:disabled { opacity: .45; cursor: default; }
 .tutorial-skip { position: absolute; top: 12px; right: 14px; border: 0; color: #c8ced8; background: none; cursor: pointer; }
+/* ---------- 손절부인 우상향 안내 배너 (본게임 · js/advisor.js) ----------
+ * 그림의 오른쪽 화선지에 기존 안내 본문 크기로 글씨를 얹는다. 전투를 막지 않으며
+ * 클릭하면 닫힌다. z-index 는 tutorial-guide(1300) 아래다. */
+.advisor-banner {
+  position: fixed; left: 50%; bottom: 140px; transform: translateX(-50%);
+  width: min(60vw, 720px); z-index: 1200; cursor: pointer;
+  filter: drop-shadow(0 6px 18px rgba(0,0,0,.45));
+}
+.advisor-banner.hidden { display: none; }
+.advisor-banner .advisor-art { display: block; width: 100%; height: auto; }
+.advisor-copy {
+  position: absolute; left: 36%; right: 7%; top: 15%; bottom: 17%;
+  display: flex; flex-direction: column; gap: 6px; color: #2b2118; pointer-events: none;
+}
+.advisor-name { font-size: clamp(12px, 1.3vw, 17px); color: #7a1f1f; }
+.advisor-text {
+  margin: 0; font-size: clamp(13px, 1.5vw, 20px); line-height: 1.55; word-break: keep-all;
+}
+.advisor-banner.show { animation: advisorIn .45s ease-out; }
+.advisor-banner.leave { animation: advisorOut .3s ease-in forwards; }
+@keyframes advisorIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(28px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+@keyframes advisorOut {
+  to { opacity: 0; transform: translateX(-50%) translateY(20px); }
+}
 .tutorial-guide {
   /* 2026-08-24(2차) — **정보창이 맨 아래**, 건너뛰기가 그 위다(사용자 지시로 순서를 뒤집었다).
    * 읽을 글이 화면 끝에 붙어야 눈이 한 곳에 머물고, 누를 것이 그 위로 올라와야 손이 글을

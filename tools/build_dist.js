@@ -19,7 +19,7 @@ const ROOT_FILES = Object.freeze([
   'index_v2.html',
 ]);
 const HEADER_FILE = '_headers';
-const EXPECTED_TRACKED_DIR_FILES = 561;   // 2026-08-25 — 대체지도 벡터 타일 16장 추가
+const EXPECTED_TRACKED_DIR_FILES = 563;   // 2026-08-26 — 손절부인 배너 스크립트·그림 추가
 const EXPECTED_TRACKED_DIR_MIB = 132.4;   // 2026-08-25 — 대체지도 타일 +1.36MiB
 const TRACKED_DIR_MIB_TOLERANCE = 1;
 const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;

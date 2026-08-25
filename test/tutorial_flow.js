@@ -22,6 +22,7 @@ const dataSource = readSrc(path.join(__dirname, '..', 'js', 'data.js'));
 const defsSource = readSrc(path.join(__dirname, '..', 'item_defs.js'));
 const appSource = readSrc(path.join(__dirname, '..', 'js', 'app.js'));
 const quickSource = readSrc(path.join(__dirname, '..', 'js', 'quick.js'));
+const advisorSource = readSrc(path.join(__dirname, '..', 'js', 'advisor.js'));
 const iconSource = readSrc(path.join(__dirname, '..', 'js', 'icons.js'));
 const audioSource = readSrc(path.join(__dirname, '..', 'js', 'audio.js'));
 const hitFxSource = readSrc(path.join(__dirname, '..', 'js', 'hit_fx.js'));
@@ -158,7 +159,39 @@ assert(indexSource.includes('id="control-help"'));
 assert(wasdSource.includes("? 'W·A·S·D 이동 · Shift 스태미너 질주 · 좌클릭 공격"));
 assert(tutorialSource.includes("text: (typeof wasdMode === 'function' && wasdMode())"));
 assert(tutorialSource.includes('W A S D 로 움직이고 Shift 로 달립니다. 좌클릭하면 앞쪽의 적이 한꺼번에 맞습니다.'));
-assert(loopSource.includes("? '⌨ W·A·S·D로 이동하고 Shift로 질주하세요. 좌클릭은 앞쪽 부채꼴 공격입니다.'"));
+assert(!loopSource.includes('⌨ W·A·S·D로 이동하고'), '옛 입성 로그가 남아 있다 — 손절부인 배너와 중복');
+assert(loopSource.includes("if (typeof tickAdvisor === 'function') tickAdvisor(gdt);"));
+assert(loopSource.includes("if (typeof resetAdvisorRuntimeState === 'function') resetAdvisorRuntimeState();"));
+assert(indexSource.includes('id="advisor-banner"'));
+assert(indexSource.includes('js/advisor.js?v=20260826-advisor1'));
+assert(indexSource.includes('손절부인 우상향(右上向)'));
+assert(advisorSource.includes('W·A·S·D로 움직이고, Shift로 질주하고, 좌클릭으로 앞쪽을 벱니다. 지도를 클릭해도 행군합니다. 무릇 전세란 우상향이어야 하는 법.')
+    && advisorSource.includes('공력은 스킬 넷이 함께 쓰는 자원입니다. 적을 처치하면 차오르고, 급할 땐 T의 공력 물약을 드십시오. 바닥에서 파는 자, 고점에서 웁니다.')
+    && advisorSource.includes('Shift 질주는 초록 스태미너를 씁니다. 바닥나면 걸으면서 차오르길 기다려야 합니다. 급등 뒤엔 조정이 오는 법 — 배분이 승부입니다.'),
+  '손절부인 확정 원고 세 건이 바뀌었다');
+assert(advisorSource.includes('sessionStorage.getItem(`advisorSeen_${key}_v1`)')
+    && advisorSource.includes('sessionStorage.setItem(`advisorSeen_${key}_v1`, \'1\')')
+    && advisorSource.includes("tutorialModeActive()) return")
+    && advisorSource.includes('textEl.textContent = tip.text')
+    && advisorSource.includes("el.addEventListener('click', hideAdvisorBanner)"),
+  '손절부인 배너의 세션 1회·튜토리얼 차단·CSP 안전 닫기 계약이 깨졌다');
+assert(advisorSource.includes('function resetAdvisorRuntimeState()')
+    && advisorSource.includes('clearTimeout(advisorState.hideTimer)')
+    && !indexSource.includes('onclick='),
+  '손절부인 배너 타이머 리셋이 없거나 인라인 이벤트가 추가됐다');
+assert(styleSource.includes('width: min(60vw, 720px)')
+    && styleSource.includes('left: 36%; right: 7%; top: 15%; bottom: 17%')
+    && styleSource.includes('font-size: clamp(12px, 1.3vw, 17px)')
+    && styleSource.includes('font-size: clamp(13px, 1.5vw, 20px)')
+    && styleSource.includes('z-index: 1200'),
+  '손절부인 배너가 기존 안내 글씨 크기·화선지 배치·비차단 층위를 벗어났다');
+assert(tuneSource.includes('ADVISOR_SHOW_SEC: 8')
+    && tuneSource.includes('ADVISOR_GAP_SEC: 12')
+    && tuneSource.includes('ADVISOR_INTRO_DELAY_SEC: 2')
+    && tuneSource.includes('ADVISOR_MP_TIP_PCT: 30'),
+  '손절부인 배너의 표시 시간·간격·첫 안내·공력 문턱 기본값이 바뀌었다');
+assert(fs.existsSync(path.join(__dirname, '..', 'img', 'ui', 'tutorial', 'woo_sang_hyang.webp')),
+  '손절부인 배너 그림이 없다');
 assert(wasdSource.includes('player.vel = {'));
 assert(!wasdSource.includes('player.pos = next'));
 assert(squadSource.includes('tickVel(gdt)'));
@@ -1808,7 +1841,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-skillfx2'));
-assert(indexSource.includes('style.css?v=20260826-mobfix1'));
+assert(indexSource.includes('style.css?v=20260826-advisor1'));
 assert(styleSource.includes('--arrow-len: 170px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -1927,7 +1960,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-mobfix1'));
+assert(indexSource.includes('style.css?v=20260826-advisor1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -1937,7 +1970,7 @@ assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
 assert(indexSource.includes('js/data.js?v=20260826-outskirt1'));
 assert(indexSource.includes('js/preheat.js?v=20260826-preheat3')
-    && indexSource.includes('js/loop.js?v=20260826-preheat1')
+    && indexSource.includes('js/loop.js?v=20260826-advisor1')
     && indexSource.indexOf('js/preheat.js') < indexSource.indexOf('js/loop.js'));
 assert(loopSource.includes("typeof preheatCombatSheets === 'function'")
     && loopSource.includes('preheatCombatSheets(playerKingdom, myType)'));
@@ -2828,7 +2861,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-mobfix1')
+assert(indexSource.includes('style.css?v=20260826-advisor1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

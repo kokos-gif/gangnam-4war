@@ -1,0 +1,112 @@
+/* ===================================================================
+ * 강남 4국 대장전 — advisor.js : 손절부인 우상향(右上向) 안내 배너 (강남 전용)
+ *
+ * 본게임 중간중간 조작·자원 요령을 두루마리 배너로 알려준다. 전투를 멈추지 않고
+ * 몇 초 뒤 스스로 사라지며, 같은 안내는 세션당 한 번만 나온다(심사 첫 방문 기준).
+ * 튜토리얼의 #tutorial-guide 와는 별개 — 이 파일은 본게임에서만 돈다.
+ * =================================================================== */
+'use strict';
+
+function advisorTune(key, dflt) {
+  const raw = typeof TUNE === 'object' ? (TUNE[key] ?? dflt) : dflt;
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : dflt;
+}
+
+const ADVISOR_TIPS = Object.freeze([
+  Object.freeze({
+    key: 'intro',
+    text: 'W·A·S·D로 움직이고, Shift로 질주하고, 좌클릭으로 앞쪽을 벱니다. 지도를 클릭해도 행군합니다. 무릇 전세란 우상향이어야 하는 법.',
+    ready(s) { return s.mainElapsed >= advisorTune('ADVISOR_INTRO_DELAY_SEC', 2); },
+  }),
+  Object.freeze({
+    key: 'mp',
+    text: '공력은 스킬 넷이 함께 쓰는 자원입니다. 적을 처치하면 차오르고, 급할 땐 T의 공력 물약을 드십시오. 바닥에서 파는 자, 고점에서 웁니다.',
+    ready() {
+      if (typeof playerMp !== 'number' || typeof mpMax !== 'function') return false;
+      const max = mpMax();
+      return max > 0 && playerMp < max * advisorTune('ADVISOR_MP_TIP_PCT', 30) / 100;
+    },
+  }),
+  Object.freeze({
+    key: 'stamina',
+    text: 'Shift 질주는 초록 스태미너를 씁니다. 바닥나면 걸으면서 차오르길 기다려야 합니다. 급등 뒤엔 조정이 오는 법 — 배분이 승부입니다.',
+    ready() {
+      return typeof player !== 'undefined' && !!player && player.stamina <= 0;
+    },
+  }),
+]);
+
+const advisorState = { mainElapsed: 0, lastShownAt: -Infinity, hideTimer: 0, wired: false };
+
+function advisorSeen(key) {
+  try { return sessionStorage.getItem(`advisorSeen_${key}_v1`) === '1'; } catch (e) { return true; }
+}
+function advisorMarkSeen(key) {
+  try { sessionStorage.setItem(`advisorSeen_${key}_v1`, '1'); } catch (e) {}
+}
+function advisorBannerEl() { return document.getElementById('advisor-banner'); }
+function advisorVisible() {
+  const el = advisorBannerEl();
+  return !!(el && !el.classList.contains('hidden'));
+}
+function hideAdvisorBanner() {
+  const el = advisorBannerEl();
+  if (!el || el.classList.contains('hidden')) return;
+  if (advisorState.hideTimer) { clearTimeout(advisorState.hideTimer); advisorState.hideTimer = 0; }
+  el.classList.remove('show');
+  el.classList.add('leave');
+  // 2026-08-26 — 탭이 비활성이어도 퇴장 애니메이션 뒤 확실히 치운다.
+  advisorState.hideTimer = setTimeout(() => {
+    el.classList.remove('leave');
+    el.classList.add('hidden');
+    advisorState.hideTimer = 0;
+  }, 320);
+}
+function showAdvisorBanner(tip) {
+  const el = advisorBannerEl();
+  if (!el) return false;
+  const textEl = el.querySelector('.advisor-text');
+  if (!textEl) return false;
+  if (advisorState.hideTimer) { clearTimeout(advisorState.hideTimer); advisorState.hideTimer = 0; }
+  textEl.textContent = tip.text;
+  el.classList.remove('hidden', 'leave');
+  void el.offsetWidth;
+  el.classList.add('show');
+  if (!advisorState.wired) {
+    el.addEventListener('click', hideAdvisorBanner);
+    advisorState.wired = true;
+  }
+  advisorState.hideTimer = setTimeout(hideAdvisorBanner, advisorTune('ADVISOR_SHOW_SEC', 8) * 1000);
+  return true;
+}
+/* loop.js 의 typeof 가드가 부른다. gdt = 게임초. */
+function tickAdvisor(gdt) {
+  if (typeof document === 'undefined') return;
+  if (typeof tutorialModeActive === 'function' && tutorialModeActive()) return;
+  advisorState.mainElapsed += Math.max(0, Number(gdt) || 0);
+  if (advisorVisible()) return;
+  if (advisorState.mainElapsed - advisorState.lastShownAt < advisorTune('ADVISOR_GAP_SEC', 12)) return;
+  for (const tip of ADVISOR_TIPS) {
+    if (advisorSeen(tip.key)) continue;
+    let ok = false;
+    try { ok = !!tip.ready(advisorState); } catch (e) { ok = false; }
+    if (!ok) continue;
+    if (showAdvisorBanner(tip)) {
+      advisorMarkSeen(tip.key);
+      advisorState.lastShownAt = advisorState.mainElapsed;
+    }
+    return;
+  }
+}
+
+/* 2026-08-26 — 새 게임이 이전 판의 배너 타이머와 화면 상태를 이어받지 않게 한다. */
+function resetAdvisorRuntimeState() {
+  if (advisorState.hideTimer) clearTimeout(advisorState.hideTimer);
+  advisorState.mainElapsed = 0;
+  advisorState.lastShownAt = -Infinity;
+  advisorState.hideTimer = 0;
+  const el = advisorBannerEl();
+  if (!el) return;
+  el.classList.remove('show', 'leave');
+  el.classList.add('hidden');
+}

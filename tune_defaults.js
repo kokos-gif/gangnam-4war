@@ -54,6 +54,10 @@ const TUNE_DEFAULTS = {
   HIT_FX_FLASH_1_ALPHA: 0.035, HIT_FX_FLASH_2_ALPHA: 0.09, HIT_FX_FLASH_3_ALPHA: 0.22, HIT_FX_FLASH_4_ALPHA: 0.46,
   HIT_FX_DAMAGE_1_SCALE: 0.9, HIT_FX_DAMAGE_2_SCALE: 1.15, HIT_FX_DAMAGE_3_SCALE: 1.55, HIT_FX_DAMAGE_4_SCALE: 2,
   HIT_FX_SHAKE_DECAY_PX_PER_SEC: 20, HIT_FX_FLASH_DECAY_PER_SEC: 2,
+  ADVISOR_SHOW_SEC: 8,         // 손절부인 배너 표시 시간(실시간 초)
+  ADVISOR_GAP_SEC: 12,         // 배너 간 최소 간격(게임초) — 겹침 방지
+  ADVISOR_INTRO_DELAY_SEC: 2,  // 입성 안내까지 대기(게임초)
+  ADVISOR_MP_TIP_PCT: 30,      // 공력 안내 문턱(% · 시작 50%보다 낮아야 즉발 안 함)
   SFX_MAX_PER_SEC: 6,
   SFX_HIT_VOLUME: 0.2, SFX_HIT_FREQ: 110, SFX_HIT_MS: 65,
   SFX_COIN_VOLUME: 0.18, SFX_COIN_FREQ: 880, SFX_COIN_MS: 140,
@@ -729,6 +733,12 @@ const TUNE_GROUPS = [
     ['HIT_FX_DAMAGE_4_SCALE', '4단 피해 숫자', '×'],
     ['HIT_FX_SHAKE_DECAY_PX_PER_SEC', '흔들림 선형 감쇠', 'px/실시간 초'],
     ['HIT_FX_FLASH_DECAY_PER_SEC', '섬광 선형 감쇠', '알파/실시간 초'],
+  ]},
+  { cat: 'combat', title: '📜 손절부인 안내 배너', items: [
+    ['ADVISOR_SHOW_SEC', '배너 표시 시간', '실시간 초 — 클릭하면 즉시 닫힘'],
+    ['ADVISOR_GAP_SEC', '배너 최소 간격', '게임초 — 안내가 연달아 겹치지 않게 대기'],
+    ['ADVISOR_INTRO_DELAY_SEC', '입성 안내 대기', '게임초 — 본게임 입성 뒤 첫 안내까지'],
+    ['ADVISOR_MP_TIP_PCT', '공력 안내 문턱', '% — 현재 공력이 최대치의 이 비율 미만일 때'],
   ]},
   { cat: 'combat', title: '🔊 효과음', items: [
     ['SFX_MAX_PER_SEC', '효과음 초당 상한', '종류별 개/실시간 초 — 대규모 전투 연속음을 제한'],
