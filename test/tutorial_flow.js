@@ -1669,7 +1669,20 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-genart1'));
+assert(indexSource.includes('style.css?v=20260825-sagefit1'));
+/* 2026-08-25 — 도사·장군 대화창 글씨 키우기. 옛 값으로 돌아가면 본문이 16px 로 작아진다.
+ * 칸을 안 넓히고 폰트만 올리면 글자가 종이를 넘으므로 둘을 함께 못 박는다. */
+const sageArtBlock = styleSource.slice(styleSource.indexOf('#npc-talk.game-ui-frame.sage-art {'));
+assert(/#npc-talk\.game-ui-frame\.sage-art \{[^}]*width: min\(1030px/.test(sageArtBlock),
+  '도사·장군 대화창이 아직 880px 이다 — 글자 칸이 창의 30% 밖에 안 된다');
+assert(/#npc-talk-content \{[^}]*inset: 37% 8% 35% 57%/.test(sageArtBlock),
+  '글자 칸이 옛 inset(43% 10% 31% 60%)이다 — 그림 12장 실측 종이 영역을 덜 쓴다');
+assert(/#npc-talk-body \{ font-size: clamp\(19px, 2\.1vw, 24px\)/.test(sageArtBlock),
+  '본문이 옛 clamp(12px,1.45vw,16px) 이다');
+assert(!/clamp\(12px, 1\.45vw, 16px\)/.test(sageArtBlock), '옛 16px 본문 상한이 남아 있다');
+/* 도사와 장군은 한 블록을 함께 쓴다 — 진영별 분기가 생기면 12장 공통 계약이 깨진다. */
+assert(!/\.sage-art\.f-(wei|shu|wu|jin)|sage-art\[data-kingdom/.test(styleSource),
+  '도사·장군 대화창에 진영별 분기가 생겼다 — 한 블록으로 유지할 것');
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1764,7 +1777,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-genart1'));
+assert(indexSource.includes('style.css?v=20260825-sagefit1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -2613,7 +2626,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-genart1')
+assert(indexSource.includes('style.css?v=20260825-sagefit1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

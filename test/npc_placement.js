@@ -548,12 +548,12 @@ const npcSource = readSrc(path.join(ROOT, 'js/npcs.js'));
 const tuneSource = readSrc(path.join(ROOT, 'tune_defaults.js'));
 assert(html.includes('id="npc-talk"') && html.includes('id="npc-talk-portrait"') && html.includes('id="npc-talk-thanks"'));
 assert(css.includes('#npc-talk-portrait::before') && css.includes('#npc-talk-actions button'));
-assert(/#npc-talk\.game-ui-frame\.sage-art \{[^}]*width:\s*min\(880px, calc\(100vw - 24px\)\)[^}]*aspect-ratio:\s*1681 \/ 936/.test(css),
-  '도사 대화창이 16:9 원본 비율과 화면 안전 폭을 유지하지 않는다');
-assert(/#npc-talk\.game-ui-frame\.sage-art #npc-talk-head \{[^}]*inset:\s*32% 10% auto 60%[^}]*font-size:\s*clamp\(12px, 1\.5vw, 17px\)[^}]*line-height:\s*1\.25/.test(css)
-    && /#npc-talk\.game-ui-frame\.sage-art #npc-talk-content \{[^}]*inset:\s*43% 10% 31% 60%/.test(css)
-    && /#npc-talk\.game-ui-frame\.sage-art #npc-talk-actions \{[^}]*inset:\s*auto 10% 26% 60%/.test(css),
-  '도사·장군 그림 12종의 공통 글자 안전 구역이 바뀌었다');
+assert(/#npc-talk\.game-ui-frame\.sage-art \{[^}]*width:\s*min\(1030px, calc\(100vw - 24px\)\)[^}]*aspect-ratio:\s*1681 \/ 936/.test(css),
+  '도사·장군 대화창이 16:9 원본 비율과 1030px 화면 안전 폭을 유지하지 않는다');
+assert(/#npc-talk\.game-ui-frame\.sage-art #npc-talk-head \{[^}]*inset:\s*30% 8% auto 57%[^}]*font-size:\s*clamp\(19px, 2\.1vw, 24px\)[^}]*line-height:\s*1\.25/.test(css)
+    && /#npc-talk\.game-ui-frame\.sage-art #npc-talk-content \{[^}]*inset:\s*37% 8% 35% 57%/.test(css)
+    && /#npc-talk\.game-ui-frame\.sage-art #npc-talk-actions \{[^}]*inset:\s*auto 8% 25% 57%/.test(css),
+  '도사·장군 그림 12종의 확대 글자 안전 구역이 바뀌었다');
 assert(/#npc-talk\.game-ui-frame\.sage-art #npc-talk-portrait \{ display:\s*none; \}/.test(css),
   '도사 그림 모드에서 이모지 초상화 칸이 그림 위에 남는다');
 assert(/#npc-talk\.game-ui-frame\.sage-art \{[^}]*background:[^;}]*var\(--sage-art\)[^;}]*!important/.test(css)
@@ -625,7 +625,7 @@ assert(/function resetNpcCue\(/.test(npcSource)
     && /document\.removeEventListener\('keydown', npcCueKeydown\)/.test(npcSource)
     && /function clearAmbientNpcs\(\) \{\s*resetNpcCue\(\)/.test(npcSource),
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
-assert(html.includes('style.css?v=20260825-genart1')
+assert(html.includes('style.css?v=20260825-sagefit1')
     && html.includes('tune_defaults.js?v=20260825-herotalk1')
     && html.includes('js/npcs.js?v=20260825-genart1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');

@@ -1630,12 +1630,14 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   background: linear-gradient(#f2c35e, #b67820); color: var(--ink); font-weight: 800;
 }
 
-/* 2026-08-25 — 도사·장군 대화창. 그림 한 장이 창 전체(인물+족자)라 종이·테두리를 걷어내고
- * 글자는 족자의 빈 칸에만 앉힌다. 아래 네 값(x 60~90% · y 32~74%)은 도사 8장과 장군 4장,
- * 열두 장을 픽셀로 전수 검사해 얻은 공통 안전 구역이다. 인물 폭이 장마다 다르므로(41~57%)
- * 픽셀 고정값을 쓰면 어떤 장에서는 글자가 도포·갑주 위로 얹힌다 — 반드시 백분율로 둘 것. */
+/* 2026-08-25 — 글씨가 너무 작다는 지적(사용자)에 따라 레이아웃을 다시 짰다.
+ * 폰트만 올리면 칸을 넘치므로 칸을 먼저 넓혔다 — 근거는 그림 12장 픽셀 전수조사다.
+ *   종이(크림) 영역: 가로 55.4%~93.8% · 세로 28.8%~76.0% (12장 최악값 기준)
+ *   옛 값(가로 60~90 · 세로 32~74)은 그 안에서도 지나치게 안쪽이라 칸이 창의 30%뿐이었다.
+ *   새 값(가로 57~92 · 세로 30~75)은 최악 장에도 1.6%p 이상 여유를 남긴다.
+ * 그림을 갈면 위 네 수를 다시 재서 고칠 것. 도사 8장·장군 4장이 이 블록을 함께 쓴다. */
 #npc-talk.game-ui-frame.sage-art {
-  width: min(880px, calc(100vw - 24px)); aspect-ratio: 1681 / 936; padding-bottom: 0;
+  width: min(1030px, calc(100vw - 24px)); aspect-ratio: 1681 / 936; padding-bottom: 0;
   /* 뒤에 로드되는 범용 액자 테마가 background-image를 !important로 고정하므로
    * 도사 원화 모드에서만 더 구체적으로 걷어낸다. */
   background: transparent var(--sage-art) center / contain no-repeat !important;
@@ -1643,20 +1645,20 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 }
 #npc-talk.game-ui-frame.sage-art::before { display: none; }
 #npc-talk.game-ui-frame.sage-art #npc-talk-head {
-  position: absolute; inset: 32% 10% auto 60%;
-  padding: 0; border-bottom: 0; font-size: clamp(12px, 1.5vw, 17px); line-height: 1.25;
+  position: absolute; inset: 30% 8% auto 57%;
+  padding: 0; border-bottom: 0; font-size: clamp(19px, 2.1vw, 24px); line-height: 1.25;
 }
 #npc-talk.game-ui-frame.sage-art #npc-talk-portrait { display: none; }
 #npc-talk.game-ui-frame.sage-art #npc-talk-content {
-  position: absolute; inset: 43% 10% 31% 60%;
+  position: absolute; inset: 37% 8% 35% 57%;
   grid-template-columns: 1fr; gap: 0; padding: 0; align-items: start; overflow: auto;
 }
-#npc-talk.game-ui-frame.sage-art #npc-talk-body { font-size: clamp(12px, 1.45vw, 16px); line-height: 1.5; }
-#npc-talk.game-ui-frame.sage-art #npc-talk-gift { margin-top: 6px; font-size: clamp(11px, 1.25vw, 14px); }
+#npc-talk.game-ui-frame.sage-art #npc-talk-body { font-size: clamp(19px, 2.1vw, 24px); line-height: 1.45; }
+#npc-talk.game-ui-frame.sage-art #npc-talk-gift { margin-top: 8px; font-size: clamp(15px, 1.7vw, 19px); }
 #npc-talk.game-ui-frame.sage-art #npc-talk-actions {
-  position: absolute; inset: auto 10% 26% 60%; padding: 0; justify-content: flex-end;
+  position: absolute; inset: auto 8% 25% 57%; padding: 0; justify-content: flex-end;
 }
-#npc-talk.game-ui-frame.sage-art #npc-talk-actions button { padding: 4px 12px; font-size: clamp(11px, 1.2vw, 14px); }
+#npc-talk.game-ui-frame.sage-art #npc-talk-actions button { padding: 6px 16px; font-size: clamp(15px, 1.7vw, 19px); }
 
 /* ===== 던전 B1 ===== */
 .dungeon-gate {
