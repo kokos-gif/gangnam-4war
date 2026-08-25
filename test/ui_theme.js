@@ -144,7 +144,8 @@ assert(shopItemsCss.includes('overflow-y: auto')
 assert(shopItemCss.includes('min-width: 0') && shopItemCss.includes('overflow: hidden'),
   '상점 행이 좁은 칸 안에서 내용 넘침을 막지 않는다');
 assert(shopInfoCss.includes('min-width: 0'), '상점 설명이 flex 최소 너비 때문에 판매 버튼을 밖으로 민다');
-assert(mainCss.includes('.shop-info b { overflow-wrap: anywhere; }'), '긴 아이템 이름의 줄바꿈 규칙이 없다');
+assert(mainCss.includes('.shop-info b { overflow-wrap: anywhere; word-break: keep-all; }'),
+  '긴 아이템 이름의 안전한 줄바꿈 규칙이 없다');
 assert(mainCss.includes('#shop-head { flex: 0 0 auto; }'), '상점 닫기 버튼이 있는 머리줄이 스크롤에 밀릴 수 있다');
 assert(!html.includes('id="cavalry-advance-btn"'), '기병 전직 버튼이 HUD 빠른칸에 중복으로 남아 있다');
 assert(html.includes('class="stable-advance-btn hidden"'),
@@ -236,5 +237,15 @@ for (const panel of panels) assert(panel.classList.values.has('game-ui-frame'));
 /* 2026-08-25 — 노잣돈 줄은 금화 그림으로 보상임을 드러내야 한다. */
 assert(mainCss.includes('#npc-talk-gift::before') && mainCss.includes('img/item/etc/coin_a_01.webp'),
   '노잣돈 줄에 엽전 그림이 없다');
+
+/* 2026-08-25 — 무기 9종의 확정 밈 이름과 한자, 상점 이름줄의 한자 덩어리를 함께 고정한다. */
+const itemDefsSource = fs.readFileSync(path.join(__dirname, '..', 'item_defs.js'), 'utf8');
+for (const n of ['보유세공 단검(保有稅工)', '양도세공 검(讓渡稅工)', '재초환격의 검(再超還擊)',
+                 '분담궁(分擔弓)', '고점의 활(高點)', '상투잡이 궁',
+                 '양도의 창(讓渡)', '똘똘한 창', '신고가의 창(新高價)']) {
+  assert(itemDefsSource.includes(`"${n}"`), `무기 밈 이름이 사라졌다: ${n}`);
+}
+assert(/\.shop-info b \{[^}]*word-break: keep-all/.test(mainCss),
+  '상점 이름줄에 keep-all 이 없다 — 한자 괄호가 한복판에서 갈린다');
 
 console.log('ui_theme: single placeholder frame · no selector/persistence · intro framed OK');

@@ -1705,7 +1705,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-goldcoin1'));
+assert(indexSource.includes('style.css?v=20260825-weaponmeme1'));
 /* 2026-08-25 — 도사·장군 대화창 글씨 키우기. 옛 값으로 돌아가면 본문이 16px 로 작아진다.
  * 칸을 안 넓히고 폰트만 올리면 글자가 종이를 넘으므로 둘을 함께 못 박는다. */
 const sageArtBlock = styleSource.slice(styleSource.indexOf('#npc-talk.game-ui-frame.sage-art {'));
@@ -1813,12 +1813,14 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-goldcoin1'));
+assert(indexSource.includes('style.css?v=20260825-weaponmeme1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
 assert(indexSource.includes('tune_defaults.js?v=20260825-herotalk1'));
-assert(indexSource.includes('item_defs.js?v=20260823-signpad'));
+assert(indexSource.includes('item_defs.js?v=20260825-weaponmeme1'));
+assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
+  '재초환 한자 표기가 도사와 무기에서 갈렸다');
 assert(indexSource.includes('js/data.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
@@ -2675,7 +2677,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-goldcoin1')
+assert(indexSource.includes('style.css?v=20260825-weaponmeme1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

@@ -14,19 +14,19 @@
  */
 window.ITEM_DEFS = [
   // 검 — 보병 전용
-  { id: "worn_dagger", name: "낡은 단검", png: "img/item/sword/worn_dagger.png", tier: 1, cat: "sword", row: 3, stats: { atk: 0.05, critc: 0.02 } },
-  { id: "sharp_sword", name: "날카로운 검", png: "img/item/sword/B_sharp_sword.png", tier: 3, cat: "sword", row: 3, stats: { atk: 0.12, critc: 0.04 } },
-  { id: "king_sword", name: "군주의 검", png: "img/item/sword/A_king_sword.png", tier: 6, cat: "sword", row: 3, stats: { atk: 0.28, critc: 0.09 } },
+  { id: "worn_dagger", name: "보유세공 단검(保有稅工)", png: "img/item/sword/worn_dagger.png", tier: 1, cat: "sword", row: 3, stats: { atk: 0.05, critc: 0.02 } },
+  { id: "sharp_sword", name: "양도세공 검(讓渡稅工)", png: "img/item/sword/B_sharp_sword.png", tier: 3, cat: "sword", row: 3, stats: { atk: 0.12, critc: 0.04 } },
+  { id: "king_sword", name: "재초환격의 검(再超還擊)", png: "img/item/sword/A_king_sword.png", tier: 6, cat: "sword", row: 3, stats: { atk: 0.28, critc: 0.09 } },
 
   // 창 — 창병 전용
-  { id: "iron_spear", name: "철 창", png: "img/item/spear/C_iron_spear.png", tier: 1, cat: "spear", row: 4, stats: { atk: 0.05, atkspd: 0.03 } },
-  { id: "general_spear", name: "장군 창", png: "img/item/spear/B_general_spear.png", tier: 3, cat: "spear", row: 4, stats: { atk: 0.12, atkspd: 0.06 } },
-  { id: "hwando", name: "환도", png: "img/item/spear/A_hwando.png", tier: 6, cat: "spear", row: 4, stats: { atk: 0.28, atkspd: 0.14 } },
+  { id: "iron_spear", name: "양도의 창(讓渡)", png: "img/item/spear/C_iron_spear.png", tier: 1, cat: "spear", row: 4, stats: { atk: 0.05, atkspd: 0.03 } },
+  { id: "general_spear", name: "똘똘한 창", png: "img/item/spear/B_general_spear.png", tier: 3, cat: "spear", row: 4, stats: { atk: 0.12, atkspd: 0.06 } },
+  { id: "hwando", name: "신고가의 창(新高價)", png: "img/item/spear/A_hwando.png", tier: 6, cat: "spear", row: 4, stats: { atk: 0.28, atkspd: 0.14 } },
 
   // 활 — 궁병 전용
-  { id: "bamboo_bow", name: "대나무 활", png: "img/item/bow/C_bamboo_bow.png", tier: 1, cat: "bow", row: 5, stats: { atkspd: 0.05, critc: 0.02 } },
-  { id: "horn_bow", name: "고급 각궁", png: "img/item/bow/B_horn_bow.png", tier: 3, cat: "bow", row: 5, stats: { atkspd: 0.12, critc: 0.04 } },
-  { id: "gold_bow", name: "금장식 활", png: "img/item/bow/A_gold_bow.png", tier: 6, cat: "bow", row: 5, stats: { atkspd: 0.28, critc: 0.09 } },
+  { id: "bamboo_bow", name: "분담궁(分擔弓)", png: "img/item/bow/C_bamboo_bow.png", tier: 1, cat: "bow", row: 5, stats: { atkspd: 0.05, critc: 0.02 } },
+  { id: "horn_bow", name: "고점의 활(高點)", png: "img/item/bow/B_horn_bow.png", tier: 3, cat: "bow", row: 5, stats: { atkspd: 0.12, critc: 0.04 } },
+  { id: "gold_bow", name: "상투잡이 궁", png: "img/item/bow/A_gold_bow.png", tier: 6, cat: "bow", row: 5, stats: { atkspd: 0.28, critc: 0.09 } },
 
   // 방패 — 공용 장신구
   { id: "ironwood_shield", name: "금속방패", png: "img/item/shield/C_ironwood_shield.png", tier: 1, cat: "shield", row: 4, stats: { def: 0.05, dodge: 0.02 } },

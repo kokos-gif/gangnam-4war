@@ -1778,7 +1778,8 @@ body.in-dungeon .dungeon-stairs {
 .shop-icon { font-size: 22px; }
 .shop-png { width: 34px; height: 34px; object-fit: contain; }
 .shop-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.shop-info b { overflow-wrap: anywhere; }
+/* 2026-08-25 — 좁은 상점 이름줄에서 한자 괄호가 글자 중간에 갈라지지 않게 한다. */
+.shop-info b { overflow-wrap: anywhere; word-break: keep-all; }
 .shop-info small { color: var(--ink-soft); font-size: var(--fs-xs); }
 .shop-tier { white-space: nowrap; }
 .shop-buy {
