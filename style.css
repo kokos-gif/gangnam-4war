@@ -598,14 +598,16 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 .kc-tag {
   position: absolute; left: 50%; bottom: calc(var(--pick-w) * -.30);
   transform: translateX(-50%);
-  /* 2026-08-24 — 위로 옮긴 카드의 지역명이 밝은 배경에서도 읽히도록 명패를 깐다. */
-  padding: .16em .72em;
-  font-size: clamp(14px, 1.5vw, 24px); font-weight: 900; letter-spacing: .1em;
-  color: #f7ecd2;
-  background: linear-gradient(180deg, rgba(24,18,12,.9), rgba(12,9,6,.94));
-  border: 1px solid var(--gilt); border-radius: 3px;
-  box-shadow: 0 4px 14px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,214,120,.22);
-  text-shadow: 0 1px 3px #000;
+  /* 2026-08-25 — CSS 명패를 국가 선택 명패 그림으로 갈고 속지 중심에 글자를 맞춘다.
+   * 폭 .70 은 이웃 이름표와 부딪히지 않는 상한이고, 위여백 .012 는 글자를 속지의 세로 중심에 둔다.
+   * 글자 크기는 카드 폭에 비례시켜 넓은 화면에서도 명패 속지를 넘지 않게 한다. */
+  width: calc(var(--pick-w) * .70); aspect-ratio: 500 / 152; height: auto;
+  padding: calc(var(--pick-w) * .70 * .012) 0 0;
+  display: flex; align-items: center; justify-content: center;
+  background: url('img/ui/button/nation_button.webp') center / 100% 100% no-repeat;
+  border: 0; border-radius: 0; box-shadow: none;
+  font-size: calc(var(--pick-w) * .088); font-weight: 900; letter-spacing: .1em;
+  color: #2e2317; text-shadow: 0 1px 0 rgba(255, 246, 226, .55);
   white-space: nowrap;
 }
 .kc.chosen {
@@ -629,7 +631,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   to { transform: translate(calc(-50% + var(--x) * .62), var(--pick-tuck-y)) rotate(calc(var(--a) * .4)) scale(.44); }
 }
 #pick-overlay.chosen .kc:not(.chosen):hover { filter: brightness(.95); }
-#pick-overlay.chosen .kc-tag { font-size: var(--fs-sm); }
+/* 2026-08-25 — 선택 뒤에도 카드 폭 비례 글자 크기를 유지해 명패 안에 맞춘다. */
+#pick-overlay.chosen .kc-tag { font-size: calc(var(--pick-w) * .088); }
 
 #pick-stage {
   position: absolute; left: 50%; top: 47%; z-index: 6;
