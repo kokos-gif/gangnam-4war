@@ -73,6 +73,32 @@ function triggerScreenShake(px) {
 function triggerSkillScreenShake(mul = 1) {
   return triggerScreenShake(hitFxTune('SKILL_CAST_SHAKE_PX', 5.5) * mul);
 }
+/* 2026-08-25 — 스킬별 부가 연출. combat.js 의 playerSkillCastFeedback 이 typeof 가드로 부른다.
+ * ⚠ test/combat_math.js 의 skillFeedbackProbe 가 map·DOM 없는 노드 환경에서 이 경로를
+ * 지나므로 아래 가드를 절대 빼지 말 것. 섬광(hitFxState.flashAlpha)도 더하지 말 것 —
+ * 같은 테스트가 스킬 발동의 flash === 0 을 계약으로 고정하고 있다. */
+function playerSkillCastFx(skillNo) {
+  if (skillNo === 2) spawnSkill2Ring();
+}
+function spawnSkill2Ring() {
+  if (typeof document === 'undefined' || typeof map === 'undefined' || !map) return;
+  if (typeof player === 'undefined' || !player || !player.pos) return;
+  const layer = document.getElementById('fx-layer');
+  if (!layer) return;
+  const radius = typeof playerSkill2Radius === 'function' ? playerSkill2Radius() : 60;
+  // m → 화면 px: 중심과 동쪽으로 radius m 떨어진 점을 각각 투영해 차이를 잰다.
+  const center = map.project(player.pos);
+  const lngPerM = 1 / (111320 * Math.cos(player.pos[1] * Math.PI / 180));
+  const edge = map.project([player.pos[0] + radius * lngPerM, player.pos[1]]);
+  const r = Math.max(24, Math.abs(edge.x - center.x));
+  const d = document.createElement('div');
+  d.className = 'skill2-ring';
+  d.style.left = `${center.x}px`;
+  d.style.top = `${center.y}px`;
+  d.style.setProperty('--ring-r', `${r.toFixed(1)}px`);
+  layer.appendChild(d);
+  setTimeout(() => d.remove(), 500);
+}
 function hitFxFrame(ts) {
   hitFxState.raf = 0;
   const elapsed = hitFxState.lastTs ? Math.max(0, (ts - hitFxState.lastTs) / 1000) : 0;
@@ -120,6 +146,25 @@ function playPlayerHitFeedback(attacker, defender, grade = HIT_FX_GRADE.NORMAL) 
   if (typeof pauseSquadSprite === 'function') {
     pauseSquadSprite(attacker, fx.stopMs);
     pauseSquadSprite(defender, fx.stopMs);
+  }
+  /* 2026-08-25 — 몹 피격 플래시. 부대의 .hit-react 에 해당하는 것이 몹에는 없었다.
+   * damageMob(공유 mob.js)이 이미 이 함수를 부르므로 여기(비공유)서 몹만 가려 붙인다. */
+  if (defender && defender.el && defender.el.classList
+      && defender.el.classList.contains('mob-marker')) {
+    const el = defender.el;
+    const inner = el.querySelector('.mob-inner');
+    if (inner) {
+      el.style.setProperty('--hit-ms',
+        `${Math.max(0, hitFxTune('HIT_FLASH_MS', 80))}ms`);
+      el.classList.remove('mob-hit');
+      void inner.offsetWidth;                 // 리플로우로 애니메이션 재시작
+      el.classList.add('mob-hit');
+      if (defender.mobHitFlashTimer) clearTimeout(defender.mobHitFlashTimer);
+      defender.mobHitFlashTimer = setTimeout(() => {
+        el.classList.remove('mob-hit');
+        defender.mobHitFlashTimer = 0;
+      }, Math.max(0, hitFxTune('HIT_FLASH_MS', 80)) + 40);
+    }
   }
   triggerHitFx(grade);
   return true;

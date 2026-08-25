@@ -1319,8 +1319,8 @@ const skillFeedback = [1, 2, 3, 4].map(no => G.skillFeedbackProbe(no));
 ok(skillFeedback.every(result => result.flash === 0)
     && skillFeedback.map(result => result.shake).join(',')
       === [TUNE.SKILL_CAST_SHAKE_PX, TUNE.SKILL_CAST_SHAKE_PX * 2,
-        TUNE.SKILL_CAST_SHAKE_PX, 0].join(','),
-  '스킬 1·2·3·4 흔들림이 기준·2배·기준·없음으로 나뉘지 않았다');
+        TUNE.SKILL_CAST_SHAKE_PX, TUNE.SKILL_CAST_SHAKE_PX].join(','),
+  '스킬 1·2·3·4 흔들림이 기준·2배·기준·기준으로 나뉘지 않았다');
 const cavalry = cavalryAdvanceProbe();
 ok(cavalry.ok && cavalry.mounted && cavalry.rendered === 1,
   '기마훈련소의 명시적 기병 전직이 전직과 외형 갱신을 함께 하지 못했다');

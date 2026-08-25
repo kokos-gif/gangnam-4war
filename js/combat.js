@@ -698,6 +698,7 @@ function playerSkillMpEnough(cost) {
     : (typeof playerMp === 'number' && playerMp >= cost);
 }
 function playerSkillCastFeedback(skillNo) {
+  if (typeof playerSkillCastFx === 'function') playerSkillCastFx(skillNo); // 링 등 부가 연출(비공유 hit_fx.js)
   const mul = Number(TUNE[`SKILL${skillNo}_CAST_SHAKE_MUL`] ?? 1);
   if (!(mul > 0)) return;
   if (typeof triggerSkillScreenShake === 'function') triggerSkillScreenShake(mul);
@@ -911,8 +912,15 @@ function usePlayerSkill3() {
   if (hit) {
     const shownHits = playerSkill3SplitDamage(player.attackTotal * (TUNE.SKILL3_DMG_MUL ?? 2.5));
     const damages = hit.kind === 'mob' ? playerSkill3MobDamage(player) : playerSkill3Damage(player, hit.foe);
-    for (let i = 0; i < damages.length; i++) {
-      if ((hit.kind === 'mob' && hit.foe.dead) || (hit.kind === 'squad' && hit.foe.state === 'dead')) break;
+    /* 2026-08-25 — 2타부터는 실시간 간격을 두고 떨어뜨린다. 동기 루프로 한 번에 넣으면
+     * 피해 숫자가 같은 자리에 겹쳐 1타로 보인다. 대상·플레이어가 그 사이 죽으면 남은
+     * 타격은 버린다(원래 루프의 break 와 같은 규칙). gangDmg 는 끝난 battle 을 받아도
+     * indexOf 미발견 → 배수 1 이라 안전하다. */
+    const gapMs = Math.max(0, Number(TUNE.SKILL3_HIT_GAP_MS ?? 140));
+    const applyHit = i => {
+      if (i >= damages.length) return;
+      if (!player || player.state === 'dead') return;
+      if ((hit.kind === 'mob' && hit.foe.dead) || (hit.kind === 'squad' && hit.foe.state === 'dead')) return;
       const c = player.critRoll(damages[i]);
       if (hit.kind === 'mob') {
         const killed = damageMob(hit.foe, c.dmg, c.crit, shownHits[i]);
@@ -920,7 +928,9 @@ function usePlayerSkill3() {
       } else {
         hit.foe.loseTroop(gangDmg(c.dmg, hit.foe, hit.battle), c.crit, player, shownHits[i]);
       }
-    }
+      if (i + 1 < damages.length) setTimeout(() => applyHit(i + 1), gapMs);
+    };
+    applyHit(0);
   }
   log(`⚔️ 스킬 3 연속기! ${playerSkill3HitCount()}연속 · 총 피해 ×${TUNE.SKILL3_DMG_MUL ?? 2.5}`
     + (hit ? '' : ' · 대상 없음'), 't-battle');

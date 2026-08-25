@@ -372,6 +372,7 @@ const TUNE_DEFAULTS = {
   SKILL3_MP_COST: 0.1,      // 스킬3 공력 비용 — 임시값, G-8 측정에서 확정
   SKILL3_DMG_MUL: 2.5,      // 스킬3 연속기 총 피해 — 실제 평타 피해의 배수
   SKILL3_HITS: 2,           // 스킬3 연속 타격 횟수
+  SKILL3_HIT_GAP_MS: 140,   // 스킬3 연속 타격 사이 간격(실시간 ms) — 0이면 옛날처럼 동시에 떨어진다
   SKILL3_COOLDOWN: 5,       // 전 병종 스킬3 재사용 대기시간(게임초) — 임시값, G-8 측정에서 확정
   SKILL4_MP_COST: 0.1,      // 스킬4 공력 비용 — 임시값, G-8 측정에서 확정
   SKILL4_MUL: 1.5,          // 스킬4 공·방·치명타 확률·치명타 배율
@@ -382,7 +383,7 @@ const TUNE_DEFAULTS = {
   SKILL1_CAST_SHAKE_MUL: 1,
   SKILL2_CAST_SHAKE_MUL: 2,
   SKILL3_CAST_SHAKE_MUL: 1,
-  SKILL4_CAST_SHAKE_MUL: 0,
+  SKILL4_CAST_SHAKE_MUL: 1,
   UNIT_CHANGE_COST: 5,      // 무기창고 병종 변경 비용(냥)
   GOLD_MAX: 3000,           // 금 최대 보유량(냥) — 초과분은 획득되지 않음
   // 읍·면 부락 지원품 (신규) — 아군 읍·면 행정복지센터에 가서 클릭
@@ -791,6 +792,7 @@ const TUNE_GROUPS = [
     ['SKILL3_MP_COST', '스킬3 공력 비용', '최대 공력 비율 — 0.1이면 최대치의 10%'],
     ['SKILL3_DMG_MUL', '스킬3 연속기 총 피해', '두 타격을 합친 실제 평타 피해 배수'],
     ['SKILL3_HITS', '스킬3 연속 타격 수', '회 — 기본 2연속'],
+    ['SKILL3_HIT_GAP_MS', '스킬3 타격 간격', '실시간 ms — 숫자가 겹치지 않고 연속기로 보이게'],
     ['SKILL3_COOLDOWN', '스킬3 재사용', '게임초 — 발동 후 다시 쓸 수 있을 때까지'],
     ['SKILL4_MP_COST', '스킬4 공력 비용', '최대 공력 비율 — 0.1이면 최대치의 10%'],
     ['SKILL4_MUL', '스킬4 강화 배수', '공격·방어·치명타 확률·치명타 배율 공통 배수'],

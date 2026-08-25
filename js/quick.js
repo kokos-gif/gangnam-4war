@@ -79,6 +79,12 @@ function quickSkillState(slot) {
 function renderQuick() {
   const grid = document.getElementById('quick-grid');
   if (!grid || typeof TIMED_ITEMS !== 'object') return;
+  /* 2026-08-25 — 스킬4 강화 지속 오라. 버프 상태의 단일 출처는 playerSkill4RemainMs 이고
+   * 여기는 매 틱 도는 비공유 자리라, 만료·새게임·마커 재생성 모두 다음 틱에 저절로 맞는다. */
+  if (typeof playerSkill4RemainMs === 'function'
+      && typeof player !== 'undefined' && player && player.el) {
+    player.el.classList.toggle('skill4-on', playerSkill4RemainMs() > 0);
+  }
   /* 서명 — 개수·남은시간(초)까지 넣는다. 매 프레임 불리므로 값이 그대로면 DOM 을 안 건드린다
    * (인벤토리·부대정보와 같은 방식 — 20배속에서 DOM 을 다시 쓰면 화면이 멈춘다). */
   const guidePulse = typeof tutorialPulseQuickIndex === 'function' ? tutorialPulseQuickIndex() : -1;

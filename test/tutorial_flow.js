@@ -1763,7 +1763,34 @@ assert(combatSource.includes('function playerSkillCastFeedback(skillNo)'));
 assert(combatSource.includes('playerSkillCastFeedback(4)'));
 assert(mobSource.includes('travel > 0.05'));
 assert(tuneSource.includes('SKILL2_CAST_SHAKE_MUL: 2'));
-assert(tuneSource.includes('SKILL4_CAST_SHAKE_MUL: 0'));
+assert(tuneSource.includes('SKILL4_CAST_SHAKE_MUL: 1'));
+const skillFeedbackBlock = /function playerSkillCastFeedback\(skillNo\) \{[\s\S]*?\n\}/.exec(combatSource)?.[0] || '';
+assert(skillFeedbackBlock.indexOf("typeof playerSkillCastFx === 'function'") >= 0
+    && skillFeedbackBlock.indexOf("typeof playerSkillCastFx === 'function'")
+      < skillFeedbackBlock.indexOf('const mul = Number('),
+  '스킬 부가 연출 훅이 흔들림 0 검사보다 먼저 실행되지 않는다');
+assert(styleSource.includes('@keyframes skillLunge')
+    && styleSource.includes('.unit .char-wrap.skill1, .unit .char-wrap.skill2,')
+    && !/@keyframes skillLunge[\s\S]*?\}/.exec(styleSource)?.[0].includes('--char-atk-k'),
+  '스킬 1~4 런지 팝이 없거나 평타 전용 크기 보정을 곱했다');
+assert(hitFxSource.includes("defender.el.classList.contains('mob-marker')")
+    && hitFxSource.includes("el.classList.add('mob-hit')")
+    && styleSource.includes('.mob-marker.mob-hit .mob-inner')
+    && styleSource.includes('@keyframes mobHitFlash'),
+  '몹 피격 플래시가 비공유 훅과 mob-inner 스타일에 함께 배선되지 않았다');
+assert(hitFxSource.includes('function playerSkillCastFx(skillNo)')
+    && hitFxSource.includes('function spawnSkill2Ring()')
+    && hitFxSource.includes("d.className = 'skill2-ring'")
+    && styleSource.includes('.skill2-ring {')
+    && styleSource.includes('@keyframes skill2Ring'),
+  '스킬2 범위 링의 시전 훅·지도 투영·스타일이 함께 배선되지 않았다');
+assert(quickSource.includes("player.el.classList.toggle('skill4-on', playerSkill4RemainMs() > 0)")
+    && styleSource.includes('.unit.skill4-on .char-wrap'),
+  '스킬4 지속 오라가 실제 남은 시간과 플레이어 마커에 연결되지 않았다');
+assert(tuneSource.includes('SKILL3_HIT_GAP_MS: 140')
+    && combatSource.includes('TUNE.SKILL3_HIT_GAP_MS ?? 140')
+    && combatSource.includes('setTimeout(() => applyHit(i + 1), gapMs)'),
+  '스킬3 연속 타격의 실시간 간격이 조절표와 실행 경로에 함께 연결되지 않았다');
 assert(styleSource.includes('.unit.player-target .unit-inner::after'));
 assert(styleSource.includes('.unit.player-target .gauge'));
 assert(styleSource.includes('.far-zoom .unit.player-target .gauge'));
@@ -1772,8 +1799,8 @@ assert(styleSource.includes('brightness(var(--battle-idle-brightness, 1)) satura
 assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
-assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260826-mobtalk1'));
+assert(indexSource.includes('js/hit_fx.js?v=20260826-skillfx1'));
+assert(indexSource.includes('style.css?v=20260826-skillfx1'));
 assert(styleSource.includes('width: 34px; height: 10px;')
     && styleSource.includes('margin-left: -7px; margin-top: -3.5px;')
     && styleSource.includes("background: url('img/ui/hwasal.webp') center/contain no-repeat;")
@@ -1888,11 +1915,11 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-mobtalk1'));
+assert(indexSource.includes('style.css?v=20260826-skillfx1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-mobtalk1'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-skillfx1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
@@ -1915,7 +1942,7 @@ assert(preheatSource.includes('const preheatKeep = []')
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
-assert(indexSource.includes('js/combat.js?v=20260823-fallbackmp1'));
+assert(indexSource.includes('js/combat.js?v=20260826-skillfx1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
@@ -1923,7 +1950,7 @@ assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/tutorial.js?v=20260825-tutorart1'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
-assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
+assert(indexSource.includes('js/hit_fx.js?v=20260826-skillfx1'));
 assert(indexSource.includes('js/raid.js?v=20260826-outskirt2'));
 assert(raidSource.includes("const who = outskirt ? '도깨비 장수 순찰대' : '돈깨비 순찰대';")
     && raidSource.includes('log(`🏆 ${who} 격퇴! 잠시 뒤 ${nextPatrol}로 돌아옵니다`'));
@@ -1996,7 +2023,7 @@ assert(appSource.includes('B0 * Math.pow(2, (z - Z0) * 0.35)'));
 assert(appSource.includes('const Z0 = 15.3;'));
 assert(indexSource.includes('js/doll.js?v=20260822-armor1'));
 assert(indexSource.includes('js/power.js?v=20260824-meme3'));
-assert(indexSource.includes('js/quick.js?v=20260823-signpad'));
+assert(indexSource.includes('js/quick.js?v=20260826-skillfx1'));
 assert(indexSource.includes('js/uimenu.js?v=20260823-narrow'));
 assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260824-fontstage1'));
 assert(indexSource.includes('js/wide_frame_theme.js?v=20260823-reviewfix1'));
@@ -2032,7 +2059,7 @@ assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MIN_M ?? 520"));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MAX_M ?? 700"));
 assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, spawnMinM, spawnMaxM)'));
-assert(indexSource.includes('js/combat.js?v=20260823-fallbackmp1'));
+assert(indexSource.includes('js/combat.js?v=20260826-skillfx1'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));
@@ -2784,7 +2811,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-mobtalk1')
+assert(indexSource.includes('style.css?v=20260826-skillfx1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
