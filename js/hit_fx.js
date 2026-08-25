@@ -8,6 +8,8 @@
 
 const HIT_FX_GRADE = Object.freeze({ NONE: 0, NORMAL: 1, CRITICAL: 2, DEFEAT: 3, MAJOR: 4 });
 const hitFxState = { shakePx: 0, flashAlpha: 0, raf: 0, lastTs: 0 };
+const hitFxSkillRings = new Map();
+const hitFxFlashingMobs = new Set();
 
 function hitFxTune(key, dflt) {
   const raw = typeof TUNE === 'object' ? (TUNE[key] ?? dflt) : dflt;
@@ -97,7 +99,11 @@ function spawnSkill2Ring() {
   d.style.top = `${center.y}px`;
   d.style.setProperty('--ring-r', `${r.toFixed(1)}px`);
   layer.appendChild(d);
-  setTimeout(() => d.remove(), 500);
+  const timer = setTimeout(() => {
+    hitFxSkillRings.delete(d);
+    d.remove();
+  }, 500);
+  hitFxSkillRings.set(d, timer);
 }
 function hitFxFrame(ts) {
   hitFxState.raf = 0;
@@ -138,6 +144,12 @@ function triggerHitFx(grade) {
   startHitFxFrame();
   return true;
 }
+function mobHitFlashCleanupMs(defender, flashMs, nowMs = null) {
+  const now = nowMs == null
+    ? (typeof performance === 'object' ? performance.now() : Date.now()) : nowMs;
+  const stopRemainMs = Math.max(0, (Number(defender && defender.hitStopUntil) || 0) - now);
+  return stopRemainMs + Math.max(0, flashMs) + 40;
+}
 function playPlayerHitFeedback(attacker, defender, grade = HIT_FX_GRADE.NORMAL) {
   if (!(grade > 0) || !hitFxPlayerRelated(attacker, defender)) return false;
   if (typeof playCombatImpactSound === 'function') playCombatImpactSound(attacker, defender);
@@ -154,16 +166,18 @@ function playPlayerHitFeedback(attacker, defender, grade = HIT_FX_GRADE.NORMAL) 
     const el = defender.el;
     const inner = el.querySelector('.mob-inner');
     if (inner) {
-      el.style.setProperty('--hit-ms',
-        `${Math.max(0, hitFxTune('HIT_FLASH_MS', 80))}ms`);
+      const flashMs = Math.max(0, hitFxTune('HIT_FLASH_MS', 80));
+      el.style.setProperty('--hit-ms', `${flashMs}ms`);
       el.classList.remove('mob-hit');
       void inner.offsetWidth;                 // 리플로우로 애니메이션 재시작
       el.classList.add('mob-hit');
       if (defender.mobHitFlashTimer) clearTimeout(defender.mobHitFlashTimer);
+      hitFxFlashingMobs.add(defender);
       defender.mobHitFlashTimer = setTimeout(() => {
         el.classList.remove('mob-hit');
         defender.mobHitFlashTimer = 0;
-      }, Math.max(0, hitFxTune('HIT_FLASH_MS', 80)) + 40);
+        hitFxFlashingMobs.delete(defender);
+      }, mobHitFlashCleanupMs(defender, flashMs));
     }
   }
   triggerHitFx(grade);
@@ -172,6 +186,17 @@ function playPlayerHitFeedback(attacker, defender, grade = HIT_FX_GRADE.NORMAL) 
 function resetHitFx() {
   if (hitFxState.raf) cancelAnimationFrame(hitFxState.raf);
   hitFxState.shakePx = 0; hitFxState.flashAlpha = 0; hitFxState.raf = 0; hitFxState.lastTs = 0;
+  for (const [ring, timer] of hitFxSkillRings) {
+    clearTimeout(timer);
+    ring.remove();
+  }
+  hitFxSkillRings.clear();
+  for (const mob of hitFxFlashingMobs) {
+    if (mob.mobHitFlashTimer) clearTimeout(mob.mobHitFlashTimer);
+    if (mob.el && mob.el.classList) mob.el.classList.remove('mob-hit');
+    mob.mobHitFlashTimer = 0;
+  }
+  hitFxFlashingMobs.clear();
   const battlefield = document.getElementById('map');
   if (battlefield) battlefield.style.removeProperty('transform');
   const flash = document.getElementById('hit-fx-flash');

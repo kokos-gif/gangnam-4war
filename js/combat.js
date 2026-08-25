@@ -894,6 +894,23 @@ function playerSkill3Cooldown() { return TUNE.SKILL3_COOLDOWN || 5; }
 function playerSkill3CooldownRemain() {
   return player ? Math.max(0, (player.skill3ReadyAt || 0) - gameTime) : 0;
 }
+const playerSkill3HitTimers = new Set();
+function playerSkill3CastEpoch() {
+  return typeof gameEpoch === 'number' ? gameEpoch : null;
+}
+function playerSkill3CastActive(caster, castEpoch) {
+  if (!caster || player !== caster || caster.state === 'dead') return false;
+  return castEpoch == null || (typeof gameEpoch === 'number' && gameEpoch === castEpoch);
+}
+function playerSkill3ScheduleHit(callback, gapMs) {
+  if (!(gapMs > 0)) { callback(); return 0; }
+  const timer = setTimeout(() => {
+    playerSkill3HitTimers.delete(timer);
+    callback();
+  }, gapMs);
+  playerSkill3HitTimers.add(timer);
+  return timer;
+}
 /* 스킬3 연속기 — 한 시트 안에서 빠르게 두 번 타격한다. 총 기본 피해는 평타의 2.5배다. */
 function usePlayerSkill3() {
   if (!playerSkillCastAllowed()) {
@@ -910,8 +927,9 @@ function usePlayerSkill3() {
   player.skill3ReadyAt = gameTime + playerSkill3Cooldown();
   playerSkillCastFeedback(3);
   if (hit) {
-    const shownHits = playerSkill3SplitDamage(player.attackTotal * (TUNE.SKILL3_DMG_MUL ?? 2.5));
-    const damages = hit.kind === 'mob' ? playerSkill3MobDamage(player) : playerSkill3Damage(player, hit.foe);
+    const caster = player, castEpoch = playerSkill3CastEpoch();
+    const shownHits = playerSkill3SplitDamage(caster.attackTotal * (TUNE.SKILL3_DMG_MUL ?? 2.5));
+    const damages = hit.kind === 'mob' ? playerSkill3MobDamage(caster) : playerSkill3Damage(caster, hit.foe);
     /* 2026-08-25 — 2타부터는 실시간 간격을 두고 떨어뜨린다. 동기 루프로 한 번에 넣으면
      * 피해 숫자가 같은 자리에 겹쳐 1타로 보인다. 대상·플레이어가 그 사이 죽으면 남은
      * 타격은 버린다(원래 루프의 break 와 같은 규칙). gangDmg 는 끝난 battle 을 받아도
@@ -919,16 +937,16 @@ function usePlayerSkill3() {
     const gapMs = Math.max(0, Number(TUNE.SKILL3_HIT_GAP_MS ?? 140));
     const applyHit = i => {
       if (i >= damages.length) return;
-      if (!player || player.state === 'dead') return;
+      if (!playerSkill3CastActive(caster, castEpoch)) return;
       if ((hit.kind === 'mob' && hit.foe.dead) || (hit.kind === 'squad' && hit.foe.state === 'dead')) return;
-      const c = player.critRoll(damages[i]);
+      const c = caster.critRoll(damages[i]);
       if (hit.kind === 'mob') {
         const killed = damageMob(hit.foe, c.dmg, c.crit, shownHits[i]);
         if (!killed) hit.foe.aggro = true;
       } else {
-        hit.foe.loseTroop(gangDmg(c.dmg, hit.foe, hit.battle), c.crit, player, shownHits[i]);
+        hit.foe.loseTroop(gangDmg(c.dmg, hit.foe, hit.battle), c.crit, caster, shownHits[i]);
       }
-      if (i + 1 < damages.length) setTimeout(() => applyHit(i + 1), gapMs);
+      if (i + 1 < damages.length) playerSkill3ScheduleHit(() => applyHit(i + 1), gapMs);
     };
     applyHit(0);
   }
@@ -949,7 +967,11 @@ function playerSkill4RemainMs(now = Date.now()) { return Math.max(0, playerSkill
 function playerSkill4Multiplier(now = Date.now()) {
   return playerSkill4RemainMs(now) > 0 ? (TUNE.SKILL4_MUL ?? 1.5) : 1;
 }
-function resetPlayerSkills() { playerSkill4Until = 0; }
+function resetPlayerSkills() {
+  playerSkill4Until = 0;
+  for (const timer of playerSkill3HitTimers) clearTimeout(timer);
+  playerSkill3HitTimers.clear();
+}
 function usePlayerSkill4() {
   if (!playerSkillCastAllowed()) {
     playerSkillBlockedLog(4); return false;

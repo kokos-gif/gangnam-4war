@@ -1769,9 +1769,13 @@ assert(skillFeedbackBlock.indexOf("typeof playerSkillCastFx === 'function'") >= 
     && skillFeedbackBlock.indexOf("typeof playerSkillCastFx === 'function'")
       < skillFeedbackBlock.indexOf('const mul = Number('),
   '스킬 부가 연출 훅이 흔들림 0 검사보다 먼저 실행되지 않는다');
-assert(styleSource.includes('@keyframes skillLunge')
+const skillLungeStart = styleSource.indexOf('@keyframes skillLunge');
+const skillLungeEnd = styleSource.indexOf('.unit.skill4-on .char-wrap', skillLungeStart);
+const skillLungeBlock = skillLungeStart >= 0 && skillLungeEnd > skillLungeStart
+  ? styleSource.slice(skillLungeStart, skillLungeEnd) : '';
+assert(skillLungeBlock.includes('30%') && skillLungeBlock.includes('100%')
     && styleSource.includes('.unit .char-wrap.skill1, .unit .char-wrap.skill2,')
-    && !/@keyframes skillLunge[\s\S]*?\}/.exec(styleSource)?.[0].includes('--char-atk-k'),
+    && !skillLungeBlock.includes('--char-atk-k'),
   '스킬 1~4 런지 팝이 없거나 평타 전용 크기 보정을 곱했다');
 assert(hitFxSource.includes("defender.el.classList.contains('mob-marker')")
     && hitFxSource.includes("el.classList.add('mob-hit')")
@@ -1781,6 +1785,8 @@ assert(hitFxSource.includes("defender.el.classList.contains('mob-marker')")
 assert(hitFxSource.includes('function playerSkillCastFx(skillNo)')
     && hitFxSource.includes('function spawnSkill2Ring()')
     && hitFxSource.includes("d.className = 'skill2-ring'")
+    && hitFxSource.includes('const hitFxSkillRings = new Map()')
+    && hitFxSource.includes('hitFxSkillRings.clear()')
     && styleSource.includes('.skill2-ring {')
     && styleSource.includes('@keyframes skill2Ring'),
   '스킬2 범위 링의 시전 훅·지도 투영·스타일이 함께 배선되지 않았다');
@@ -1789,7 +1795,9 @@ assert(quickSource.includes("player.el.classList.toggle('skill4-on', playerSkill
   '스킬4 지속 오라가 실제 남은 시간과 플레이어 마커에 연결되지 않았다');
 assert(tuneSource.includes('SKILL3_HIT_GAP_MS: 140')
     && combatSource.includes('TUNE.SKILL3_HIT_GAP_MS ?? 140')
-    && combatSource.includes('setTimeout(() => applyHit(i + 1), gapMs)'),
+    && combatSource.includes('function playerSkill3ScheduleHit(callback, gapMs)')
+    && combatSource.includes('playerSkill3ScheduleHit(() => applyHit(i + 1), gapMs)')
+    && combatSource.includes('for (const timer of playerSkill3HitTimers) clearTimeout(timer)'),
   '스킬3 연속 타격의 실시간 간격이 조절표와 실행 경로에 함께 연결되지 않았다');
 assert(styleSource.includes('.unit.player-target .unit-inner::after'));
 assert(styleSource.includes('.unit.player-target .gauge'));
@@ -1799,7 +1807,7 @@ assert(styleSource.includes('brightness(var(--battle-idle-brightness, 1)) satura
 assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
-assert(indexSource.includes('js/hit_fx.js?v=20260826-skillfx1'));
+assert(indexSource.includes('js/hit_fx.js?v=20260826-skillfx2'));
 assert(indexSource.includes('style.css?v=20260826-skillfx1'));
 assert(styleSource.includes('width: 34px; height: 10px;')
     && styleSource.includes('margin-left: -7px; margin-top: -3.5px;')
@@ -1942,7 +1950,7 @@ assert(preheatSource.includes('const preheatKeep = []')
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
-assert(indexSource.includes('js/combat.js?v=20260826-skillfx1'));
+assert(indexSource.includes('js/combat.js?v=20260826-skillfx2'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
@@ -1950,7 +1958,7 @@ assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/tutorial.js?v=20260825-tutorart1'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
-assert(indexSource.includes('js/hit_fx.js?v=20260826-skillfx1'));
+assert(indexSource.includes('js/hit_fx.js?v=20260826-skillfx2'));
 assert(indexSource.includes('js/raid.js?v=20260826-outskirt2'));
 assert(raidSource.includes("const who = outskirt ? '도깨비 장수 순찰대' : '돈깨비 순찰대';")
     && raidSource.includes('log(`🏆 ${who} 격퇴! 잠시 뒤 ${nextPatrol}로 돌아옵니다`'));
@@ -2059,7 +2067,7 @@ assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MIN_M ?? 520"));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MAX_M ?? 700"));
 assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, spawnMinM, spawnMaxM)'));
-assert(indexSource.includes('js/combat.js?v=20260826-skillfx1'));
+assert(indexSource.includes('js/combat.js?v=20260826-skillfx2'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));

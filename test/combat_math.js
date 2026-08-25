@@ -48,12 +48,12 @@ const G = loadGameJoined(COMBAT_FILES, `({
   enemySkillCooldown, enemySkillDamageMul,
   playerTargetLeash, playerTargetBeyondLeash, safeEnemyDest,
   playerSkill3Cost, playerSkill3HitCount, playerSkill3SplitDamage, playerSkill3Damage, playerSkill3MobDamage,
-  playerSkill3Cooldown,
+  playerSkill3Cooldown, playerSkill3CastEpoch, playerSkill3CastActive,
   playerSkill4Cost, playerSkill4Cooldown, playerSkill4DurationMs, playerSkill4Multiplier,
   meritText, addWarMerit,
   killStreakStage, killStreakRewardProfile, killStreakGoldAmount, killStreakDropRate,
   bestKillStreak, playerCreditedEnemyDefeat,
-  hitFxProfile, hitFxGradeForSquad, hitFxGradeForMob, hitFxDamageScale,
+  hitFxProfile, hitFxGradeForSquad, hitFxGradeForMob, hitFxDamageScale, mobHitFlashCleanupMs,
   hitFxPeakProbe: () => {
     hitFxState.shakePx = 0; hitFxState.flashAlpha = 0;
     triggerHitFx(HIT_FX_GRADE.MAJOR);
@@ -76,6 +76,77 @@ const G = loadGameJoined(COMBAT_FILES, `({
     const result = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha };
     resetHitFx();
     return result;
+  },
+  skill3GuardProbe: () => {
+    const oldPlayer = player;
+    const hadEpoch = Object.prototype.hasOwnProperty.call(globalThis, 'gameEpoch');
+    const oldEpoch = globalThis.gameEpoch;
+    const caster = { state: 'idle' };
+    try {
+      globalThis.gameEpoch = 7; player = caster;
+      const castEpoch = playerSkill3CastEpoch();
+      const live = playerSkill3CastActive(caster, castEpoch);
+      player = { state: 'idle' };
+      const replaced = playerSkill3CastActive(caster, castEpoch);
+      player = caster; globalThis.gameEpoch = 8;
+      const restarted = playerSkill3CastActive(caster, castEpoch);
+      globalThis.gameEpoch = 7; caster.state = 'dead';
+      const dead = playerSkill3CastActive(caster, castEpoch);
+      return { live, replaced, restarted, dead };
+    } finally {
+      player = oldPlayer;
+      if (hadEpoch) globalThis.gameEpoch = oldEpoch;
+      else delete globalThis.gameEpoch;
+    }
+  },
+  skill3TimerResetProbe: () => {
+    const oldSetTimeout = globalThis.setTimeout, oldClearTimeout = globalThis.clearTimeout;
+    let nextTimer = 1, fired = 0;
+    const queued = new Map();
+    try {
+      globalThis.setTimeout = fn => { const id = nextTimer++; queued.set(id, fn); return id; };
+      globalThis.clearTimeout = id => { queued.delete(id); };
+      const immediate = playerSkill3ScheduleHit(() => { fired++; }, 0);
+      playerSkill3ScheduleHit(() => { fired++; }, 140);
+      const before = { pending: playerSkill3HitTimers.size, queued: queued.size, fired, immediate };
+      resetPlayerSkills();
+      for (const fn of queued.values()) fn();
+      return { before, pending: playerSkill3HitTimers.size, queued: queued.size, fired };
+    } finally {
+      globalThis.setTimeout = oldSetTimeout;
+      globalThis.clearTimeout = oldClearTimeout;
+      playerSkill3HitTimers.clear();
+    }
+  },
+  skillRingResetProbe: () => {
+    const oldGet = document.getElementById, oldCreate = document.createElement;
+    const oldMap = map, oldPlayer = player;
+    const oldSetTimeout = globalThis.setTimeout, oldClearTimeout = globalThis.clearTimeout;
+    let nextTimer = 1, appended = null, removed = 0;
+    const queued = new Map();
+    const layer = { appendChild: el => { appended = el; } };
+    try {
+      globalThis.setTimeout = fn => { const id = nextTimer++; queued.set(id, fn); return id; };
+      globalThis.clearTimeout = id => { queued.delete(id); };
+      document.getElementById = id => id === 'fx-layer' ? layer : null;
+      document.createElement = () => ({
+        className: '',
+        style: { left: '', top: '', setProperty(key, value) { this[key] = value; } },
+        remove() { removed++; },
+      });
+      map = { project: pos => Math.abs(pos[0] - 127) < 1e-9 ? { x: 100, y: 200 } : { x: 160, y: 200 } };
+      player = { pos: [127, 37] };
+      spawnSkill2Ring();
+      const before = { pending: hitFxSkillRings.size, queued: queued.size,
+        radius: appended && appended.style['--ring-r'] };
+      resetHitFx();
+      return { before, pending: hitFxSkillRings.size, queued: queued.size, removed };
+    } finally {
+      document.getElementById = oldGet; document.createElement = oldCreate;
+      map = oldMap; player = oldPlayer;
+      globalThis.setTimeout = oldSetTimeout; globalThis.clearTimeout = oldClearTimeout;
+      hitFxSkillRings.clear();
+    }
   },
   cavalryAdvanceProbe: () => {
     const oldUpdate = globalThis.updateHUD;
@@ -1321,6 +1392,21 @@ ok(skillFeedback.every(result => result.flash === 0)
       === [TUNE.SKILL_CAST_SHAKE_PX, TUNE.SKILL_CAST_SHAKE_PX * 2,
         TUNE.SKILL_CAST_SHAKE_PX, TUNE.SKILL_CAST_SHAKE_PX].join(','),
   '스킬 1·2·3·4 흔들림이 기준·2배·기준·기준으로 나뉘지 않았다');
+const skill3Guard = G.skill3GuardProbe();
+ok(skill3Guard.live && !skill3Guard.replaced && !skill3Guard.restarted && !skill3Guard.dead,
+  '스킬3 지연타가 시전자 교체·게임 세대 변경·사망 뒤에도 살아 있다');
+const skill3TimerReset = G.skill3TimerResetProbe();
+ok(skill3TimerReset.before.immediate === 0 && skill3TimerReset.before.fired === 1
+    && skill3TimerReset.before.pending === 1 && skill3TimerReset.before.queued === 1
+    && skill3TimerReset.pending === 0 && skill3TimerReset.queued === 0 && skill3TimerReset.fired === 1,
+  '스킬3의 0ms 타격이 비동기로 밀리거나 예약 타격이 리셋 뒤 실행된다');
+const skillRingReset = G.skillRingResetProbe();
+ok(skillRingReset.before.pending === 1 && skillRingReset.before.queued === 1
+    && skillRingReset.before.radius === '60.0px'
+    && skillRingReset.pending === 0 && skillRingReset.queued === 0 && skillRingReset.removed === 1,
+  '스킬2 링의 지도 투영 또는 resetHitFx 수명주기 정리가 깨졌다');
+near(G.mobHitFlashCleanupMs({ hitStopUntil: 1160 }, 80, 1000), 280,
+  '몹 피격 플래시 정리 시간이 히트스톱 160ms와 재생 80ms를 모두 포함하지 않는다');
 const cavalry = cavalryAdvanceProbe();
 ok(cavalry.ok && cavalry.mounted && cavalry.rendered === 1,
   '기마훈련소의 명시적 기병 전직이 전직과 외형 갱신을 함께 하지 못했다');
