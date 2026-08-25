@@ -2207,16 +2207,14 @@ body.in-dungeon .dungeon-stairs {
   35% { transform: translateY(-2px) scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * var(--hero-k, 1) * var(--char-k, 1) * 1.22)); }
   100% { transform: scale(calc(var(--char-scale, 1) * var(--char-atk-k, 1) * var(--hero-k, 1) * var(--char-k, 1))); }
 }
-/* 궁병 화살 투사체 */
+/* 2026-08-25 — 궁병·궁기병 화살을 그림으로 교체하고 옛 회전 중심을 유지한다. */
 .arrow-fx {
-  position: absolute; width: 20px; height: 3px; border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #8a5a28 30%, #dfe4ea);
+  position: absolute; width: 34px; height: 10px;
+  margin-left: -7px; margin-top: -3.5px;
+  background: url('img/ui/hwasal.webp') center/contain no-repeat;
   transition: transform .32s linear; pointer-events: none; z-index: 505;
 }
-.arrow-fx::after {
-  content: ''; position: absolute; right: -5px; top: -2.5px;
-  border-left: 7px solid #dfe4ea; border-top: 4px solid transparent; border-bottom: 4px solid transparent;
-}
+.arrow-fx::after { content: none; }
 /* idle: 공중부양(bob) 대신 발 붙인 숨쉬기 — 둥둥 뜨는 느낌 제거 */
 .unit .char {
   animation: breathe 2.4s ease-in-out infinite;

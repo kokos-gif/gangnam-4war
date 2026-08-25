@@ -110,7 +110,7 @@ const wasd = readSrc(path.join(ROOT, 'js', 'wasd_move.js'));
 const save = readSrc(path.join(ROOT, 'js', 'save.js'));
 const farming = readSrc(path.join(ROOT, 'js', 'farming.js'));
 assert(index.includes('js/farming.js?v=20260823-buffdrop'));
-assert(index.includes('style.css?v=20260825-tutorart1'));
+assert(index.includes('style.css?v=20260826-arrow1'));
 assert(index.includes('js/preheat.js?v=20260826-preheat1'));
 assert(index.includes('js/loop.js?v=20260826-preheat1'));
 assert(index.indexOf('js/territory.js') < index.indexOf('js/farming.js'));
