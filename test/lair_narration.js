@@ -659,6 +659,19 @@ ok(html.includes('id="enemy-entry-warning"') && html.includes('적진에 들어�
     && territory.includes('updateEnemyEntryWarning()'),
   '적 영토 진입 경고창 또는 영토 전환 연결이 없다');
 
+/* 2026-08-25 — 도적·탈주병 밈 대사 수와 틱 연결 계약을 고정한다. */
+['deserter', 'bandit'].forEach(k => {
+  const m = npc.match(new RegExp(k + ':\\s*Object\\.freeze\\(\\[([\\s\\S]*?)\\]\\)'));
+  ok(!!m, `${k} 대사표가 없다`);
+  ok(!!m && (m[1].match(/'/g) || []).length / 2 === 5, `${k} 대사가 다섯 줄이 아니다`);
+});
+ok(npc.includes('tickMobTalk();'), '도적 말대꾸가 틱에 안 걸렸다');
+ok(/tickSageBuff\(\);\s*\n\s*tickMobTalk\(\);/.test(npc),
+  '도적 말대꾸가 sages.length 조기 반환 뒤로 밀렸다 — 도사 없는 판에서 벙어리가 된다');
+ok(npc.includes('MOB_TALK_LINES[m.key]'), '몹 종류를 key 로 안 가른다');
+ok(/function clearSages\(\)[\s\S]{0,180}mobTalkReadyAt = 0;/.test(npc),
+  '새 게임에서 도적 대사 전역 대기시간이 초기화되지 않는다');
+
 console.log(`\n사냥 링·유랑 소굴·우두머리 드롭·근접 대화 — 검사 ${pass + fails.length}건`);
 if (fails.length) {
   console.error(fails.map(x => `  ✖ ${x}`).join('\n'));

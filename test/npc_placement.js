@@ -642,8 +642,8 @@ assert(/function resetNpcCue\(/.test(npcSource)
     && /function clearAmbientNpcs\(\) \{\s*resetNpcCue\(\)/.test(npcSource),
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
 assert(html.includes('style.css?v=20260825-tutorart1')
-    && html.includes('tune_defaults.js?v=20260825-herotalk1')
-    && html.includes('js/npcs.js?v=20260825-npcportrait1'),
+    && html.includes('tune_defaults.js?v=20260825-spearmob1')
+    && html.includes('js/npcs.js?v=20260825-spearmob1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');

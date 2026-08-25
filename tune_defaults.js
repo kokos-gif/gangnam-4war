@@ -6,7 +6,7 @@
  * =================================================================== */
 const TUNE_DEFAULTS = {
   // 전투
-  BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 2.925, ENGAGE_RANGE: 50, ARCHER_RANGE: 150,
+  BASE_SPEED: 1000 / 60, PLAYER_BASE_MOVE_MUL: 2.925, ENGAGE_RANGE: 50, SPEAR_RANGE: 75, ARCHER_RANGE: 150,
   /* ⌨ WASD 조작 — 임시값, 원판과 비교해 G-8 측정에서 확정. */
   WASD_SPRINT_MUL: 3, WASD_ATK_RANGE: 50, WASD_ATK_ARC: 300, WASD_ATK_CD: 0.45,
   ARROW_BOW_FORWARD: 0.28,   // 화살 발사점 — 걷기 칸 폭 대비 활 위치(0=몸 중심 · 0.5=칸 끝)
@@ -287,6 +287,8 @@ const TUNE_DEFAULTS = {
   SAGE_MEET_R: 55,         // 이 거리 안에 들면 축복을 준다(m) — 가까이 다가가야 발동
   SAGE_MEET_CD: 180,       // 같은 도사에게 또 받기까지(게임초)
   SAGE_TALK_R: 130,        // 말 걸 수 있는 거리(m) — 밖에서 누르면 '너무 멀다'
+  MOB_TALK_R: 90,          // 도적·탈주병이 말을 거는 거리(m) — 도사(130)보다 짧다
+  MOB_TALK_CD: 6,          // 게임초 — 소굴에서 여럿이 동시에 떠드는 것을 막는 전역 대기
   SAGE_TALK_GOLD_MIN: 1,   // 노잣돈 최소(냥)
   SAGE_TALK_GOLD_MAX: 3,   // 노잣돈 최대(냥)
   SAGE_TALK_CD: 300,       // 말 걸어 노잣돈 받는 쿨다운(게임초) — 무한 돈줄 방지
@@ -576,6 +578,7 @@ const TUNE_GROUPS = [
     ['ENGAGE_RANGE', '근접 교전 거리', 'm — 보병·창병·영웅이 서로 닿는 거리(궁병은 ARCHER_RANGE)'],
     ['AI_REACT_AFTER_BATTLE', '전투 후 반응', '초 — 전투가 끝난 적이 다시 판단하기까지'],
     ['ARCHER_RANGE', '궁병 사거리', 'm — 근접의 3배. 붙으면 불리하니 쏘고 빠지는 병종이다'],
+    ['SPEAR_RANGE', '창병 사거리', 'm — 근접의 1.5배. 리치가 긴 병기라 먼저 닿는다'],
     ['DUEL_INTERVAL', '결투 간격', '게임초 — 작을수록 전투 빠름'],
     ['DUEL_DAMAGE', '결투 1회 사상자', '명'],
     ['HEAL_INTERVAL', '야전 부상병 회복 주기', '게임초 — 이 간격마다 1명 복귀'],
@@ -1070,6 +1073,10 @@ const TUNE_GROUPS = [
   /* ═══════════ 몹 — 동물 / 사람 / 공통 / 특수 ═══════════
    * ⚠ 여우·곰·표범의 체력·드롭은 data.js의 MOB_TYPES에 리터럴로 박혀 있어 여기 없다.
    *   개체별 편차를 표 한 줄로 두려는 설계(mobStat 참조) — 조절하려면 data.js를 고친다. */
+  { cat: 'mob', title: '💬 도적·탈주병 말대꾸', note: '소굴에 다가가면 가장 가까운 하나가 한 줄 던진다. 대사표는 js/npcs.js 의 MOB_TALK_LINES.', items: [
+    ['MOB_TALK_R', '말 거는 거리', 'm — 도사(130m)보다 짧다'],
+    ['MOB_TALK_CD', '다음 대사까지', '게임초 — 여럿이 동시에 떠드는 것을 막는다'],
+  ]},
   { cat: 'mob', title: '🧭 몹 · 시작 사냥 링', note: '임시값 — G-8 측정에서 확정. 링은 본게임에서 고른 시작 동을 중심으로 고정되고, 개구리만 반경 대신 물가를 따른다.', items: [
     ['MOB_HUNT_RING1_RADIUS', '링1 바깥 반경', 'm — 쥐·개구리·뱀 근거리(개구리는 물가 우선)'],
     ['MOB_HUNT_RING2_RADIUS', '링2 바깥 반경', 'm — 벌·멧돼지 중거리'],

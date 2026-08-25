@@ -34,6 +34,7 @@ const TUNE = loadTune();
 const BASE_SPEED = TUNE.BASE_SPEED;  // 1분에 1km = 16.67 m/s (게임 기준 속도)
 const ENGAGE_RANGE = TUNE.ENGAGE_RANGE;
 const ARCHER_RANGE = TUNE.ARCHER_RANGE; // 궁병 리치 +1 → 교전 거리 2배
+const SPEAR_RANGE = TUNE.SPEAR_RANGE;   // 창병 리치 — 근접의 1.5배(2026-08-25)
 const DUEL_INTERVAL = TUNE.DUEL_INTERVAL; // 게임시간 기준 결투 간격(초)
 const DUEL_DAMAGE = TUNE.DUEL_DAMAGE;   // 결투 1회 사상자
 const FRONTLINE_RADIUS = TUNE.FRONTLINE_RADIUS; // 전선 급행 판정 반경(m) — TUNE 단일 출처
@@ -217,7 +218,7 @@ const DECAY_RATE = TUNE.CAPTURE_DECAY_RATE;   // 공격 세력 없을 때 초당
 const TYPES = {
   inf:   { name: '보병', eliteName: '특임보병', mountName: '기병',   icon: '⚔️', beats: 'arc'   },
   arc:   { name: '궁병', eliteName: '특임궁병', mountName: '마궁수', icon: '🏹', beats: 'spear', range: ARCHER_RANGE },
-  spear: { name: '창병', eliteName: '특임창병', mountName: '마창병', icon: '🔱', beats: 'inf'   },
+  spear: { name: '창병', eliteName: '특임창병', mountName: '마창병', icon: '🔱', beats: 'inf', range: SPEAR_RANGE },
   /* 영웅 — 진영당 2명의 장군(2026-08-24 인물명 분리). 상성 밖(beats:null)이라 병종 가위바위보에
    * 끼지 않는다: 장군이 창병에게 진다는 규칙은 이 판의 감정 설계와 안 맞는다.
    * ⚠ **npc:true = 플레이어가 될 수 없는 갈래**다. Object.keys(TYPES) 를 도는 곳은

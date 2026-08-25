@@ -395,6 +395,54 @@ const SAGE_LINES = {
     ],
   ],
 };
+/* 2026-08-25 — 동명이인 몹을 이름으로 되찾지 않고 개체 키에 직접 연결해 대사를 순환한다. */
+const MOB_TALK_LINES = {
+  deserter: Object.freeze([
+    '장군이 장기전이라 했소. 나는 장기투자도 싫소!',
+    '퇴각이 아니오. 손절이 빠른 것뿐이오.',
+    '명령은 들었소. 따를지는 시장 보고 정하겠소.',
+    '본전만 오면 부대로 돌아가려 했는데 아직 못 갔소.',
+    '싸움이 무서운 게 아니오. 월급날이 너무 멀었소.',
+  ]),
+  bandit: Object.freeze([
+    '가진 것만 내놓으시오. 평단은 묻지 않겠소.',
+    '우린 도적이오. 그런데 저 호가는 우리보다 심하구려.',
+    '길목은 우리가 잡았소. 통행료는 시세대로 받겠소.',
+    '금은보화는 됐소. 요즘은 좋은 매물부터 챙기오.',
+    '털러 나왔는데 우리보다 먼저 털린 얼굴이구려.',
+  ]),
+};
+let mobTalkReadyAt = 0; // 2026-08-25 — 다음 전역 대사 허용 시각(gameTime, 게임초)
+function mobTalkLineFor(m) {
+  const pool = MOB_TALK_LINES[m && m.key] || [];
+  if (!pool.length) return null;
+  const i = Number.isInteger(m.talkIdx) ? m.talkIdx : 0;
+  m.talkIdx = (i + 1) % pool.length;
+  return pool[i];
+}
+/* 2026-08-25 — 소굴 개체의 동시 말풍선·기록 범람을 막아 가장 가까운 하나만 말한다. */
+function tickMobTalk() {
+  if (!player || player.state === 'dead') return;
+  if (typeof mobs === 'undefined' || !Array.isArray(mobs)) return;
+  const radiusRaw = typeof TUNE === 'object' ? (TUNE.MOB_TALK_R ?? 90) : 90;
+  const r = Math.max(1, Number.isFinite(radiusRaw) ? radiusRaw : 90);
+  let best = null, bestD = Infinity;
+  for (const m of mobs) {
+    if (!m || m.dead || !MOB_TALK_LINES[m.key]) continue;
+    const d = haversine(player.pos, m.pos);
+    if (d > r * 1.5) { m.talkNear = false; continue; }
+    if (d <= r && !m.talkNear && d < bestD) { best = m; bestD = d; }
+  }
+  if (!best) return;
+  best.talkNear = true;
+  if (gameTime < mobTalkReadyAt) return;
+  const line = mobTalkLineFor(best);
+  if (!line) return;
+  showNpcNarration(best, line, true);
+  const cooldownRaw = typeof TUNE === 'object' ? (TUNE.MOB_TALK_CD ?? 6) : 6;
+  const cooldown = Math.max(0, Number.isFinite(cooldownRaw) ? cooldownRaw : 6);
+  mobTalkReadyAt = gameTime + cooldown;
+}
 function sageLineFor(sage) {
   const pool = ((SAGE_LINES[sage && sage.kingdom] || [])[sage && sage.slot] || []);
   if (!pool.length) return null;
@@ -675,6 +723,7 @@ function clearSages() {
   for (const s of sages) s.marker.remove();
   sages = [];
   npcHomeDong = {};
+  mobTalkReadyAt = 0;
   clearAmbientNpcs();
   sageClearBuffs();
 }
@@ -893,6 +942,7 @@ function heroTalk(h) {
 function tickSages(gdt) {
   tickAmbientNpcs(gdt);
   tickSageBuff();
+  tickMobTalk();
   if (!sages.length) return;
   const wander = BASE_SPEED * TUNE.SAGE_SPEED * gdt;
   const flee = BASE_SPEED * TUNE.SAGE_FLEE_SPEED * gdt;

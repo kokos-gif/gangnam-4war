@@ -46,7 +46,7 @@ const deployBuild = require(path.join(__dirname, '..', 'tools', 'build_dist.js')
 assert(fs.existsSync(path.join(__dirname, '..', 'map-style.json')), '오프라인 지도 폴백 map-style.json 누락');
 assert(indexV2Source.includes('js/index_v2.js?v=20260818-wasd1'));
 assert(indexV2ScriptSource.includes("location.replace('index.html?wasd=1' + location.hash)"));
-assert(indexSource.includes('js/wasd_move.js?v=20260824-attacklock1'));
+assert(indexSource.includes('js/wasd_move.js?v=20260825-spearmob1'));
 const wasdModeContract = /function wasdMode\(\) \{[\s\S]*?\n\}/.exec(utilSource)?.[0] || '';
 assert(wasdModeContract.includes('classic=1') && wasdModeContract.includes('return true;')
     && !wasdModeContract.includes('index_v2\\.html') && !wasdModeContract.includes('dungeonActive'),
@@ -93,7 +93,7 @@ assert(wasdSource.includes("marker.classList.contains('mob-lair-marker')"));
 assert(wasdSource.includes("marker.classList.contains('enemy-unit')"));
 assert(wasdSource.includes('if (marker && !attackMarker) return;'));
 assert(wasdSource.includes('function wasdAttackRange(sq = null)'));
-assert(wasdSource.includes("if (!unit || unit.type !== 'arc') return melee * mountMul;"));
+assert(wasdSource.includes("if (!unit || unit.type !== 'arc') return Math.max(melee * mountMul, own);"));
 assert(!wasdSource.includes("!['arc', 'spear'].includes(sq.type)"));
 assert(!wasdSource.includes("['arc', 'spear'].includes(player.type)"));
 assert(wasdSource.includes("tune('ARCHER_RANGE', 150)"));
@@ -1829,11 +1829,11 @@ assert(indexSource.includes('style.css?v=20260825-tutorart1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260825-herotalk1'));
+assert(indexSource.includes('tune_defaults.js?v=20260825-spearmob1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
-assert(indexSource.includes('js/data.js?v=20260825-mobmeme1'));
+assert(indexSource.includes('js/data.js?v=20260825-spearmob1'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
@@ -1867,7 +1867,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
-assert(indexSource.includes('js/npcs.js?v=20260825-npcportrait1'));
+assert(indexSource.includes('js/npcs.js?v=20260825-spearmob1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
 assert(indexSource.includes('js/app.js?v=20260824-startcore1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));

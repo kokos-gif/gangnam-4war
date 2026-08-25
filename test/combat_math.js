@@ -968,19 +968,25 @@ ok(!canStartAiPair(busyAi, { state: 'battle', kingdom: 'third' }), '이미 교�
 setBattles([]);
 ok(TUNE.ENGAGE_RANGE === 50 && TUNE.ARCHER_RANGE === 150,
   '근접 50m·궁병 150m 사거리 계약이 어긋났다');
+ok(TUNE.SPEAR_RANGE === 75 && TUNE.SPEAR_RANGE === TUNE.ENGAGE_RANGE * 1.5,
+  '창병 사거리가 근접의 1.5배(75m) 계약에서 벗어났다');
 const engageRangeGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'engageRange').get;
 near(engageRangeGet.call({ type: 'inf', mounted: true }), 80,
   '기병 보병의 일반 교전 사거리는 80m');
-near(engageRangeGet.call({ type: 'spear', mounted: true }), 80,
-  '기병 창병의 일반 교전 사거리는 80m');
+near(engageRangeGet.call({ type: 'spear', mounted: true }), 120,
+  '기병 창병의 일반 교전 사거리는 120m (창병 75m × 기병 1.6)');
 near(engageRangeGet.call({ type: 'arc', mounted: true }), TUNE.ARCHER_RANGE,
   '기병 궁병은 고유 사거리 150m를 유지한다');
 near(engageRangeGet.call({ type: 'inf', mounted: false }), TUNE.ENGAGE_RANGE,
   '도보 보병의 일반 교전 사거리는 그대로 50m');
+near(engageRangeGet.call({ type: 'spear', mounted: false }), TUNE.SPEAR_RANGE,
+  '도보 창병의 교전 사거리는 75m');
 const wasdSource = readSrc(path.join(__dirname, '..', 'js', 'wasd_move.js'));
 ok(/mountMul[\s\S]{0,180}CAV_ATK_RANGE_MUL[\s\S]{0,180}melee \* mountMul/.test(wasdSource),
   'WASD 근접 사거리에 기병 배수가 연결되지 않았다');
-ok(/if \(!unit \|\| unit\.type !== 'arc'\) return melee \* mountMul;[\s\S]{0,180}unit\.engageRange/.test(wasdSource),
+ok(/if \(!unit \|\| unit\.type !== 'arc'\) return Math\.max\(melee \* mountMul, own\);/.test(wasdSource),
+  'WASD 근접 사거리가 병종 리치(창병 75m)를 안 따라간다');
+ok(/return own > 0 \? own : Math\.max\(0, tune\('ARCHER_RANGE', 150\)\);/.test(wasdSource),
   'WASD 마궁수에 기병 배수가 중복 적용된다');
 ok(TUNE.WASD_ATK_RANGE === 50 && TUNE.WASD_ATK_ARC >= 180 && TUNE.WASD_ATK_CD === 0.45,
   'WASD 좌클릭 50m·최소 180도·0.45초 계약이 어긋났다');

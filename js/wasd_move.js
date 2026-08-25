@@ -277,11 +277,13 @@
   function wasdAttackRange(sq = null) {
     const unit = sq || (typeof player !== 'undefined' ? player : null);
     const melee = Math.max(0, tune('WASD_ATK_RANGE', 50));
+    /* 2026-08-25 — 창병 리치를 늘렸으므로 좌클릭도 부대 사거리를 따라간다.
+     * engageRange 는 기병 배수를 이미 품고 있다 — mountMul 을 또 곱하면 안 된다. */
+    const reach = Number(unit && unit.engageRange);
+    const own = Number.isFinite(reach) && reach > 0 ? reach : 0;
     const mountMul = unit && unit.mounted ? Math.max(1, tune('CAV_ATK_RANGE_MUL', 1)) : 1;
-    if (!unit || unit.type !== 'arc') return melee * mountMul;
-    const unitRange = Number(unit.engageRange);
-    return Number.isFinite(unitRange) && unitRange > 0
-      ? unitRange : Math.max(0, tune('ARCHER_RANGE', 150));
+    if (!unit || unit.type !== 'arc') return Math.max(melee * mountMul, own);
+    return own > 0 ? own : Math.max(0, tune('ARCHER_RANGE', 150));
   }
   function archerRangeData(sq) {
     if (!sq || !Array.isArray(sq.pos)
