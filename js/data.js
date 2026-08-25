@@ -1114,11 +1114,12 @@ const TRADE_STATIONS = {
 };
 /* ---------- 던전 B1 — 표가 층·문·벽의 단일 출처다 ---------- */
 const DUNGEON_GATES = {
+  /* 2026-08-25 — 이름은 밈으로 바꾸되 실제 지명은 place로 남긴다. */
   // 2026-08-20: 반포성 대비 기존 3.89km의 60% 지점으로 당겨 서초동 공원권에 둔다.
-  wei: { kingdom: 'wei', name: '서리풀공원 지하문', gu: '서초동', pos: [127.002916, 37.483792], exitBearing: 225 },
-  wu:  { kingdom: 'wu',  name: '선정릉 지하문', gu: '삼성동', pos: [127.04500, 37.50900], exitBearing: 0 },
-  shu: { kingdom: 'shu', name: '성내유수지 지하문', gu: '방이동', pos: [127.11997, 37.52688], exitBearing: 90 },
-  jin: { kingdom: 'jin', name: '대모산 지하문', gu: '일원동', pos: [127.08150, 37.47980], exitBearing: 180 },
+  wei: { kingdom: 'wei', name: '역세의 권 던전', place: '서리풀공원', gu: '서초동', pos: [127.002916, 37.483792], exitBearing: 225 },
+  wu:  { kingdom: 'wu',  name: '수변의 권 던전', place: '선정릉', gu: '삼성동', pos: [127.04500, 37.50900], exitBearing: 0 },
+  shu: { kingdom: 'shu', name: '의세의 권 던전', place: '성내유수지', gu: '방이동', pos: [127.11997, 37.52688], exitBearing: 90 },
+  jin: { kingdom: 'jin', name: '학세의 권 던전', place: '대모산', gu: '일원동', pos: [127.08150, 37.47980], exitBearing: 180 },
 };
 /* 지하던전 내부 지도의 지리 좌표. 옛 코드는 지상 문 넷의 평균이라 문 하나만 옮겨도
  * 내부가 따라 움직였다(2026-08-21 실측 337m). 지금 값을 숫자로 굳힌다 — 이 값은
@@ -1191,24 +1192,25 @@ const DUNGEON_B2_WALL_RECTS = [
   [565, 850, 1107, 885],
 ];
 /* ---------- 탑던전 — 지하던전과 별개의 1국 던전 (2026-08-21) ----------
- * 이름을 바꾸려면 TOWER_NAME 한 줄과 T1.label 두 곳만 고친다.
+ * 입구별 이름은 TOWER_SPOTS가, 공용 층 이름은 TOWER_NAME이 맡는다.
  * ⚠ 이 입구는 DUNGEON_GATES 에 넣지 않는다 — 그 표는 B1 중심 좌표의 출처다.
  * 2026-08-21 — 사용자가 지정한 실제 랜드마크에 둔다. */
 const TOWER_SPOTS = {
-  wei: { gu: '서초동', pos: [127.03271, 37.48365] },
-  wu:  { gu: '논현동', pos: [127.02526, 37.51558] },
-  shu: { gu: '오금동', pos: [127.13027, 37.50216] },
-  jin: { gu: '수서동', pos: [127.08888, 37.48364] },
+  wei: { gu: '서초동', name: '덕상의 탑', pos: [127.03271, 37.48365] },
+  wu:  { gu: '논현동', name: '급매의 탑', pos: [127.02526, 37.51558] },
+  shu: { gu: '오금동', name: '손절의 탑', pos: [127.13027, 37.50216] },
+  jin: { gu: '수서동', name: '선행의 탑', pos: [127.08888, 37.48364] },
 };
+/* 2026-08-25 — 진영별 입구 이름과 별개로 공용 층 라벨은 유지한다. */
 const TOWER_NAME = '탑던전';
 /* 2026-08-21 — 네 국에 하나씩 세우되 같은 T1으로 들어간다. 탑은 나라 시설이
  * 아니므로 kingdom은 null로 두어 금색 중립 테두리를 유지한다. */
 const TOWER_GATES = Object.fromEntries(Object.entries(TOWER_SPOTS).map(([k, spot]) => [k, {
   key: `tower_${k}`, kingdom: null, floorKey: 'T1',
-  name: `${TOWER_NAME} 입구`, exitBearing: 270,
+  name: `${spot.name} 입구`, exitBearing: 270,
   art: 'img/dungeon/top_entry.webp',
   icon: '🗼', landmark: true,
-  gu: spot.gu, pos: spot.pos.slice(),
+  place: spot.gu, gu: spot.gu, pos: spot.pos.slice(),
 }]));
 /** 내 국의 탑 — 시작·엔딩 안내가 어느 동을 말할지 고를 때 쓴다. */
 function towerGateOf(k) { return TOWER_GATES[k] || TOWER_GATES.shu; }

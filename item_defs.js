@@ -19,7 +19,7 @@ window.ITEM_DEFS = [
   { id: "king_sword", name: "재초환격의 검(再超還擊)", png: "img/item/sword/A_king_sword.png", tier: 6, cat: "sword", row: 3, stats: { atk: 0.28, critc: 0.09 } },
 
   // 창 — 창병 전용
-  { id: "iron_spear", name: "양도의 창(讓渡)", png: "img/item/spear/C_iron_spear.png", tier: 1, cat: "spear", row: 4, stats: { atk: 0.05, atkspd: 0.03 } },
+  { id: "iron_spear", name: "등기의 창(登記)", png: "img/item/spear/C_iron_spear.png", tier: 1, cat: "spear", row: 4, stats: { atk: 0.05, atkspd: 0.03 } },
   { id: "general_spear", name: "똘똘한 창", png: "img/item/spear/B_general_spear.png", tier: 3, cat: "spear", row: 4, stats: { atk: 0.12, atkspd: 0.06 } },
   { id: "hwando", name: "신고가의 창(新高價)", png: "img/item/spear/A_hwando.png", tier: 6, cat: "spear", row: 4, stats: { atk: 0.28, atkspd: 0.14 } },
 
@@ -44,14 +44,14 @@ window.ITEM_DEFS = [
   { id: "general_armor", name: "장군 갑옷", png: "img/item/armor/A_general_armor.png", tier: 6, cat: "armor", row: 0, stats: { def: 0.04 } },
 
   // 인장 — 공용 장신구
-  { id: "metal_stamp", name: "쇠도장", png: "img/item/seal/C_metal_stamp.png", tier: 1, cat: "seal", row: 5, stats: { atk: 0.06, def: 0.06 } },
-  { id: "rough_jadeseal", name: "거친 옥 도장", png: "img/item/seal/B_rough_jadeseal.png", tier: 3, cat: "seal", row: 5, stats: { atk: 0.12, def: 0.12 } },
-  { id: "royal_seal", name: "옥새", png: "img/item/seal/A_royal_seal.png", tier: 6, cat: "seal", row: 5, stats: { atk: 0.20, def: 0.20 } },
+  { id: "metal_stamp", name: "조합의 도장(組合)", png: "img/item/seal/C_metal_stamp.png", tier: 1, cat: "seal", row: 5, stats: { atk: 0.06, def: 0.06 } },
+  { id: "rough_jadeseal", name: "취득의 옥세(取得玉稅)", png: "img/item/seal/B_rough_jadeseal.png", tier: 3, cat: "seal", row: 5, stats: { atk: 0.12, def: 0.12 } },
+  { id: "royal_seal", name: "종부의 옥세(玉稅)", png: "img/item/seal/A_royal_seal.png", tier: 6, cat: "seal", row: 5, stats: { atk: 0.20, def: 0.20 } },
 
   // 지도 — 공용 장신구
-  { id: "old_map", name: "낡은 지도", png: "img/item/map/C_old_map.png", tier: 1, cat: "map", row: 1, stats: { move: 0.08, dodge: 0.04 } },
-  { id: "general_map", name: "장군의 지도", png: "img/item/map/B_general_map.png", tier: 3, cat: "map", row: 1, stats: { move: 0.16, dodge: 0.08 } },
-  { id: "taesu_map", name: "태수의 지도", png: "img/item/map/A_taesu_map.png", tier: 6, cat: "map", row: 1, stats: { move: 0.32, dodge: 0.16 } },
+  { id: "old_map", name: "한강지도(漢江)", png: "img/item/map/C_old_map.png", tier: 1, cat: "map", row: 1, stats: { move: 0.08, dodge: 0.04 } },
+  { id: "general_map", name: "다주택의 지도(多住宅)", png: "img/item/map/B_general_map.png", tier: 3, cat: "map", row: 1, stats: { move: 0.16, dodge: 0.08 } },
+  { id: "taesu_map", name: "신고가의 지도(新高價)", png: "img/item/map/A_taesu_map.png", tier: 6, cat: "map", row: 1, stats: { move: 0.32, dodge: 0.16 } },
 
   // 2026-08-22 — 주민 선물 생고기는 장착·드롭 풀에서 빼고 상점 매입만 허용한다.
   { id: "raw_meat", name: "생고기", png: "img/item/material/raw_meat.png", icon: "🥩", tier: 1, cat: "material", sell: 5 },

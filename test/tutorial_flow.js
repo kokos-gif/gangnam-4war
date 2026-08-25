@@ -1705,7 +1705,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-weaponmeme1'));
+assert(indexSource.includes('style.css?v=20260825-itemmeme1'));
 /* 2026-08-25 — 도사·장군 대화창 글씨 키우기. 옛 값으로 돌아가면 본문이 16px 로 작아진다.
  * 칸을 안 넓히고 폰트만 올리면 글자가 종이를 넘으므로 둘을 함께 못 박는다. */
 const sageArtBlock = styleSource.slice(styleSource.indexOf('#npc-talk.game-ui-frame.sage-art {'));
@@ -1813,15 +1813,15 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-weaponmeme1'));
+assert(indexSource.includes('style.css?v=20260825-itemmeme1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
 assert(indexSource.includes('tune_defaults.js?v=20260825-herotalk1'));
-assert(indexSource.includes('item_defs.js?v=20260825-weaponmeme1'));
+assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
-assert(indexSource.includes('js/data.js?v=20260825-goldcoin1'));
+assert(indexSource.includes('js/data.js?v=20260825-itemmeme1'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
@@ -1840,8 +1840,8 @@ assert(indexSource.includes('id="cavalry-test-row"'));
 assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));
 assert(appSource.includes('function activateCavalrySkillTest()'));
-assert(indexSource.includes('js/quests.js?v=20260824-fieldfix1'));
-assert(indexSource.includes('js/dungeon.js?v=20260824-npcmob1'));
+assert(indexSource.includes('js/quests.js?v=20260825-itemmeme1'));
+assert(indexSource.includes('js/dungeon.js?v=20260825-itemmeme1'));
 assert(indexSource.includes('js/farming.js?v=20260823-buffdrop'));
 assert(indexSource.includes('js/sites.js?v=20260824-meme3'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
@@ -2346,6 +2346,11 @@ assert(styleSource.includes('@keyframes intro-bg-zoom'), '배경 줌인 연출�
 assert(styleSource.includes('@keyframes intro-logo-slam'), '로고 등장(쾅) 연출이 없다');
 assert(styleSource.includes('@keyframes intro-logo-float'), '로고 둥둥 연출이 없다');
 assert(styleSource.includes('prefers-reduced-motion'), '인트로에 움직임 줄이기 대비가 없다');
+assert(indexSource.includes('id="intro-epigraph"') && /#intro-epigraph\s*\{/.test(styleSource),
+  '인트로 격언 자리가 없다');
+assert((introSource.match(/'[^']+',/g) || []).length >= 15
+    && introSource.includes("'천하를 얻어도 잔금은 남는다'"),
+  '인트로 격언 15줄이 줄었다');
 assert(appSource.includes('window.loadSavedGame = loadGame'),
   '메인 페이지가 부를 불러오기 창구가 없다');
 assert(appSource.includes('initIntro'), 'initApp 이 인트로를 안 부른다');
@@ -2409,7 +2414,7 @@ assert(appSource.includes('appMapReadyPromise = initMap()')
   && appSource.includes('await waitForAppMapReady()')
   && tutorialSource.includes('await waitForAppMapReady()'),
   '인트로에서 빠르게 출정하면 지도 레이어 초기화 전에 startGame이 실행된다');
-assert(indexSource.includes('js/intro.js?v=20260824-audiogate1'));
+assert(indexSource.includes('js/intro.js?v=20260825-itemmeme1'));
 assert(!tutorialSource.includes('intro-overlay'),
   '1차 범위: js/tutorial.js 는 인트로를 모른다');
 
@@ -2677,9 +2682,9 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-weaponmeme1')
+assert(indexSource.includes('style.css?v=20260825-itemmeme1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
-    && indexSource.includes('js/intro.js?v=20260824-audiogate1')
+    && indexSource.includes('js/intro.js?v=20260825-itemmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
   '인트로 UI·BGM 네 파일의 캐시 표식이 함께 갱신되지 않았다');
 

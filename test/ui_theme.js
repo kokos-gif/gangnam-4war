@@ -238,14 +238,18 @@ for (const panel of panels) assert(panel.classList.values.has('game-ui-frame'));
 assert(mainCss.includes('#npc-talk-gift::before') && mainCss.includes('img/item/etc/coin_a_01.webp'),
   '노잣돈 줄에 엽전 그림이 없다');
 
-/* 2026-08-25 — 무기 9종의 확정 밈 이름과 한자, 상점 이름줄의 한자 덩어리를 함께 고정한다. */
+/* 2026-08-25 — 장비 15종의 확정 밈 이름과 한자, 상점 이름줄을 함께 고정한다. */
 const itemDefsSource = fs.readFileSync(path.join(__dirname, '..', 'item_defs.js'), 'utf8');
 for (const n of ['보유세공 단검(保有稅工)', '양도세공 검(讓渡稅工)', '재초환격의 검(再超還擊)',
                  '분담궁(分擔弓)', '고점의 활(高點)', '상투잡이 궁',
-                 '양도의 창(讓渡)', '똘똘한 창', '신고가의 창(新高價)']) {
-  assert(itemDefsSource.includes(`"${n}"`), `무기 밈 이름이 사라졌다: ${n}`);
+                 '등기의 창(登記)', '똘똘한 창', '신고가의 창(新高價)',
+                 '조합의 도장(組合)', '취득의 옥세(取得玉稅)', '종부의 옥세(玉稅)',
+                 '한강지도(漢江)', '다주택의 지도(多住宅)', '신고가의 지도(新高價)']) {
+  assert(itemDefsSource.includes(`"${n}"`), `장비 밈 이름이 사라졌다: ${n}`);
 }
 assert(/\.shop-info b \{[^}]*word-break: keep-all/.test(mainCss),
   '상점 이름줄에 keep-all 이 없다 — 한자 괄호가 한복판에서 갈린다');
+assert(html.includes('id="intro-epigraph"') && /#intro-epigraph\s*\{/.test(mainCss),
+  '인트로 격언 자리가 없다');
 
 console.log('ui_theme: single placeholder frame · no selector/persistence · intro framed OK');

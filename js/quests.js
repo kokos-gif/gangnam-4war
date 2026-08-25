@@ -493,7 +493,7 @@ function questTourShowEnding() {
   const title = document.getElementById('siege-ending-title');
   const card = document.getElementById('siege-ending-card');
   if (title) title.textContent = `${castle} 함락 — 강남 4국지`;
-  if (card) card.textContent = '정규대에서 시작해 특임대로 올라서고, 장비를 갖추고, 기병으로 전직해 적의 본성을 함락했습니다. 이 땅은 이제 아군 영토입니다. 남은 세 나라가 아직 지도 위에 있습니다.';
+  if (card) card.textContent = '정규대에서 시작해 특임대로 올라서고, 장비를 갖추고, 기병으로 전직해 적의 본성을 함락했습니다. 이 땅은 이제 아군 영토입니다. 남은 세 나라가 아직 지도 위에 있습니다. 천하를 얻어도 잔금은 남는다.';
   if (root) root.classList.remove('hidden');
   const myTower = typeof towerGateOf === 'function' ? towerGateOf(playerKingdom) : null;
   if (typeof log === 'function' && myTower) {

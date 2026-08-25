@@ -287,7 +287,8 @@ const weiGateDistanceRatio = G.haversine(G.CAPITAL_OFFICE['반포동'], G.DUNGEO
   / G.haversine(G.CAPITAL_OFFICE['반포동'], legacyWeiGate);
 ok(near(weiGateDistanceRatio, 0.6, 0.01)
     && G.DUNGEON_GATES.wei.gu === '서초동'
-    && G.DUNGEON_GATES.wei.name === '서리풀공원 지하문',
+    && G.DUNGEON_GATES.wei.name === '역세의 권 던전'
+    && G.DUNGEON_GATES.wei.place === '서리풀공원',
   `반포 던전 입구가 공원권의 기존 거리 60% 지점이 아니다 (${(weiGateDistanceRatio * 100).toFixed(1)}%)`);
 ok(G.DUNGEON_B1_CENTER[0] === 127.061604 && G.DUNGEON_B1_CENTER[1] === 37.496898,
   'B1 중심은 지상 입구와 무관한 기존 고정 앵커여야 한다');
@@ -678,20 +679,20 @@ const sitesLairsSource = readSrc(path.join(ROOT, 'js/sites_lairs.js'));
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260825-weaponmeme1')
-    && html.includes('js/dungeon.js?v=20260824-npcmob1'),
+ok(html.includes('style.css?v=20260825-itemmeme1')
+    && html.includes('js/dungeon.js?v=20260825-itemmeme1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260824-attacklock1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 갱신돼야 한다');
 ok(html.includes('tune_defaults.js?v=20260825-herotalk1'),
   '밸런스 기본값 캐시버스터가 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260825-goldcoin1'),
+ok(html.includes('js/data.js?v=20260825-itemmeme1'),
   '장군 이름 데이터 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/audio.js?v=20260824-fanfarehold1')
   && html.includes('js/mob.js?v=20260824-reviewfix1')
   && html.includes('js/territory.js?v=20260825-goldcoin1')
   && html.includes('js/loop.js?v=20260823-signpad')
-    && html.includes('js/quests.js?v=20260824-fieldfix1'),
+    && html.includes('js/quests.js?v=20260825-itemmeme1'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
 ok(serverSource.includes("'.webp': 'image/webp'"), '던전 WebP 지도를 정적 서버가 올바른 MIME으로 서빙해야 한다');
 ok(mobSource.includes('(TUNE.MOB_HUNT_RADIUS || 60) * 0.5')
@@ -767,12 +768,15 @@ ok(questsSource.includes('towerGateOf(playerKingdom)')
   '탑 안내가 내 국 탑을 안 가리키거나 동 이름을 하드코딩했다');
 // 지침12 ⑤ — 이름은 한 줄에서 바꾸고, 네 탑만 랜드마크 규격을 공유한다.
 ok(dataSource.includes("const TOWER_NAME = '탑던전';")
-    && dataSource.includes('name: `${TOWER_NAME} 입구`'),
-  '탑 이름이 한 곳에 모여 있지 않다');
+    && dataSource.includes('name: `${spot.name} 입구`'),
+  '탑 입구별 이름과 공용 층 이름이 분리되지 않았다');
 ok(Object.values(G.TOWER_GATES).every(gate => gate.landmark === true && gate.icon === '🗼')
+    && Object.values(G.TOWER_GATES).every(gate => gate.place === gate.gu)
     && dungeonSource.includes("gate.landmark ? ' landmark-gate' : ''")
     && css.includes('.dungeon-gate.landmark-gate .dungeon-gate-art'),
   '탑 입구 랜드마크 표식·아이콘·내부 아트 스타일 연결이 없다');
+ok(dungeonSource.includes("${gate.name}${gate.place ? ` (${gate.place})` : ''}"),
+  '던전 툴팁이 밈 이름 뒤의 실제 지명을 잃었다');
 // 지침12 ⑥ — T1 내부 상자는 입구가 아니라 잠실 고정 앵커에서 계산해야 한다.
 ok(dataSource.includes('const TOWER_T1_ANCHOR = [127.09400, 37.51080];')
     && dataSource.includes('TOWER_T1_ANCHOR[0] - halfW')
@@ -812,8 +816,9 @@ ok(appSource.includes("map.on('styledata'") && appSource.includes('restoreDungeo
 ok((dungeonSource.match(/clearMobs\(\)/g) || []).length === 1
   && !dungeonSource.includes('player.weaponTier = floor.rewardTier'),
   '전체 몹 삭제는 리셋 한 곳에만 남고 B1 보상은 지급이 아닌 개방이어야 한다');
-ok(readSrc(path.join(ROOT, 'js/data.js')).includes("name: '성내유수지 지하문'"),
-  '성내유수지 입구 문구가 정확해야 한다');
+ok(dataSource.includes("name: '의세의 권 던전'")
+    && dataSource.includes("place: '성내유수지'"),
+  '잠실 지하던전의 밈 이름과 실제 지명이 함께 있어야 한다');
 
 G.blackoutFailureProbe().then(result => {
   ok(result.result === false && !result.transitioning && !result.active && result.hidden,

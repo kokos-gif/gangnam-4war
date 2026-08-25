@@ -17,6 +17,24 @@ const INTRO_MENU_IN_SEC = 2.95;     /* style.css 의 #intro-menu 등장 완료 �
 const INTRO_PAR_BG = 15;            /* 배경이 마우스를 따라 미는 최대 px */
 const INTRO_PAR_LOGO = 8;           /* 로고는 반대로, 더 적게 — 깊이가 생긴다 */
 const INTRO_IDLE_CANCEL = ['pointermove', 'pointerdown', 'keydown', 'wheel'];
+/* 2026-08-25 — 사람이 고른 게임 주제문을 첫 화면에서 한 줄씩 보여 준다. */
+const INTRO_EPIGRAPHS = [
+  '집을 잡으려는 자와 집을 잡으려는 정책의 대결',
+  '규제는 발표되고, 수요는 이동한다',
+  '천하는 신고가 이후에 움직인다',
+  '정책은 바뀌어도 등기는 남는다',
+  '영끌한 자, 금리를 견뎌라',
+  '무주택자는 청약을 기다리고, 유주택자는 세금을 기다린다',
+  '오늘의 실수요자가 내일의 다주택자다',
+  '집값을 잡겠다는 자들이 가장 많은 집값을 만들었다',
+  '모든 장수는 실수요자라고 주장한다',
+  '전투보다 어려운 것은 갈아타기다',
+  '한 채를 얻고 현금흐름을 잃었다',
+  '대출 없는 자만이 대출 규제를 비웃는다',
+  '공급은 미래에 있고, 세금은 오늘 도착한다',
+  '신고가는 한 건이면 충분하다',
+  '천하를 얻어도 잔금은 남는다',
+];
 
 let introIdleTimer = null;
 let introParRaf = 0, introParNX = 0, introParNY = 0;
@@ -121,6 +139,12 @@ function introRun() {
 
   /* 남은 시간을 막대로 보여 준다 — CSS 가 이 변수만큼 줄인다 */
   overlay.style.setProperty('--intro-auto-sec', INTRO_IDLE_SEC + 's');
+
+  /* 2026-08-25 — 인트로를 열 때마다 주제문 한 줄을 새로 뽑는다. */
+  const epi = document.getElementById('intro-epigraph');
+  if (epi && Array.isArray(INTRO_EPIGRAPHS) && INTRO_EPIGRAPHS.length) {
+    epi.textContent = INTRO_EPIGRAPHS[Math.floor(Math.random() * INTRO_EPIGRAPHS.length)];
+  }
 
   overlay.classList.remove('hidden');
   if (typeof syncGameBgmPool === 'function') syncGameBgmPool();

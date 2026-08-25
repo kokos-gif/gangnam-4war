@@ -554,7 +554,7 @@ function initDungeon() {
     addTip(el, () => {
       const owner = gate.kingdom && KINGDOMS[gate.kingdom]
         ? `${KINGDOMS[gate.kingdom].label.split(' ')[0]}군 ` : '';
-      return `${gate.icon || '🕳'} ${gate.name}\n${owner}던전 입구 · ${dungeonTune('DUNGEON_GATE_RADIUS_M', 180)}m 이내에서 이용`;
+      return `${gate.icon || '🕳'} ${gate.name}${gate.place ? ` (${gate.place})` : ''}\n${owner}던전 입구 · ${dungeonTune('DUNGEON_GATE_RADIUS_M', 180)}m 이내에서 이용`;
     });
   }
   for (const key of Object.keys(DUNGEON_ENTRANCES)) {
