@@ -3294,6 +3294,15 @@ body.in-dungeon .dungeon-stairs {
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
   text-align: center; color: #382719; text-shadow: 0 1px rgba(255, 248, 218, .5);
 }
+/* 2026-08-25 — 화자별 그림 비율과 종이 위치에 패널과 글상자를 함께 맞춘다. */
+.tutorial-siege-message-panel.art-guk { aspect-ratio: 1683 / 935; }
+.tutorial-siege-message-panel.art-guk .tutorial-siege-message-copy {
+  top: 22.9%; right: 6.6%; bottom: 24.1%; left: 47.6%;
+}
+.tutorial-siege-message-panel.art-go { aspect-ratio: 1050 / 600; }
+.tutorial-siege-message-panel.art-go .tutorial-siege-message-copy {
+  top: 27.6%; right: 5.4%; bottom: 17.9%; left: 54.3%;
+}
 .tutorial-siege-message-copy strong {
   /* 2026-08-24 — 화자를 본문보다 한 단계만 작게 올려 종이의 첫 줄로 읽히게 한다.
    * 크기는 그대로 둔다 — '추매장군 포모(怖慕)' 는 32px 에서도 약 284px 라 종이 폭(417px)에

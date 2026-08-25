@@ -952,6 +952,18 @@ assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.text),
   ['공포에 물러나지 마라!', '나의 대규모 공급을 받으시오!', '내 수급을 받으시오!']);
 assert.deepStrictEqual(Array.from(g.siegeMessages, message => message.trigger),
   ['start', 'engaged', 'half-hp']);
+/* 2026-08-25 — 공성 대사 셋이 화자마다 다른 그림과 배치를 쓴다. */
+const siegeArts = Array.from(g.siegeMessages, message => message.art);
+assert.strictEqual(new Set(siegeArts).size, 3, '공성 대사 셋이 아직 같은 그림을 쓴다');
+siegeArts.forEach(art => assert(fs.existsSync(path.join(__dirname, '..', art)),
+  `공성 대사 그림이 없다: ${art}`));
+assert(tutorialSource.includes('art.src = message.art'), '그림이 화자를 따라 안 바뀐다');
+assert(tutorialSource.includes("panel.classList.add('art-' + (message.artKey || 'po'))"),
+  '그림별 글상자 배치가 화자를 따라 안 바뀐다');
+assert(/\.art-guk \{[^}]*aspect-ratio:\s*1683 \/ 935/.test(styleSource),
+  '국평 그림 비율이 패널에 안 맞아 빈 띠가 생긴다');
+assert(/\.art-go \{[^}]*aspect-ratio:\s*1050 \/ 600/.test(styleSource),
+  '고숙피 그림 비율이 패널에 안 맞아 빈 띠가 생긴다');
 assert.strictEqual(g.siegeMessages[0].speaker, g.heroFullName('wu', 0));
 assert.strictEqual(g.siegeMessages[1].speaker, g.heroFullName('wu', 1));
 assert.strictEqual(g.siegeReady(0, false, 150, 150, false, 4.999), false);
@@ -1705,7 +1717,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-mobmeme1'));
+assert(indexSource.includes('style.css?v=20260825-tutorart1'));
 /* 2026-08-25 — 도사·장군 대화창 글씨 키우기. 옛 값으로 돌아가면 본문이 16px 로 작아진다.
  * 칸을 안 넓히고 폰트만 올리면 글자가 종이를 넘으므로 둘을 함께 못 박는다. */
 const sageArtBlock = styleSource.slice(styleSource.indexOf('#npc-talk.game-ui-frame.sage-art {'));
@@ -1813,7 +1825,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-mobmeme1'));
+assert(indexSource.includes('style.css?v=20260825-tutorart1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -1832,7 +1844,7 @@ assert(indexSource.includes('js/territory.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
-assert(indexSource.includes('js/tutorial.js?v=20260825-guidestack1'));
+assert(indexSource.includes('js/tutorial.js?v=20260825-tutorart1'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
 assert(indexSource.includes('js/raid.js?v=20260824-speakerhanja1'));
@@ -2691,7 +2703,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-mobmeme1')
+assert(indexSource.includes('style.css?v=20260825-tutorart1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

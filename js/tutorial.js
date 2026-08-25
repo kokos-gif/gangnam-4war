@@ -40,11 +40,15 @@ const TUTORIAL_BATTLES = {
 };
 const TUTORIAL_ATTACK_ARC = [-105, -88, -70, -52, -35, -18, 2, 20, 39, 58, 76, 94, 112];
 const TUTORIAL_DEFEND_ARC = [-118, -92, -73, -48, -27, -7, 16, 34, 55, 79, 103, 125, -58, 68];
-/* 2026-08-24 — 공성 대사의 세 화자를 압구정 인물 대장과 같은 이름으로 맞춘다. */
+/* 2026-08-24 — 공성 대사의 세 화자를 압구정 인물 대장과 같은 이름으로 맞춘다.
+ * 2026-08-25 — 같은 얼굴이 세 번 나오지 않도록 화자마다 그림과 배치 키를 준다. */
 const TUTORIAL_SIEGE_MESSAGES = Object.freeze([
-  Object.freeze({ trigger: 'start', speaker: '추매장군 포모(怖慕)', text: '공포에 물러나지 마라!' }),
-  Object.freeze({ trigger: 'engaged', speaker: '청약장군 국평(國坪)', text: '나의 대규모 공급을 받으시오!' }),
-  Object.freeze({ trigger: 'half-hp', speaker: '국장도사 고숙피(高宿疲)', text: '내 수급을 받으시오!' }),
+  Object.freeze({ trigger: 'start', speaker: '추매장군 포모(怖慕)', text: '공포에 물러나지 마라!',
+    art: 'img/ui/tutorial/tutorial_siege_message_sample.png', artKey: 'po' }),
+  Object.freeze({ trigger: 'engaged', speaker: '청약장군 국평(國坪)', text: '나의 대규모 공급을 받으시오!',
+    art: 'img/ui/general/jam_ge.webp', artKey: 'guk' }),
+  Object.freeze({ trigger: 'half-hp', speaker: '국장도사 고숙피(高宿疲)', text: '내 수급을 받으시오!',
+    art: 'img/ui/tutorial/sample2.png', artKey: 'go' }),
 ]);
 
 let tutorialState = null;
@@ -152,6 +156,14 @@ function tutorialShowSiegeMessage(message) {
   if (!message || !tutorialModeActive() || tutorialState.phase !== 'battle') return false;
   const overlay = document.getElementById('tutorial-siege-message');
   if (!overlay) return false;
+  /* 2026-08-25 — 화자마다 그림과 글상자 배치를 함께 바꾼다. */
+  const art = overlay.querySelector('.tutorial-siege-message-art');
+  if (art && message.art) art.src = message.art;
+  const panel = overlay.querySelector('.tutorial-siege-message-panel');
+  if (panel) {
+    panel.classList.remove('art-po', 'art-guk', 'art-go');
+    panel.classList.add('art-' + (message.artKey || 'po'));
+  }
   document.getElementById('tutorial-siege-message-speaker').textContent = message.speaker;
   document.getElementById('tutorial-siege-message-text').textContent = message.text;
   tutorialState.siegeMessageOpen = true;
