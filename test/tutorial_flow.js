@@ -1842,7 +1842,7 @@ assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
 assert(indexSource.includes('js/data.js?v=20260826-outskirt1'));
-assert(indexSource.includes('js/preheat.js?v=20260826-preheat1')
+assert(indexSource.includes('js/preheat.js?v=20260826-preheat2')
     && indexSource.includes('js/loop.js?v=20260826-preheat1')
     && indexSource.indexOf('js/preheat.js') < indexSource.indexOf('js/loop.js'));
 assert(loopSource.includes("typeof preheatCombatSheets === 'function'")
@@ -1853,6 +1853,8 @@ assert(preheatSource.includes('const preheatKeep = []')
     && preheatSource.includes('${prefix}${sheet.fam}_atk_sheet_A.png')
     && preheatSource.includes('boss_${prefix}${sheet.fam}_atk_sheet_A.png')
     && preheatSource.includes('setTimeout(next, 30)')
+    && preheatSource.includes("const SKIP = ['img/png/vill.png', 'img/png/vill_barr.png', 'img/png/upmyun.png'];")
+    && preheatSource.includes('.filter(url => !SKIP.includes(url))')
     && (preheatSource.match(/\bnext\(\);/g) || []).length === 2);
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
@@ -1866,7 +1868,9 @@ assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/tutorial.js?v=20260825-tutorart1'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('js/raid.js?v=20260826-outskirt1'));
+assert(indexSource.includes('js/raid.js?v=20260826-outskirt2'));
+assert(raidSource.includes("const who = outskirt ? '도깨비 장수 순찰대' : '돈깨비 순찰대';")
+    && raidSource.includes('log(`🏆 ${who} 격퇴! 잠시 뒤 ${nextPatrol}로 돌아옵니다`'));
 assert(indexSource.includes('id="cavalry-test-row"'));
 assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));

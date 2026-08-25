@@ -108,7 +108,7 @@ function dokkaebiRaidMemberTarget(mob) {
 function dokkaebiRaidSpawnMembers(team) {
   if (!team || !player || player.state === 'dead') return false;
   const outskirt = team.kind === 'outskirt';
-  team.route = outskirt ? outskirtRaidRoute()
+  team.route = outskirt ? dokkaebiRaidDistinctStart(outskirtRaidRoute(), team)
     : dokkaebiRaidDistinctStart(dokkaebiRaidRoute(), team);
   team.routeIndex = 1;
   team.waitUntil = 0;
@@ -191,8 +191,10 @@ function dokkaebiRaidDetach(mob, defeated) {
   team.respawnAt = gameTime
     + Math.max(1, dokkaebiRaidTune('DOKKAEBI_RAID_RESPAWN_SEC', 900));
   if (defeated && typeof log === 'function') {
-    const nextPatrol = team.kind === 'outskirt' ? '외곽 고리 순찰' : '다른 4국 순회';
-    log(`🏆 돈깨비 순찰대 격퇴! 잠시 뒤 ${nextPatrol}로 돌아옵니다`, 't-win');
+    const outskirt = team.kind === 'outskirt';
+    const who = outskirt ? '도깨비 장수 순찰대' : '돈깨비 순찰대';
+    const nextPatrol = outskirt ? '외곽 고리 순찰' : '다른 4국 순회';
+    log(`🏆 ${who} 격퇴! 잠시 뒤 ${nextPatrol}로 돌아옵니다`, 't-win');
   }
   return true;
 }

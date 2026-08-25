@@ -149,6 +149,7 @@ const G = loadGameJoined(LAIR_FILES, `({
         return at >= 0 && team.route.length === ringKeys.length
           && team.route.every((key, i) => key === ringKeys[(at + i) % ringKeys.length]);
       });
+      const outskirtStarts = outskirtTeams.map(team => team.route[0]);
       const outskirtAnchors = OUTSKIRT_RING.every(a => haversine(dokkaebiRaidAnchor(a.key), a.pos) < 1);
       const outskirtComposition = outskirtTeams.every(team => {
         const xs = Array.from(team.members);
@@ -171,7 +172,7 @@ const G = loadGameJoined(LAIR_FILES, `({
         wuCapitalDistance: haversine(dokkaebiRaidAnchor('wu'), DONG_CENTER[KINGDOMS.wu.capital]),
         grouped, patrolSpread, combatSpread, roleScale, overallScale, fieldSheets, dungeonLookExcluded,
         outskirtTeamCount: outskirtTeams.length, outskirtMemberCount: outskirtMembers.length,
-        outskirtRoutes, outskirtAnchors, outskirtComposition, outskirtPower, outskirtScale,
+        outskirtRoutes, outskirtStarts, outskirtAnchors, outskirtComposition, outskirtPower, outskirtScale,
         outskirtNames, outskirtGrouped,
         noGenericRespawn: members.every(m => m.noGenericRespawn),
         bossStronger: members.filter(m => m.boss).every(b => members.filter(m => !m.boss)
@@ -500,6 +501,9 @@ ok(dokkaebiPatrol.outskirtTeamCount === expectedOutskirtTeams
   `외곽 순찰대가 설정된 장수1+수행2 편대 수와 다르다 (${dokkaebiPatrol.outskirtTeamCount}팀/${dokkaebiPatrol.outskirtMemberCount}명)`);
 ok(dokkaebiPatrol.outskirtRoutes && dokkaebiPatrol.outskirtAnchors,
   '외곽 편대가 던전·탑 8점의 시계방향 회전 고리를 지키지 않는다');
+/* 2026-08-25 — 외곽 편대끼리 시작점이 겹치면 같은 고리를 한 덩어리로 돈다. */
+ok(new Set(dokkaebiPatrol.outskirtStarts).size === dokkaebiPatrol.outskirtStarts.length,
+  '외곽 편대 둘이 같은 자리에서 출발한다 — 고리를 나눠 돌지 않는다');
 ok(dokkaebiPatrol.outskirtComposition && dokkaebiPatrol.outskirtNames,
   '외곽 편대가 이름 있는 장수·술사·얼음 도깨비 셋으로 생성되지 않는다');
 ok(dokkaebiPatrol.outskirtPower && dokkaebiPatrol.outskirtScale && dokkaebiPatrol.outskirtGrouped,

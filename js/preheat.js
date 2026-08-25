@@ -40,7 +40,9 @@ function preheatCombatSheets(kingdom, unitType) {
   const stage = url =>
     (url.includes(`/army/${dir}/${unitDir}/`) || url.includes('/npc/hero/')) ? 0 :
     (url.includes(`/army/${dir}/`) || url.includes('/sheet/mob/')) ? 1 : 2;
-  const queue = [...new Set(all)].sort((a, b) => stage(a) - stage(b));
+  /* 2026-08-25 — 시즌0 비활성 지방성·군영·읍면 규칙의 없는 그림 3장은 예열에서만 제외한다. */
+  const SKIP = ['img/png/vill.png', 'img/png/vill_barr.png', 'img/png/upmyun.png'];
+  const queue = [...new Set(all)].filter(url => !SKIP.includes(url)).sort((a, b) => stage(a) - stage(b));
   let index = 0;
   const next = () => {
     if (index >= queue.length) return;
