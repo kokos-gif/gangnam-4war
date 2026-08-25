@@ -2356,6 +2356,16 @@ body.in-dungeon .dungeon-stairs {
   --inf-cav-sk1-sheet: url('img/sheet/army/ap/footman/ap_footman_cav_sk1_sheet_A.png');
   --arc-cav-sk1-sheet: url('img/sheet/army/ap/archer/ap_archer_cav_sk1_sheet_A.png');
   --spr-cav-sk1-sheet: url('img/sheet/army/ap/spearman/ap_spearman_cav_sk1_sheet_A.png');
+  /* 2026-08-25 — 압구정 기병 스킬2~4 시트 12장이 6칸 × 1360 규격으로 들어왔다. */
+  --inf-cav-sk2-sheet: url('img/sheet/army/ap/footman/ap_footman_cav_sk2_sheet_A.png');
+  --inf-cav-sk3-sheet: url('img/sheet/army/ap/footman/ap_footman_cav_sk3_sheet_A.png');
+  --inf-cav-sk4-sheet: url('img/sheet/army/ap/footman/ap_footman_cav_sk4_sheet_A.png');
+  --arc-cav-sk2-sheet: url('img/sheet/army/ap/archer/ap_archer_cav_sk2_sheet_A.png');
+  --arc-cav-sk3-sheet: url('img/sheet/army/ap/archer/ap_archer_cav_sk3_sheet_A.png');
+  --arc-cav-sk4-sheet: url('img/sheet/army/ap/archer/ap_archer_cav_sk4_sheet_A.png');
+  --spr-cav-sk2-sheet: url('img/sheet/army/ap/spearman/ap_spearman_cav_sk2_sheet_A.png');
+  --spr-cav-sk3-sheet: url('img/sheet/army/ap/spearman/ap_spearman_cav_sk3_sheet_A.png');
+  --spr-cav-sk4-sheet: url('img/sheet/army/ap/spearman/ap_spearman_cav_sk4_sheet_A.png');
 }
 .unit.f-jin {   /* 대치 = 전용 아트(dae) */
   /* ⚠ 대치 진영색은 보라인데 영웅 깃털은 노랑이다 — 아트가 그렇게 채택됐다(2026-08-07 사용자 결정).
@@ -2739,24 +2749,16 @@ body.in-dungeon .dungeon-stairs {
 .unit.mounted .char-wrap.skill1 .char-png.c-cav.c-inf   { --cav-sk1-sheet: var(--inf-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk1, .42s) step-end both; }
 .unit.mounted .char-wrap.skill1 .char-png.c-cav.c-arc   { --cav-sk1-sheet: var(--arc-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk1, .42s) step-end both; }
 .unit.mounted .char-wrap.skill1 .char-png.c-cav.c-spear { --cav-sk1-sheet: var(--spr-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk1, .42s) step-end both; }
-/* 기병 스킬2~4 — 전용 시트가 아직 없다(sk1 만 채택 · 2026-08-20). **sk1 시트를 물려 쓴다.**
- * ⚠ 이 줄이 없으면 보병·궁병 스킬 규칙이 잡혀 340 칸 시트를 기병 칸(117px)으로 재생한다 —
- *   칸이 어긋나 캐릭터가 좌우로 미끄러진다(실측 2026-08-20 '앞뒤로 우다다').
- * ⚠ animation:none 으로 막는 것도 답이 아니다 — 걷기 애니메이션까지 죽어 매번 0번 칸으로
- *   튄다. 시트를 물려주는 것은 게임이 이미 쓰는 관용구다(--inf-sk3-sheet: var(--inf-sk2-sheet)).
- * 칸 규격(1360)과 되밀기가 sk1 과 같으므로 재생 틀도 sheetSkill1Cav 를 그대로 쓴다.
- * ⚠ 전용 시트가 오면 var() 앞자리에 변수만 끼우지 말 것 — 이 틀은 6칸 산수라
- *   8칸 시트를 물리면 칸이 어긋난 채 조용히 돈다. **전용 키프레임과 한 짝으로** 연다
- *   (sk1 개통 때처럼: @keyframes sheetSkill{n}Cav + 이 규칙 교체 + wire.py 재설치). */
-.unit.mounted .char-wrap.skill2 .char-png.c-cav.c-inf { --cav-sk1-sheet: var(--inf-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk2, .56s) step-end both; }
-.unit.mounted .char-wrap.skill2 .char-png.c-cav.c-arc { --cav-sk1-sheet: var(--arc-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk2, .56s) step-end both; }
-.unit.mounted .char-wrap.skill2 .char-png.c-cav.c-spear { --cav-sk1-sheet: var(--spr-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk2, .56s) step-end both; }
-.unit.mounted .char-wrap.skill3 .char-png.c-cav.c-inf { --cav-sk1-sheet: var(--inf-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk3, .56s) step-end both; }
-.unit.mounted .char-wrap.skill3 .char-png.c-cav.c-arc { --cav-sk1-sheet: var(--arc-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk3, .56s) step-end both; }
-.unit.mounted .char-wrap.skill3 .char-png.c-cav.c-spear { --cav-sk1-sheet: var(--spr-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk3, .56s) step-end both; }
-.unit.mounted .char-wrap.skill4 .char-png.c-cav.c-inf { --cav-sk1-sheet: var(--inf-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk4, .56s) step-end both; }
-.unit.mounted .char-wrap.skill4 .char-png.c-cav.c-arc { --cav-sk1-sheet: var(--arc-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk4, .56s) step-end both; }
-.unit.mounted .char-wrap.skill4 .char-png.c-cav.c-spear { --cav-sk1-sheet: var(--spr-cav-sk1-sheet, var(--cav-sheet)); animation: sheetSkill1Cav var(--char-sk4, .56s) step-end both; }
+/* 2026-08-25 — 기병 스킬2~4 전용 6칸 시트를 열고, 없는 진영은 sk1 뒤 걷기 시트로 폴백한다. */
+.unit.mounted .char-wrap.skill2 .char-png.c-cav.c-inf   { --cav-sk2-sheet: var(--inf-cav-sk2-sheet, var(--inf-cav-sk1-sheet, var(--cav-sheet))); animation: sheetSkill2Cav var(--char-sk2, .56s) step-end both; }
+.unit.mounted .char-wrap.skill2 .char-png.c-cav.c-arc   { --cav-sk2-sheet: var(--arc-cav-sk2-sheet, var(--arc-cav-sk1-sheet, var(--cav-sheet))); animation: sheetSkill2Cav var(--char-sk2, .56s) step-end both; }
+.unit.mounted .char-wrap.skill2 .char-png.c-cav.c-spear { --cav-sk2-sheet: var(--spr-cav-sk2-sheet, var(--spr-cav-sk1-sheet, var(--cav-sheet))); animation: sheetSkill2Cav var(--char-sk2, .56s) step-end both; }
+.unit.mounted .char-wrap.skill3 .char-png.c-cav.c-inf   { --cav-sk3-sheet: var(--inf-cav-sk3-sheet, var(--inf-cav-sk1-sheet, var(--cav-sheet))); animation: sheetSkill3Cav var(--char-sk3, .56s) step-end both; }
+.unit.mounted .char-wrap.skill3 .char-png.c-cav.c-arc   { --cav-sk3-sheet: var(--arc-cav-sk3-sheet, var(--arc-cav-sk1-sheet, var(--cav-sheet))); animation: sheetSkill3Cav var(--char-sk3, .56s) step-end both; }
+.unit.mounted .char-wrap.skill3 .char-png.c-cav.c-spear { --cav-sk3-sheet: var(--spr-cav-sk3-sheet, var(--spr-cav-sk1-sheet, var(--cav-sheet))); animation: sheetSkill3Cav var(--char-sk3, .56s) step-end both; }
+.unit.mounted .char-wrap.skill4 .char-png.c-cav.c-inf   { --cav-sk4-sheet: var(--inf-cav-sk4-sheet, var(--inf-cav-sk1-sheet, var(--cav-sheet))); animation: sheetSkill4Cav var(--char-sk4, .56s) step-end both; }
+.unit.mounted .char-wrap.skill4 .char-png.c-cav.c-arc   { --cav-sk4-sheet: var(--arc-cav-sk4-sheet, var(--arc-cav-sk1-sheet, var(--cav-sheet))); animation: sheetSkill4Cav var(--char-sk4, .56s) step-end both; }
+.unit.mounted .char-wrap.skill4 .char-png.c-cav.c-spear { --cav-sk4-sheet: var(--spr-cav-sk4-sheet, var(--spr-cav-sk1-sheet, var(--cav-sheet))); animation: sheetSkill4Cav var(--char-sk4, .56s) step-end both; }
 /* 창병도 같다 — 크기는 pngAtkSpear 키프레임이 갖는다(위 ⚠ 참조). 지금 이 폴백으로 도는 것은 대치뿐 */
 .unit .char-wrap.strike .char-png.c-spear { animation: var(--spr-atk-anim, pngAtkSpear) .35s step-end both; }
 /* 영웅 공격 — 폴백을 일부러 안 둔다. 영웅은 네 진영 모두 4칸 시트가 채택돼 있고(2026-08-07),
@@ -2825,6 +2827,52 @@ body.in-dungeon .dungeon-stairs {
          transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--cav-atk-shift, 0px));
          background-position-x: 0; }
   to   { background-image: var(--cav-sk1-sheet); background-size: auto var(--cav-h);
+         width: var(--cav-atk-frame);
+         margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--cav-atk-shift, 0px));
+         background-position-x: calc(var(--cav-atk-frame) * -6); }
+}
+/* 2026-08-25 — 기병 스킬2~4는 sk1과 같은 6칸·1360px 규격이며 각 동작을 별도 배선한다. */
+@keyframes sheetSkill2Cav {
+  from { animation-timing-function: steps(6);
+         background-image: var(--cav-sk2-sheet); background-size: auto var(--cav-h);
+         width: var(--cav-atk-frame);
+         margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--cav-atk-shift, 0px));
+         background-position-x: 0; }
+  to   { background-image: var(--cav-sk2-sheet); background-size: auto var(--cav-h);
+         width: var(--cav-atk-frame);
+         margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--cav-atk-shift, 0px));
+         background-position-x: calc(var(--cav-atk-frame) * -6); }
+}
+@keyframes sheetSkill3Cav {
+  from { animation-timing-function: steps(6);
+         background-image: var(--cav-sk3-sheet); background-size: auto var(--cav-h);
+         width: var(--cav-atk-frame);
+         margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--cav-atk-shift, 0px));
+         background-position-x: 0; }
+  to   { background-image: var(--cav-sk3-sheet); background-size: auto var(--cav-h);
+         width: var(--cav-atk-frame);
+         margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--cav-atk-shift, 0px));
+         background-position-x: calc(var(--cav-atk-frame) * -6); }
+}
+@keyframes sheetSkill4Cav {
+  from { animation-timing-function: steps(6);
+         background-image: var(--cav-sk4-sheet); background-size: auto var(--cav-h);
+         width: var(--cav-atk-frame);
+         margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
+         transform: scaleX(var(--flip, 1)) scale(var(--art-k, 1)) translateX(var(--cav-atk-shift, 0px));
+         background-position-x: 0; }
+  to   { background-image: var(--cav-sk4-sheet); background-size: auto var(--cav-h);
          width: var(--cav-atk-frame);
          margin-left: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);
          margin-right: calc((var(--cav-frame) + 1.1px - var(--cav-atk-frame)) / 2);

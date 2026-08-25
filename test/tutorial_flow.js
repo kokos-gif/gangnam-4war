@@ -1321,11 +1321,23 @@ for (const kf of ['sheetSkill1Inf', 'sheetSkill2Inf', 'sheetSkill3Inf', 'sheetSk
 }
 /* 기병 틀도 같은 순서 계약이다 — 말은 1360 칸 왼쪽에 치우쳐 있어(--cav-atk-shift 의 존재 이유)
  * 여기가 틀리면 어긋남이 26~70px 로 보병보다 훨씬 크다. */
-for (const kf of ['sheetAtkCav', 'sheetSkill1Cav']) {
+for (const kf of ['sheetAtkCav', 'sheetSkill1Cav', 'sheetSkill2Cav', 'sheetSkill3Cav', 'sheetSkill4Cav']) {
   const body = new RegExp(`@keyframes ${kf}\\s*\\{[\\s\\S]*?\\n\\}`).exec(styleSource);
   assert(body, `${kf} 없음`);
   const hits = body[0].match(/transform: scaleX\(var\(--flip, 1\)\) scale\(var\(--art-k, 1\)\) translateX\(var\(--cav-atk-shift, 0px\)\);/g) || [];
   assert.strictEqual(hits.length, 2, `${kf} 의 '되밀기 앞 확대' 순서가 from·to 양쪽에 있어야 한다`);
+}
+/* 2026-08-25 — 전용 시트가 없는 진영도 기병 스킬 동안 sk1을 유지해야 한다. */
+for (const n of [2, 3, 4]) {
+  for (const vp of ['inf', 'arc', 'spr']) {
+    assert(styleSource.includes(
+      `--cav-sk${n}-sheet: var(--${vp}-cav-sk${n}-sheet, var(--${vp}-cav-sk1-sheet, var(--cav-sheet)))`),
+      `기병 스킬${n} ${vp} 의 sk1 폴백이 없다`);
+  }
+}
+/* 2026-08-25 — 기병 스킬2~4 재생 틀 이름은 이후 진영별 시트 배선 계약이다. */
+for (const n of [2, 3, 4]) {
+  assert(styleSource.includes(`@keyframes sheetSkill${n}Cav`), `sheetSkill${n}Cav 없음`);
 }
 for (const kf of ['sheetSkill2Spear', 'sheetSkill2Arc']) {
   const body = new RegExp(`@keyframes ${kf}\\s*\\{[\\s\\S]*?\\n\\}`).exec(styleSource);
@@ -1669,7 +1681,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-npcportrait1'));
+assert(indexSource.includes('style.css?v=20260825-cavskill1'));
 /* 2026-08-25 — 도사·장군 대화창 글씨 키우기. 옛 값으로 돌아가면 본문이 16px 로 작아진다.
  * 칸을 안 넓히고 폰트만 올리면 글자가 종이를 넘으므로 둘을 함께 못 박는다. */
 const sageArtBlock = styleSource.slice(styleSource.indexOf('#npc-talk.game-ui-frame.sage-art {'));
@@ -1777,7 +1789,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-npcportrait1'));
+assert(indexSource.includes('style.css?v=20260825-cavskill1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -2637,7 +2649,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-npcportrait1')
+assert(indexSource.includes('style.css?v=20260825-cavskill1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
