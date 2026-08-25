@@ -2258,6 +2258,16 @@ body.in-dungeon .dungeon-stairs {
 .unit.skill4-on .char-wrap {
   filter: drop-shadow(0 0 5px rgba(255, 205, 90, .9)) drop-shadow(0 0 13px rgba(255, 165, 40, .5));
 }
+/* 2026-08-26 — 화면 전체가 아니라 스킬 시전자 몸만 짧게 밝힌다. */
+.unit .char-wrap.skill-cast-flash { animation: skillCastFlash .3s ease-out; }
+.unit .char-wrap.skill1.skill-cast-flash, .unit .char-wrap.skill2.skill-cast-flash,
+.unit .char-wrap.skill3.skill-cast-flash, .unit .char-wrap.skill4.skill-cast-flash {
+  animation: skillLunge .38s ease-out, skillCastFlash .3s ease-out;
+}
+@keyframes skillCastFlash {
+  0%   { filter: brightness(2.3) saturate(.4); }
+  100% { filter: none; }
+}
 /* 2026-08-25 — 궁병·궁기병 화살. 옛 34×10 은 투명 여백까지 줄어 실제 그림이
  * 25.9×6.1px 로 보였으므로 5배로 키우고 회전 중심을 꼬리로 옮긴다. */
 .arrow-fx {
@@ -3689,7 +3699,39 @@ body.in-dungeon .dungeon-stairs {
 @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-36px); opacity: 0; } }
 @keyframes combatFloatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-52px); opacity: 0; } }
 
-/* 2026-08-25 — 스킬2 범위 링. float-text 처럼 fx-layer 에 살고, 중심 고정은 translate
+/* 2026-08-26 — 타격점 스파크와 처치 몹 복제는 fx-layer 에만 살며 리셋 때 함께 정리한다. */
+.hit-spark {
+  position: absolute; translate: -50% -50%; pointer-events: none; z-index: 506;
+  width: calc(46px * var(--spark-k, 1)); height: calc(46px * var(--spark-k, 1));
+  background: radial-gradient(circle, rgba(255,255,255,.95) 0 18%, rgba(255,214,110,.9) 30%, rgba(255,150,40,0) 62%);
+  clip-path: polygon(50% 0, 60% 38%, 100% 50%, 60% 62%, 50% 100%, 40% 62%, 0 50%, 40% 38%);
+  animation: hitSpark .28s ease-out forwards;
+}
+.hit-spark::after {
+  content: ''; position: absolute; inset: 0; transform: rotate(45deg);
+  background: inherit; clip-path: inherit; opacity: .7;
+}
+@keyframes hitSpark {
+  0%   { transform: scale(.3) rotate(0deg); opacity: 1; }
+  100% { transform: scale(1.15) rotate(24deg); opacity: 0; }
+}
+.death-pop {
+  position: absolute; translate: -50% -100%; pointer-events: none; z-index: 507;
+  animation: deathPop .45s ease-out forwards;
+}
+.death-pop.boss { animation: deathPopBoss .6s ease-out forwards; }
+@keyframes deathPop {
+  0%   { transform: scale(1); filter: brightness(1); opacity: 1; }
+  35%  { transform: scale(1.4); filter: brightness(3); opacity: 1; }
+  100% { transform: scale(1.55); filter: brightness(3.5); opacity: 0; }
+}
+@keyframes deathPopBoss {
+  0%   { transform: scale(1); filter: brightness(1); opacity: 1; }
+  40%  { transform: scale(1.6); filter: brightness(3); opacity: 1; }
+  100% { transform: scale(1.8); filter: brightness(3.5); opacity: 0; }
+}
+
+/* 2026-08-25 — 스킬 발동 범위 링. float-text 처럼 fx-layer 에 살고, 중심 고정은 translate
  * 속성, 팽창은 transform 애니메이션으로 나눠 둘이 안 싸운다(float-text 와 같은 수법).
  * 카메라가 기울어 있어 완전한 지면 정합은 아니고 연출용 근사다. */
 .skill2-ring {
@@ -3698,6 +3740,16 @@ body.in-dungeon .dungeon-stairs {
   border: 3px solid rgba(255, 208, 105, .9); border-radius: 50%;
   box-shadow: 0 0 16px rgba(255, 190, 80, .55), inset 0 0 22px rgba(255, 190, 80, .3);
   animation: skill2Ring .45s ease-out forwards;
+}
+.skill2-ring.ring-s1 {
+  border-color: rgba(255,110,90,.9);
+  box-shadow: 0 0 14px rgba(255,90,60,.55), inset 0 0 18px rgba(255,90,60,.3);
+  animation-duration: .32s;
+}
+.skill2-ring.ring-s3 {
+  border-color: rgba(120,190,255,.9);
+  box-shadow: 0 0 16px rgba(90,170,255,.55), inset 0 0 22px rgba(90,170,255,.3);
+  animation-duration: .5s;
 }
 @keyframes skill2Ring {
   0%   { transform: scale(.25); opacity: .95; }

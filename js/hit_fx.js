@@ -9,7 +9,14 @@
 const HIT_FX_GRADE = Object.freeze({ NONE: 0, NORMAL: 1, CRITICAL: 2, DEFEAT: 3, MAJOR: 4 });
 const hitFxState = { shakePx: 0, flashAlpha: 0, raf: 0, lastTs: 0 };
 const hitFxSkillRings = new Map();
+const hitFxCasterFlashes = new Map();
 const hitFxFlashingMobs = new Set();
+const hitFxSparkWindow = { start: 0, count: 0 };
+const SKILL_RING_STYLE = Object.freeze({
+  1: { cls: 'ring-s1', tuneKey: 'SKILL1_RING_M', dflt: 26 },
+  2: { cls: '', tuneKey: null, dflt: 60 },
+  3: { cls: 'ring-s3', tuneKey: 'SKILL3_RING_M', dflt: 44 },
+});
 
 function hitFxTune(key, dflt) {
   const raw = typeof TUNE === 'object' ? (TUNE[key] ?? dflt) : dflt;
@@ -80,21 +87,49 @@ function triggerSkillScreenShake(mul = 1) {
  * 지나므로 아래 가드를 절대 빼지 말 것. 섬광(hitFxState.flashAlpha)도 더하지 말 것 —
  * 같은 테스트가 스킬 발동의 flash === 0 을 계약으로 고정하고 있다. */
 function playerSkillCastFx(skillNo) {
-  if (skillNo === 2) spawnSkill2Ring();
+  flashSkillCaster();
+  if (skillNo === 1 || skillNo === 2 || skillNo === 3) spawnSkillRing(skillNo);
 }
-function spawnSkill2Ring() {
+function flashSkillCaster() {
+  if (typeof document === 'undefined' || typeof player === 'undefined' || !player || !player.el) return;
+  const wrap = player.el.querySelector('.char-wrap');
+  if (!wrap || !wrap.classList) return;
+  if (hitFxCasterFlashes.has(wrap)) clearTimeout(hitFxCasterFlashes.get(wrap));
+  wrap.classList.remove('skill-cast-flash');
+  void wrap.offsetWidth;
+  wrap.classList.add('skill-cast-flash');
+  const timer = setTimeout(() => {
+    if (hitFxCasterFlashes.get(wrap) !== timer) return;
+    wrap.classList.remove('skill-cast-flash');
+    hitFxCasterFlashes.delete(wrap);
+  }, 320);
+  hitFxCasterFlashes.set(wrap, timer);
+}
+function skillRingRadiusM(skillNo, ringStyle) {
+  let radius = NaN;
+  if (skillNo === 1 && typeof playerSkill1Radius === 'function') radius = Number(playerSkill1Radius());
+  else if (skillNo === 2 && typeof playerSkill2Radius === 'function') radius = Number(playerSkill2Radius());
+  else if (skillNo === 3 && typeof playerSkill3Radius === 'function') radius = Number(playerSkill3Radius());
+  if (!(radius > 0) || !Number.isFinite(radius)) {
+    radius = ringStyle.tuneKey ? hitFxTune(ringStyle.tuneKey, ringStyle.dflt) : ringStyle.dflt;
+  }
+  return Math.max(1, radius);
+}
+function spawnSkillRing(skillNo) {
+  const ringStyle = SKILL_RING_STYLE[skillNo];
+  if (!ringStyle) return;
   if (typeof document === 'undefined' || typeof map === 'undefined' || !map) return;
   if (typeof player === 'undefined' || !player || !player.pos) return;
   const layer = document.getElementById('fx-layer');
   if (!layer) return;
-  const radius = typeof playerSkill2Radius === 'function' ? playerSkill2Radius() : 60;
+  const radius = skillRingRadiusM(skillNo, ringStyle);
   // m → 화면 px: 중심과 동쪽으로 radius m 떨어진 점을 각각 투영해 차이를 잰다.
   const center = map.project(player.pos);
   const lngPerM = 1 / (111320 * Math.cos(player.pos[1] * Math.PI / 180));
   const edge = map.project([player.pos[0] + radius * lngPerM, player.pos[1]]);
   const r = Math.max(24, Math.abs(edge.x - center.x));
   const d = document.createElement('div');
-  d.className = 'skill2-ring';
+  d.className = `skill2-ring${ringStyle.cls ? ` ${ringStyle.cls}` : ''}`;
   d.style.left = `${center.x}px`;
   d.style.top = `${center.y}px`;
   d.style.setProperty('--ring-r', `${r.toFixed(1)}px`);
@@ -104,6 +139,54 @@ function spawnSkill2Ring() {
     d.remove();
   }, 500);
   hitFxSkillRings.set(d, timer);
+}
+function spawnSkill2Ring() { spawnSkillRing(2); }
+function allowHitSpark() {
+  const now = typeof performance === 'object' ? performance.now() : Date.now();
+  if (now - hitFxSparkWindow.start > 1000) {
+    hitFxSparkWindow.start = now;
+    hitFxSparkWindow.count = 0;
+  }
+  return ++hitFxSparkWindow.count <= hitFxTune('HIT_SPARK_LIMIT_PER_SEC', 12);
+}
+function spawnHitSpark(pos, grade) {
+  if (typeof document === 'undefined' || typeof map === 'undefined' || !map) return;
+  const layer = document.getElementById('fx-layer');
+  if (!layer) return;
+  const p = map.project(pos);
+  const d = document.createElement('div');
+  d.className = 'hit-spark';
+  d.style.left = `${p.x}px`;
+  d.style.top = `${p.y}px`;
+  d.style.setProperty('--spark-k', String([0, 0.8, 1, 1.3, 1.6][Math.max(1, Math.min(4, grade))]));
+  layer.appendChild(d);
+  const timer = setTimeout(() => { hitFxSkillRings.delete(d); d.remove(); }, 320);
+  hitFxSkillRings.set(d, timer);
+}
+/* 2026-08-26 — 원본 몹이 제거되기 전에 화면 크기로 복제해 처치 순간만 남긴다. */
+function spawnDeathPop(defender) {
+  if (typeof document === 'undefined' || typeof map === 'undefined' || !map) return;
+  const layer = document.getElementById('fx-layer');
+  if (!layer || !defender || !defender.el || !defender.pos) return;
+  const inner = defender.el.querySelector('.mob-inner');
+  if (!inner || typeof defender.el.getBoundingClientRect !== 'function') return;
+  const rect = defender.el.getBoundingClientRect();
+  if (!(rect.width > 0)) return;
+  const p = map.project(defender.pos);
+  const wrap = document.createElement('div');
+  wrap.className = defender.boss ? 'death-pop boss' : 'death-pop';
+  wrap.style.left = `${p.x}px`;
+  wrap.style.top = `${p.y}px`;
+  wrap.style.width = `${rect.width}px`;
+  wrap.style.height = `${rect.height}px`;
+  const clone = inner.cloneNode(true);
+  clone.style.transform = 'none';
+  clone.style.width = '100%';
+  clone.style.height = '100%';
+  wrap.appendChild(clone);
+  layer.appendChild(wrap);
+  const timer = setTimeout(() => { hitFxSkillRings.delete(wrap); wrap.remove(); }, 650);
+  hitFxSkillRings.set(wrap, timer);
 }
 function hitFxFrame(ts) {
   hitFxState.raf = 0;
@@ -178,8 +261,11 @@ function playPlayerHitFeedback(attacker, defender, grade = HIT_FX_GRADE.NORMAL) 
         defender.mobHitFlashTimer = 0;
         hitFxFlashingMobs.delete(defender);
       }, mobHitFlashCleanupMs(defender, flashMs));
+      if (grade >= HIT_FX_GRADE.DEFEAT) spawnDeathPop(defender);
     }
   }
+  if (attacker && attacker.faction === 'player' && defender && defender.pos
+      && allowHitSpark()) spawnHitSpark(defender.pos, grade);
   triggerHitFx(grade);
   return true;
 }
@@ -191,12 +277,18 @@ function resetHitFx() {
     ring.remove();
   }
   hitFxSkillRings.clear();
+  for (const [wrap, timer] of hitFxCasterFlashes) {
+    clearTimeout(timer);
+    if (wrap.classList) wrap.classList.remove('skill-cast-flash');
+  }
+  hitFxCasterFlashes.clear();
   for (const mob of hitFxFlashingMobs) {
     if (mob.mobHitFlashTimer) clearTimeout(mob.mobHitFlashTimer);
     if (mob.el && mob.el.classList) mob.el.classList.remove('mob-hit');
     mob.mobHitFlashTimer = 0;
   }
   hitFxFlashingMobs.clear();
+  hitFxSparkWindow.start = 0; hitFxSparkWindow.count = 0;
   const battlefield = document.getElementById('map');
   if (battlefield) battlefield.style.removeProperty('transform');
   const flash = document.getElementById('hit-fx-flash');

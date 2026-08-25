@@ -47,13 +47,16 @@ const TUNE_DEFAULTS = {
   // 세 번째 이후를 더 깎지 않아 포위가 오래 끌리면서도 공격자가 무의미해지지 않게 한다.
   GANG_FALLOFF: 0.8,
   GANG_FALLOFF_THIRD: 0.5,
-  HIT_FLASH_MS: 80, HIT_KNOCKBACK_PX: 3, HIT_FLOAT_LIMIT_PER_SEC: 4,
+  HIT_FLASH_MS: 140, HIT_KNOCKBACK_PX: 10, HIT_FLOAT_LIMIT_PER_SEC: 4,
   /* 타격 피드백 4등급 — 임시값, G-8 측정에서 확정. */
-  HIT_FX_STOP_1_MS: 40, HIT_FX_STOP_2_MS: 65, HIT_FX_STOP_3_MS: 100, HIT_FX_STOP_4_MS: 160,
-  HIT_FX_SHAKE_1_PX: 0.8, HIT_FX_SHAKE_2_PX: 2.2, HIT_FX_SHAKE_3_PX: 5.5, HIT_FX_SHAKE_4_PX: 11,
-  HIT_FX_FLASH_1_ALPHA: 0.035, HIT_FX_FLASH_2_ALPHA: 0.09, HIT_FX_FLASH_3_ALPHA: 0.22, HIT_FX_FLASH_4_ALPHA: 0.46,
+  HIT_FX_STOP_1_MS: 60, HIT_FX_STOP_2_MS: 90, HIT_FX_STOP_3_MS: 120, HIT_FX_STOP_4_MS: 160,
+  HIT_FX_SHAKE_1_PX: 2, HIT_FX_SHAKE_2_PX: 3.5, HIT_FX_SHAKE_3_PX: 6.5, HIT_FX_SHAKE_4_PX: 12,
+  HIT_FX_FLASH_1_ALPHA: 0.06, HIT_FX_FLASH_2_ALPHA: 0.14, HIT_FX_FLASH_3_ALPHA: 0.26, HIT_FX_FLASH_4_ALPHA: 0.46,
   HIT_FX_DAMAGE_1_SCALE: 0.9, HIT_FX_DAMAGE_2_SCALE: 1.15, HIT_FX_DAMAGE_3_SCALE: 1.55, HIT_FX_DAMAGE_4_SCALE: 2,
   HIT_FX_SHAKE_DECAY_PX_PER_SEC: 20, HIT_FX_FLASH_DECAY_PER_SEC: 2,
+  HIT_SPARK_LIMIT_PER_SEC: 12, // 2026-08-26 — 실시간 초당 상한으로 20배속 타격의 DOM 폭주 방지
+  SKILL1_RING_M: 26,           // 2026-08-26 — 전용 반경 함수가 없을 때 쓰는 스킬1 발동 링(m)
+  SKILL3_RING_M: 44,           // 2026-08-26 — 전용 반경 함수가 없을 때 쓰는 스킬3 발동 링(m)
   ADVISOR_SHOW_SEC: 8,         // 손절부인 배너 표시 시간(실시간 초)
   ADVISOR_GAP_SEC: 12,         // 배너 간 최소 간격(게임초) — 겹침 방지
   ADVISOR_INTRO_DELAY_SEC: 2,  // 입성 안내까지 대기(게임초)
@@ -733,6 +736,9 @@ const TUNE_GROUPS = [
     ['HIT_FX_DAMAGE_4_SCALE', '4단 피해 숫자', '×'],
     ['HIT_FX_SHAKE_DECAY_PX_PER_SEC', '흔들림 선형 감쇠', 'px/실시간 초'],
     ['HIT_FX_FLASH_DECAY_PER_SEC', '섬광 선형 감쇠', '알파/실시간 초'],
+    ['HIT_SPARK_LIMIT_PER_SEC', '타격 스파크 상한', '개/실시간 초 — 20배속 DOM 폭주 방지'],
+    ['SKILL1_RING_M', '스킬1 발동 링', 'm — 전용 반경 함수가 없을 때 사용'],
+    ['SKILL3_RING_M', '스킬3 발동 링', 'm — 전용 반경 함수가 없을 때 사용'],
   ]},
   { cat: 'combat', title: '📜 손절부인 안내 배너', items: [
     ['ADVISOR_SHOW_SEC', '배너 표시 시간', '실시간 초 — 클릭하면 즉시 닫힘'],

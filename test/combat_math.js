@@ -122,9 +122,10 @@ const G = loadGameJoined(COMBAT_FILES, `({
     const oldGet = document.getElementById, oldCreate = document.createElement;
     const oldMap = map, oldPlayer = player;
     const oldSetTimeout = globalThis.setTimeout, oldClearTimeout = globalThis.clearTimeout;
-    let nextTimer = 1, appended = null, removed = 0;
+    let nextTimer = 1, removed = 0;
+    const appended = [];
     const queued = new Map();
-    const layer = { appendChild: el => { appended = el; } };
+    const layer = { appendChild: el => { appended.push(el); } };
     try {
       globalThis.setTimeout = fn => { const id = nextTimer++; queued.set(id, fn); return id; };
       globalThis.clearTimeout = id => { queued.delete(id); };
@@ -134,11 +135,12 @@ const G = loadGameJoined(COMBAT_FILES, `({
         style: { left: '', top: '', setProperty(key, value) { this[key] = value; } },
         remove() { removed++; },
       });
-      map = { project: pos => Math.abs(pos[0] - 127) < 1e-9 ? { x: 100, y: 200 } : { x: 160, y: 200 } };
+      const metersPerLng = 111320 * Math.cos(37 * Math.PI / 180);
+      map = { project: pos => ({ x: 100 + (pos[0] - 127) * metersPerLng, y: 200 }) };
       player = { pos: [127, 37] };
-      spawnSkill2Ring();
+      for (const skillNo of [1, 2, 3]) spawnSkillRing(skillNo);
       const before = { pending: hitFxSkillRings.size, queued: queued.size,
-        radius: appended && appended.style['--ring-r'] };
+        rings: appended.map(el => ({ cls: el.className, radius: el.style['--ring-r'] })) };
       resetHitFx();
       return { before, pending: hitFxSkillRings.size, queued: queued.size, removed };
     } finally {
@@ -147,6 +149,42 @@ const G = loadGameJoined(COMBAT_FILES, `({
       globalThis.setTimeout = oldSetTimeout; globalThis.clearTimeout = oldClearTimeout;
       hitFxSkillRings.clear();
     }
+  },
+  skillCasterResetProbe: () => {
+    const oldPlayer = player;
+    const oldSetTimeout = globalThis.setTimeout, oldClearTimeout = globalThis.clearTimeout;
+    let nextTimer = 1;
+    const queued = new Map(), classes = new Set();
+    const wrap = {
+      offsetWidth: 40,
+      classList: {
+        add: cls => { classes.add(cls); },
+        remove: cls => { classes.delete(cls); },
+      },
+    };
+    try {
+      globalThis.setTimeout = fn => { const id = nextTimer++; queued.set(id, fn); return id; };
+      globalThis.clearTimeout = id => { queued.delete(id); };
+      player = { el: { querySelector: sel => sel === '.char-wrap' ? wrap : null } };
+      flashSkillCaster();
+      const before = { pending: hitFxCasterFlashes.size, queued: queued.size,
+        active: classes.has('skill-cast-flash') };
+      resetHitFx();
+      return { before, pending: hitFxCasterFlashes.size, queued: queued.size,
+        active: classes.has('skill-cast-flash') };
+    } finally {
+      player = oldPlayer;
+      globalThis.setTimeout = oldSetTimeout; globalThis.clearTimeout = oldClearTimeout;
+      hitFxCasterFlashes.clear();
+    }
+  },
+  sparkLimitProbe: () => {
+    hitFxSparkWindow.start = 0; hitFxSparkWindow.count = 0;
+    const allowed = Array.from({ length: 13 }, () => allowHitSpark());
+    hitFxSparkWindow.start = -1001; hitFxSparkWindow.count = 99;
+    const nextWindow = allowHitSpark();
+    resetHitFx();
+    return { allowed, nextWindow, reset: { ...hitFxSparkWindow } };
   },
   cavalryAdvanceProbe: () => {
     const oldUpdate = globalThis.updateHUD;
@@ -1357,6 +1395,14 @@ ok(credit.direct && credit.joined && !credit.aiOnly,
  * 10. 타격 피드백 — 4등급·4축 단조성·강한 효과 우선
  * ================================================================= */
 const fxProfiles = [1, 2, 3, 4].map(G.hitFxProfile);
+ok([TUNE.HIT_FX_STOP_1_MS, TUNE.HIT_FX_STOP_2_MS, TUNE.HIT_FX_STOP_3_MS, TUNE.HIT_FX_STOP_4_MS].join(',')
+    === '60,90,120,160'
+    && [TUNE.HIT_FX_SHAKE_1_PX, TUNE.HIT_FX_SHAKE_2_PX, TUNE.HIT_FX_SHAKE_3_PX, TUNE.HIT_FX_SHAKE_4_PX].join(',')
+      === '2,3.5,6.5,12'
+    && [TUNE.HIT_FX_FLASH_1_ALPHA, TUNE.HIT_FX_FLASH_2_ALPHA,
+      TUNE.HIT_FX_FLASH_3_ALPHA, TUNE.HIT_FX_FLASH_4_ALPHA].join(',') === '0.06,0.14,0.26,0.46'
+    && TUNE.HIT_FLASH_MS === 140 && TUNE.HIT_KNOCKBACK_PX === 10,
+  '상향 확정된 히트스톱·흔들림·섬광·몹 플래시·넉백 수치가 조절표에서 달라졌다');
 for (let i = 1; i < fxProfiles.length; i++) {
   const before = fxProfiles[i - 1], after = fxProfiles[i];
   ok(after.stopMs > before.stopMs && after.shakePx > before.shakePx
@@ -1401,12 +1447,22 @@ ok(skill3TimerReset.before.immediate === 0 && skill3TimerReset.before.fired === 
     && skill3TimerReset.pending === 0 && skill3TimerReset.queued === 0 && skill3TimerReset.fired === 1,
   '스킬3의 0ms 타격이 비동기로 밀리거나 예약 타격이 리셋 뒤 실행된다');
 const skillRingReset = G.skillRingResetProbe();
-ok(skillRingReset.before.pending === 1 && skillRingReset.before.queued === 1
-    && skillRingReset.before.radius === '60.0px'
-    && skillRingReset.pending === 0 && skillRingReset.queued === 0 && skillRingReset.removed === 1,
-  '스킬2 링의 지도 투영 또는 resetHitFx 수명주기 정리가 깨졌다');
-near(G.mobHitFlashCleanupMs({ hitStopUntil: 1160 }, 80, 1000), 280,
-  '몹 피격 플래시 정리 시간이 히트스톱 160ms와 재생 80ms를 모두 포함하지 않는다');
+ok(skillRingReset.before.pending === 3 && skillRingReset.before.queued === 3
+    && skillRingReset.before.rings.map(x => x.cls).join(',') === 'skill2-ring ring-s1,skill2-ring,skill2-ring ring-s3'
+    && skillRingReset.before.rings.map(x => x.radius).join(',') === '26.0px,60.0px,44.0px'
+    && skillRingReset.pending === 0 && skillRingReset.queued === 0 && skillRingReset.removed === 3,
+  '스킬1·2·3 링의 반경·색상 클래스 또는 resetHitFx 수명주기 정리가 깨졌다');
+const skillCasterReset = G.skillCasterResetProbe();
+ok(skillCasterReset.before.pending === 1 && skillCasterReset.before.queued === 1
+    && skillCasterReset.before.active && skillCasterReset.pending === 0
+    && skillCasterReset.queued === 0 && !skillCasterReset.active,
+  '스킬 시전자 몸 섬광이 켜지지 않거나 resetHitFx 뒤 클래스·타이머가 남았다');
+const sparkLimit = G.sparkLimitProbe();
+ok(sparkLimit.allowed.slice(0, 12).every(Boolean) && !sparkLimit.allowed[12]
+    && sparkLimit.nextWindow && sparkLimit.reset.start === 0 && sparkLimit.reset.count === 0,
+  '타격 스파크가 실시간 초당 12개에서 잘리지 않거나 리셋 뒤 상한 창이 남았다');
+near(G.mobHitFlashCleanupMs({ hitStopUntil: 1160 }, 140, 1000), 340,
+  '몹 피격 플래시 정리 시간이 히트스톱 160ms와 재생 140ms를 모두 포함하지 않는다');
 const cavalry = cavalryAdvanceProbe();
 ok(cavalry.ok && cavalry.mounted && cavalry.rendered === 1,
   '기마훈련소의 명시적 기병 전직이 전직과 외형 갱신을 함께 하지 못했다');

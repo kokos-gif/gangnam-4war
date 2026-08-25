@@ -1816,13 +1816,34 @@ assert(hitFxSource.includes("defender.el.classList.contains('mob-marker')")
     && styleSource.includes('@keyframes mobHitFlash'),
   '몹 피격 플래시가 비공유 훅과 mob-inner 스타일에 함께 배선되지 않았다');
 assert(hitFxSource.includes('function playerSkillCastFx(skillNo)')
+    && hitFxSource.includes('function spawnSkillRing(skillNo)')
     && hitFxSource.includes('function spawnSkill2Ring()')
-    && hitFxSource.includes("d.className = 'skill2-ring'")
+    && hitFxSource.includes('const SKILL_RING_STYLE = Object.freeze({')
+    && hitFxSource.includes("1: { cls: 'ring-s1'")
+    && hitFxSource.includes("3: { cls: 'ring-s3'")
     && hitFxSource.includes('const hitFxSkillRings = new Map()')
     && hitFxSource.includes('hitFxSkillRings.clear()')
     && styleSource.includes('.skill2-ring {')
+    && styleSource.includes('.skill2-ring.ring-s1 {')
+    && styleSource.includes('.skill2-ring.ring-s3 {')
     && styleSource.includes('@keyframes skill2Ring'),
-  '스킬2 범위 링의 시전 훅·지도 투영·스타일이 함께 배선되지 않았다');
+  '스킬1·2·3 발동 링의 시전 훅·지도 투영·색상 스타일이 함께 배선되지 않았다');
+assert(hitFxSource.includes('function allowHitSpark()')
+    && hitFxSource.includes("hitFxTune('HIT_SPARK_LIMIT_PER_SEC', 12)")
+    && hitFxSource.includes('function spawnHitSpark(pos, grade)')
+    && hitFxSource.includes('function spawnDeathPop(defender)')
+    && hitFxSource.includes('grade >= HIT_FX_GRADE.DEFEAT')
+    && styleSource.includes('.hit-spark {')
+    && styleSource.includes('.death-pop.boss')
+    && styleSource.includes('@keyframes deathPopBoss'),
+  '타격점 스파크 상한 또는 일반·우두머리 처치 팝이 실행·스타일에 함께 배선되지 않았다');
+assert(hitFxSource.includes('function flashSkillCaster()')
+    && hitFxSource.includes('const hitFxCasterFlashes = new Map()')
+    && hitFxSource.includes("wrap.classList.remove('skill-cast-flash')")
+    && hitFxSource.includes('hitFxCasterFlashes.clear()')
+    && styleSource.includes('.unit .char-wrap.skill-cast-flash')
+    && styleSource.includes('@keyframes skillCastFlash'),
+  '스킬 시전자 몸 섬광 또는 리셋 수명주기가 빠졌다');
 assert(quickSource.includes("player.el.classList.toggle('skill4-on', playerSkill4RemainMs() > 0)")
     && styleSource.includes('.unit.skill4-on .char-wrap'),
   '스킬4 지속 오라가 실제 남은 시간과 플레이어 마커에 연결되지 않았다');
@@ -1840,8 +1861,8 @@ assert(styleSource.includes('brightness(var(--battle-idle-brightness, 1)) satura
 assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
-assert(indexSource.includes('js/hit_fx.js?v=20260826-skillfx2'));
-assert(indexSource.includes('style.css?v=20260826-advisor1'));
+assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
+assert(indexSource.includes('style.css?v=20260826-juice1'));
 assert(styleSource.includes('--arrow-len: 170px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -1960,11 +1981,11 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-advisor1'));
+assert(indexSource.includes('style.css?v=20260826-juice1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-mobfix1'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-juice1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
@@ -1995,7 +2016,7 @@ assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/tutorial.js?v=20260825-tutorart1'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
-assert(indexSource.includes('js/hit_fx.js?v=20260826-skillfx2'));
+assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
 assert(indexSource.includes('js/raid.js?v=20260826-outskirt2'));
 assert(raidSource.includes("const who = outskirt ? '도깨비 장수 순찰대' : '돈깨비 순찰대';")
     && raidSource.includes('log(`🏆 ${who} 격퇴! 잠시 뒤 ${nextPatrol}로 돌아옵니다`'));
@@ -2861,7 +2882,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-advisor1')
+assert(indexSource.includes('style.css?v=20260826-juice1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
