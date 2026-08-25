@@ -34,6 +34,25 @@ const ADVISOR_TIPS = Object.freeze([
       return typeof player !== 'undefined' && !!player && player.stamina <= 0;
     },
   }),
+  Object.freeze({
+    key: 'injured',
+    text: '부상병은 죽은 것이 아니라 물려 있는 것입니다. 본전치료소에서 탕약연구를 해금하면 '
+      + '어디서든 한 번에 일으켜 세웁니다. 손실은 확정하기 전까지 손실이 아닙니다.',
+    ready() {
+      if (typeof player === 'undefined' || !player) return false;
+      if (typeof tonicUnlocked === 'function' && tonicUnlocked()) return false;
+      return (Number(player.injured) || 0) >= advisorTune('ADVISOR_INJURED_TIP', 12);
+    },
+  }),
+  Object.freeze({
+    key: 'research',
+    text: '성을 늘리는 것만이 성장이 아닙니다. 훈련소·병참·치료소의 개발은 부대 전체에 '
+      + '영구히 얹힙니다. 우상향은 종목이 아니라 복리에서 옵니다.',
+    ready() {
+      if (typeof player === 'undefined' || !player) return false;
+      return (Number(player.gold) || 0) >= advisorTune('ADVISOR_RESEARCH_TIP_GOLD', 40);
+    },
+  }),
 ]);
 
 const advisorState = { mainElapsed: 0, lastShownAt: -Infinity, hideTimer: 0, wired: false };

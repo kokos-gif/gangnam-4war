@@ -1136,7 +1136,6 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 /* 일시정지 중에도 지도는 볼 수 있지만, 병사·효과의 CSS 재생도 함께 멈춘다. */
 .game-paused #map *, .game-paused #action-dock * { animation-play-state: paused !important; }
 .quest-tour-head { display: flex; justify-content: space-between; gap: 6px; font-size: var(--fs-md); }
-.quest-tour-head span { color: #8a7a5e; }
 #quest-tour-list { list-style: none; margin: 4px 0; padding: 0; }
 #quest-tour-list li {
   display: grid; grid-template-columns: 13px 1fr auto; align-items: center; gap: 3px;
@@ -2268,10 +2267,9 @@ body.in-dungeon .dungeon-stairs {
   0%   { filter: brightness(2.3) saturate(.4); }
   100% { filter: none; }
 }
-/* 2026-08-25 — 궁병·궁기병 화살. 옛 34×10 은 투명 여백까지 줄어 실제 그림이
- * 25.9×6.1px 로 보였으므로 5배로 키우고 회전 중심을 꼬리로 옮긴다. */
+/* 2026-08-26 — 투명 여백을 뺀 화살 길이를 궁병 키보다 작게 맞춘다. */
 .arrow-fx {
-  --arrow-len: 170px;
+  --arrow-len: 60px;
   position: absolute; width: var(--arrow-len);
   height: calc(var(--arrow-len) * 84 / 300);
   margin-left: 0; margin-top: calc(var(--arrow-len) * 84 / 300 / -2);
@@ -3354,7 +3352,9 @@ body.in-dungeon .dungeon-stairs {
   position: absolute; left: 36%; right: 7%; top: 15%; bottom: 17%;
   display: flex; flex-direction: column; gap: 6px; color: #2b2118; pointer-events: none;
 }
-.advisor-name { font-size: clamp(12px, 1.3vw, 17px); color: #7a1f1f; }
+/* 2026-08-26 — 제목이 밈의 본체라 본문보다 먼저 보이도록 키운다. */
+.advisor-name { font-size: clamp(17px, 2.1vw, 28px); font-weight: 900; letter-spacing: -.01em;
+  color: #7a1f1f; line-height: 1.25; }
 .advisor-text {
   margin: 0; font-size: clamp(13px, 1.5vw, 20px); line-height: 1.55; word-break: keep-all;
 }

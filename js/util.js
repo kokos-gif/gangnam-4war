@@ -148,9 +148,9 @@ function combatProjectileAnchor(pos, actor = null, source = false) {
   };
 }
 
-/* 2026-08-25 — 화살 길이는 style.css 의 --arrow-len 과 맞춘다. 그림의 화살촉은
+/* 2026-08-26 — 화살 길이는 style.css 의 --arrow-len 과 맞춘다. 그림의 화살촉은
  * 원본 300px 중 270px 지점이라 꼬리 회전축에서 길이의 0.9만큼 앞에 있다. */
-const ARROW_LEN_PX = 170;
+const ARROW_LEN_PX = 60;
 const ARROW_TIP_RATIO = 0.9;
 function fireArrow(from, to, sourceSquad = null, targetSquad = null) { // 궁병 화살 투사체 (화면 좌표 기반 fx)
   // 혼전 슬롯은 지도 좌표이므로 화살도 같은 표시 좌표를 투영해야 회전·줌에서 어긋나지 않는다.

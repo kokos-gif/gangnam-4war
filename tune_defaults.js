@@ -61,6 +61,8 @@ const TUNE_DEFAULTS = {
   ADVISOR_GAP_SEC: 12,         // 배너 간 최소 간격(게임초) — 겹침 방지
   ADVISOR_INTRO_DELAY_SEC: 2,  // 입성 안내까지 대기(게임초)
   ADVISOR_MP_TIP_PCT: 30,      // 공력 안내 문턱(% · 시작 50%보다 낮아야 즉발 안 함)
+  ADVISOR_INJURED_TIP: 12,     // 부상병 조언 문턱 — 이 인원 이상 쌓이면 치료소를 권한다
+  ADVISOR_RESEARCH_TIP_GOLD: 40, // 개발 조언 문턱 — 연구 1단계를 두 번 하고도 남는 소지금
   SFX_MAX_PER_SEC: 6,
   SFX_HIT_VOLUME: 0.2, SFX_HIT_FREQ: 110, SFX_HIT_MS: 65,
   SFX_COIN_VOLUME: 0.18, SFX_COIN_FREQ: 880, SFX_COIN_MS: 140,
@@ -762,6 +764,8 @@ const TUNE_GROUPS = [
     ['ADVISOR_GAP_SEC', '배너 최소 간격', '게임초 — 안내가 연달아 겹치지 않게 대기'],
     ['ADVISOR_INTRO_DELAY_SEC', '입성 안내 대기', '게임초 — 본게임 입성 뒤 첫 안내까지'],
     ['ADVISOR_MP_TIP_PCT', '공력 안내 문턱', '% — 현재 공력이 최대치의 이 비율 미만일 때'],
+    ['ADVISOR_INJURED_TIP', '부상병 조언 문턱', '명 — 이 인원 이상이면 치료소를 권한다'],
+    ['ADVISOR_RESEARCH_TIP_GOLD', '개발 조언 문턱', '냥 — 이만큼 모이면 연구를 권한다(1단계 15냥)'],
   ]},
   { cat: 'world', title: '🐎 토허족 침입', note: '전투가 아닌 재난 이벤트. 주기·행진은 게임초(배속 연동), 카메라만 실시간.', items: [
     ['TOHEO_FIRST_DELAY_SEC', '첫 침입 대기', '게임초 — 이 시각 전에는 오지 않는다'],
