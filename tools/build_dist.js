@@ -19,7 +19,7 @@ const ROOT_FILES = Object.freeze([
   'index_v2.html',
 ]);
 const HEADER_FILE = '_headers';
-const EXPECTED_TRACKED_DIR_FILES = 506;
+const EXPECTED_TRACKED_DIR_FILES = 507;   // 2026-08-25 — 장착창 인물 그림(ui_hunan.webp) 추적 전환
 const EXPECTED_TRACKED_DIR_MIB = 114.1;
 const TRACKED_DIR_MIB_TOLERANCE = 1;
 const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;
@@ -27,7 +27,6 @@ const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;
 /* 2026-08-25 — 아직 게임에서 참조하지 않는 사용자 작업 이미지는 목록에 보이되 배포하지 않는다. */
 const EXPECTED_UNTRACKED = new Set([
   'img/ui/button/임시파일.webp',
-  'img/ui/ui_hunan.webp',
 ]);
 
 const FORBIDDEN_EXACT = new Set([

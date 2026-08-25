@@ -46,6 +46,12 @@ assert(mainCss.includes('max-height: calc(100vh - var(--compact-dock-reserve) - 
 assert(mainCss.includes('--tutorial-stack-bottom: calc(var(--compact-dock-reserve) + 20px)'),
   '좁은 화면에서 튜토리얼 하단 더미가 빠른칸을 덮는다');
 assert(mainCss.includes('max-height: calc(100vh - 24px)'), 'HUD 가 화면 밖으로 넘친다');
+/* 2026-08-25 — 사람 형상 설치. 자리표시 글자가 남으면 그림 위에 겹쳐 보인다. */
+assert(mainCss.includes("--doll-img: url('img/ui/ui_hunan.webp')"), '장착창 사람 그림이 안 걸렸다');
+assert(!mainCss.includes("content: '인물 그림 자리'"), '자리표시 글자가 그림 위에 남아 있다');
+assert(/#doll-figure \{[^}]*width: 128px; height: 200px/.test(mainCss),
+  '그림 상자를 좁히면 contain 이 투명 여백까지 맞추느라 인물이 같이 줄어든다(실측 75→59px)');
+assert(fs.existsSync(path.join(__dirname, '..', 'img', 'ui', 'ui_hunan.webp')), '사람 그림 파일이 없다');
 assert(mainCss.includes('#panel-ticker.off, #quest-tour.off'), '퀘스트 표시 토글 규칙이 없다');
 assert(html.includes('id="quest-toggle"'), '퀘스트 표시 버튼이 없다');
 assert(menuSource.includes("wire('quest-toggle', 'quest-tour')"), '퀘스트 토글이 안 배선됐다');

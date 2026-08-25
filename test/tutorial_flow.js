@@ -1029,6 +1029,18 @@ assert(!tutorialSource.includes('TUTORIAL_RETREAT_SEC || !foes.length')
 assert(tutorialSource.includes("enemyHero.el.classList.add('tutorial-objective')"));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-objective .gauge {')
   && styleSource.includes('width: 104px; height: 14px;'));
+/* 2026-08-25 — 안내문이 「붉은 표시」라 말하므로 표식이 실제로 있어야 한다. */
+assert(/\.tutorial-mode \.unit\.tutorial-objective \.name-tag::before \{/.test(styleSource)
+    && /url\('img\/ui\/marker\.png'\)/.test(styleSource.slice(styleSource.indexOf('.tutorial-mode .unit.tutorial-objective .name-tag::before')))
+    && /hue-rotate\(-40deg\)/.test(styleSource),
+  '적 영웅 머리 위 붉은 표식이 없다 — 안내문의 「붉은 표시」가 거짓말이 된다');
+assert(/\.tutorial-mode \.unit\.tutorial-objective \.name-tag \{ position: relative; \}/.test(styleSource),
+  '이름표에 position:relative 가 없어 bottom:100% 가 unit-inner 높이로 풀린다');
+assert(!/\.tutorial-mode \.unit\.tutorial-objective[^\n]*\.unit-inner::(before|after)/.test(styleSource),
+  '목표 표식이 .unit-inner 의 의사요소를 뺏었다 — 호버 ⚔·공격표적 고리가 죽는다');
+assert(!/player-position-marker[\s\S]{0,200}tutorial-objective/.test(squadSource)
+    && (squadSource.match(/player-position-marker/g) || []).length === 1,
+  'squad.js 에 표식을 더 넣었다 — 부모판 0-diff 가 깨진다');
 assert(tutorialSource.includes("if (typeof updateCapitalLabels === 'function') updateCapitalLabels();"));
 assert(tutorialSource.includes('s.tutorialCaptureTo = tutorialCaptureFormationPos(index, allied.length)'));
 assert(tutorialSource.includes('zoom: TUTORIAL_START_ZOOM'));
@@ -1571,12 +1583,16 @@ assert(/left:\s*50%/.test(battleSkipBase)
   '[건너뛰기]가 하단 중앙 · 정보창 위에 안 섰다');
 assert(!/var\(--q-size\)/.test(battleSkipBase),
   '[건너뛰기]가 아직 58px 정사각이라 글자가 접힌다');
-/* 2026-08-25 — fixed 요소의 % 패딩이 화면 폭으로 풀려 버튼이 307px로 벌어지지 않게 폭 기준으로 센다. */
-assert(/--skip-w:\s*clamp\(132px, 17vw, 178px\)/.test(battleSkipBase)
+/* 2026-08-25 — 폭 상한을 178→232로 올렸다(정보창 540px의 33%→42%). */
+assert(/--skip-w:\s*clamp\(168px, 21vw, 232px\)/.test(battleSkipBase)
   && /width:\s*var\(--skip-w\)/.test(battleSkipBase),
-  '[건너뛰기] 폭이 변수로 안 빠졌다');
-assert(/padding:\s*0 calc\(var\(--skip-w\) \* \.12\) calc\(var\(--skip-w\) \* \.092\)/.test(battleSkipBase),
-  '[건너뛰기] 여백이 화면 폭 기준 %다');
+  '[건너뛰기] 폭이 변수로 안 빠졌거나 옛 상한(178px)이다');
+/* 2026-08-25 — 글자를 액자 속지 한가운데(52.3%)로 내린다. 아래여백으로 올리던 옛 식은
+ * 34.9%에 세워 글자가 위 테두리에 붙었다(실측 9.4px 어긋남). */
+assert(/padding:\s*calc\(var\(--skip-w\) \* \.014\) calc\(var\(--skip-w\) \* \.12\) 0/.test(battleSkipBase),
+  '[건너뛰기] 글자가 액자 속지 한가운데가 아니다');
+assert(!/calc\(var\(--skip-w\) \* \.092\)/.test(battleSkipBase),
+  '글자를 위로 올리던 옛 아래여백이 남아 있다 — 방향이 반대였다');
 assert(!/padding:\s*0 12% 9\.2%/.test(battleSkipBase), '옛 % 여백이 남아 있다');
 /* 2026-08-24(2차) — 알약 대신 이미 있던 액자 버튼을 쓴다. 이 게임 UI 어디에도 알약은 없다.
  * aspect-ratio 는 원본 500×152 그대로여야 액자 모서리 무늬가 안 눌린다. */
@@ -1653,7 +1669,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-bldwebp1'));
+assert(indexSource.includes('style.css?v=20260825-skipfit2'));
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1748,7 +1764,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-bldwebp1'));
+assert(indexSource.includes('style.css?v=20260825-skipfit2'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -2595,7 +2611,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-bldwebp1')
+assert(indexSource.includes('style.css?v=20260825-skipfit2')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
