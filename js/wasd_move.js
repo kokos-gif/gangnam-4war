@@ -233,6 +233,9 @@
   }
 
   function applyCamera(dt) {
+    /* 🐎 토허족 대규모 침입의 4초 시선 이동 — 기본 양보 상한(2.2초)보다 길어
+     * isMoving 양보만으로는 중간에 추적권을 되찾아 시선이 튄다. 그동안만 아예 멈춘다. */
+    if (typeof toheoCameraHold === 'function' && toheoCameraHold()) return;
     /* 🎬 진행 중인 연출(flyTo·easeTo)에는 잠시 양보한다. 옛 코드는 isMoving이 풀릴 때까지
      * 상한 없이 return하여 간헐적으로 주인공만 움직였다. 연출의 최종 시점을 동기화하되
      * 실시간 상한 뒤에는 jumpTo가 남은 전환을 끊고 추적권을 되찾는다. */

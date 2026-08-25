@@ -155,6 +155,7 @@ function tick() {
     tickHero(gdt, dt); // 영웅 국경 순찰 + 지원 — 직선 이동. dt(실시간)는 재탐색·영토검사 주기용
     if (typeof tickSages === 'function') tickSages(gdt); // 도사 배회·축복·도망 (js/npcs.js — 없는 판은 no-op)
     if (typeof tickAdvisor === 'function') tickAdvisor(gdt); // 손절부인 안내 배너 (js/advisor.js — 없는 판은 no-op)
+    if (typeof tickToheo === 'function') tickToheo(gdt); // 토허족 침입 (js/toheo.js — 없는 판은 no-op)
     if (typeof tickSites === 'function') tickSites(gdt, dt); // 상단·나룻배·지원·연구는 sites가 내부 순서를 책임진다
   }
   // 2026-08-19 — 지하 원정대는 광장 경비병이라 AI는 멈추되, 개별 이동·근접 교전은 계속 돈다.
@@ -274,6 +275,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     if (typeof resetHitFx === 'function') resetHitFx();
     if (typeof resetQuestTour === 'function') resetQuestTour();
     if (typeof resetAdvisorRuntimeState === 'function') resetAdvisorRuntimeState();
+    if (typeof resetToheoRuntimeState === 'function') resetToheoRuntimeState();
   }
   const startTroops = RANKS[0].troops; // 정규대 100명으로 시작
   // ⚠ .npc 갈래(영웅)는 플레이어가 될 수 없다 — 거르지 않으면 대장군으로 시작하는 판이 나온다

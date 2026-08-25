@@ -68,7 +68,7 @@ assert(fs.existsSync(path.join(__dirname, '..', 'tools', 'fetch_map_tiles.js')),
   '대체지도 재생성 스크립트가 없다');
 assert(indexV2Source.includes('js/index_v2.js?v=20260818-wasd1'));
 assert(indexV2ScriptSource.includes("location.replace('index.html?wasd=1' + location.hash)"));
-assert(indexSource.includes('js/wasd_move.js?v=20260825-spearmob1'));
+assert(indexSource.includes('js/wasd_move.js?v=20260826-toheo1'));
 const wasdModeContract = /function wasdMode\(\) \{[\s\S]*?\n\}/.exec(utilSource)?.[0] || '';
 assert(wasdModeContract.includes('classic=1') && wasdModeContract.includes('return true;')
     && !wasdModeContract.includes('index_v2\\.html') && !wasdModeContract.includes('dungeonActive'),
@@ -1862,7 +1862,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
-assert(indexSource.includes('style.css?v=20260826-juice1'));
+assert(indexSource.includes('style.css?v=20260826-toheo1'));
 assert(styleSource.includes('--arrow-len: 170px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -1981,17 +1981,17 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-juice1'));
+assert(indexSource.includes('style.css?v=20260826-toheo1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-juice1'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-toheo1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
 assert(indexSource.includes('js/data.js?v=20260826-outskirt1'));
 assert(indexSource.includes('js/preheat.js?v=20260826-preheat3')
-    && indexSource.includes('js/loop.js?v=20260826-advisor1')
+    && indexSource.includes('js/loop.js?v=20260826-toheo1')
     && indexSource.indexOf('js/preheat.js') < indexSource.indexOf('js/loop.js'));
 assert(loopSource.includes("typeof preheatCombatSheets === 'function'")
     && loopSource.includes('preheatCombatSheets(playerKingdom, myType)'));
@@ -2882,7 +2882,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-juice1')
+assert(indexSource.includes('style.css?v=20260826-toheo1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

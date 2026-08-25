@@ -146,6 +146,61 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
   },
 })`);
 
+const ToheoG = loadGameJoined(TERRITORY_FILES.concat(['js/toheo.js']), `({
+  riderKinds: TOHEO_KINDS.slice(),
+  strikeProbe() {
+    const playerSq = { troops: 100, injured: 2, faction: 'player', dead: false, gauge: 0,
+      renderGauge() { this.gauge++; } };
+    const lastSq = { troops: 2, injured: 0, faction: 'enemy', dead: false, gauge: 0,
+      renderGauge() { this.gauge++; } };
+    const playerLost = toheoStrike(playerSq, 15);
+    const lastLost = toheoStrike(lastSq, 100);
+    return { playerLost, playerTroops: playerSq.troops, injured: playerSq.injured,
+      playerGauge: playerSq.gauge, lastLost, lastTroops: lastSq.troops, lastGauge: lastSq.gauge };
+  },
+  routeProbe() {
+    const oldPlayer = player;
+    try {
+      player = { pos: [127.03, 37.51] };
+      const small = toheoMarchLine('shu', false);
+      const big = toheoMarchLine('shu', true);
+      return {
+        smallPassM: haversine(player.pos, small.center),
+        smallSpanM: haversine(small.from, small.center),
+        bigCenterM: haversine(big.center, toheoAnchor('shu')),
+        bigSpanM: haversine(big.center, big.to),
+      };
+    } finally { player = oldPlayer; }
+  },
+  sequenceProbe() {
+    const squads = Array.from({ length: 4 }, () => ({
+      troops: 100, injured: 0, faction: 'enemy', dead: false, gauge: 0,
+      renderGauge() { this.gauge++; },
+    }));
+    try {
+      toheoState.raid = {
+        big: false, kingdom: 'shu',
+        line: { heading: 225, from: [127, 37], to: [127.01, 37.01] },
+        riders: [], progress: 0, lost: 0, struck: 0, marchSec: 20, pct: 15, queue: squads,
+      };
+      advanceToheoRaid(5);
+      const quarter = squads.map(s => s.troops);
+      advanceToheoRaid(5);
+      const half = squads.map(s => s.troops);
+      return { quarter, half, struck: toheoState.raid.struck, lost: toheoState.raid.lost };
+    } finally { toheoState.raid = null; }
+  },
+  resetProbe() {
+    let removed = 0;
+    toheoState.elapsed = 777;
+    toheoState.camHoldUntil = 999;
+    toheoState.raid = { riders: [{ marker: { remove() { removed++; } } }] };
+    resetToheoRuntimeState();
+    return { removed, elapsed: toheoState.elapsed, smallAt: toheoState.smallAt,
+      bigAt: toheoState.bigAt, camHoldUntil: toheoState.camHoldUntil, raid: toheoState.raid };
+  },
+})`);
+
 const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/territory.js', 'js/npcs.js']), `({
   giftKinds: { ...TOWN_NPC_GIFT_KIND },
   butcherGiftDef: () => {
@@ -546,6 +601,7 @@ const css = readSrc(path.join(ROOT, 'style.css'));
 const html = readSrc(path.join(ROOT, 'index.html'));
 const npcSource = readSrc(path.join(ROOT, 'js/npcs.js'));
 const tuneSource = readSrc(path.join(ROOT, 'tune_defaults.js'));
+const toheoSource = readSrc(path.join(ROOT, 'js/toheo.js'));
 assert(html.includes('id="npc-talk"') && html.includes('id="npc-talk-portrait"') && html.includes('id="npc-talk-thanks"'));
 assert(css.includes('#npc-talk-portrait::before') && css.includes('#npc-talk-actions button'));
 /* 2026-08-25 — 주민·지원 NPC 초상화가 걷기 시트 첫 칸과 이모지 폴백을 함께 유지한다. */
@@ -641,9 +697,50 @@ assert(/function resetNpcCue\(/.test(npcSource)
     && /document\.removeEventListener\('keydown', npcCueKeydown\)/.test(npcSource)
     && /function clearAmbientNpcs\(\) \{\s*resetNpcCue\(\)/.test(npcSource),
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
-assert(html.includes('style.css?v=20260826-juice1')
-    && html.includes('tune_defaults.js?v=20260826-juice1')
+assert(html.includes('style.css?v=20260826-toheo1')
+    && html.includes('tune_defaults.js?v=20260826-toheo1')
     && html.includes('js/npcs.js?v=20260826-mobfix1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
+
+/* 2026-08-26 — 토허족은 전투 대상이 아닌 순차 병력 재난이다. */
+const toheoStrike = ToheoG.strikeProbe();
+assert.deepStrictEqual(JSON.parse(JSON.stringify(toheoStrike)), {
+  playerLost: 15, playerTroops: 85, injured: 17, playerGauge: 1,
+  lastLost: 1, lastTroops: 1, lastGauge: 1,
+}, '토허족 피해가 현재 병력 비율·전량 부상·최소 1명 규칙을 지키지 않는다');
+const toheoRoute = ToheoG.routeProbe();
+assert(Math.abs(toheoRoute.smallPassM - 150) < 1
+    && Math.abs(toheoRoute.smallSpanM - 2600) < 1
+    && toheoRoute.bigCenterM < 0.01
+    && Math.abs(toheoRoute.bigSpanM - 2600) < 1,
+  '소규모 150m 통과 또는 대규모 수도 관통 직선이 깨졌다');
+const toheoSequence = JSON.parse(JSON.stringify(ToheoG.sequenceProbe()));
+assert.deepStrictEqual(toheoSequence.quarter, [85, 100, 100, 100],
+  '행진 1/4 지점에서 여러 부대 피해가 한꺼번에 적용된다');
+assert.deepStrictEqual(toheoSequence.half, [85, 85, 100, 100],
+  '행진 진행률에 맞춰 피해가 한 부대씩 순차 적용되지 않는다');
+assert.strictEqual(toheoSequence.struck, 2);
+assert.strictEqual(toheoSequence.lost, 30);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(ToheoG.resetProbe())), {
+  removed: 1, elapsed: 0, smallAt: 300, bigAt: 900, camHoldUntil: 0, raid: null,
+}, '새 게임 초기화가 행렬 마커·게임초 타이머·카메라 보류를 남긴다');
+assert.deepStrictEqual(Array.from(ToheoG.riderKinds), ['saber', 'spear', 'mace', 'bow']);
+for (const kind of ['bow', 'chief', 'mace', 'saber', 'spear']) {
+  assert(fs.existsSync(path.join(ROOT, 'img', 'sheet', 'npc', 'toheo', `toheo_big_${kind}_walking_sheet_A.png`)),
+    `토허족 ${kind} 배포 시트가 없다`);
+}
+const advisorScriptAt = html.indexOf('<script src="js/advisor.js?v=20260826-advisor1"></script>');
+const toheoScriptAt = html.indexOf('<script src="js/toheo.js?v=20260826-toheo1"></script>');
+assert(advisorScriptAt >= 0 && toheoScriptAt > advisorScriptAt,
+  '토허족 스크립트가 손절부인 배너 뒤에 로드되지 않는다');
+assert(/\.toheo-marker \{[^}]*pointer-events:\s*none/.test(css)
+    && /--sheet-frame:\s*117\.13px/.test(css)
+    && /--sheet-h:\s*93\.02px/.test(css),
+  '토허족 시트 칸 규격 또는 지도 클릭 통과가 빠졌다');
+assert(!/\n\s*loseTroop\(/.test(toheoSource)
+    && !/mobs\.push\(/.test(toheoSource)
+    && !/floatText\(/.test(toheoSource)
+    && !/MOB_TYPES\s*[.[]/.test(toheoSource),
+  '토허족이 전투·몹·피해 숫자 계통에 들어갔다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');

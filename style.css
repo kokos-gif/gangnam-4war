@@ -3280,6 +3280,23 @@ body.in-dungeon .dungeon-stairs {
   background-image: var(--npc-sheet); background-size: auto var(--sheet-h);
   background-position: 0 calc(100% + var(--sheet-foot));
 }
+/* 🐎 토허족 기병 — 비전투 NPC 그림 기계를 그대로 빌리고 칸 크기만 덮어쓴다.
+ * 시트가 3536x351(칸 442x351)로 일반 NPC(2720x270 · 칸 340x270)보다 크다.
+ * 세 값은 전부 기존 축척 0.265 를 그대로 적용한 것이다:
+ *   442x0.265=117.13 · 351x0.265=93.02 · 발끝여백 27x(351/270)x0.265=9.31
+ * --sheet-grow 는 일반 NPC(18.55)보다 상자가 21.47px 더 자란 만큼 더 되당긴다.
+ * ⚠ 클릭이 통과해야 한다 — 12기가 지도 클릭을 가리면 행군 조작이 죽는다. */
+.toheo-marker {
+  --sheet-frame: 117.13px;
+  --sheet-h: 93.02px;
+  --sheet-foot: 9.31px;
+  --sheet-grow: 40.02px;
+  --char-walk: .42s;
+  pointer-events: none;
+  cursor: default;
+}
+.toheo-marker .name-tag { --npc-label-color: #fca5a5; }
+.toheo-marker .char-png.c-npc { filter: drop-shadow(0 5px 4px rgba(0,0,0,.45)); }
 .ambient-npc-marker.flip .char-png.c-npc { transform: scaleX(-1); }
 .ambient-npc-marker.walking .char-png.c-npc {
   animation: pngWalkNpc var(--char-walk, .5s) steps(8) infinite, pngBob var(--char-bob-walk, .8s) ease-in-out infinite;

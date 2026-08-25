@@ -525,6 +525,23 @@ const TUNE_DEFAULTS = {
    * 외곽 편대는 상자 높이도 던전 보정 139.7px(수도 편대는 72px)이라 두 겹으로 커진다.
    * 1.7 로 두면 왕의 2.54배가 되어 지도를 가린다. */
   OUTSKIRT_RAID_TEAMS: 2, OUTSKIRT_RAID_POWER_MUL: 3.2, OUTSKIRT_RAID_SIZE_MUL: 1.34,
+  /* 토허족 침입 2026-08-26 — 전투가 아니라 재난이라 체력·공격력이 없다.
+   * 주기는 전부 게임초라 배속을 따라간다. 피해는 목표국 부대의 현재 병력 기준 %. */
+  TOHEO_FIRST_DELAY_SEC: 300,   // 첫 침입까지 최소 대기 — 출정 준비 중인 플레이어를 안 친다
+  TOHEO_SMALL_PERIOD_SEC: 300,  // 소규모 주기
+  TOHEO_BIG_PERIOD_SEC: 900,    // 대규모 주기 — 겹치면 대규모가 이긴다
+  TOHEO_SMALL_RIDERS: 8,        // 소규모 기병 수(족장 포함)
+  TOHEO_BIG_RIDERS: 12,         // 대규모 기병 수(족장 포함)
+  TOHEO_SMALL_PCT: 15,          // 소규모 병력 감소 %
+  TOHEO_BIG_PCT: 30,            // 대규모 병력 감소 %
+  TOHEO_MARCH_SEC: 20,          // 행진 시간(게임초) — 피해도 이 구간에 고르게 나뉜다
+  TOHEO_MARCH_SPAN_M: 2600,     // 중심에서 앞뒤로 뻗는 직선 길이 — 지도 밖에서 들어와 밖으로 빠진다
+  TOHEO_SMALL_PASS_M: 150,      // 소규모가 플레이어 옆을 스치는 거리
+  TOHEO_COL_GAP_M: 70,          // 좌우 열 간격(3열)
+  TOHEO_ROW_GAP_M: 90,          // 앞뒤 줄 간격
+  TOHEO_SHAKE_PX: 6,            // 등장 순간 화면 흔들림 — hit_fx 의 흔들림 계통을 그대로 쓴다
+  TOHEO_CAM_SEC: 4,             // 대규모 시선 이동 시간(실시간 초) — 이 동안 추적 카메라를 멈춘다
+  TOHEO_CAM_FLY_MS: 900,        // 시선이 옮겨가는 데 걸리는 시간(실시간 ms)
   MOB_LAIR_ITEM_DROP: 0.55, // 소굴 일반몹 장비 드롭률 — 초반 성장 경로라 야외몹보다 높다
   // 우두머리 몹 — 같은 종류의 강화 변종 (우두머리 들개/늑대, 탈주병/도적 우두머리)
   MOB_BOSS_PCT: 0.22,       // 생성 시 우두머리로 나올 확률 (0.22 = 22%)
@@ -745,6 +762,23 @@ const TUNE_GROUPS = [
     ['ADVISOR_GAP_SEC', '배너 최소 간격', '게임초 — 안내가 연달아 겹치지 않게 대기'],
     ['ADVISOR_INTRO_DELAY_SEC', '입성 안내 대기', '게임초 — 본게임 입성 뒤 첫 안내까지'],
     ['ADVISOR_MP_TIP_PCT', '공력 안내 문턱', '% — 현재 공력이 최대치의 이 비율 미만일 때'],
+  ]},
+  { cat: 'world', title: '🐎 토허족 침입', note: '전투가 아닌 재난 이벤트. 주기·행진은 게임초(배속 연동), 카메라만 실시간.', items: [
+    ['TOHEO_FIRST_DELAY_SEC', '첫 침입 대기', '게임초 — 이 시각 전에는 오지 않는다'],
+    ['TOHEO_SMALL_PERIOD_SEC', '소규모 주기', '게임초'],
+    ['TOHEO_BIG_PERIOD_SEC', '대규모 주기', '게임초 — 겹치면 대규모가 이긴다'],
+    ['TOHEO_SMALL_RIDERS', '소규모 기병 수', '족장 포함'],
+    ['TOHEO_BIG_RIDERS', '대규모 기병 수', '족장 포함'],
+    ['TOHEO_SMALL_PCT', '소규모 병력 감소', '% — 목표국 부대의 현재 병력 기준'],
+    ['TOHEO_BIG_PCT', '대규모 병력 감소', '% — 목표국 부대의 현재 병력 기준'],
+    ['TOHEO_MARCH_SEC', '행진 시간', '게임초 — 피해가 이 구간에 고르게 나뉜다'],
+    ['TOHEO_MARCH_SPAN_M', '행진 직선 길이', 'm — 중심에서 앞뒤로'],
+    ['TOHEO_SMALL_PASS_M', '소규모 통과 거리', 'm — 플레이어 옆을 스치는 거리'],
+    ['TOHEO_COL_GAP_M', '좌우 열 간격', 'm'],
+    ['TOHEO_ROW_GAP_M', '앞뒤 줄 간격', 'm'],
+    ['TOHEO_SHAKE_PX', '등장 화면 흔들림', 'px'],
+    ['TOHEO_CAM_SEC', '대규모 시선 이동', '실시간 초 — 이 동안 추적 카메라가 멈춘다'],
+    ['TOHEO_CAM_FLY_MS', '시선 이동 속도', '실시간 ms'],
   ]},
   { cat: 'combat', title: '🔊 효과음', items: [
     ['SFX_MAX_PER_SEC', '효과음 초당 상한', '종류별 개/실시간 초 — 대규모 전투 연속음을 제한'],
