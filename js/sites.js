@@ -108,8 +108,11 @@ function shopIconHTML(def, fallback) {
   const png = def && def.png
     ? (typeof itemPngPath === 'function' ? itemPngPath(def) : def.png)
     : '';
-  if (png) return '<img class="shop-icon shop-png" src="' + png + '" alt="" loading="lazy">';
-  return '<span class="shop-icon">' + ((def && def.icon) || fallback || '💠') + '</span>';
+  const icon = (def && def.icon) || fallback || '💠';
+  /* 2026-08-25 — 그림 로드 실패 때 인벤토리처럼 이모지로 교체하도록 폴백을 실어 보낸다. */
+  if (png) return '<img class="shop-icon shop-png" src="' + png + '" alt=""'
+    + ' data-fallback="' + icon.replace(/"/g, '&quot;') + '" loading="lazy">';
+  return '<span class="shop-icon">' + icon + '</span>';
 }
 function renderShop() {
   const shop = activeShop();
@@ -230,6 +233,11 @@ function renderShop() {
       }
     }
   }
+  box.querySelectorAll('img.shop-png').forEach(im => {
+    if (typeof wireItemImageFallback === 'function') {
+      wireItemImageFallback(im, im.dataset.fallback || '💠', 'shop-icon');
+    }
+  });
   box.querySelectorAll('.shop-buy:not([disabled])').forEach(b => {
     b.addEventListener('click', () => buyItem(b.dataset.id));
   });

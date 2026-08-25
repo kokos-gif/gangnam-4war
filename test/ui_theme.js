@@ -130,6 +130,10 @@ assert(shopIconContext.result.fallback.includes('<span class="shop-icon">⚔</sp
   'png 없는 무기 파생 객체가 존재하지 않는 자동 경로를 만들어 이모지 폴백을 잃었다');
 assert(shopIconContext.result.png.includes('<img class="shop-icon shop-png"'),
   'png가 있는 아이템이 상점 그림으로 렌더되지 않는다');
+assert(shopIconContext.result.png.includes('data-fallback="🧪"')
+    && renderShopSource.includes("querySelectorAll('img.shop-png')")
+    && renderShopSource.includes("wireItemImageFallback(im, im.dataset.fallback || '💠', 'shop-icon')"),
+  '상점 그림 실패를 이모지로 바꾸는 폴백이 배선되지 않았다');
 assert(mainCss.includes('.shop-png { width: 34px; height: 34px; object-fit: contain; }'),
   '상점 PNG 크기·비율 규칙이 없다');
 const shopCss = (mainCss.match(/#shop\s*\{([^}]+)\}/) || [])[1] || '';
@@ -150,11 +154,18 @@ assert(mainCss.includes('#shop-head { flex: 0 0 auto; }'), '상점 닫기 버튼
 assert(!html.includes('id="cavalry-advance-btn"'), '기병 전직 버튼이 HUD 빠른칸에 중복으로 남아 있다');
 assert(html.includes('class="stable-advance-btn hidden"'),
   '전직 버튼이 장착창에 없다');
+const unitPageHtml = html.slice(html.indexOf('data-page="unit"'), html.indexOf('data-page="power"'));
+const powerPageHtml = html.slice(html.indexOf('data-page="power"'), html.indexOf('data-page="war"'));
+assert(unitPageHtml.includes('id="promote-btn"') && !powerPageHtml.includes('id="promote-btn"')
+    && !html.includes('class="hud-row btn-row"'),
+  '승급 버튼이 장착창으로 옮겨지지 않았거나 전투력 탭에 빈 줄이 남았다');
 assert(!territorySource.includes('stable-advance-btn'),
   '기마훈련소 마커에 옛 전직 버튼이 남아 있다 — 두 개가 되면 하나는 늘 가려진다');
-const stableButtonCss = (mainCss.match(/\.ptab-page \.stable-advance-btn\s*\{([^}]+)\}/) || [])[1] || '';
+const stableButtonCss = (mainCss.match(/\.ptab-page \.stable-advance-btn,\s*\.ptab-page #promote-btn\s*\{([^}]+)\}/) || [])[1] || '';
 assert(stableButtonCss.includes('cursor: pointer') && stableButtonCss.includes('width: 100%'),
-  '장착창 전직 버튼이 한 줄 버튼 모양이 아니다');
+  '장착창 전직·승급 버튼이 한 줄 버튼 모양이 아니다');
+assert(mainCss.includes('.ptab-page #promote-btn:disabled') && !stableButtonCss.includes('white-space: nowrap'),
+  '승급 버튼의 비활성 스타일이 없거나 긴 승급 문구가 강제로 한 줄에 갇힌다');
 const troopBubbleCss = (mainCss.match(/\.troop-bubble\s*\{([^}]+)\}/) || [])[1] || '';
 assert(troopBubbleCss.includes('pointer-events: none') && troopBubbleCss.includes('z-index: 8'),
   '병사 말풍선이 부대 조작을 막거나 이름표 아래로 깔릴 수 있다');

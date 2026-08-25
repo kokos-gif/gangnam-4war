@@ -19,6 +19,18 @@ const G = loadGameJoined(LAIR_FILES, `({
   mobIconHTML, mobRegionalSpreadMul, mobSpawnRangeAt,
   bossItemTierFromRoll, normalMobItemDropRate, normalMobItemTier,
   playerAtMaxRank, playerCanAttackMob, dokkaebiRaidTopItemDrop,
+  mobTalkRandomProbe: () => {
+    const oldRandom = Math.random;
+    const mob = { key: 'deserter' };
+    const rolls = [0.6, 0.6, 0.1];
+    let cursor = 0;
+    try {
+      Math.random = () => rolls[cursor++];
+      return [mobTalkLineFor(mob), mobTalkLineFor(mob), mobTalkLineFor(mob)];
+    } finally {
+      Math.random = oldRandom;
+    }
+  },
   dropRateAtStreak: (mob, count) => {
     killStreakState.count = count;
     const rate = normalMobItemDropRate(mob);
@@ -724,6 +736,14 @@ ok(npc.includes('tickMobTalk();'), '도적 말대꾸가 틱에 안 걸렸다');
 ok(/tickSageBuff\(\);\s*\n\s*tickMobTalk\(\);/.test(npc),
   '도적 말대꾸가 sages.length 조기 반환 뒤로 밀렸다 — 도사 없는 판에서 벙어리가 된다');
 ok(npc.includes('MOB_TALK_LINES[m.key]'), '몹 종류를 key 로 안 가른다');
+const randomTalk = Array.from(G.mobTalkRandomProbe());
+ok(JSON.stringify(randomTalk) === JSON.stringify([
+  G.MOB_TALK_LINES.deserter[3], G.MOB_TALK_LINES.deserter[4], G.MOB_TALK_LINES.deserter[0],
+]), '몹 대사가 무작위로 시작하지 않거나 같은 개체의 직전 대사를 피하지 않는다');
+const mobTalkTick = npc.slice(npc.indexOf('function tickMobTalk()'), npc.indexOf('function sageLineFor('));
+ok(mobTalkTick.indexOf('if (gameTime < mobTalkReadyAt) return;')
+    < mobTalkTick.indexOf('best.talkNear = true;'),
+  '전역 쿨다운에 걸린 몹이 말도 못 하고 talkNear 로 소진된다');
 ok(npc.includes('function showMobBubble(') && /showMobBubble\(best, line\)/.test(npc),
   '몹 대사가 머리 위 말풍선이 아니라 옛 floatText 로 돌아갔다');
 ok(!/tickMobTalk\(\)[\s\S]{0,600}showNpcNarration\(best/.test(npc),

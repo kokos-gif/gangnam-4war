@@ -148,6 +148,10 @@ function combatProjectileAnchor(pos, actor = null, source = false) {
   };
 }
 
+/* 2026-08-25 — 화살 길이는 style.css 의 --arrow-len 과 맞춘다. 그림의 화살촉은
+ * 원본 300px 중 270px 지점이라 꼬리 회전축에서 길이의 0.9만큼 앞에 있다. */
+const ARROW_LEN_PX = 170;
+const ARROW_TIP_RATIO = 0.9;
 function fireArrow(from, to, sourceSquad = null, targetSquad = null) { // 궁병 화살 투사체 (화면 좌표 기반 fx)
   // 혼전 슬롯은 지도 좌표이므로 화살도 같은 표시 좌표를 투영해야 회전·줌에서 어긋나지 않는다.
   const sourcePos = sourceSquad && typeof squadVisualGeo === 'function'
@@ -160,7 +164,7 @@ function fireArrow(from, to, sourceSquad = null, targetSquad = null) { // 궁병
   d.className = 'arrow-fx';
   const dx = p2.x - p1.x, dy = p2.y - p1.y;
   const distance = Math.hypot(dx, dy);
-  const travel = Math.max(0, distance - 25); // 몸통에 화살촉(20px 몸체+5px 촉)이 닿게 한다.
+  const travel = Math.max(0, distance - ARROW_LEN_PX * ARROW_TIP_RATIO);
   const tx = distance > 0 ? dx * travel / distance : 0;
   const ty = distance > 0 ? dy * travel / distance : 0;
   const ang = Math.atan2(dy, dx) * 180 / Math.PI;

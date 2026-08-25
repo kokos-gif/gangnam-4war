@@ -395,7 +395,7 @@ const SAGE_LINES = {
     ],
   ],
 };
-/* 2026-08-25 — 동명이인 몹을 이름으로 되찾지 않고 개체 키에 직접 연결해 대사를 순환한다. */
+/* 2026-08-25 — 동명이인 몹을 이름으로 되찾지 않고 개체 키에 직접 연결해 대사를 고른다. */
 const MOB_TALK_LINES = {
   deserter: Object.freeze([
     '장군이 장기전이라 했소. 나는 장기투자도 싫소!',
@@ -430,7 +430,7 @@ const MOB_TALK_LINES = {
 };
 /* 2026-08-25 — 거대 도깨비 여섯 종은 '큰손·강남 허세'라는 한 성격을 나눠 쓴다.
  * 종마다 표를 복사하면 같은 다섯 줄이 서른 줄로 늘어나 손볼 때 반드시 어긋난다.
- * 표는 하나로 두고 키만 걸며, 순환 색인(m.talkIdx)은 개체마다 따로라 겹치지 않는다. */
+ * 표는 하나로 두고 키만 걸며, 무작위 색인(m.talkIdx)은 개체마다 따로라 겹치지 않는다. */
 const BIG_DOKKAEBI_TALK = Object.freeze([
   '큰손을 찾았느냐? 손 크기만 보면 내가 대장이오.',
   '국평 하나 내놓으시오. 방망이보다 그게 더 귀하더군.',
@@ -446,8 +446,15 @@ let mobTalkReadyAt = 0; // 2026-08-25 — 다음 전역 대사 허용 시각(gam
 function mobTalkLineFor(m) {
   const pool = MOB_TALK_LINES[m && m.key] || [];
   if (!pool.length) return null;
-  const i = Number.isInteger(m.talkIdx) ? m.talkIdx : 0;
-  m.talkIdx = (i + 1) % pool.length;
+  if (pool.length === 1) return pool[0];
+  /* 2026-08-25 — 순환에서 무작위로 바꾼다. 옛 방식은 talkIdx 가 없는 새 개체가
+   * 늘 0 에서 시작했고, 아래 tickMobTalk 의 talkNear 때문에 한 개체는 사실상 한 번만
+   * 말하므로 순환이 돌 기회가 없었다. talkIdx 는 이제 직전에 말한 색인이다. */
+  const last = Number.isInteger(m.talkIdx) ? m.talkIdx : -1;
+  let i = Math.floor(Math.random() * pool.length);
+  if (i >= pool.length) i = pool.length - 1;
+  if (i === last) i = (i + 1) % pool.length;
+  m.talkIdx = i;
   return pool[i];
 }
 /* 2026-08-25 — 몹 대사를 머리 위에 세워 읽을 시간을 준다.
@@ -491,10 +498,10 @@ function tickMobTalk() {
     if (d <= r && !m.talkNear && d < bestD) { best = m; bestD = d; }
   }
   if (!best) return;
-  best.talkNear = true;
   if (gameTime < mobTalkReadyAt) return;
   const line = mobTalkLineFor(best);
   if (!line) return;
+  best.talkNear = true;
   if (showMobBubble(best, line) && typeof log === 'function') log(`💬 [${best.name}] "${line}"`, 't-info');
   const cooldownRaw = typeof TUNE === 'object' ? (TUNE.MOB_TALK_CD ?? 6) : 6;
   const cooldown = Math.max(0, Number.isFinite(cooldownRaw) ? cooldownRaw : 6);

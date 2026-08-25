@@ -1483,14 +1483,16 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   padding: 1px 8px; font-size: var(--fs-xs); font-weight: 800; color: #ffe0b0; white-space: nowrap;
 }
 /* 2026-08-25 — 가려지던 전직 버튼을 지도 마커에서 장착창 신발 칸 아래로 옮겼다. */
-.ptab-page .stable-advance-btn {
+.ptab-page .stable-advance-btn,
+.ptab-page #promote-btn {
   display: block; width: 100%; margin: 8px 0 2px;
   padding: 7px 10px; border: 2px solid #7d5426; border-radius: 8px;
   color: #4a260b; background: #ffe2a3; box-shadow: 0 2px 6px rgba(0,0,0,.35);
   font-size: var(--fs-sm); font-weight: 900; line-height: 1.2;
   cursor: pointer;
 }
-.ptab-page .stable-advance-btn:disabled { filter: grayscale(.45); cursor: not-allowed; opacity: .85; }
+.ptab-page .stable-advance-btn:disabled,
+.ptab-page #promote-btn:disabled { filter: grayscale(.45); cursor: not-allowed; opacity: .85; }
 /* 기병 유닛 강조 */
 .unit.mounted .name-tag { box-shadow: 0 0 0 2px rgba(255,200,80,.7); }
 
@@ -2256,10 +2258,14 @@ body.in-dungeon .dungeon-stairs {
 .unit.skill4-on .char-wrap {
   filter: drop-shadow(0 0 5px rgba(255, 205, 90, .9)) drop-shadow(0 0 13px rgba(255, 165, 40, .5));
 }
-/* 2026-08-25 — 궁병·궁기병 화살을 그림으로 교체하고 옛 회전 중심을 유지한다. */
+/* 2026-08-25 — 궁병·궁기병 화살. 옛 34×10 은 투명 여백까지 줄어 실제 그림이
+ * 25.9×6.1px 로 보였으므로 5배로 키우고 회전 중심을 꼬리로 옮긴다. */
 .arrow-fx {
-  position: absolute; width: 34px; height: 10px;
-  margin-left: -7px; margin-top: -3.5px;
+  --arrow-len: 170px;
+  position: absolute; width: var(--arrow-len);
+  height: calc(var(--arrow-len) * 84 / 300);
+  margin-left: 0; margin-top: calc(var(--arrow-len) * 84 / 300 / -2);
+  transform-origin: 0 50%;
   background: url('img/ui/hwasal.webp') center/contain no-repeat;
   transition: transform .32s linear; pointer-events: none; z-index: 505;
 }

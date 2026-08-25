@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>강남 4국지 — 강남에서 한판 붙자</title>
 <link href="vendor/maplibre-gl/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=20260826-skillfx1" rel="stylesheet">
+<link href="style.css?v=20260826-mobfix1" rel="stylesheet">
 <link href="img/ui/wide_frames/frame-themes.css?v=20260824-fontstage1" rel="stylesheet">
 <!-- 에셋 툴(char_make_tool)이 통째로 쓰는 파일. 손으로 고치지 말 것 —
      UI 작업대의 [게임에 넣기] 가 그림 경로와 9분할 숫자를 여기 적는다. -->
@@ -218,6 +218,8 @@
         </div>
         <!-- 2026-08-25 — 지도 마커에서 가려지던 전직 버튼을 장착창 신발 칸 아래로 옮겼다. -->
         <button class="stable-advance-btn hidden" type="button">🐎 기병으로 전직</button>
+        <!-- 2026-08-25 — 승급 버튼도 전투력 탭에서 장착창으로 옮겼다. 공유 파일이 id 로 찾는다. -->
+        <button id="promote-btn" class="mini-btn gold hidden">전직</button>
         <div id="inv-head">가방 <span id="inv-count">0 / 6</span></div>
         <div id="inv-grid"></div>
         <div id="inv-detail" class="tiny">아이템을 누르면 설명을 확인할 수 있습니다.</div>
@@ -233,9 +235,6 @@
         <div id="info-body"></div>
         <div class="hud-row type-row hidden"><span id="hud-rank"></span><span id="hud-type"></span></div>
         <div class="hud-row addr-row">주둔지 <span id="hud-addr"></span></div>
-        <div class="hud-row btn-row">
-          <button id="promote-btn" class="mini-btn gold hidden">전직</button>
-        </div>
       </section>
 
       <section class="ptab-page ptab-war" data-page="war">
@@ -414,7 +413,7 @@
 
 <script src="vendor/maplibre-gl/maplibre-gl.js"></script>
 <script src="js/icons.js?v=20260812-icons2"></script><!-- 6×6 생성 시트 절단본으로 화면 이모지를 치환 -->
-<script src="tune_defaults.js?v=20260826-skillfx1"></script>
+<script src="tune_defaults.js?v=20260826-mobfix1"></script>
 <script src="tune_override.js"></script><!-- 에셋 툴의 관리자가 적는 밸런스 값 — tune_defaults 다음·data.js 앞 -->
 <script src="gangnam_dong.js"></script><!-- 강남 3구 법정동 37개 (SEOUL_GU 변수명은 엔진 호환용) + 빈 SUPPORT_GEO -->
 <script src="js/water.js?v=20260813-straight2"></script><!-- 이름+수면 폴리곤 — 한강 차단과 물 판정. 자동 생성: node tools/gen_water.js -->
@@ -425,7 +424,7 @@
 <script src="js/data.js?v=20260826-outskirt1"></script>
 <script src="js/audio.js?v=20260824-fanfarehold1"></script><!-- 첫 입력 뒤 전투음, 게임 시작 뒤 BGM을 지연 로드 -->
 <script src="js/hit_fx.js?v=20260826-skillfx2"></script>
-<script src="js/util.js?v=20260825-wasddefault1"></script>
+<script src="js/util.js?v=20260826-mobfix1"></script>
 <script src="js/streak.js?v=20260814-g3-streak1"></script>
 <script src="js/squad.js?v=20260824-fieldfix1"></script>
 <script src="js/combat.js?v=20260826-skillfx2"></script>
@@ -433,14 +432,14 @@
 <script src="js/preheat.js?v=20260826-preheat3"></script>
 <script src="js/loop.js?v=20260826-preheat1"></script>
 <script src="js/territory.js?v=20260825-goldcoin1"></script>
-<script src="js/npcs.js?v=20260826-mobtalk1"></script><!-- 도사·장군·비전투 NPC 배치. 캐시된 옛 npcs.js를 배포 브라우저가 재사용하지 않게 버전 표식 -->
+<script src="js/npcs.js?v=20260826-mobfix1"></script><!-- 도사·장군·비전투 NPC 배치. 캐시된 옛 npcs.js를 배포 브라우저가 재사용하지 않게 버전 표식 -->
 <script src="js/power.js?v=20260824-meme3"></script><!-- ⚡ 전투력 — 강남 전용. hud 가 typeof 로 부른다(부모판엔 이 파일이 없다) -->
 <script src="js/fog.js"></script><!-- 🌫 전장의 안개 — 강남 전용·표시 전용. loop 가 typeof 로 부른다. territory(OWN_RINGS·inOwnArea) 뒤에 와야 한다 -->
 <script src="js/sites_lairs.js?v=20260820-reviewfix1"></script><!-- 초반 사냥 소굴·소굴 몹 배치·전과 — territory 뒤, mob 앞 -->
 <script src="js/mob.js?v=20260824-reviewfix1"></script>
 <script src="js/raid.js?v=20260826-outskirt2"></script>
 <script src="js/quests.js?v=20260825-itemmeme1"></script>
-<script src="js/sites.js?v=20260826-outskirt1"></script>
+<script src="js/sites.js?v=20260826-mobfix1"></script>
 <script src="js/dungeon.js?v=20260825-itemmeme1"></script>
 <script src="js/farming.js?v=20260823-buffdrop"></script><!-- 2026-08-20: 외곽 자원·타격 채집·재료 가방 — territory 뒤, app 앞 -->
 <script src="js/save.js?v=20260820-farming1"></script><!-- 저장본 형식 검증·구버전 정규화 — app 앞 -->

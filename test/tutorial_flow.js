@@ -1808,12 +1808,16 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-skillfx2'));
-assert(indexSource.includes('style.css?v=20260826-skillfx1'));
-assert(styleSource.includes('width: 34px; height: 10px;')
-    && styleSource.includes('margin-left: -7px; margin-top: -3.5px;')
+assert(indexSource.includes('style.css?v=20260826-mobfix1'));
+assert(styleSource.includes('--arrow-len: 170px;')
+    && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
+    && styleSource.includes('transform-origin: 0 50%;')
     && styleSource.includes("background: url('img/ui/hwasal.webp') center/contain no-repeat;")
     && styleSource.includes('.arrow-fx::after { content: none; }'),
   '궁병·궁기병 화살 그림의 크기·회전 중심·옛 화살촉 차단 계약이 깨졌다');
+assert(utilSource.includes('const ARROW_LEN_PX = 170;')
+    && utilSource.includes('distance - ARROW_LEN_PX * ARROW_TIP_RATIO'),
+  '화살촉 도달 계산이 화살 길이를 따라가지 않는다 — 길이만 키우면 촉이 목표를 지나친다');
 assert(fs.existsSync(path.join(__dirname, '..', 'img', 'ui', 'hwasal.webp')),
   '화살 그림 img/ui/hwasal.webp가 없다');
 /* 2026-08-25 — 도사·장군 대화창 글씨 키우기. 옛 값으로 돌아가면 본문이 16px 로 작아진다.
@@ -1829,7 +1833,7 @@ assert(!/clamp\(12px, 1\.45vw, 16px\)/.test(sageArtBlock), '옛 16px 본문 상�
 /* 도사와 장군은 한 블록을 함께 쓴다 — 진영별 분기가 생기면 12장 공통 계약이 깨진다. */
 assert(!/\.sage-art\.f-(wei|shu|wu|jin)|sage-art\[data-kingdom/.test(styleSource),
   '도사·장군 대화창에 진영별 분기가 생겼다 — 한 블록으로 유지할 것');
-assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
+assert(indexSource.includes('js/util.js?v=20260826-mobfix1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(audioSource.includes('fetch(path)'));
@@ -1923,11 +1927,11 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-skillfx1'));
+assert(indexSource.includes('style.css?v=20260826-mobfix1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-skillfx1'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-mobfix1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
@@ -1947,7 +1951,7 @@ assert(preheatSource.includes('const preheatKeep = []')
     && preheatSource.includes("const SKIP = ['img/png/vill.png', 'img/png/vill_barr.png', 'img/png/upmyun.png'];")
     && preheatSource.includes('.filter(url => !SKIP.includes(url))')
     && (preheatSource.match(/\bnext\(\);/g) || []).length === 2);
-assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
+assert(indexSource.includes('js/util.js?v=20260826-mobfix1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/combat.js?v=20260826-skillfx2'));
@@ -1969,7 +1973,7 @@ assert(appSource.includes('function activateCavalrySkillTest()'));
 assert(indexSource.includes('js/quests.js?v=20260825-itemmeme1'));
 assert(indexSource.includes('js/dungeon.js?v=20260825-itemmeme1'));
 assert(indexSource.includes('js/farming.js?v=20260823-buffdrop'));
-assert(indexSource.includes('js/sites.js?v=20260826-outskirt1'));
+assert(indexSource.includes('js/sites.js?v=20260826-mobfix1'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">월가상단(月街)</span>')
     && sitesSource.includes("title: '월가상단(月街)'")
     && sitesSource.includes(": '월가상단(月街)';"));
@@ -1983,13 +1987,18 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
-assert(indexSource.includes('js/npcs.js?v=20260826-mobtalk1'));
+assert(indexSource.includes('js/npcs.js?v=20260826-mobfix1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
 assert(indexSource.includes('js/app.js?v=20260826-basemap1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
 assert(hudSource.includes('function updateCavalryAdvanceBtn()'));
 assert(hudSource.includes("document.querySelectorAll('.stable-advance-btn')"));
 assert(indexSource.includes('class="stable-advance-btn hidden"'));
+const unitPageSource = indexSource.slice(indexSource.indexOf('data-page="unit"'), indexSource.indexOf('data-page="power"'));
+const powerPageSource = indexSource.slice(indexSource.indexOf('data-page="power"'), indexSource.indexOf('data-page="war"'));
+assert(unitPageSource.includes('id="promote-btn"') && !powerPageSource.includes('id="promote-btn"')
+    && !indexSource.includes('class="hud-row btn-row"'),
+  '승급 버튼이 장착창으로 옮겨지지 않았거나 전투력 탭에 빈 줄이 남았다');
 assert(hudSource.includes("player.cavalryAdvance()"));
 assert(npcSource.includes('gift.textContent = String(giftText'),
   '노잣돈 줄이 innerHTML 로 바뀌었다 — textContent 계약을 지킬 것');
@@ -2200,7 +2209,7 @@ assert(mobSource.includes('!d.recruitPct'));
 assert(!tutorialSource.includes('herbal_medicine'));
 assert(tuneSource.includes('MOB_ITEM_DROP: 0.32') && tuneSource.includes('MOB_RING1_ITEM_DROP: 0.55'));
 assert(tuneSource.includes('MOB_LAIR_ITEM_DROP: 0.55'));
-assert(tuneSource.includes('RECRUIT_BOOK_DROP: 0.15') && tuneSource.includes('BUFF_ITEM_DROP: 0.15'));
+assert(tuneSource.includes('RECRUIT_BOOK_DROP: 0.25') && tuneSource.includes('BUFF_ITEM_DROP: 0.15'));
 // 2026-08-23 — 몹 밖의 전투·탐험·채집에서도 버프템 지급 경로를 유지한다.
 assert(dataSource.includes('function grantBuffItem('), '공용 버프템 지급 헬퍼가 없다');
 assert(dataSource.includes('function squadDropTier('), '부대 전리품 등급 굴림이 없다');
@@ -2215,7 +2224,7 @@ assert(dataSource.includes('!d.recruitPct && !d.mp'),
   'grantBuffItem이 공력을 다시 품으면 전용 굴림과 이중 지급이 된다');
 assert(mobSource.includes('!d.recruitPct && !d.mp'),
   'mobBuffItemDrop이 공력을 다시 품으면 몹에서 이중 지급이 된다');
-assert(tuneSource.includes('MP_POTION_DROP: 0.12'));
+assert(tuneSource.includes('MP_POTION_DROP: 0.22'));
 assert(npcSource.includes('function relocateKingdomNpcs('), '본성 함락 시 NPC 재배치 함수가 없다');
 assert(territorySource.includes('relocateKingdomNpcs('), 'captureGu가 NPC 재배치를 안 부른다');
 assert(npcSource.includes('function kingdomNpcHomeIs('), 'NPC의 현재 피난처를 판정하는 함수가 없다');
@@ -2297,7 +2306,7 @@ assert(utilSource.includes('function combatProjectileAnchor(pos, actor = null, s
 assert(utilSource.includes("actor.el.querySelector('.char-png, .mob-png, .mob-emoji, .char')"));
 assert(utilSource.includes("y: projected.y - (source ? 42 : 48)"));
 assert(utilSource.includes("+ (source ? 10 : 0)"));
-assert(utilSource.includes('const travel = Math.max(0, distance - 25)'));
+assert(utilSource.includes('const travel = Math.max(0, distance - ARROW_LEN_PX * ARROW_TIP_RATIO)'));
 assert(utilSource.includes('function hideMapTipFor(el)'));
 assert(mobSource.includes("hideMapTipFor(mob.el)"));
 assert.strictEqual((squadSource.match(/if \(!this\.combatMotionTimer\) applyMarchFlip\(this,/g) || []).length, 2);
@@ -2819,7 +2828,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-skillfx1')
+assert(indexSource.includes('style.css?v=20260826-mobfix1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
