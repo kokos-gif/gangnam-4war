@@ -1,0 +1,55 @@
+/* 2026-08-25 — 키프레임 안에서 처음 참조되는 전투 그림을 공격 전에 받아 깜빡임을 막는다. */
+'use strict';
+
+const preheatKeep = [];
+
+function preheatCollectCssUrls() {
+  const urls = new Set();
+  for (const sheet of document.styleSheets) {
+    let rules;
+    try { rules = sheet.cssRules; } catch (e) { continue; }
+    for (const rule of rules) {
+      const matches = (rule.cssText || '').matchAll(/url\(['"]?((?:img\/(?:sheet|png)\/)[^'")?]+)/g);
+      for (const match of matches) urls.add(match[1]);
+    }
+  }
+  return [...urls];
+}
+
+function preheatMobAtkUrls() {
+  const urls = [];
+  for (const type of Object.values(MOB_TYPES)) {
+    const sheet = type.sheet;
+    if (!sheet || !sheet.fam) continue;
+    for (const variant of (sheet.atk || [])) {
+      const prefix = variant ? `${variant}_` : '';
+      urls.push(`img/sheet/mob/${sheet.fam}/${prefix}${sheet.fam}_atk_sheet_A.png`);
+    }
+    for (const variant of (sheet.bossAtk || [])) {
+      const prefix = variant ? `${variant}_` : '';
+      urls.push(`img/sheet/mob/${sheet.fam}/boss_${prefix}${sheet.fam}_atk_sheet_A.png`);
+    }
+  }
+  return urls;
+}
+
+function preheatCombatSheets(kingdom, unitType) {
+  const dir = { wei: 'ban', shu: 'jam', wu: 'ap', jin: 'dae' }[kingdom] || '';
+  const unitDir = { inf: 'footman', arc: 'archer', spear: 'spearman' }[unitType] || '';
+  const all = preheatCollectCssUrls().concat(preheatMobAtkUrls());
+  const stage = url =>
+    (url.includes(`/army/${dir}/${unitDir}/`) || url.includes('/npc/hero/')) ? 0 :
+    (url.includes(`/army/${dir}/`) || url.includes('/sheet/mob/')) ? 1 : 2;
+  const queue = [...new Set(all)].sort((a, b) => stage(a) - stage(b));
+  let index = 0;
+  const next = () => {
+    if (index >= queue.length) return;
+    const img = new Image();
+    preheatKeep.push(img);
+    img.onload = img.onerror = () => setTimeout(next, 30);
+    img.src = queue[index++];
+    if (img.decode) img.decode().catch(() => {});
+  };
+  next();
+  next();
+}

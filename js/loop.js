@@ -347,6 +347,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
   }
   const pk = KINGDOMS[playerKingdom];
   player.setKingdom(playerKingdom);  // kingdom 대입 + f-{나라} 진영 아트 클래스 + 이름표 색을 함께 갱신
+  if (typeof preheatCombatSheets === 'function') preheatCombatSheets(playerKingdom, myType);
 
   if (!keepStats) {
     wins = 0;

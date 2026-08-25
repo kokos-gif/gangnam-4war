@@ -29,6 +29,7 @@ const streakSource = readSrc(path.join(__dirname, '..', 'js', 'streak.js'));
 const mobSource = readSrc(path.join(__dirname, '..', 'js', 'mob.js'));
 const utilSource = readSrc(path.join(__dirname, '..', 'js', 'util.js'));
 const loopSource = readSrc(path.join(__dirname, '..', 'js', 'loop.js'));
+const preheatSource = readSrc(path.join(__dirname, '..', 'js', 'preheat.js'));
 const raidSource = readSrc(path.join(__dirname, '..', 'js', 'raid.js'));
 const questSource = readSrc(path.join(__dirname, '..', 'js', 'quests.js'));
 const territorySource = readSrc(path.join(__dirname, '..', 'js', 'territory.js'));
@@ -1834,7 +1835,18 @@ assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
 assert(indexSource.includes('js/data.js?v=20260826-outskirt1'));
-assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
+assert(indexSource.includes('js/preheat.js?v=20260826-preheat1')
+    && indexSource.includes('js/loop.js?v=20260826-preheat1')
+    && indexSource.indexOf('js/preheat.js') < indexSource.indexOf('js/loop.js'));
+assert(loopSource.includes("typeof preheatCombatSheets === 'function'")
+    && loopSource.includes('preheatCombatSheets(playerKingdom, myType)'));
+assert(preheatSource.includes('const preheatKeep = []')
+    && preheatSource.includes('_atk_sheet_A.png')
+    && preheatSource.includes("const prefix = variant ? `${variant}_` : '';")
+    && preheatSource.includes('${prefix}${sheet.fam}_atk_sheet_A.png')
+    && preheatSource.includes('boss_${prefix}${sheet.fam}_atk_sheet_A.png')
+    && preheatSource.includes('setTimeout(next, 30)')
+    && (preheatSource.match(/\bnext\(\);/g) || []).length === 2);
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));

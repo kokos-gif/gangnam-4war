@@ -19,7 +19,7 @@ const ROOT_FILES = Object.freeze([
   'index_v2.html',
 ]);
 const HEADER_FILE = '_headers';
-const EXPECTED_TRACKED_DIR_FILES = 541;   // 2026-08-25 — 공성 대사 도사 그림 1장 추적
+const EXPECTED_TRACKED_DIR_FILES = 542;   // 2026-08-25 — 전투 시트 예열 스크립트 1개 추가
 const EXPECTED_TRACKED_DIR_MIB = 128.5;   // 2026-08-25 — 위 그림 약 0.81MiB 반영
 const TRACKED_DIR_MIB_TOLERANCE = 1;
 const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;
