@@ -147,12 +147,13 @@ assert(shopInfoCss.includes('min-width: 0'), '상점 설명이 flex 최소 너�
 assert(mainCss.includes('.shop-info b { overflow-wrap: anywhere; }'), '긴 아이템 이름의 줄바꿈 규칙이 없다');
 assert(mainCss.includes('#shop-head { flex: 0 0 auto; }'), '상점 닫기 버튼이 있는 머리줄이 스크롤에 밀릴 수 있다');
 assert(!html.includes('id="cavalry-advance-btn"'), '기병 전직 버튼이 HUD 빠른칸에 중복으로 남아 있다');
-assert(territorySource.includes('class="stable-advance-btn hidden"')
-    && territorySource.includes('data-kingdom="${k}"'),
-  '기마훈련소 마커마다 진영을 구분하는 전직 버튼이 있어야 한다');
-const stableButtonCss = (mainCss.match(/\.stable-marker \.stable-advance-btn\s*\{([^}]+)\}/) || [])[1] || '';
-assert(stableButtonCss.includes('pointer-events: auto') && stableButtonCss.includes('cursor: pointer'),
-  '기마훈련소 전직 버튼이 마커의 클릭 차단 규칙을 풀지 못했다');
+assert(html.includes('class="stable-advance-btn hidden"'),
+  '전직 버튼이 장착창에 없다');
+assert(!territorySource.includes('stable-advance-btn'),
+  '기마훈련소 마커에 옛 전직 버튼이 남아 있다 — 두 개가 되면 하나는 늘 가려진다');
+const stableButtonCss = (mainCss.match(/\.ptab-page \.stable-advance-btn\s*\{([^}]+)\}/) || [])[1] || '';
+assert(stableButtonCss.includes('cursor: pointer') && stableButtonCss.includes('width: 100%'),
+  '장착창 전직 버튼이 한 줄 버튼 모양이 아니다');
 const troopBubbleCss = (mainCss.match(/\.troop-bubble\s*\{([^}]+)\}/) || [])[1] || '';
 assert(troopBubbleCss.includes('pointer-events: none') && troopBubbleCss.includes('z-index: 8'),
   '병사 말풍선이 부대 조작을 막거나 이름표 아래로 깔릴 수 있다');
@@ -231,5 +232,9 @@ const context = {
 vm.runInNewContext(source, context);
 assert(selected.includes('#hud') && selected.includes('#gameover-overlay > .start-box'));
 for (const panel of panels) assert(panel.classList.values.has('game-ui-frame'));
+
+/* 2026-08-25 — 노잣돈 줄은 금화 그림으로 보상임을 드러내야 한다. */
+assert(mainCss.includes('#npc-talk-gift::before') && mainCss.includes('img/item/etc/coin_a_01.webp'),
+  '노잣돈 줄에 엽전 그림이 없다');
 
 console.log('ui_theme: single placeholder frame · no selector/persistence · intro framed OK');

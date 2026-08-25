@@ -29,7 +29,7 @@ function updateCavalryAdvanceBtn() {
   if (!buttons.length) return;
   const stable = player && typeof player.stableAt === 'function' ? player.stableAt() : null;
   buttons.forEach(btn => {
-    const ownStable = btn.dataset.kingdom === playerKingdom;
+    const ownStable = !btn.dataset.kingdom || btn.dataset.kingdom === playerKingdom;
     const visible = !!(player && !player.mounted && stable && ownStable
       && stable === STABLE_POS[playerKingdom]);
     btn.classList.toggle('hidden', !visible);
@@ -660,6 +660,13 @@ function tickerPush(msg, cls) {
 function initPanel() {
   document.querySelectorAll('.ptab').forEach(b => {
     b.addEventListener('click', () => openPanel(b.dataset.tab));
+  });
+  /* 2026-08-25 — 지도 마커에서 장착창으로 옮긴 전직 버튼에 클릭을 한 번 배선한다. */
+  document.querySelectorAll('#panel-body .stable-advance-btn').forEach(btn => {
+    btn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      if (player && typeof player.cavalryAdvance === 'function') player.cavalryAdvance();
+    });
   });
   try {
     const saved = localStorage.getItem('panelTab');

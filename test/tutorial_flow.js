@@ -772,7 +772,7 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(g.mobNames)), {
 });
 assert.strictEqual(g.foxBossName, '우두머리 작전여우');
 assert.deepStrictEqual(JSON.parse(JSON.stringify(g.buildingNames)), {
-  depot: '압구정성 풀매수창고', clinic: '청담성 본전치료소', trade: '압구정로데오중개무역상',
+  depot: '압구정성 풀매수창고', clinic: '청담성 본전치료소', trade: '압구정중개무역상',
   research: { depot: '풀매수창고', train: '훈련도감', clinic: '본전치료소' },
 });
 assert(territorySource.includes('garrisonName(owner, gu, i)'),
@@ -833,8 +833,8 @@ assert(/\.mob-label \{[^}]*font-size:\s*9\.5px/.test(styleSource),
 assert(/--nametag-scale:\s*\.8;/.test(styleSource), '네임태그 배율 단일 출처가 없다');
 assert(/\.unit \.troops-label \{[^}]*font-size:\s*var\(--fs-2xs\)/.test(styleSource),
   '병력 숫자는 이번 범위가 아닌데 같이 줄었다');
-assert(dataSource.includes("name: '한강 벌수 뱃길', short: '한강 벌수'"),
-  '나룻배의 벌수 이름이 배선되지 않았다');
+assert(dataSource.includes("name: '한강 뱃길', short: '한강'"),
+  '나룻배 이름이 배선되지 않았다');
 assert.strictEqual(g.ferry.speed, 5, '나룻배 속도가 5배가 아니다');
 assert.strictEqual(g.ferry.dwell, 20, '나룻배 정박 시간 20초가 바뀌었다');
 assert(!wasdSource.includes("'line-color': '#ffe19a'")
@@ -1182,6 +1182,30 @@ for (const className of ['spearman', 'archer']) {
     }
   }
   if (seen < 26) bad.push(`검사한 시트가 ${seen}개뿐이다 — 진영 블록의 url() 배선이 빠졌다`);
+  /* 2026-08-25 — 손으로 교체하는 기병 스킬 시트의 파일 유무·6칸 비율·CSS 배선을 함께 검사한다. */
+  SLOT['cav-sk1'] = [6, 1360 / 351];
+  SLOT['cav-sk2'] = [6, 1360 / 351];
+  SLOT['cav-sk3'] = [6, 1360 / 351];
+  SLOT['cav-sk4'] = [6, 1360 / 351];
+  const cavRe = /--(?:inf|spr|arc)-cav-(sk[1-4])-sheet:\s*url\('([^']+)'\)/g;
+  let cm, cavSeen = 0;
+  while ((cm = cavRe.exec(styleSource))) {
+    if (checkSheet(`cav-${cm[1]}`, cm[2], true)) cavSeen++;
+  }
+  /* 2026-08-25 — 규격을 통과한 미배선 파일은 화면에서 sk1 폴백으로 숨으므로 따로 실패시킨다. */
+  for (const nation of ['ban', 'jam', 'ap', 'dae']) {
+    for (const className of Object.keys(optionalClasses)) {
+      for (const skill of ['sk2', 'sk3', 'sk4']) {
+        const rel = `img/sheet/army/${nation}/${className}/${nation}_${className}_cav_${skill}_sheet_A.png`;
+        if (checked.has(rel)) continue;
+        const before = bad.length;
+        if (checkSheet(`cav-${skill}`, rel, false) && bad.length === before) {
+          bad.push(`${rel} — 규격을 통과했는데 style.css에 배선되지 않았다 (화면에는 sk1이 나온다)`);
+        }
+      }
+    }
+  }
+  if (cavSeen < 48) bad.push(`검사한 기병 시트가 ${cavSeen}개뿐이다 — 진영 블록의 url() 배선이 빠졌다`);
   if (bad.length) pendingSheetFailure = `병사 스킬 시트 규격이 안 맞는다. 다시 뽑을 것:\n  ${bad.join('\n  ')}`;
 }
 assert(!/img\/sheet\/army\/(ban|jam|ap|dae)\/(ban|jam|ap|dae)_/.test(styleSource),
@@ -1681,7 +1705,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-cavskill1'));
+assert(indexSource.includes('style.css?v=20260825-goldcoin1'));
 /* 2026-08-25 — 도사·장군 대화창 글씨 키우기. 옛 값으로 돌아가면 본문이 16px 로 작아진다.
  * 칸을 안 넓히고 폰트만 올리면 글자가 종이를 넘으므로 둘을 함께 못 박는다. */
 const sageArtBlock = styleSource.slice(styleSource.indexOf('#npc-talk.game-ui-frame.sage-art {'));
@@ -1789,23 +1813,23 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-cavskill1'));
+assert(indexSource.includes('style.css?v=20260825-goldcoin1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
 assert(indexSource.includes('tune_defaults.js?v=20260825-herotalk1'));
 assert(indexSource.includes('item_defs.js?v=20260823-signpad'));
-assert(indexSource.includes('js/data.js?v=20260825-meme4'));
+assert(indexSource.includes('js/data.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/combat.js?v=20260823-fallbackmp1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260825-bldwebp1'));
+assert(indexSource.includes('js/territory.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
-assert(indexSource.includes('js/hud.js?v=20260824-meme3'));
+assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/tutorial.js?v=20260825-guidestack1'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
@@ -1835,8 +1859,10 @@ assert(indexSource.includes('js/app.js?v=20260824-startcore1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
 assert(hudSource.includes('function updateCavalryAdvanceBtn()'));
 assert(hudSource.includes("document.querySelectorAll('.stable-advance-btn')"));
-assert(territorySource.includes('class="stable-advance-btn hidden"'));
-assert(territorySource.includes("player.cavalryAdvance()"));
+assert(indexSource.includes('class="stable-advance-btn hidden"'));
+assert(hudSource.includes("player.cavalryAdvance()"));
+assert(npcSource.includes('gift.textContent = String(giftText'),
+  '노잣돈 줄이 innerHTML 로 바뀌었다 — textContent 계약을 지킬 것');
 assert(squadSource.includes('cavalryAdvance()'));
 assert(squadSource.includes('stableAt()'));
 assert(!squadSource.includes('stableDwell') && !squadSource.includes('tickStable('));
@@ -2649,7 +2675,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-cavskill1')
+assert(indexSource.includes('style.css?v=20260825-goldcoin1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

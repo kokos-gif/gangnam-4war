@@ -1474,15 +1474,15 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   background: rgba(60, 40, 20, .95); border: 2px solid #999; border-radius: 9px;
   padding: 1px 8px; font-size: var(--fs-xs); font-weight: 800; color: #ffe0b0; white-space: nowrap;
 }
-.stable-marker .stable-advance-btn {
-  position: absolute; top: calc(100% + 32px); left: 50%; z-index: 2;
-  transform: translateX(-50%) scale(var(--bs, 1)); transform-origin: top center;
-  padding: 4px 9px; border: 2px solid #7d5426; border-radius: 8px;
-  color: #4a260b; background: #ffe2a3; box-shadow: 0 2px 6px rgba(0,0,0,.45);
-  font-size: var(--fs-xs); font-weight: 900; line-height: 1.2; white-space: nowrap;
-  pointer-events: auto; cursor: pointer;
+/* 2026-08-25 — 가려지던 전직 버튼을 지도 마커에서 장착창 신발 칸 아래로 옮겼다. */
+.ptab-page .stable-advance-btn {
+  display: block; width: 100%; margin: 8px 0 2px;
+  padding: 7px 10px; border: 2px solid #7d5426; border-radius: 8px;
+  color: #4a260b; background: #ffe2a3; box-shadow: 0 2px 6px rgba(0,0,0,.35);
+  font-size: var(--fs-sm); font-weight: 900; line-height: 1.2;
+  cursor: pointer;
 }
-.stable-marker .stable-advance-btn:disabled { filter: grayscale(.45); cursor: not-allowed; opacity: .85; }
+.ptab-page .stable-advance-btn:disabled { filter: grayscale(.45); cursor: not-allowed; opacity: .85; }
 /* 기병 유닛 강조 */
 .unit.mounted .name-tag { box-shadow: 0 0 0 2px rgba(255,200,80,.7); }
 
@@ -1633,7 +1633,21 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 #npc-talk:not(.sage-art) #npc-talk-portrait.has-sheet::before { content: none; }
 #npc-talk-copy { min-width: 0; }
 #npc-talk-body { margin: 0; font-weight: 800; line-height: 1.55; overflow-wrap: anywhere; }
-#npc-talk-gift { margin: 8px 0 0; color: #7d3d0b; font-weight: 900; line-height: 1.4; }
+/* 2026-08-25 — 노잣돈을 본문과 구분되는 금패와 금화 그림으로 표시한다. */
+#npc-talk-gift {
+  margin: 10px 0 0; display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 14px 5px 7px; border-radius: 999px;
+  border: 1px solid rgba(176, 132, 42, .6);
+  background: linear-gradient(180deg, rgba(255, 244, 214, .96), rgba(246, 223, 165, .96));
+  color: #8a5502; font-weight: 900; line-height: 1.35;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .75);
+  box-shadow: 0 1px 3px rgba(60, 40, 10, .22), inset 0 1px 0 rgba(255, 255, 255, .8);
+}
+#npc-talk-gift::before {
+  content: ''; flex: none; width: 28px; height: 28px;
+  background: url('img/item/etc/coin_a_01.webp') center / contain no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(70, 45, 8, .35));
+}
 #npc-talk-actions { display: flex; justify-content: flex-end; padding: 0 14px; }
 #npc-talk-actions button {
   padding: 7px 15px; border: 1px solid #8e6828; border-radius: 5px; cursor: pointer;
@@ -1664,7 +1678,8 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   grid-template-columns: 1fr; gap: 0; padding: 0; align-items: start; overflow: auto;
 }
 #npc-talk.game-ui-frame.sage-art #npc-talk-body { font-size: clamp(19px, 2.1vw, 24px); line-height: 1.45; }
-#npc-talk.game-ui-frame.sage-art #npc-talk-gift { margin-top: 8px; font-size: clamp(15px, 1.7vw, 19px); }
+#npc-talk.game-ui-frame.sage-art #npc-talk-gift { margin-top: 10px; font-size: clamp(16px, 1.85vw, 21px); }
+#npc-talk.game-ui-frame.sage-art #npc-talk-gift::before { width: 34px; height: 34px; }
 #npc-talk.game-ui-frame.sage-art #npc-talk-actions {
   position: absolute; inset: auto 8% 25% 57%; padding: 0; justify-content: flex-end;
 }
@@ -2263,6 +2278,16 @@ body.in-dungeon .dungeon-stairs {
   --inf-cav-sk1-sheet: url('img/sheet/army/ban/footman/ban_footman_cav_sk1_sheet_A.png');
   --arc-cav-sk1-sheet: url('img/sheet/army/ban/archer/ban_archer_cav_sk1_sheet_A.png');
   --spr-cav-sk1-sheet: url('img/sheet/army/ban/spearman/ban_spearman_cav_sk1_sheet_A.png');
+  /* 2026-08-25 — 반포 기병 스킬2~4 시트를 미리 배선해 같은 이름의 새 그림을 바로 반영한다. */
+  --inf-cav-sk2-sheet: url('img/sheet/army/ban/footman/ban_footman_cav_sk2_sheet_A.png');
+  --inf-cav-sk3-sheet: url('img/sheet/army/ban/footman/ban_footman_cav_sk3_sheet_A.png');
+  --inf-cav-sk4-sheet: url('img/sheet/army/ban/footman/ban_footman_cav_sk4_sheet_A.png');
+  --arc-cav-sk2-sheet: url('img/sheet/army/ban/archer/ban_archer_cav_sk2_sheet_A.png');
+  --arc-cav-sk3-sheet: url('img/sheet/army/ban/archer/ban_archer_cav_sk3_sheet_A.png');
+  --arc-cav-sk4-sheet: url('img/sheet/army/ban/archer/ban_archer_cav_sk4_sheet_A.png');
+  --spr-cav-sk2-sheet: url('img/sheet/army/ban/spearman/ban_spearman_cav_sk2_sheet_A.png');
+  --spr-cav-sk3-sheet: url('img/sheet/army/ban/spearman/ban_spearman_cav_sk3_sheet_A.png');
+  --spr-cav-sk4-sheet: url('img/sheet/army/ban/spearman/ban_spearman_cav_sk4_sheet_A.png');
 }
 /* 2026-08-24 — 반포 창·궁 스킬3·4 실물은 반포 부대에만 준다. 기본 변수에 URL을
  * 넣으면 파일이 없는 잠실과 규격 불일치인 대치 창병까지 반포 그림을 상속한다. */
@@ -2310,6 +2335,16 @@ body.in-dungeon .dungeon-stairs {
   --inf-cav-sk1-sheet: url('img/sheet/army/jam/footman/jam_footman_cav_sk1_sheet_A.png');
   --arc-cav-sk1-sheet: url('img/sheet/army/jam/archer/jam_archer_cav_sk1_sheet_A.png');
   --spr-cav-sk1-sheet: url('img/sheet/army/jam/spearman/jam_spearman_cav_sk1_sheet_A.png');
+  /* 2026-08-25 — 잠실 기병 스킬2~4 시트를 미리 배선해 같은 이름의 새 그림을 바로 반영한다. */
+  --inf-cav-sk2-sheet: url('img/sheet/army/jam/footman/jam_footman_cav_sk2_sheet_A.png');
+  --inf-cav-sk3-sheet: url('img/sheet/army/jam/footman/jam_footman_cav_sk3_sheet_A.png');
+  --inf-cav-sk4-sheet: url('img/sheet/army/jam/footman/jam_footman_cav_sk4_sheet_A.png');
+  --arc-cav-sk2-sheet: url('img/sheet/army/jam/archer/jam_archer_cav_sk2_sheet_A.png');
+  --arc-cav-sk3-sheet: url('img/sheet/army/jam/archer/jam_archer_cav_sk3_sheet_A.png');
+  --arc-cav-sk4-sheet: url('img/sheet/army/jam/archer/jam_archer_cav_sk4_sheet_A.png');
+  --spr-cav-sk2-sheet: url('img/sheet/army/jam/spearman/jam_spearman_cav_sk2_sheet_A.png');
+  --spr-cav-sk3-sheet: url('img/sheet/army/jam/spearman/jam_spearman_cav_sk3_sheet_A.png');
+  --spr-cav-sk4-sheet: url('img/sheet/army/jam/spearman/jam_spearman_cav_sk4_sheet_A.png');
 }
 /* 2026-08-13: 마커 루트와 전투 모션을 건드리지 않는 피격 전용 내부 래퍼. */
 .unit .hit-react { transform: translateX(0); filter: none; }
@@ -2409,6 +2444,16 @@ body.in-dungeon .dungeon-stairs {
   --inf-cav-sk1-sheet: url('img/sheet/army/dae/footman/dae_footman_cav_sk1_sheet_A.png');
   --arc-cav-sk1-sheet: url('img/sheet/army/dae/archer/dae_archer_cav_sk1_sheet_A.png');
   --spr-cav-sk1-sheet: url('img/sheet/army/dae/spearman/dae_spearman_cav_sk1_sheet_A.png');
+  /* 2026-08-25 — 대치 보병 시트까지 도착해 세 병종의 기병 스킬2~4를 함께 배선한다. */
+  --inf-cav-sk2-sheet: url('img/sheet/army/dae/footman/dae_footman_cav_sk2_sheet_A.png');
+  --inf-cav-sk3-sheet: url('img/sheet/army/dae/footman/dae_footman_cav_sk3_sheet_A.png');
+  --inf-cav-sk4-sheet: url('img/sheet/army/dae/footman/dae_footman_cav_sk4_sheet_A.png');
+  --arc-cav-sk2-sheet: url('img/sheet/army/dae/archer/dae_archer_cav_sk2_sheet_A.png');
+  --arc-cav-sk3-sheet: url('img/sheet/army/dae/archer/dae_archer_cav_sk3_sheet_A.png');
+  --arc-cav-sk4-sheet: url('img/sheet/army/dae/archer/dae_archer_cav_sk4_sheet_A.png');
+  --spr-cav-sk2-sheet: url('img/sheet/army/dae/spearman/dae_spearman_cav_sk2_sheet_A.png');
+  --spr-cav-sk3-sheet: url('img/sheet/army/dae/spearman/dae_spearman_cav_sk3_sheet_A.png');
+  --spr-cav-sk4-sheet: url('img/sheet/army/dae/spearman/dae_spearman_cav_sk4_sheet_A.png');
 }
 /* ---- 걷기 상하 흔들림 = '아트로 주지 말고 코드로 준다' ----
  * 원칙: PNG는 **발끝을 항상 같은 높이에 맞추고**, 흔들림은 아래 pngBob 애니메이션이 만든다.

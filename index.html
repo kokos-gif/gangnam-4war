@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>강남 4국지 — 강남에서 한판 붙자</title>
 <link href="vendor/maplibre-gl/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=20260825-cavskill1" rel="stylesheet">
+<link href="style.css?v=20260825-goldcoin1" rel="stylesheet">
 <link href="img/ui/wide_frames/frame-themes.css?v=20260824-fontstage1" rel="stylesheet">
 <!-- 에셋 툴(char_make_tool)이 통째로 쓰는 파일. 손으로 고치지 말 것 —
      UI 작업대의 [게임에 넣기] 가 그림 경로와 9분할 숫자를 여기 적는다. -->
@@ -214,6 +214,8 @@
           <div id="doll-figure"></div>
           <div id="doll-slots"></div>
         </div>
+        <!-- 2026-08-25 — 지도 마커에서 가려지던 전직 버튼을 장착창 신발 칸 아래로 옮겼다. -->
+        <button class="stable-advance-btn hidden" type="button">🐎 기병으로 전직</button>
         <div id="inv-head">가방 <span id="inv-count">0 / 6</span></div>
         <div id="inv-grid"></div>
         <div id="inv-detail" class="tiny">아이템을 누르면 설명을 확인할 수 있습니다.</div>
@@ -415,16 +417,16 @@
 
 <!-- 舊 game.js 분할 (원본 순서 그대로 — 로드 순서 변경 금지, 각 파일 배너 참조) -->
 <script src="item_defs.js?v=20260823-signpad"></script><!-- 🎁 사람이 관리하는 A/B/C 장비·소모품 표. char_make_tool의 [아이템 넣기]는 사용하지 않는다. data.js 앞 -->
-<script src="js/data.js?v=20260825-meme4"></script>
+<script src="js/data.js?v=20260825-goldcoin1"></script>
 <script src="js/audio.js?v=20260824-fanfarehold1"></script><!-- 첫 입력 뒤 전투음, 게임 시작 뒤 BGM을 지연 로드 -->
 <script src="js/hit_fx.js?v=20260820-skillshake1"></script>
 <script src="js/util.js?v=20260825-wasddefault1"></script>
 <script src="js/streak.js?v=20260814-g3-streak1"></script>
 <script src="js/squad.js?v=20260824-fieldfix1"></script>
 <script src="js/combat.js?v=20260823-fallbackmp1"></script>
-<script src="js/hud.js?v=20260824-meme3"></script>
+<script src="js/hud.js?v=20260825-goldcoin1"></script>
 <script src="js/loop.js?v=20260823-signpad"></script>
-<script src="js/territory.js?v=20260825-bldwebp1"></script>
+<script src="js/territory.js?v=20260825-goldcoin1"></script>
 <script src="js/npcs.js?v=20260825-npcportrait1"></script><!-- 도사·장군·비전투 NPC 배치. 캐시된 옛 npcs.js를 배포 브라우저가 재사용하지 않게 버전 표식 -->
 <script src="js/power.js?v=20260824-meme3"></script><!-- ⚡ 전투력 — 강남 전용. hud 가 typeof 로 부른다(부모판엔 이 파일이 없다) -->
 <script src="js/fog.js"></script><!-- 🌫 전장의 안개 — 강남 전용·표시 전용. loop 가 typeof 로 부른다. territory(OWN_RINGS·inOwnArea) 뒤에 와야 한다 -->

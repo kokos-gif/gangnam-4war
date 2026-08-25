@@ -1100,7 +1100,9 @@ const TRADE_ICON = '🏪';         // [아이콘 교체 지점] 무역지점 아
 const TRADE_RADIUS = TUNE.TRADE_RADIUS;        // 상점 이용 가능 반경(m) — 클수록 열기 쉬움
 const TRADE_TIER = 2;                          // 무역상이 파는 무기 등급 — 2등급 죽(竹) 셋트
 // 상점 표기: '종로3가역' → '종로3가중개무역상' (라벨·툴팁·상점창 일괄)
-function tradeName(stName) { return stName.replace(/역$/, '') + '중개무역상'; }
+/* 2026-08-25 — 긴 역 이름은 표기만 줄이고 위치를 알려 주는 실제 역명은 보존한다. */
+const TRADE_SHORT = { '압구정로데오역': '압구정' };
+function tradeName(stName) { return (TRADE_SHORT[stName] || stName.replace(/역$/, '')) + '중개무역상'; }
 const START_GOLD = TUNE.START_GOLD;           // 시작 소지금(냥)
 const pctUp = (mul) => `+${Math.round((mul - 1) * 100)}%`; // 배수 → "+22%" 표기
 const TRADE_STATIONS = {
@@ -1463,9 +1465,9 @@ const DOCK_BOARD_RADIUS = 200; // 나루터 승선 대기 반경(m)
 const FERRY_DOCK_RADIUS = 90;  // 배가 나루터에 정박 판정(m)
 const FERRY_DWELL = TUNE.FERRY_DWELL;        // 각 나루터 정차 시간(게임초) — 이 사이에 승선/하선
 /* 나룻배 1척 — 강남 3구 앞 한강 구간(서래나루~잠실선착장)만 왕복 (시즌0) */
-/* 2026-08-24 — 배 이름표·승선 표시·안내가 같은 벌수(筏水) 이름을 공유한다. */
+/* 2026-08-25 — 뜻이 바로 통하도록 배 이름표·승선 표시·안내에서 '벌수'를 뺐다. */
 const FERRY_ROUTES = [
-  { name: '한강 벌수 뱃길', short: '한강 벌수' },
+  { name: '한강 뱃길', short: '한강' },
 ];
 /* 나루터 — 좌표는 OSM 한강 수면 폴리곤(natural=water)으로 검증된 물 위 지점 (서울판 재활용) */
 const FERRY_DOCKS = [

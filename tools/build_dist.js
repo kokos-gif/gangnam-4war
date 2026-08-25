@@ -19,15 +19,14 @@ const ROOT_FILES = Object.freeze([
   'index_v2.html',
 ]);
 const HEADER_FILE = '_headers';
-const EXPECTED_TRACKED_DIR_FILES = 529;   // 2026-08-25 — 압구정 기병 스킬2~4 시트 9장 추적 전환
-const EXPECTED_TRACKED_DIR_MIB = 123.7;   // 2026-08-25 — 위 9장과 기병 sk1 재생성분 반영
+const EXPECTED_TRACKED_DIR_FILES = 557;   // 2026-08-25 — 나머지 세 나라 기병 스킬2~4 시트 27장 추적 전환
+const EXPECTED_TRACKED_DIR_MIB = 133.7;   // 2026-08-25 — 위 27장 10.0MiB 반영
 const TRACKED_DIR_MIB_TOLERANCE = 1;
 const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;
 
 /* 2026-08-25 — 아직 게임에서 참조하지 않는 사용자 작업 이미지는 목록에 보이되 배포하지 않는다. */
 const EXPECTED_UNTRACKED = new Set([
   'img/ui/button/임시파일.webp',
-  'img/item/etc/coin_a_01.webp',
 ]);
 
 const FORBIDDEN_EXACT = new Set([
