@@ -693,7 +693,7 @@ ok(html.includes('style.css?v=20260826-fix2')
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260826-toheo1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 갱신돼야 한다');
-ok(html.includes('tune_defaults.js?v=20260826-fix2'),
+ok(html.includes('tune_defaults.js?v=20260826-fix4'),
   '밸런스 기본값 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/data.js?v=20260826-fix2'),
   '장군 이름 데이터 캐시버스터가 갱신돼야 한다');
@@ -711,6 +711,10 @@ ok(mobSource.includes('(TUNE.MOB_HUNT_RADIUS || 60) * 0.5')
     && mobSource.includes('dokkaebiRaidCombatTarget')
     && mobSource.includes('mob.chaseSlot = null'),
   '몹 추격 산개는 교전 반경 절반 상한·편대 대형 보존·귀환 슬롯 초기화를 지켜야 한다');
+ok(G.TUNE.MOB_CHASE_SPREAD_M === 30
+    && G.TUNE.MOB_HUNT_RADIUS === 60
+    && G.TUNE.DOKKAEBI_RAID_COMBAT_GAP_M === 50,
+  '추격 산개만 30m 상한까지 넓히고 교전 거리·편대 전투 간격은 유지해야 한다');
 ok(html.includes('id="cavalry-test-row"') && html.includes('id="cavalry-test-btn"')
     && html.includes('js/app.js?v=20260826-basemap1')
     && appSource.includes('function activateCavalrySkillTest()')

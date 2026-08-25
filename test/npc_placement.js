@@ -707,7 +707,7 @@ assert(/function resetNpcCue\(/.test(npcSource)
     && /function clearAmbientNpcs\(\) \{\s*resetNpcCue\(\)/.test(npcSource),
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
 assert(html.includes('style.css?v=20260826-fix2')
-    && html.includes('tune_defaults.js?v=20260826-fix2')
+    && html.includes('tune_defaults.js?v=20260826-fix4')
     && html.includes('js/npcs.js?v=20260826-mobfix1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
