@@ -19,8 +19,8 @@ const ROOT_FILES = Object.freeze([
   'index_v2.html',
 ]);
 const HEADER_FILE = '_headers';
-const EXPECTED_TRACKED_DIR_FILES = 557;   // 2026-08-25 — 나머지 세 나라 기병 스킬2~4 시트 27장 추적 전환
-const EXPECTED_TRACKED_DIR_MIB = 133.7;   // 2026-08-25 — 위 27장 10.0MiB 반영
+const EXPECTED_TRACKED_DIR_FILES = 540;   // 2026-08-25 — 사장 그림 17장 제거 (557 → 540)
+const EXPECTED_TRACKED_DIR_MIB = 127.7;   // 2026-08-25 — 위 17장 6.01MiB 감소 (133.7 → 127.7)
 const TRACKED_DIR_MIB_TOLERANCE = 1;
 const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;
 
