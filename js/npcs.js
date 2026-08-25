@@ -210,6 +210,7 @@ function showNpcNarration(actor, text, record = true) {
 function closeNpcTalk() {
   npcTalkActor = null;
   const panel = document.getElementById('npc-talk');
+  if (panel) panel.classList.remove('sage-art');
   if (panel) panel.classList.add('hidden');
 }
 function initNpcTalk() {
@@ -226,7 +227,7 @@ function initNpcTalk() {
   });
 }
 /** 2026-08-22 — 임시 대화창은 단일 진입점으로 두어 이후 디자인 교체가 지급 로직에 닿지 않게 한다. */
-function openNpcTalk({ actor = null, name, icon, line, giftText = '' }) {
+function openNpcTalk({ actor = null, name, icon, line, giftText = '', art = '' }) {
   const spoken = String(line || '').trim();
   if (!spoken) return false;
   if (typeof log === 'function') log(`💬 [${name}] "${spoken}"`, 't-info');
@@ -244,6 +245,9 @@ function openNpcTalk({ actor = null, name, icon, line, giftText = '' }) {
   gift.textContent = String(giftText || '');
   gift.classList.toggle('hidden', !giftText);
   npcTalkActor = actor;
+  // 2026-08-25 — 도사만 창 전체가 그림이다. 주민·지원 NPC는 art가 비어 기존 모양 그대로다.
+  panel.classList.toggle('sage-art', !!art);
+  if (art) panel.style.setProperty('--sage-art', `url('${art}')`);
   panel.classList.remove('hidden');
   return true;
 }
@@ -290,6 +294,21 @@ const SAGE_NAMES = {
   wu:  ['국장도사 고숙피(高宿疲)', '미장거사 나수탁(羅須卓)'], // 國場道士 · 美場居士
   jin: ['기말도사 진도(進度)', '등급거사 입결(入結)'],         // 期末道士 · 等級居士
 };
+/* 2026-08-25 — 도사 대화창 배경 그림. 자리는 SAGE_NAMES와 1:1이다([0] 도사, [1] 거사).
+ * 그림은 인물+빈 족자가 한 장에 든 16:9 판이라 초상화 칸이 아니라 창 배경으로 쓴다.
+ * 글자 자리는 style.css의 #npc-talk.sage-art 규칙이 잡는다(그림과 겹치지 않는 실측값).
+ * 지도 마커 시트를 고르는 sageArtOf(k, i)와 이름을 분리해 기존 도사 마커를 보존한다. */
+const SAGE_TALK_ART_DIR = 'img/ui/dosa/';
+const SAGE_TALK_ART = {
+  wei: ['dosa_jaechohwan.webp', 'dosa_bandeung.webp'],
+  shu: ['dosa_silgeoju.webp',   'dosa_mayongsung.webp'],
+  wu:  ['dosa_gosukpi.webp',    'dosa_nasutak.webp'],
+  jin: ['dosa_jindo.webp',      'dosa_ipkyul.webp'],
+};
+function sageTalkArtOf(sage) {
+  const file = (SAGE_TALK_ART[sage && sage.kingdom] || [])[sage && sage.slot];
+  return file ? `${SAGE_TALK_ART_DIR}${file}` : '';
+}
 /* 2026-08-25 — 도사·거사 여덟에게 진영 밈 대사를 다섯 줄씩 준다. 사람이 고른 확정 원고다.
  * 키는 [진영][슬롯]이며 0은 도사, 1은 거사다. 한 줄은 접근할 때마다 순서대로 돈다(sageLineFor).
  * 줄 수를 늘리는 것은 되지만 어느 자리도 비우지 말 것 — 비면 '…' 폴백으로 떨어진다. */
@@ -778,6 +797,9 @@ function sageTalk(s) {
   }
   if (gameTime - s.talkAt < TUNE.SAGE_TALK_CD) {
     const left = Math.ceil(TUNE.SAGE_TALK_CD - (gameTime - s.talkAt));
+    // 2026-08-25 — 대기 중에도 창은 띄운다. 눌렀는데 아무 일도 없으면 고장으로 보인다.
+    openNpcTalk({ actor: s, name: s.name, icon: '🧙',
+      line: '노잣돈은 아까 주지 않았나.', art: sageTalkArtOf(s) });
     log(`🧙 [${s.name}] "노잣돈은 아까 주지 않았나." (${left}초 뒤 다시)`, 't-info');
     return;
   }
@@ -787,6 +809,10 @@ function sageTalk(s) {
   player.gold += gold;
   log(`🧙 [${s.name}] 이(가) 노잣돈 ${gold}냥을 쥐여 줍니다`, 't-win');
   floatText(player.pos, `+${gold}냥`, true);
+  // 2026-08-25 — 대사는 접근 말풍선과 같은 표를 순서대로 쓴다(sageLineFor).
+  const line = sageLineFor(s) || '…';
+  openNpcTalk({ actor: s, name: s.name, icon: '🧙', line,
+    art: sageTalkArtOf(s), giftText: `노잣돈 ${gold}냥을 받았소.` });
   if (typeof updateHUD === 'function') updateHUD();
 }
 

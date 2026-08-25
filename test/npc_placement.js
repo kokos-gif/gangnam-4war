@@ -12,6 +12,8 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
   TUNE, NPC_LOOKS, KINGDOMS, guAt, nearHanRiver, haversine,
   supportNpcArtOf, townNpcArtOf, blockAmbientNpcMapClick,
   sageLinesFilled: Object.values(SAGE_LINES).every(pair => pair.length === 2 && pair.every(pool => pool.length >= 1)),
+  sageTalkArtPaths: ['wei', 'shu', 'wu', 'jin']
+    .flatMap(kingdom => [0, 1].map(slot => sageTalkArtOf({ kingdom, slot }))),
   sageLineCycleProbe() {
     const pool = SAGE_LINES.wei[0];
     const before = pool.slice();
@@ -22,6 +24,7 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
     } finally { pool.splice(0, pool.length, ...before); }
   },
   openNpcTalkSource: String(openNpcTalk),
+  closeNpcTalkSource: String(closeNpcTalk),
   supportRoles: SUPPORT_NPC_ROLES.map(r => r.key),
   supportNames: SUPPORT_NPC_ROLES.map(r => r.name),
   townKinds: TOWN_NPC_KINDS.map(r => r.key),
@@ -199,7 +202,7 @@ const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/
 
       player.pos = offsetPoint(origin, 60, 90);
       const nearReturn = townNpcTalk(npc, () => 0);
-      const near = { returned: nearReturn, hidden: classes.has('hidden') };
+      const near = { returned: nearReturn, hidden: classes.has('hidden'), sageArt: classes.has('sage-art') };
 
       player.pos = offsetPoint(origin, 130, 90);
       tickAmbientNpcs(0);
@@ -238,6 +241,30 @@ const GiftG = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/water.js', 'js/
       openNpcTalk = oldOpen; log = oldLog; floatText = oldFloat;
     }
   },
+  sageTalkProbe: () => {
+    const oldPlayer = player, oldKingdom = playerKingdom, oldTime = gameTime;
+    const oldOpen = openNpcTalk, oldLog = log, oldFloat = floatText, oldUpdate = updateHUD;
+    const opened = [];
+    const sage = { kingdom: 'wei', slot: 0, name: SAGE_NAMES.wei[0],
+      pos: [127, 37], talkAt: -1e9, lineIdx: 0 };
+    try {
+      player = { state: 'idle', pos: sage.pos.slice(), gold: 0 };
+      playerKingdom = 'wei'; gameTime = 1000;
+      openNpcTalk = data => {
+        opened.push({ line: data.line, art: data.art || '', giftText: data.giftText || '' });
+        return true;
+      };
+      log = () => {}; floatText = () => ({}); updateHUD = () => {};
+      sageTalk(sage);
+      const firstGold = player.gold;
+      sageTalk(sage);
+      return { opened, firstGold, afterCoolingGold: player.gold,
+        talkAt: sage.talkAt, lineIdx: sage.lineIdx };
+    } finally {
+      player = oldPlayer; playerKingdom = oldKingdom; gameTime = oldTime;
+      openNpcTalk = oldOpen; log = oldLog; floatText = oldFloat; updateHUD = oldUpdate;
+    }
+  },
 })`);
 
 assert.deepStrictEqual(Array.from(G.supportRoles), ['canon', 'drum', 'scholar', 'supply']);
@@ -246,6 +273,15 @@ assert.deepStrictEqual(Array.from(G.townKinds),
   ['farmer', 'farmwife', 'porter', 'maiden', 'merchant', 'smith', 'fisher', 'butcher']);
 assert.deepStrictEqual(Array.from(G.townNames),
   ['서학농부', '장투아낙', '임장꾼', '공모주 모', '나락행상', '물타기대장장이', '저점어부', '큰손백정']);
+const sageTalkArtPaths = [
+  'img/ui/dosa/dosa_jaechohwan.webp', 'img/ui/dosa/dosa_bandeung.webp',
+  'img/ui/dosa/dosa_silgeoju.webp', 'img/ui/dosa/dosa_mayongsung.webp',
+  'img/ui/dosa/dosa_gosukpi.webp', 'img/ui/dosa/dosa_nasutak.webp',
+  'img/ui/dosa/dosa_jindo.webp', 'img/ui/dosa/dosa_ipkyul.webp',
+];
+assert.deepStrictEqual(Array.from(G.sageTalkArtPaths), sageTalkArtPaths,
+  '도사·거사 여덟 자리와 대화창 그림의 순서가 어긋났다');
+assert.strictEqual(new Set(G.sageTalkArtPaths).size, 8, '도사 대화창 그림이 중복 배선됐다');
 
 const colorByKingdom = { wei: 'blue', shu: 'green', wu: 'red', jin: 'yellow' };
 for (const [kingdom, color] of Object.entries(colorByKingdom)) {
@@ -366,7 +402,8 @@ assert.strictEqual(foreignLand.allied.talkAt, 1000, '아군 땅 주민 선물 �
 const talkDistance = GiftG.talkDistanceProbe();
 assert(!talkDistance.far.returned && talkDistance.far.hidden && talkDistance.far.gold === 0,
   '90m 밖 주민 대화가 열리거나 선물을 지급했다');
-assert(talkDistance.near.returned && !talkDistance.near.hidden, '90m 안 주민 대화가 열리지 않았다');
+assert(talkDistance.near.returned && !talkDistance.near.hidden && !talkDistance.near.sageArt,
+  '90m 안 주민 대화가 열리지 않거나 도사 그림 모드가 주민 창에 번졌다');
 assert(talkDistance.closedAt130, '열린 주민 대화창이 126m 밖에서 닫히지 않았다');
 assert(talkDistance.openAt100, '90~126m 히스테리시스 구간에서 주민 대화창이 닫혔다');
 const supportTalk = JSON.parse(JSON.stringify(GiftG.supportTalkProbe()));
@@ -378,6 +415,19 @@ assert.deepStrictEqual(supportTalk.opened, [
 ], '지원 NPC 대사창이 열리지 않거나 적국 지원 NPC가 선물을 준다');
 assert.strictEqual(supportTalk.talkAt, 1090, '지원 NPC 재대화 시간이 기록되지 않았다');
 assert.strictEqual(supportTalk.gold, 7, '지원 NPC 대화가 돈을 지급했다');
+const sageTalk = JSON.parse(JSON.stringify(GiftG.sageTalkProbe()));
+assert.strictEqual(sageTalk.opened.length, 2, '도사 첫 대화나 쿨다운 대화창이 열리지 않았다');
+assert.strictEqual(sageTalk.opened[0].line, '재건축은 기다리는 자의 것이나 내 수염이 먼저 재건축되겠소.',
+  '도사 대화창이 확정 대사표 첫 줄을 쓰지 않는다');
+assert.strictEqual(sageTalk.opened[0].art, sageTalkArtPaths[0], '구축도사 그림이 잘못 배선됐다');
+assert.strictEqual(sageTalk.opened[0].giftText, `노잣돈 ${sageTalk.firstGold}냥을 받았소.`,
+  '도사 노잣돈 안내가 대사 아래에 붙지 않는다');
+assert(sageTalk.firstGold > 0 && sageTalk.afterCoolingGold === sageTalk.firstGold && sageTalk.talkAt === 1000,
+  '도사 쿨다운 중에 노잣돈을 다시 지급한다');
+assert.strictEqual(sageTalk.opened[1].line, '노잣돈은 아까 주지 않았나.',
+  '도사 쿨다운 중 안내창 문구가 없다');
+assert.strictEqual(sageTalk.opened[1].art, sageTalkArtPaths[0],
+  '도사 쿨다운 창에서 인물 그림이 사라진다');
 
 for (const role of G.supportRoles) {
   for (const color of Object.values(colorByKingdom)) {
@@ -386,6 +436,10 @@ for (const role of G.supportRoles) {
 }
 for (const kind of G.townKinds) {
   assert(fs.existsSync(path.join(ROOT, 'img', 'sheet', 'npc', 'town', `npc_${kind}_walking_sheet_A.png`)));
+}
+for (const rel of sageTalkArtPaths) {
+  assert(!/\s/.test(rel), `도사 대화창 그림 파일명에 공백이 있다: ${rel}`);
+  assert(fs.existsSync(path.join(ROOT, rel)), `도사 대화창 그림이 없다: ${rel}`);
 }
 
 for (const key of ['aux-canon', 'aux-drum', 'aux-scholar', 'aux-supply',
@@ -400,6 +454,25 @@ const npcSource = readSrc(path.join(ROOT, 'js/npcs.js'));
 const tuneSource = readSrc(path.join(ROOT, 'tune_defaults.js'));
 assert(html.includes('id="npc-talk"') && html.includes('id="npc-talk-portrait"') && html.includes('id="npc-talk-thanks"'));
 assert(css.includes('#npc-talk-portrait::before') && css.includes('#npc-talk-actions button'));
+assert(/#npc-talk\.game-ui-frame\.sage-art \{[^}]*width:\s*min\(880px, calc\(100vw - 24px\)\)[^}]*aspect-ratio:\s*1681 \/ 936/.test(css),
+  '도사 대화창이 16:9 원본 비율과 화면 안전 폭을 유지하지 않는다');
+assert(/#npc-talk\.game-ui-frame\.sage-art #npc-talk-head \{[^}]*inset:\s*31% 9% auto 60%/.test(css)
+    && /#npc-talk\.game-ui-frame\.sage-art #npc-talk-content \{[^}]*inset:\s*42% 9% 30% 60%/.test(css)
+    && /#npc-talk\.game-ui-frame\.sage-art #npc-talk-actions \{[^}]*inset:\s*auto 9% 25% 60%/.test(css),
+  '도사 그림 8종의 공통 글자 안전 구역이 바뀌었다');
+assert(/#npc-talk\.game-ui-frame\.sage-art #npc-talk-portrait \{ display:\s*none; \}/.test(css),
+  '도사 그림 모드에서 이모지 초상화 칸이 그림 위에 남는다');
+assert(/#npc-talk\.game-ui-frame\.sage-art \{[^}]*background:[^;}]*var\(--sage-art\)[^;}]*!important/.test(css)
+    && /#npc-talk\.game-ui-frame\.sage-art::before \{ display:\s*none; \}/.test(css),
+  '범용 액자 테마가 도사 원화 배경이나 가장자리 액자를 다시 덮는다');
+assert(G.openNpcTalkSource.includes("art = ''")
+    && G.openNpcTalkSource.includes("classList.toggle('sage-art', !!art)")
+    && G.openNpcTalkSource.includes("style.setProperty('--sage-art'"),
+  '도사 그림 인자가 대화창 배경과 전용 클래스에 연결되지 않았다');
+assert(G.closeNpcTalkSource.includes("classList.remove('sage-art')"),
+  '도사 창을 닫은 뒤 그림 모드 클래스가 남는다');
+assert(/function sageArtOf\(k, i\)/.test(npcSource) && /function sageTalkArtOf\(sage\)/.test(npcSource),
+  '지도 도사 시트와 대화창 그림 선택기가 이름 충돌로 합쳐졌다');
 assert(css.includes('.unit .char-wrap, .sage-marker .char-wrap, .ambient-npc-marker .char-wrap'));
 assert(css.includes('.unit.walking .char-png.c-npc'));
 assert(css.includes('.ambient-npc-marker.walking .char-png.c-npc'));
@@ -447,9 +520,9 @@ assert(/function resetNpcCue\(/.test(npcSource)
     && /document\.removeEventListener\('keydown', npcCueKeydown\)/.test(npcSource)
     && /function clearAmbientNpcs\(\) \{\s*resetNpcCue\(\)/.test(npcSource),
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
-assert(html.includes('style.css?v=20260825-skipfit2')
+assert(html.includes('style.css?v=20260825-dosaart1')
     && html.includes('tune_defaults.js?v=20260825-npctalk1')
-    && html.includes('js/npcs.js?v=20260825-npcline3'),
+    && html.includes('js/npcs.js?v=20260825-dosaart1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');

@@ -1630,6 +1630,33 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   background: linear-gradient(#f2c35e, #b67820); color: var(--ink); font-weight: 800;
 }
 
+/* 2026-08-25 — 도사 대화창. 그림 한 장이 창 전체(인물+족자)라 종이·테두리를 걷어내고
+ * 글자는 족자의 빈 칸에만 앉힌다. 아래 네 값은 그림 8장을 픽셀로 재서 얻은 공통 안전 구역이며
+ * (인물 오른쪽 끝 57% · 낙관 93% · 족자 안쪽 위 30% / 아래 76%), 백분율이라야 8장 모두 안 겹친다. */
+#npc-talk.game-ui-frame.sage-art {
+  width: min(880px, calc(100vw - 24px)); aspect-ratio: 1681 / 936; padding-bottom: 0;
+  /* 뒤에 로드되는 범용 액자 테마가 background-image를 !important로 고정하므로
+   * 도사 원화 모드에서만 더 구체적으로 걷어낸다. */
+  background: transparent var(--sage-art) center / contain no-repeat !important;
+  border-radius: 0; outline: 0; box-shadow: none;
+}
+#npc-talk.game-ui-frame.sage-art::before { display: none; }
+#npc-talk.game-ui-frame.sage-art #npc-talk-head {
+  position: absolute; inset: 31% 9% auto 60%;
+  padding: 0; border-bottom: 0; font-size: clamp(13px, 1.6vw, 18px);
+}
+#npc-talk.game-ui-frame.sage-art #npc-talk-portrait { display: none; }
+#npc-talk.game-ui-frame.sage-art #npc-talk-content {
+  position: absolute; inset: 42% 9% 30% 60%;
+  grid-template-columns: 1fr; gap: 0; padding: 0; align-items: start; overflow: auto;
+}
+#npc-talk.game-ui-frame.sage-art #npc-talk-body { font-size: clamp(12px, 1.45vw, 16px); line-height: 1.5; }
+#npc-talk.game-ui-frame.sage-art #npc-talk-gift { margin-top: 6px; font-size: clamp(11px, 1.25vw, 14px); }
+#npc-talk.game-ui-frame.sage-art #npc-talk-actions {
+  position: absolute; inset: auto 9% 25% 60%; padding: 0; justify-content: flex-end;
+}
+#npc-talk.game-ui-frame.sage-art #npc-talk-actions button { padding: 4px 12px; font-size: clamp(11px, 1.2vw, 14px); }
+
 /* ===== 던전 B1 ===== */
 .dungeon-gate {
   display: flex; flex-direction: column; align-items: center; cursor: pointer;
