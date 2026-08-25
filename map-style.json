@@ -1,13 +1,347 @@
 {
   "version": 8,
-  "name": "Gangnam 4 War Local Base",
-  "sources": {},
+  "name": "Gangnam Offline Base",
+  "sources": {
+    "offline": {
+      "type": "vector",
+      "tiles": [
+        "map_tiles/{z}/{x}/{y}.pbf"
+      ],
+      "minzoom": 9,
+      "maxzoom": 12,
+      "attribution": "&copy; OpenStreetMap contributors"
+    }
+  },
   "layers": [
     {
-      "id": "base-ground",
+      "id": "off-bg",
       "type": "background",
       "paint": {
-        "background-color": "#d8ddc7"
+        "background-color": "#e9e3d4"
+      }
+    },
+    {
+      "id": "off-landuse-lot",
+      "type": "fill",
+      "source": "offline",
+      "source-layer": "landuse",
+      "filter": [
+        "!",
+        [
+          "match",
+          [
+            "get",
+            "class"
+          ],
+          [
+            "pitch",
+            "track",
+            "stadium",
+            "cemetery",
+            "grass",
+            "park",
+            "garden",
+            "playground",
+            "dog_park",
+            "recreation_ground",
+            "golf_course",
+            "allotments"
+          ],
+          true,
+          false
+        ]
+      ],
+      "paint": {
+        "fill-color": "#d4cdbd",
+        "fill-opacity": 0.85
+      }
+    },
+    {
+      "id": "off-landcover",
+      "type": "fill",
+      "source": "offline",
+      "source-layer": "landcover",
+      "paint": {
+        "fill-color": [
+          "match",
+          [
+            "get",
+            "class"
+          ],
+          "wood",
+          "#a4bd84",
+          "farmland",
+          "#d3d8b4",
+          "#b9cd9a"
+        ],
+        "fill-opacity": 0.9
+      }
+    },
+    {
+      "id": "off-landuse-green",
+      "type": "fill",
+      "source": "offline",
+      "source-layer": "landuse",
+      "filter": [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "pitch",
+          "track",
+          "stadium",
+          "cemetery",
+          "grass",
+          "park",
+          "garden",
+          "playground",
+          "dog_park",
+          "recreation_ground",
+          "golf_course",
+          "allotments"
+        ],
+        true,
+        false
+      ],
+      "paint": {
+        "fill-color": "#b9cd9a",
+        "fill-opacity": 0.9
+      }
+    },
+    {
+      "id": "off-park",
+      "type": "fill",
+      "source": "offline",
+      "source-layer": "park",
+      "paint": {
+        "fill-color": "#b9cd9a",
+        "fill-opacity": 0.7
+      }
+    },
+    {
+      "id": "off-water",
+      "type": "fill",
+      "source": "offline",
+      "source-layer": "water",
+      "filter": [
+        "!=",
+        [
+          "get",
+          "class"
+        ],
+        "swimming_pool"
+      ],
+      "paint": {
+        "fill-color": "#8ec2d8"
+      }
+    },
+    {
+      "id": "off-waterway",
+      "type": "line",
+      "source": "offline",
+      "source-layer": "waterway",
+      "filter": [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "river",
+          "canal"
+        ],
+        true,
+        false
+      ],
+      "paint": {
+        "line-color": "#8ec2d8",
+        "line-width": [
+          "interpolate",
+          [
+            "exponential",
+            1.5
+          ],
+          [
+            "zoom"
+          ],
+          10,
+          0.8,
+          14,
+          3,
+          18,
+          14
+        ]
+      }
+    },
+    {
+      "id": "off-rail",
+      "type": "line",
+      "source": "offline",
+      "source-layer": "transportation",
+      "filter": [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "rail",
+          "transit"
+        ],
+        true,
+        false
+      ],
+      "paint": {
+        "line-color": "#bcb4a2",
+        "line-dasharray": [
+          3,
+          2
+        ],
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          12,
+          0.6,
+          18,
+          3
+        ]
+      }
+    },
+    {
+      "id": "off-road-minor",
+      "type": "line",
+      "source": "offline",
+      "source-layer": "transportation",
+      "filter": [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "minor",
+          "service",
+          "busway"
+        ],
+        true,
+        false
+      ],
+      "paint": {
+        "line-color": "#f6f1e4",
+        "line-width": [
+          "interpolate",
+          [
+            "exponential",
+            1.5
+          ],
+          [
+            "zoom"
+          ],
+          12,
+          0.5,
+          15,
+          2.5,
+          18,
+          12
+        ]
+      }
+    },
+    {
+      "id": "off-road-main",
+      "type": "line",
+      "source": "offline",
+      "source-layer": "transportation",
+      "filter": [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "motorway",
+          "trunk",
+          "primary",
+          "secondary",
+          "tertiary"
+        ],
+        true,
+        false
+      ],
+      "paint": {
+        "line-color": "#fffdf6",
+        "line-width": [
+          "interpolate",
+          [
+            "exponential",
+            1.5
+          ],
+          [
+            "zoom"
+          ],
+          10,
+          [
+            "match",
+            [
+              "get",
+              "class"
+            ],
+            [
+              "motorway",
+              "trunk"
+            ],
+            1.4,
+            0.7
+          ],
+          13,
+          [
+            "match",
+            [
+              "get",
+              "class"
+            ],
+            [
+              "motorway",
+              "trunk"
+            ],
+            4,
+            2.2
+          ],
+          15,
+          [
+            "match",
+            [
+              "get",
+              "class"
+            ],
+            [
+              "motorway",
+              "trunk"
+            ],
+            10,
+            6
+          ],
+          18,
+          [
+            "match",
+            [
+              "get",
+              "class"
+            ],
+            [
+              "motorway",
+              "trunk"
+            ],
+            40,
+            24
+          ]
+        ]
       }
     }
   ]

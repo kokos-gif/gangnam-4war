@@ -44,7 +44,27 @@ const wasdSource = readSrc(path.join(__dirname, '..', 'js', 'wasd_move.js'));
 const indexV2ScriptSource = readSrc(path.join(__dirname, '..', 'js', 'index_v2.js'));
 const deployHeadersSource = readSrc(path.join(__dirname, '..', '_headers'));
 const deployBuild = require(path.join(__dirname, '..', 'tools', 'build_dist.js'));
-assert(fs.existsSync(path.join(__dirname, '..', 'map-style.json')), '오프라인 지도 폴백 map-style.json 누락');
+const offlineStylePath = path.join(__dirname, '..', 'map-style.json');
+assert(fs.existsSync(offlineStylePath), '오프라인 지도 폴백 map-style.json 누락');
+const offlineStyle = JSON.parse(readSrc(offlineStylePath));
+assert(offlineStyle.sources.offline
+    && offlineStyle.sources.offline.tiles.includes('map_tiles/{z}/{x}/{y}.pbf')
+    && offlineStyle.sources.offline.minzoom === 9
+    && offlineStyle.sources.offline.maxzoom === 12
+    && offlineStyle.layers.length === 10
+    && offlineStyle.layers.every(layer => layer.id.startsWith('off-') && layer.type !== 'symbol'),
+  '대체지도 소스·z9~12·무라벨 10레이어 계약이 깨졌다');
+const mapTileRoot = path.join(__dirname, '..', 'map_tiles');
+const mapTileFiles = fs.readdirSync(mapTileRoot).flatMap(z =>
+  fs.readdirSync(path.join(mapTileRoot, z)).flatMap(x =>
+    fs.readdirSync(path.join(mapTileRoot, z, x)).map(y => path.join(mapTileRoot, z, x, y))));
+const mapTileBytes = mapTileFiles.reduce((sum, file) => sum + fs.statSync(file).size, 0);
+assert(mapTileFiles.length === 16 && mapTileFiles.every(file => file.endsWith('.pbf'))
+    && mapTileBytes > 1.3 * 1048576 && mapTileBytes < 1.5 * 1048576,
+  `대체지도 타일이 16장·약 1.36MiB가 아니다 (${mapTileFiles.length}장·${mapTileBytes}바이트)`);
+assert(deployBuild.TRACKED_DIRS.includes('map_tiles'), '배포 허용 폴더에 map_tiles가 없다');
+assert(fs.existsSync(path.join(__dirname, '..', 'tools', 'fetch_map_tiles.js')),
+  '대체지도 재생성 스크립트가 없다');
 assert(indexV2Source.includes('js/index_v2.js?v=20260818-wasd1'));
 assert(indexV2ScriptSource.includes("location.replace('index.html?wasd=1' + location.hash)"));
 assert(indexSource.includes('js/wasd_move.js?v=20260825-spearmob1'));
@@ -79,6 +99,30 @@ assert(wasdSource.includes('if (e.button === 1)'));
 assert(wasdSource.includes('cam.offset = [cam.offset[0] + before.lng - after.lng'));
 assert(wasdSource.includes("c.addEventListener('contextmenu'"));
 assert(appSource.includes('window.navControl = navControl'));
+assert(indexSource.includes('<span class="menu-title">지도</span>')
+    && indexSource.includes('id="tilt-btn" class="mini-btn">2D / 3D</button>')
+    && indexSource.includes('id="basemap-btn" class="mini-btn" type="button">지도변경</button>'),
+  '메뉴 지도 줄이 2D/3D와 대체지도 버튼으로 나뉘지 않았다');
+assert(appSource.includes("const REMOTE_MAP_SOURCES = ['openmaptiles', 'ne2_shaded']")
+    && appSource.includes('function withAbsoluteTiles(')
+    && appSource.includes('async function ensureOfflineBase(')
+    && appSource.includes('async function setBaseMap(offline)')
+    && appSource.includes('function watchBaseMapTiles()'),
+  '대체지도 절대 URL·준비·양방향 전환·밴 감지 골격이 없다');
+assert(appSource.includes("remoteVisBackup[l.id] = map.getLayoutProperty(l.id, 'visibility') || 'visible'")
+    && appSource.includes("map.setLayoutProperty(l.id, 'visibility', remoteVisBackup[l.id])")
+    && appSource.includes('onlineMinZoomBackup = map.getMinZoom()')
+    && appSource.includes('map.setMinZoom(onlineMinZoomBackup)')
+    && appSource.includes("caches[id].reload()"),
+  '온라인 복귀가 라벨 가시성·최소 줌·실패 타일 캐시를 복원하지 않는다');
+assert(appSource.includes("map.addLayer({\n              id: 'base-water-fill'")
+    && appSource.includes("}, 'off-rail');"),
+  '로컬 한강 폴백이 대체지도 도로 위를 덮는다');
+assert(appSource.includes("document.getElementById('basemap-btn').addEventListener('click'")
+    && appSource.includes('setBaseMap(!offlineBaseOn)')
+    && appSource.includes('bmBtn.disabled = true')
+    && !appSource.includes('map.setStyle('),
+  '지도변경 버튼·로컬 부팅 잠금이 없거나 setStyle로 게임 레이어를 지운다');
 assert(appSource.includes("if (typeof wasdMode === 'function' && wasdMode() && window.__wasd)"));
 assert(styleSource.includes('.wasd-nav button {'));
 assert(appSource.includes("if (typeof wasdMode === 'function' && wasdMode()) return;")
@@ -1906,7 +1950,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
 }
 assert(indexSource.includes('js/npcs.js?v=20260826-mobtalk1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
-assert(indexSource.includes('js/app.js?v=20260824-startcore1'));
+assert(indexSource.includes('js/app.js?v=20260826-basemap1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
 assert(hudSource.includes('function updateCavalryAdvanceBtn()'));
 assert(hudSource.includes("document.querySelectorAll('.stable-advance-btn')"));

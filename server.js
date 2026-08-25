@@ -24,6 +24,7 @@ const MIME = {
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2',   // 프리텐드 글꼴 — 미등록 확장자는 404라 반드시 필요
+  '.pbf': 'application/vnd.mapbox-vector-tile',   // 대체지도 벡터 타일 — 같은 이유
   '.mp3': 'audio/mpeg',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',

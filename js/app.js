@@ -46,6 +46,125 @@ async function chooseMapStyle() {
   }
 }
 
+/* ==================== 대체지도 — 자동(밴 감지) + 수동(메뉴 지도변경) ==================== */
+/* 원격 스타일(liberty)이 쓰는 소스 이름. 이 소스의 레이어만 껐다 켠다 — 게임 레이어는 불가침. */
+const REMOTE_MAP_SOURCES = ['openmaptiles', 'ne2_shaded'];
+/* 8초 안에 이만큼 실패하면 밴으로 본다. 로드 직후 타일 10여 장이 한꺼번에 나가므로
+ * 진짜 밴이면 1초 안에 넘고, 순간적으로 한두 장 놓치는 정도로는 안 넘는다. */
+const TILE_FAIL_LIMIT = 5;
+const TILE_FAIL_WINDOW_MS = 8000;
+
+let offlineBaseReady = false;   // 대체 소스·레이어를 얹었나 (딱 한 번)
+let offlineBaseOn = false;      // 지금 대체지도가 보이나
+let baseSwapBusy = false;       // 전환 중 재진입 금지 (fetch await 사이 이벤트 대비)
+let remoteVisBackup = null;     // 온라인 레이어 가시성 스냅숏 — 복귀 때 그대로 되돌린다
+let onlineMinZoomBackup = null; // 온라인 복귀 때 되돌릴 minZoom
+let tileFails = [];
+
+/* 타일 URL 을 절대 URL 로 — MapLibre 는 타일을 웹 워커에서 받는데 워커에는 document base 가
+ * 없어 상대 경로가 "Failed to construct 'Request'" 로 죽는다(2026-08-25 실측).
+ * new URL() 은 {z} 중괄호를 퍼센트 인코딩해 템플릿을 깨므로 문자열로 잇는다. */
+function withAbsoluteTiles(spec) {
+  if (!spec.tiles) return spec;
+  const dir = location.origin + location.pathname.replace(/[^/]*$/, '');
+  return Object.assign({}, spec, {
+    tiles: spec.tiles.map(t => /^[a-z]+:\/\//i.test(t) ? t
+      : t[0] === '/' ? location.origin + t
+      : dir + t),
+  });
+}
+
+/* 대체 소스·레이어를 게임 레이어 아래에 한 번만 얹는다. 처음엔 전부 숨김 —
+ * 보이게 하는 것은 setBaseMap 몫이다. */
+async function ensureOfflineBase() {
+  if (offlineBaseReady) return true;
+  let off;
+  try {
+    off = await (await fetch(LOCAL_MAP_STYLE)).json();
+  } catch (e) {
+    console.error('[map] 대체지도 스타일(map-style.json)을 못 읽었다', e);
+    return false;
+  }
+  const layers = (map.getStyle().layers) || [];
+  const firstGameLayer = layers.find(l => l.source && !REMOTE_MAP_SOURCES.includes(l.source));
+  const before = firstGameLayer ? firstGameLayer.id : undefined;
+  for (const [id, spec] of Object.entries(off.sources)) {
+    if (!map.getSource(id)) map.addSource(id, withAbsoluteTiles(spec));
+  }
+  for (const layer of off.layers) {
+    if (map.getLayer(layer.id)) continue;
+    map.addLayer(layer, before);
+    map.setLayoutProperty(layer.id, 'visibility', 'none');
+  }
+  offlineBaseReady = true;
+  return true;
+}
+
+/* 밑그림 전환 — 가시성만 뒤집는다.
+ * map.setStyle 금지: 게임이 얹은 영토(gu-fill)·경로·던전 레이어가 전부 날아간다.
+ * 온라인 복귀는 일괄 visible 이 아니라 스냅숏 복원이다 — 일괄로 켜면
+ * applyPublicMapLabelsOnly 가 꺼 둔 주소·상호 라벨(실명 금지 규칙)이 되살아난다. */
+async function setBaseMap(offline) {
+  if (baseSwapBusy || offline === offlineBaseOn) return;
+  baseSwapBusy = true;
+  try {
+    if (offline && !(await ensureOfflineBase())) return;
+    for (const l of (map.getStyle().layers || [])) {
+      if (l.id.startsWith('off-')) {
+        map.setLayoutProperty(l.id, 'visibility', offline ? 'visible' : 'none');
+        continue;
+      }
+      const isRemote = l.source ? REMOTE_MAP_SOURCES.includes(l.source) : l.type === 'background';
+      if (!isRemote) continue;
+      if (offline) {
+        if (!remoteVisBackup) remoteVisBackup = {};
+        remoteVisBackup[l.id] = map.getLayoutProperty(l.id, 'visibility') || 'visible';
+        map.setLayoutProperty(l.id, 'visibility', 'none');
+      } else if (remoteVisBackup && remoteVisBackup[l.id] !== undefined) {
+        map.setLayoutProperty(l.id, 'visibility', remoteVisBackup[l.id]);
+      }
+    }
+    if (offline) {
+      /* 대체 타일은 z9 아래가 없다(소스 minzoom 아래는 로드 자체가 안 됨). WASD 판은
+       * WASD_ZOOM_MIN=13 이 하한이라 무관하지만 기본 조작은 z0 까지 빠질 수 있다. */
+      onlineMinZoomBackup = map.getMinZoom();
+      if (onlineMinZoomBackup < 9) map.setMinZoom(9);
+    } else {
+      if (onlineMinZoomBackup !== null) { map.setMinZoom(onlineMinZoomBackup); onlineMinZoomBackup = null; }
+      /* 밴 중 실패해 오류로 캐시에 남은 타일은 저절로 재시도되지 않는다 — 소스 캐시를
+       * 비워 다시 받게 한다. 내부 API 라 전부 존재 확인 뒤에만 부른다. 없으면 그냥 넘어간다. */
+      const caches = map.style && map.style.sourceCaches;
+      if (caches) {
+        for (const id of REMOTE_MAP_SOURCES) {
+          if (caches[id] && typeof caches[id].reload === 'function') caches[id].reload();
+        }
+      }
+    }
+    offlineBaseOn = offline;
+    const btn = document.getElementById('basemap-btn');
+    if (btn) btn.classList.toggle('on', offline);
+  } finally {
+    baseSwapBusy = false;
+  }
+}
+
+/* 온라인 타일이 짧은 시간에 몰아서 실패하면(밴) 자동으로 대체지도로 넘어간다. */
+function watchBaseMapTiles() {
+  map.on('error', (ev) => {
+    if (offlineBaseOn) return;
+    if (!REMOTE_MAP_SOURCES.includes(ev.sourceId)) return;
+    const status = ev.error && ev.error.status;
+    if (status === 204 || status === 404) return;
+    const now = performance.now();
+    tileFails = tileFails.filter(t => now - t < TILE_FAIL_WINDOW_MS);
+    tileFails.push(now);
+    if (tileFails.length >= TILE_FAIL_LIMIT) {
+      console.warn('[map] 온라인 밑그림이 응답하지 않아 대체지도로 갈아탄다.');
+      setBaseMap(true);
+    }
+  });
+}
+
 function runInitStep(label, action) {
   try { return action(); }
   catch (error) { console.error(`[init] ${label} 실패`, error); return null; }
@@ -91,6 +210,19 @@ async function initMap() {
   const navControl = new maplibregl.NavigationControl({ visualizePitch: true });
   map.addControl(navControl, 'top-right');
   window.navControl = navControl;
+  if (mapStyle.local) {
+    /* 부팅부터 통째로 대체지도다(원격 스타일 fetch 실패). 온라인 레이어가 아예 없으므로
+     * 수동 복귀는 불가능 — 버튼을 잠근다. 새로고침하면 다시 온라인을 시도한다. */
+    offlineBaseReady = true; offlineBaseOn = true;
+    map.setMinZoom(9);
+    const bmBtn = document.getElementById('basemap-btn');
+    if (bmBtn) {
+      bmBtn.classList.add('on'); bmBtn.disabled = true;
+      bmBtn.title = '온라인 지도를 못 불러와 대체지도로 시작했습니다 — 새로고침하면 다시 시도합니다';
+    }
+  } else {
+    watchBaseMapTiles();
+  }
   // 줌에 따라 마커 축소/확대
   function updateUnitScale() {
     const z = map.getZoom();
@@ -185,7 +317,7 @@ async function initMap() {
                 'fill-opacity': 0.92,
                 'fill-outline-color': '#5798b2',
               },
-            });
+            }, 'off-rail');
           }
         });
         runInitStep('③ 플레이어 경로 레이어', () => {
@@ -389,6 +521,9 @@ function initUI() {
       return;
     }
     map.easeTo({ pitch: map.getPitch() > 5 ? 0 : 55, duration: 700 });
+  });
+  document.getElementById('basemap-btn').addEventListener('click', () => {
+    setBaseMap(!offlineBaseOn);
   });
 
   // 퇴각·전멸 뒤에도 현재 판을 유지한다. 새로고침은 영토·몹·아이템 진행을 전부 잃게 한다.

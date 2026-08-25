@@ -705,12 +705,14 @@ ok(html.includes('js/audio.js?v=20260824-fanfarehold1')
     && html.includes('js/quests.js?v=20260825-itemmeme1'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
 ok(serverSource.includes("'.webp': 'image/webp'"), '던전 WebP 지도를 정적 서버가 올바른 MIME으로 서빙해야 한다');
+ok(serverSource.includes("'.pbf': 'application/vnd.mapbox-vector-tile'"),
+  '대체지도 PBF 타일을 로컬 서버가 404로 막는다');
 ok(mobSource.includes('(TUNE.MOB_HUNT_RADIUS || 60) * 0.5')
     && mobSource.includes('dokkaebiRaidCombatTarget')
     && mobSource.includes('mob.chaseSlot = null'),
   '몹 추격 산개는 교전 반경 절반 상한·편대 대형 보존·귀환 슬롯 초기화를 지켜야 한다');
 ok(html.includes('id="cavalry-test-row"') && html.includes('id="cavalry-test-btn"')
-    && html.includes('js/app.js?v=20260824-startcore1')
+    && html.includes('js/app.js?v=20260826-basemap1')
     && appSource.includes('function activateCavalrySkillTest()')
     && appSource.includes('player.rankIdx = RANKS.length - 1')
     && appSource.includes('player.mounted = true')

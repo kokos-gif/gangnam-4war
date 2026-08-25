@@ -7,7 +7,7 @@ const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIST = path.join(ROOT, 'dist');
-const TRACKED_DIRS = Object.freeze(['js', 'img', 'audio', 'fonts', 'vendor']);
+const TRACKED_DIRS = Object.freeze(['js', 'img', 'audio', 'fonts', 'vendor', 'map_tiles']);
 const ROOT_FILES = Object.freeze([
   'index.html',
   'style.css',
@@ -19,8 +19,8 @@ const ROOT_FILES = Object.freeze([
   'index_v2.html',
 ]);
 const HEADER_FILE = '_headers';
-const EXPECTED_TRACKED_DIR_FILES = 545;   // 2026-08-25 — big_dokkaebi 걷기·공격 2장 복구
-const EXPECTED_TRACKED_DIR_MIB = 131.0;   // 2026-08-25 — 위 2장 +0.95MiB
+const EXPECTED_TRACKED_DIR_FILES = 561;   // 2026-08-25 — 대체지도 벡터 타일 16장 추가
+const EXPECTED_TRACKED_DIR_MIB = 132.4;   // 2026-08-25 — 대체지도 타일 +1.36MiB
 const TRACKED_DIR_MIB_TOLERANCE = 1;
 const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;
 
