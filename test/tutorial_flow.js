@@ -1637,7 +1637,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('style.css?v=20260825-artscale1'));
+assert(indexSource.includes('style.css?v=20260825-bldwebp1'));
 assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
@@ -1732,7 +1732,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260825-artscale1'));
+assert(indexSource.includes('style.css?v=20260825-bldwebp1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -1745,7 +1745,7 @@ assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/combat.js?v=20260823-fallbackmp1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260824-meme3'));
+assert(indexSource.includes('js/territory.js?v=20260825-bldwebp1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(indexSource.includes('js/hud.js?v=20260824-meme3'));
@@ -2060,6 +2060,13 @@ assert(territorySource.includes("requestCastleShop(name)"));
 assert(territorySource.includes('class="castle-door-hit"'));
 assert(territorySource.includes("doorEl.addEventListener('click'"));
 assert(!territorySource.includes("confirm('성내 상점을 이용하시겠습니까?')"));
+/* 2026-08-25 — 건물 그림 확장자가 갈리면 특정 진영만 빈칸이 되는 회귀를 막는다. */
+assert(territorySource.includes("url('img/bld/${dir}/${file}.webp')"), '건물 그림이 아직 PNG 경로다');
+assert(!/url\('img\/bld\/(ban|jam|ap|dae)\/armory\.png'\)/.test(styleSource), '무기고만 PNG로 남았다');
+/* 2026-08-25 — 옛 크기에서는 마구간이 성보다 컸으므로 건물 위계 수치를 고정한다. */
+assert(/\.gu-office \.fort-sprite \{[^}]*width: 240px; height: 240px/.test(styleSource), '성이 안 커졌다');
+assert(/\.stable-marker \.stable-sprite \{[^}]*width: 105px; height: 105px/.test(styleSource), '마구간이 아직 성보다 크다');
+assert(/\.dep-sprite \{[^}]*width: 105px; height: 105px/.test(styleSource), '병참이 아직 성만 하다');
 assert(sitesSource.includes('function requestCastleShop(gu)'));
 assert(sitesSource.includes('function castleShopOwnedByPlayer(gu)'));
 assert(sitesSource.includes('guFaction(gu) === playerKingdom'));
@@ -2572,7 +2579,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260825-artscale1')
+assert(indexSource.includes('style.css?v=20260825-bldwebp1')
     && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
     && indexSource.includes('js/intro.js?v=20260824-audiogate1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

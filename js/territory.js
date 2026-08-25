@@ -107,7 +107,10 @@ function supportAt(pos) {
 /* (fortressSVG는 폐기·삭제됨 — 헌법 8조: 성곽은 PNG 스프라이트 SPR_SHEET.bldg 사용) */
 
 /* ---------- 건물/거점 스프라이트 ----------
- * 진영 건물은 img/bld/{ban|jam|ap|dae}/{kind}.png 의 개별 300×300 파일이다.
+ * 진영 건물은 img/bld/{ban|jam|ap|dae}/{kind}.webp 의 개별 파일이다.
+ * 2026-08-25 — 반포·잠실·압구정 9종은 600×600으로 갈아 부모판 깃발을 없앴다.
+ *   대치 9종은 새 그림이 없어 300×300 그대로며 깃발은 이미 「대」로 맞다.
+ * ⚠ 화면 크기는 아래 backgroundSize:'100% 100%'와 CSS 상자가 정한다 — 원본 해상도는 안 닿는다.
  * 예전 3×3 시트 좌표를 계속 들고 있으면 대치만 파란 건물 색상회전으로 되돌아가므로,
  * 진영 문자열이 들어오는 경로는 반드시 개별 파일을 쓴다. 진영무관 마차만 옛 시트를 유지한다. */
 const BLDG_DISP = 60; // 진영무관 3×3 시트의 화면상 기준 칸 크기(px)
@@ -115,7 +118,7 @@ const BLDG_DIR = { wei: 'ban', shu: 'jam', wu: 'ap', jin: 'dae' };
 // 서울 밖 지원거점의 옛 3열 시트(vill·barr)만 쓰는 호환 열. 대치 지원거점은 파랑 열 폴백.
 const BLDG_COL = { wei: 0, shu: 1, wu: 2, jin: 0 };
 // ⚠ 이 열 번호는 **옛 부모 시트(고구려·백제·신라)** 전용이다. 살아 있는 진영 건물은
-//    BLDG_DIR 의 개별 파일을 쓴다 — 깃발 글자(반·압·잠·대)는 그 PNG 안에 그려져 있다.
+//    BLDG_DIR 의 개별 파일을 쓴다 — 깃발 글자(반·압·잠·대)는 그 WebP 안에 그려져 있다.
 const BLDG_FILE = {
   bldg: ['castle', 'depot', 'trade'],
   boat: [null, 'clinic', 'training'],
@@ -131,7 +134,7 @@ function setSprite(el, sheet, row, colOrFaction) {
   const dir = typeof colOrFaction === 'string' ? BLDG_DIR[colOrFaction] : null;
   const file = dir && BLDG_FILE[sheet] && BLDG_FILE[sheet][row];
   if (file) {
-    el.style.backgroundImage = `url('img/bld/${dir}/${file}.png')`;
+    el.style.backgroundImage = `url('img/bld/${dir}/${file}.webp')`; // 2026-08-25 — 교체한 강남 깃발 자산을 쓴다.
     el.style.backgroundSize = '100% 100%';
     el.style.backgroundPosition = 'center';
     el.classList.remove('spr-jin');

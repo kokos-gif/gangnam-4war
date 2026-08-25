@@ -468,26 +468,41 @@ checks++;
   }
 }
 
-/* ---------- 진영 건물 그림 36장이 제자리에 있는가 (2026-08-24) ----------
- * 깃발 글자(반·압·잠·대)는 PNG 안에 그려져 있어 기계가 못 읽는다.
- * 읽을 수 있는 것 — 파일이 다 있고 300×300 인가 — 만 지킨다. */
+/* ---------- 진영 건물 그림 36장이 제자리에 있는가 (2026-08-25 WebP 개정) ----------
+ * 깃발 글자(반·압·잠·대)는 그림 안에 그려져 있어 기계가 못 읽는다.
+ * 읽을 수 있는 것만 지킨다 — 36장 존재 · 옛 PNG 잔재 없음 · 크기
+ * (반포·잠실·압구정 = 새 그림 600×600 · 대치 = 옛 그림 300×300 그대로) ·
+ * 학당 3장 = 그 진영 훈련장과 같은 파일.
+ * 2026-08-25 — 변환 산출물은 VP8X 컨테이너라 폭·높이는 24·27바이트째에서 읽는다. */
 checks++;
 {
   const KINDS = ['academy', 'armory', 'castle', 'clinic', 'depot',
                  'stable', 'station', 'trade', 'training'];
   const DIRS = ['ban', 'ap', 'jam', 'dae'];
+  const webpDim = buf => {
+    if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 16) !== 'WEBPVP8X') return null;
+    return { w: 1 + buf.readUIntLE(24, 3), h: 1 + buf.readUIntLE(27, 3) };
+  };
   const bad = [];
   for (const d of DIRS) for (const k of KINDS) {
-    const rel = `img/bld/${d}/${k}.png`;
+    const rel = `img/bld/${d}/${k}.webp`;
     const abs = path.join(ROOT, rel);
+    if (fs.existsSync(path.join(ROOT, `img/bld/${d}/${k}.png`))) bad.push(`img/bld/${d}/${k}.png — 옛 PNG 잔재`);
     if (!fs.existsSync(abs)) { bad.push(`${rel} — 없다`); continue; }
-    const head = fs.readFileSync(abs).subarray(0, 24);
-    const w = head.readUInt32BE(16), h = head.readUInt32BE(20);
-    if (w !== 300 || h !== 300) bad.push(`${rel} — ${w}×${h} (계약 300×300)`);
+    const dim = webpDim(fs.readFileSync(abs).subarray(0, 30));
+    const want = d === 'dae' ? 300 : 600;
+    if (!dim) bad.push(`${rel} — VP8X WebP가 아니다`);
+    else if (dim.w !== want || dim.h !== want) bad.push(`${rel} — ${dim.w}×${dim.h} (계약 ${want}×${want})`);
+  }
+  for (const d of ['ban', 'jam', 'ap']) {
+    const dir = path.join(ROOT, 'img', 'bld', d);
+    if (fs.existsSync(path.join(dir, 'academy.webp')) && fs.existsSync(path.join(dir, 'training.webp'))
+        && !fs.readFileSync(path.join(dir, 'academy.webp')).equals(fs.readFileSync(path.join(dir, 'training.webp'))))
+      bad.push(`img/bld/${d}/academy.webp — 훈련장과 다른 파일이다`);
   }
   if (bad.length) {
     fail('진영 건물 그림 규격이 어긋난다', bad.join(' · '),
-      '깃발 글자만 갈아 끼울 것 — 파일명·300×300·알파는 그대로다 (tocodex/intro/03 지침)');
+      '건물 변환 대본으로 36장을 다시 검산하고 옛 PNG가 남지 않게 할 것');
   }
 }
 

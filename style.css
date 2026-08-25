@@ -1238,7 +1238,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 }
 
 /* ===== 건물 PNG 스프라이트 표시 틀 =====
- * 진영 건물은 JS가 img/bld/{진영}/{건물}.png와 100% 배율을 인라인으로 넣는다.
+ * 진영 건물은 JS가 img/bld/{진영}/{건물}.webp와 100% 배율을 인라인으로 넣는다.
  * 진영무관 마차만 옛 3×3 시트를 쓰므로 기본 background-size·좌표 계약은 남긴다. */
 .bldg-sprite {
   width: 60px; height: 60px;
@@ -1288,10 +1288,12 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
   position: absolute; top: 100%; left: 50%;
   transform: translateX(-50%) scale(var(--bsv, 1)); transform-origin: top center;
 }
-/* 성은 전투의 중심으로 보이게 210px, 기마훈련소는 기존 150px을 유지한다. */
+/* 2026-08-25 — 화면에 보이는 건물의 알파 범위 실측으로 크기 사다리를 다시 세웠다.
+ * 옛 값에서는 마구간이 성보다 가로 14% 컸고 병참이 성의 96%라 성이 중심으로 보이지 않았다.
+ * 기본 줌 15 기준 가로는 성 178px, 마구간 125px, 병참 117px, 나머지 102px, 무기고 71px다. */
 .gu-office .fort-sprite {
   position: relative;
-  width: 210px; height: 210px;
+  width: 240px; height: 240px;
   background-size: 630px 630px;
   background-position: calc(var(--bx, 0) * 3.5) calc(var(--by, 0) * 3.5);
   transform: scale(var(--castle-bs, var(--bs, 1)));
@@ -1303,7 +1305,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 }
 .castle-door-hit:focus-visible { outline: 2px solid #f6cf65; outline-offset: 2px; }
 .stable-marker .stable-sprite {
-  width: 150px; height: 150px;
+  width: 105px; height: 105px;
   background-size: 450px 450px;
   background-position: calc(var(--bx, 0) * 2.5) calc(var(--by, 0) * 2.5);
 }
@@ -1325,7 +1327,7 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 }
 /* 병참기지(특수건물) — 다른 거점의 1.5배(90→135px): 135px 칸, 시트 405px */
 .dep-sprite {
-  width: 135px; height: 135px;
+  width: 105px; height: 105px;
   background-size: 405px 405px;
   background-position: calc(var(--bx, 0) * 2.25) calc(var(--by, 0) * 2.25);
 }
@@ -1528,10 +1530,10 @@ body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.d
 .stable-sprite, .station-sprite, .market-sprite, .armory-sprite {
   transform: scale(1.5) scale(var(--bs, 1));
 }
-.armory-wei { background-image: url('img/bld/ban/armory.png'); }
-.armory-shu { background-image: url('img/bld/jam/armory.png'); }
-.armory-wu  { background-image: url('img/bld/ap/armory.png'); }
-.armory-jin { background-image: url('img/bld/dae/armory.png'); }
+.armory-wei { background-image: url('img/bld/ban/armory.webp'); }
+.armory-shu { background-image: url('img/bld/jam/armory.webp'); }
+.armory-wu  { background-image: url('img/bld/ap/armory.webp'); }
+.armory-jin { background-image: url('img/bld/dae/armory.webp'); }
 .market-label, .armory-label {
   background: rgba(255,255,255,.93); border: 1.5px solid #999; border-radius: 9px;
   padding: 0 6px; font-size: var(--fs-2xs); font-weight: 700; color: #333; white-space: nowrap; box-shadow: 0 2px 4px rgba(0,0,0,.25);
