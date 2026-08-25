@@ -28,7 +28,8 @@ const G = loadGameJoined(LAIR_FILES, `({
   lairFarFromCastle, mobInFight, banditFightActive, killMobByHero, heroMobThreat, heroHuntMob,
   guAt, nearHanRiver, haversine, mobPointInWater, mobParkSpawnPoint, requestNpcNarration, tickNpcNarration, destroyMobLair, tickMobLairs,
   continuousRaidCandidate, continuousRaidGroupSize, fixedMobSpawnReady,
-  DOKKAEBI_RAID_KINGDOMS, dokkaebiRaidRoute, dokkaebiRaidAnchor, dokkaebiRaidState,
+  DOKKAEBI_RAID_KINGDOMS, OUTSKIRT_RING, dokkaebiRaidRoute, outskirtRaidRoute,
+  dokkaebiRaidAnchor, dokkaebiRaidState,
   fixedSpawnRetryProbe: () => {
     mobFixedSpawnRetryAt = Object.create(null);
     noteFixedMobSpawnResult('frog', null, 100);
@@ -101,8 +102,11 @@ const G = loadGameJoined(LAIR_FILES, `({
       mobs = []; mobRespawn = []; mobTarget = null;
       resetDokkaebiRaidPatrol();
       tickDokkaebiRaidPatrol();
-      const teams = Array.from(dokkaebiRaidState.teams.values());
+      const allTeams = Array.from(dokkaebiRaidState.teams.values());
+      const teams = allTeams.filter(team => team.kind === 'capital');
+      const outskirtTeams = allTeams.filter(team => team.kind === 'outskirt');
       const members = teams.flatMap(team => Array.from(team.members));
+      const outskirtMembers = outskirtTeams.flatMap(team => Array.from(team.members));
       const routeCoversFour = teams.every(team => team.route.length === 4
         && new Set(team.route).size === 4
         && team.route.every(k => DOKKAEBI_RAID_KINGDOMS.includes(k)));
@@ -139,9 +143,36 @@ const G = loadGameJoined(LAIR_FILES, `({
           : html.includes('/big_dokkaebi_walking_sheet_A.png') && !html.includes('boss_big_dokkaebi');
       });
       const dungeonLookExcluded = members.every(m => !/--mob-(?:boss-)?h:|--mob-walk:|--mob-atk-k:/.test(m.el.innerHTML));
+      const ringKeys = OUTSKIRT_RING.map(a => a.key);
+      const outskirtRoutes = outskirtTeams.every(team => {
+        const at = ringKeys.indexOf(team.route[0]);
+        return at >= 0 && team.route.length === ringKeys.length
+          && team.route.every((key, i) => key === ringKeys[(at + i) % ringKeys.length]);
+      });
+      const outskirtAnchors = OUTSKIRT_RING.every(a => haversine(dokkaebiRaidAnchor(a.key), a.pos) < 1);
+      const outskirtComposition = outskirtTeams.every(team => {
+        const xs = Array.from(team.members);
+        const byKey = new Map(xs.map(m => [m.key, m]));
+        return xs.length === 3
+          && [...byKey.keys()].sort().join(',') === 'dokkaebi_general,dokkaebi_ice,dokkaebi_sage'
+          && byKey.get('dokkaebi_general').dokkaebiRaidRole === 'boss'
+          && byKey.get('dokkaebi_sage').dokkaebiRaidRole === 'escort'
+          && byKey.get('dokkaebi_ice').dokkaebiRaidRole === 'escort';
+      });
+      const outskirtPower = outskirtMembers.every(m => m.dungeonPowerMul === TUNE.OUTSKIRT_RAID_POWER_MUL
+        && m.hp === m.maxHp);
+      const outskirtScale = outskirtMembers.every(m => m.dokkaebiRaidOverallScale === TUNE.OUTSKIRT_RAID_SIZE_MUL);
+      const outskirtNames = outskirtMembers.every(m => !m.boss && typeof m.name === 'string' && m.name.length > 0);
+      const outskirtGrouped = outskirtTeams.every(team => {
+        const xs = Array.from(team.members);
+        return dokkaebiRaidEngageTeam(xs[0]) && xs.every(m => m.aggro && m.target !== null);
+      });
       return { teamCount: teams.length, memberCount: members.length, composition, routeCoversFour, distinctStarts,
         wuCapitalDistance: haversine(dokkaebiRaidAnchor('wu'), DONG_CENTER[KINGDOMS.wu.capital]),
         grouped, patrolSpread, combatSpread, roleScale, overallScale, fieldSheets, dungeonLookExcluded,
+        outskirtTeamCount: outskirtTeams.length, outskirtMemberCount: outskirtMembers.length,
+        outskirtRoutes, outskirtAnchors, outskirtComposition, outskirtPower, outskirtScale,
+        outskirtNames, outskirtGrouped,
         noGenericRespawn: members.every(m => m.noGenericRespawn),
         bossStronger: members.filter(m => m.boss).every(b => members.filter(m => !m.boss)
           .every(e => b.maxHp > e.maxHp)) };
@@ -463,6 +494,16 @@ ok(dokkaebiPatrol.overallScale && G.TUNE.DOKKAEBI_RAID_SIZE_MUL === 1.3,
   '돈깨비 편대 전체 표시 크기가 기존 대비 130%가 아니다');
 ok(dokkaebiPatrol.noGenericRespawn && dokkaebiPatrol.bossStronger,
   '돈깨비 편대가 낱개 리스폰으로 새거나 돈깨비왕 체력이 수행보다 강하지 않다');
+const expectedOutskirtTeams = Math.max(0, Math.floor(G.TUNE.OUTSKIRT_RAID_TEAMS));
+ok(dokkaebiPatrol.outskirtTeamCount === expectedOutskirtTeams
+    && dokkaebiPatrol.outskirtMemberCount === expectedOutskirtTeams * 3,
+  `외곽 순찰대가 설정된 장수1+수행2 편대 수와 다르다 (${dokkaebiPatrol.outskirtTeamCount}팀/${dokkaebiPatrol.outskirtMemberCount}명)`);
+ok(dokkaebiPatrol.outskirtRoutes && dokkaebiPatrol.outskirtAnchors,
+  '외곽 편대가 던전·탑 8점의 시계방향 회전 고리를 지키지 않는다');
+ok(dokkaebiPatrol.outskirtComposition && dokkaebiPatrol.outskirtNames,
+  '외곽 편대가 이름 있는 장수·술사·얼음 도깨비 셋으로 생성되지 않는다');
+ok(dokkaebiPatrol.outskirtPower && dokkaebiPatrol.outskirtScale && dokkaebiPatrol.outskirtGrouped,
+  '외곽 편대의 체력·피해·표시 크기 배수 또는 편대 동시 반격이 연결되지 않았다');
 const raidMob = { dokkaebiRaidTeamId: 1 };
 ok(!G.playerCanAttackMob(raidMob, false, { rankIdx: G.RANKS ? G.RANKS.length - 2 : -1 })
     && G.playerCanAttackMob(raidMob, false, { rankIdx: (G.RANKS ? G.RANKS.length : 1) - 1 }),
@@ -671,6 +712,23 @@ ok(/tickSageBuff\(\);\s*\n\s*tickMobTalk\(\);/.test(npc),
 ok(npc.includes('MOB_TALK_LINES[m.key]'), '몹 종류를 key 로 안 가른다');
 ok(/function clearSages\(\)[\s\S]{0,180}mobTalkReadyAt = 0;/.test(npc),
   '새 게임에서 도적 대사 전역 대기시간이 초기화되지 않는다');
+
+/* 2026-08-25 — 최상급 도깨비 외곽 순찰의 고리·종류·강도 계약을 고정한다. */
+const raidSrc = readSrc(path.join(ROOT, 'js', 'raid.js'));
+const outskirtKeys = G.OUTSKIRT_RING.map(a => a.key);
+ok(G.OUTSKIRT_RING.length === 8 && new Set(outskirtKeys).size === 8,
+  '외곽 고리가 서로 다른 여덟 자리를 갖지 않는다');
+ok(G.OUTSKIRT_RING.every(a => Array.isArray(a.pos) && a.pos.length === 2),
+  '외곽 고리 좌표가 깨졌다');
+ok(G.outskirtRaidRoute(() => 0).join(',') === outskirtKeys.join(',')
+    && G.outskirtRaidRoute(() => 0.5).join(',') === outskirtKeys.slice(4).concat(outskirtKeys.slice(0, 4)).join(','),
+  '외곽 경로가 시작점 회전 대신 순서를 섞는다');
+['dokkaebi_general', 'dokkaebi_sage', 'dokkaebi_ice'].forEach(k =>
+  ok(raidSrc.includes(k), `외곽 편대가 ${k} 를 안 쓴다`));
+ok(raidSrc.includes('mob.dungeonPowerMul = power'),
+  '외곽 편대 강도 배수가 안 걸렸다 — 체력·피해 둘 다 안 오른다');
+['dokkaebi_ice', 'dokkaebi_fat', 'dokkaebi_sage', 'dokkaebi_general'].forEach(k =>
+  ok(Number(G.MOB_TYPES[k].gold) > 0, `${k} 가 금화를 안 준다`));
 
 console.log(`\n사냥 링·유랑 소굴·우두머리 드롭·근접 대화 — 검사 ${pass + fails.length}건`);
 if (fails.length) {

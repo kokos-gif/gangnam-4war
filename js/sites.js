@@ -95,7 +95,7 @@ function activeShop() {
   const w = nearestWorldPost();
   if (w) return { kind: 'world', title: `${w.name} 국제무역상`, tier: WORLD_TIER };
   if (player && nearestCaravanDist() < CARAVAN_RADIUS) {
-    return { kind: 'caravan', title: '국제상인', tier: CARAVAN_TIER };
+    return { kind: 'caravan', title: '월가상단(月街)', tier: CARAVAN_TIER };
   }
   const st = nearestTradeStation();
   // 적국 무역지점에서는 사지 못한다 (아군 지역에서만). 국제상인·국제무역상은
@@ -330,7 +330,7 @@ function buyItem(id) {
 }
 function openShop(castleGu = null) {
   castleShopGu = castleGu && GU_OFFICE[castleGu] ? castleGu : null;
-  if (!activeShop()) { log(`${TRADE_ICON} 성·중개무역상(지하철역)·국제상인(🐫)·국제무역상에 가까이 가세요`, 't-info'); return; }
+  if (!activeShop()) { log(`${TRADE_ICON} 성·중개무역상(지하철역)·월가상단(🐫)·국제무역상에 가까이 가세요`, 't-info'); return; }
   renderShop();
   document.getElementById('shop').classList.remove('hidden');
 }
@@ -421,7 +421,7 @@ function initCaravan() {
   for (const startFrac of [0, 0.5]) {
     const el = document.createElement('div');
     el.className = 'caravan-marker';
-    el.innerHTML = `<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>`;
+    el.innerHTML = `<div class="international-merchant-sprite"></div><span class="caravan-label">월가상단(月街)</span>`;
     const cv = { progress: caravanPath.total * startFrac, marker: null, el, waitUntil: 0 };
     // 반경 안이면 상점, 멀면 💰 깃발 꽂고 행군 — 이때 상단은 CARAVAN_WAIT 동안 멈춰서 기다린다
     el.addEventListener('click', ev => {
@@ -432,9 +432,9 @@ function initCaravan() {
       commandMove(here, '💰');
       if (haversine(player.pos, here) < CARAVAN_WAIT_RANGE) {
         cv.waitUntil = gameTime + CARAVAN_WAIT;
-        log(`💰 국제상인이 ${CARAVAN_WAIT}초간 기다립니다 — 도착 후 클릭하면 상점`, 't-win');
+        log(`💰 월가상단이 ${CARAVAN_WAIT}초간 기다립니다 — 도착 후 클릭하면 상점`, 't-win');
       } else {
-        log(`💰 국제상인을 향해 이동 — ${CARAVAN_WAIT_RANGE}m 밖이라 상인은 계속 이동합니다`, 't-info');
+        log(`💰 월가상단을 향해 이동 — ${CARAVAN_WAIT_RANGE}m 밖이라 상단은 계속 이동합니다`, 't-info');
       }
     });
     // ⚠ anchor는 반드시 'bottom' — 'center'로 두면 줌아웃에서 상단이 남쪽(경기도)으로 밀려 보인다.
@@ -444,7 +444,7 @@ function initCaravan() {
     //   다른 건물 마커는 전부 bottom이라 이 문제가 없었다.
     cv.marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
       .setLngLat(pointAlong(caravanPath, cv.progress)).addTo(map);
-    addTip(el, `🐫 국제상인 (강남 4국 대순환)\n`
+    addTip(el, `🐫 월가상단(月街) (강남 4국 대순환)\n`
       + `${CARAVAN_TIER}등급 무기 — ${weaponNameOf(CARAVAN_TIER, 'inf')}·${weaponNameOf(CARAVAN_TIER, 'arc')}·${weaponNameOf(CARAVAN_TIER, 'spear')}\n`
       + `공격력 ${pctUp(weaponOf(CARAVAN_TIER).atk)} · ${weaponOf(CARAVAN_TIER).price}냥\n클릭 → 멀면 이동, 가까우면 상점`);
     caravans.push(cv);
@@ -472,7 +472,7 @@ function tickCaravan(gdt) {
       c.el.classList.toggle('sail-left', (pb[0] - pa[0]) < 0);
     }
     const lab = c.el.querySelector('.caravan-label');
-    if (lab) lab.textContent = waiting ? `국제상인 대기 ${Math.ceil(c.waitUntil - gameTime)}초` : '국제상인';
+    if (lab) lab.textContent = waiting ? `월가상단 대기 ${Math.ceil(c.waitUntil - gameTime)}초` : '월가상단(月街)';
     c.el.classList.toggle('waiting', waiting);
   }
   // 멀어지면 상점 자동 닫힘

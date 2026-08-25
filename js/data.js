@@ -1202,6 +1202,19 @@ const TOWER_SPOTS = {
   shu: { gu: '오금동', name: '손절의 탑', pos: [127.13027, 37.50216] },
   jin: { gu: '수서동', name: '선행의 탑', pos: [127.08888, 37.48364] },
 };
+/* 2026-08-25 — 던전·탑 주변을 시계방향으로 이어 외곽 순찰이 강남을 가로지르지 않게 한다. */
+const OUTSKIRT_RING = Object.freeze([
+  { key: 'gate_shu',  pos: DUNGEON_GATES.shu.pos },
+  { key: 'tower_shu', pos: TOWER_SPOTS.shu.pos },
+  { key: 'tower_jin', pos: TOWER_SPOTS.jin.pos },
+  { key: 'gate_jin',  pos: DUNGEON_GATES.jin.pos },
+  { key: 'tower_wei', pos: TOWER_SPOTS.wei.pos },
+  { key: 'gate_wei',  pos: DUNGEON_GATES.wei.pos },
+  { key: 'tower_wu',  pos: TOWER_SPOTS.wu.pos },
+  { key: 'gate_wu',   pos: DUNGEON_GATES.wu.pos },
+]);
+const OUTSKIRT_RING_POS = Object.freeze(Object.fromEntries(
+  OUTSKIRT_RING.map(a => [a.key, a.pos])));
 /* 2026-08-25 — 진영별 입구 이름과 별개로 공용 층 라벨은 유지한다. */
 const TOWER_NAME = '탑던전';
 /* 2026-08-21 — 네 국에 하나씩 세우되 같은 T1으로 들어간다. 탑은 나라 시설이
@@ -1620,22 +1633,22 @@ const MOB_TYPES = {
             // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
             look: { atkK: 1.1782, h: 139.7, walk: 1.021 } },
   dokkaebi_ice:     { name: '얼음 도깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_ICE',
-            noBoss: true, png: null, itemTier: 4,
+            gold: 24, noBoss: true, png: null, itemTier: 4,
             sheet: { fam: 'dokkaebi', vars: ['big_ice'], atk: ['big_ice'], boss: [], bossAtk: [], optional: true },
             // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
             look: { atkK: 1.2891, h: 139.7, walk: 1.021 } },
   dokkaebi_fat:     { name: '상한깨비', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_FAT',
-            noBoss: true, png: null, itemTier: 4,
+            gold: 26, noBoss: true, png: null, itemTier: 4,
             sheet: { fam: 'dokkaebi', vars: ['big_fat'], atk: ['big_fat'], boss: [], bossAtk: [], optional: true },
             // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
             look: { atkK: 1.1614, h: 139.7, walk: 1.021 } },
   dokkaebi_sage:    { name: '도깨비 술사', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_SAGE',
-            noBoss: true, png: null, itemTier: 4,
+            gold: 22, noBoss: true, png: null, itemTier: 4,
             sheet: { fam: 'dokkaebi', vars: ['big_sage'], atk: ['big_sage'], boss: [], bossAtk: [], optional: true },
             // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
             look: { atkK: 1.0931, h: 139.7, walk: 1.021 } },
   dokkaebi_general: { name: '도깨비 장수', icon: '👺', kind: 'monster', hp: 'MOB_HP_DOKKAEBI_GENERAL',
-            noBoss: true, png: null, itemTier: 4,
+            gold: 40, noBoss: true, png: null, itemTier: 4,
             sheet: { fam: 'dokkaebi', vars: ['big_general'], atk: ['big_general'], boss: [], bossAtk: [], optional: true },
             // CMT-LOOK 에셋 툴의 캐릭터 보정 — mob.js 가 인라인으로 꽂는다(종별 CSS 선택자가 없다). 툴이 저장할 때마다 다시 쓴다.
             look: { atkK: 1.1659, h: 139.7, walk: 1.021 } },

@@ -23,6 +23,12 @@ function dokkaebiRaidRoute(random = Math.random) {
   }
   return route;
 }
+/* 2026-08-25 — 외곽 고리의 모양을 보존하도록 시작점만 회전하고 순서는 섞지 않는다. */
+function outskirtRaidRoute(random = Math.random) {
+  const ring = OUTSKIRT_RING.map(a => a.key);
+  const at = Math.floor(Math.max(0, Math.min(0.999999, random())) * ring.length);
+  return ring.slice(at).concat(ring.slice(0, at));
+}
 function dokkaebiRaidDistinctStart(route, team) {
   if (!Array.isArray(route) || route.length < 2) return route;
   const occupied = new Set(Array.from(dokkaebiRaidState.teams.values())
@@ -32,9 +38,12 @@ function dokkaebiRaidDistinctStart(route, team) {
   if (openIndex <= 0) return route;
   return route.slice(openIndex).concat(route.slice(0, openIndex));
 }
-function dokkaebiRaidAnchor(kingdom) {
-  const capital = typeof KINGDOMS === 'object' && KINGDOMS[kingdom]
-    ? KINGDOMS[kingdom].capital : null;
+function dokkaebiRaidAnchor(key) {
+  if (typeof OUTSKIRT_RING_POS === 'object' && OUTSKIRT_RING_POS[key]) {
+    return OUTSKIRT_RING_POS[key].slice();
+  }
+  const capital = typeof KINGDOMS === 'object' && KINGDOMS[key]
+    ? KINGDOMS[key].capital : null;
   const center = capital && typeof DONG_CENTER === 'object' ? DONG_CENTER[capital] : null;
   const office = capital && typeof CAPITAL_OFFICE === 'object' ? CAPITAL_OFFICE[capital] : null;
   const pos = Array.isArray(center) ? center : office;
@@ -81,6 +90,8 @@ function dokkaebiRaidAdvanceRoute(team) {
   if (gameTime < team.waitUntil) return;
   team.waitUntil = 0;
   if (++team.routeIndex < team.route.length) return;
+  /* 2026-08-25 — 외곽 편대는 같은 회전 고리를 반복해 강남을 가로지르는 재추첨을 막는다. */
+  if (team.kind === 'outskirt') { team.routeIndex = 0; return; }
   const last = team.route[team.route.length - 1];
   team.route = dokkaebiRaidRoute();
   if (team.route[0] === last && team.route.length > 1) {
@@ -96,7 +107,9 @@ function dokkaebiRaidMemberTarget(mob) {
 }
 function dokkaebiRaidSpawnMembers(team) {
   if (!team || !player || player.state === 'dead') return false;
-  team.route = dokkaebiRaidDistinctStart(dokkaebiRaidRoute(), team);
+  const outskirt = team.kind === 'outskirt';
+  team.route = outskirt ? outskirtRaidRoute()
+    : dokkaebiRaidDistinctStart(dokkaebiRaidRoute(), team);
   team.routeIndex = 1;
   team.waitUntil = 0;
   const start = dokkaebiRaidAnchor(team.route[0]);
@@ -112,12 +125,19 @@ function dokkaebiRaidSpawnMembers(team) {
     specs.push({ boss: false, role: 'escort', side: side * rank,
       pos: offsetPoint(start, gap * rank, heading + side * 90) });
   }
+  const OUTSKIRT_ESCORTS = ['dokkaebi_sage', 'dokkaebi_ice', 'dokkaebi_fat'];
   const spawned = [];
-  for (const spec of specs) {
-    // 2026-08-21 — 필드는 왕 BOSS와 좌우 BIG만 쓰고, 최근 등록된 3종과 크기 보정은 던전에 남긴다.
-    const mob = spawnMob('monster', 'dokkaebi', {
-      boss: spec.boss, pos: spec.pos, sheetVariant: 'big', sheetHasAtk: true, useTypeLook: false,
-    });
+  for (let i = 0; i < specs.length; i++) {
+    const spec = specs[i];
+    /* 2026-08-25 — 외곽 편대는 던전 최상급 장수·술사·얼음을 쓰고 상한깨비는 예비로 둔다. */
+    const typeKey = outskirt
+      ? (spec.boss ? 'dokkaebi_general' : OUTSKIRT_ESCORTS[Math.max(0, i - 1) % OUTSKIRT_ESCORTS.length])
+      : 'dokkaebi';
+    const mob = outskirt
+      ? spawnMob('monster', typeKey, { boss: false, pos: spec.pos })
+      : spawnMob('monster', 'dokkaebi', {
+          boss: spec.boss, pos: spec.pos, sheetVariant: 'big', sheetHasAtk: true, useTypeLook: false,
+        });
     if (!mob) continue;
     mob.dokkaebiRaidTeamId = team.id;
     mob.dokkaebiRaidRole = spec.role;
@@ -125,6 +145,13 @@ function dokkaebiRaidSpawnMembers(team) {
     mob.dokkaebiRaidScale = spec.role === 'escort'
       ? Math.max(0.1, dokkaebiRaidTune('DOKKAEBI_RAID_ESCORT_SCALE', 0.7)) : 1;
     mob.dokkaebiRaidOverallScale = Math.max(0.1, dokkaebiRaidTune('DOKKAEBI_RAID_SIZE_MUL', 1.3));
+    if (outskirt) {
+      const power = Math.max(0.1, dokkaebiRaidTune('OUTSKIRT_RAID_POWER_MUL', 3.2));
+      mob.dungeonPowerMul = power;
+      mob.maxHp = Math.max(1, Math.round(mob.maxHp * power));
+      mob.hp = mob.maxHp;
+      mob.dokkaebiRaidOverallScale = Math.max(0.1, dokkaebiRaidTune('OUTSKIRT_RAID_SIZE_MUL', 1.7));
+    }
     mob.noGenericRespawn = true;
     mob.target = next.slice();
     mob.el.classList.add('dokkaebi-raid', `dokkaebi-${spec.role}`);
@@ -138,8 +165,8 @@ function dokkaebiRaidSpawnMembers(team) {
   team.members.clear();
   return false;
 }
-function dokkaebiRaidCreateTeam(slot) {
-  const team = { id: ++dokkaebiRaidState.serial, slot, members: new Set(), route: [],
+function dokkaebiRaidCreateTeam(slot, kind = 'capital') {
+  const team = { id: ++dokkaebiRaidState.serial, slot, kind, members: new Set(), route: [],
     routeIndex: 0, waitUntil: 0, respawnAt: 0 };
   dokkaebiRaidState.teams.set(team.id, team);
   if (!dokkaebiRaidSpawnMembers(team)) team.respawnAt = gameTime + 1;
@@ -164,7 +191,8 @@ function dokkaebiRaidDetach(mob, defeated) {
   team.respawnAt = gameTime
     + Math.max(1, dokkaebiRaidTune('DOKKAEBI_RAID_RESPAWN_SEC', 900));
   if (defeated && typeof log === 'function') {
-    log('🏆 돈깨비 순찰대 격퇴! 잠시 뒤 다른 4국 순회로 돌아옵니다', 't-win');
+    const nextPatrol = team.kind === 'outskirt' ? '외곽 고리 순찰' : '다른 4국 순회';
+    log(`🏆 돈깨비 순찰대 격퇴! 잠시 뒤 ${nextPatrol}로 돌아옵니다`, 't-win');
   }
   return true;
 }
@@ -181,6 +209,13 @@ function tickDokkaebiRaidPatrol() {
   for (let slot = 0; slot < wanted; slot++) {
     let team = Array.from(dokkaebiRaidState.teams.values()).find(t => t.slot === slot);
     if (!team) team = dokkaebiRaidCreateTeam(slot);
+    else if (!team.members.size && gameTime >= team.respawnAt) dokkaebiRaidSpawnMembers(team);
+  }
+  const outs = Math.max(0, Math.floor(dokkaebiRaidTune('OUTSKIRT_RAID_TEAMS', 2)));
+  for (let i = 0; i < outs; i++) {
+    const slot = 100 + i;
+    let team = Array.from(dokkaebiRaidState.teams.values()).find(t => t.slot === slot);
+    if (!team) team = dokkaebiRaidCreateTeam(slot, 'outskirt');
     else if (!team.members.size && gameTime >= team.respawnAt) dokkaebiRaidSpawnMembers(team);
   }
 }

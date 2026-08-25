@@ -510,6 +510,8 @@ const TUNE_DEFAULTS = {
   DOKKAEBI_RAID_ESCORT_SCALE: 0.7, DOKKAEBI_RAID_ARRIVAL_M: 10,      // 수행은 왕의 70%
   DOKKAEBI_RAID_SIZE_MUL: 1.3, DOKKAEBI_RAID_TOP_ITEM_RATE: 0.1,    // 편대 전체 표시 130% · 최상급 드롭 10%
   DOKKAEBI_RAID_PAUSE_SEC: 30, DOKKAEBI_RAID_RESPAWN_SEC: 900,
+  /* 2026-08-25 — 던전 최고층보다 강한 외곽 순찰 시작값이며 G-8 측정에서 확정한다. */
+  OUTSKIRT_RAID_TEAMS: 2, OUTSKIRT_RAID_POWER_MUL: 3.2, OUTSKIRT_RAID_SIZE_MUL: 1.7,
   MOB_LAIR_ITEM_DROP: 0.55, // 소굴 일반몹 장비 드롭률 — 초반 성장 경로라 야외몹보다 높다
   // 우두머리 몹 — 같은 종류의 강화 변종 (우두머리 들개/늑대, 탈주병/도적 우두머리)
   MOB_BOSS_PCT: 0.22,       // 생성 시 우두머리로 나올 확률 (0.22 = 22%)
@@ -1157,6 +1159,11 @@ const TUNE_GROUPS = [
     ['MONSTER_GOLD', '몬스터 드롭 금', '냥'],
     ['MONSTER_GINSENG', '몬스터 드롭 인삼', '개'],
     ['MONSTER_DMG', '몬스터 반격 피해', '명/1타 (0=무손실)'],
+  ]},
+  { cat: 'mob', title: '🏔 외곽 순찰 · 최상급 도깨비', note: '던전에만 있던 최상급 넷(장수·술사·얼음·상한)이 던전 입구 4곳과 탑 4곳을 잇는 둘레 27.8km 고리를 돈다. 목적은 "저기 뭔가 있네"라 눈에 띄는 크기가 중요하다.', items: [
+    ['OUTSKIRT_RAID_TEAMS', '외곽 편대 수', '개 — 고리 위에 동시에 도는 편대'],
+    ['OUTSKIRT_RAID_POWER_MUL', '외곽 편대 강도', '× — 체력과 피해에 함께 곱한다. 탑 꼭대기가 2.6'],
+    ['OUTSKIRT_RAID_SIZE_MUL', '외곽 편대 표시 크기', '× — 멀리서 보이라고 크게 그린다'],
   ]},
   { cat: 'mob', title: '🥷 몹 · 사람 (도적·탈주병)', items: [
     ['MOB_BANDIT_COUNT', '도적 수', '명 — 도적·탈주병, 소굴 주변에만 생성'],

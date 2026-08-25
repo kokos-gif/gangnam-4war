@@ -779,7 +779,7 @@ assert(territorySource.includes('garrisonName(owner, gu, i)'),
   '수비대 스폰이 아직 옛 번호 이름을 쓴다');
 assert(territorySource.includes('${st.name} 상급지 역참')
     && sitesSource.includes('${a.label || guShort(a.gu)} 일타학당')
-    && sitesSource.includes('성·중개무역상(지하철역)·국제상인(🐫)·국제무역상'),
+    && sitesSource.includes('성·중개무역상(지하철역)·월가상단(🐫)·국제무역상'),
   '역참·일타학당·중개무역상 화면 이름 중 빠진 곳이 있다');
 assert(indexSource.includes('<span>중개무역상</span>')
     && indexSource.includes('<span>일타학당 · 영구 연구</span>')
@@ -1829,11 +1829,11 @@ assert(indexSource.includes('style.css?v=20260825-tutorart1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260825-spearmob1'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-outskirt1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
-assert(indexSource.includes('js/data.js?v=20260825-spearmob1'));
+assert(indexSource.includes('js/data.js?v=20260826-outskirt1'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
 assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
@@ -1847,7 +1847,7 @@ assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/tutorial.js?v=20260825-tutorart1'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
-assert(indexSource.includes('js/raid.js?v=20260824-speakerhanja1'));
+assert(indexSource.includes('js/raid.js?v=20260826-outskirt1'));
 assert(indexSource.includes('id="cavalry-test-row"'));
 assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));
@@ -1855,8 +1855,10 @@ assert(appSource.includes('function activateCavalrySkillTest()'));
 assert(indexSource.includes('js/quests.js?v=20260825-itemmeme1'));
 assert(indexSource.includes('js/dungeon.js?v=20260825-itemmeme1'));
 assert(indexSource.includes('js/farming.js?v=20260823-buffdrop'));
-assert(indexSource.includes('js/sites.js?v=20260824-meme3'));
-assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">국제상인</span>'));
+assert(indexSource.includes('js/sites.js?v=20260826-outskirt1'));
+assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">월가상단(月街)</span>')
+    && sitesSource.includes("title: '월가상단(月街)'")
+    && sitesSource.includes(": '월가상단(月街)';"));
 assert(!sitesSource.includes('<span class="caravan-label">떠돌이 상단</span>'));
 assert(styleSource.includes("url('img/sheet/npc/town/npc_camel_big_walking_sheet_A.png')"));
 assert(styleSource.includes('animation: internationalMerchantWalk .9s steps(8) infinite'));
