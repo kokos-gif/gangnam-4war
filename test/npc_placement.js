@@ -548,6 +548,22 @@ const npcSource = readSrc(path.join(ROOT, 'js/npcs.js'));
 const tuneSource = readSrc(path.join(ROOT, 'tune_defaults.js'));
 assert(html.includes('id="npc-talk"') && html.includes('id="npc-talk-portrait"') && html.includes('id="npc-talk-thanks"'));
 assert(css.includes('#npc-talk-portrait::before') && css.includes('#npc-talk-actions button'));
+/* 2026-08-25 — 주민·지원 NPC 초상화가 걷기 시트 첫 칸과 이모지 폴백을 함께 유지한다. */
+assert(/#npc-talk:not\(\.sage-art\) #npc-talk-portrait \{[^}]*background-size: 1141px auto/.test(css)
+    && /background-position: -19px -8px/.test(css),
+  'NPC 초상화가 걷기 시트 첫 칸을 가리키지 않는다');
+assert(/#npc-talk:not\(\.sage-art\) \{ width: min\(430px/.test(css)
+    && /#npc-talk:not\(\.sage-art\) #npc-talk-content \{ grid-template-columns: 104px 1fr/.test(css),
+  '초상화만 키워 본문 폭이 줄었거나 글자가 오른쪽으로 이동하지 않았다');
+assert(/portraitSheet/.test(npcSource) && /has-sheet/.test(npcSource)
+    && npcSource.includes("style.setProperty('--npc-portrait-sheet', portraitSheet || 'none')"),
+  'openNpcTalk가 초상화 시트를 받거나 이전 시트를 지우지 못한다');
+assert(/portraitSheet:\s*\(townNpcArtOf\(npc\.kind\) \|\| \{\}\)\.walk \|\| ''/.test(npcSource)
+    && /portraitSheet:\s*\(supportNpcArtOf\(npc\.kingdom, npc\.kind\) \|\| \{\}\)\.walk \|\| ''/.test(npcSource),
+  '마을·지원 NPC 중 한쪽의 초상화 시트 배선이 빠졌다');
+assert(/#npc-talk:not\(\.sage-art\) #npc-talk-portrait\.has-sheet::before \{ content: none/.test(css)
+    && /#npc-talk-portrait::before \{ content: var\(--npc-talk-icon/.test(css),
+  '시트가 있을 때 이모지를 숨기거나 시트가 없을 때 폴백하는 규칙이 없다');
 assert(/#npc-talk\.game-ui-frame\.sage-art \{[^}]*width:\s*min\(1030px, calc\(100vw - 24px\)\)[^}]*aspect-ratio:\s*1681 \/ 936/.test(css),
   '도사·장군 대화창이 16:9 원본 비율과 1030px 화면 안전 폭을 유지하지 않는다');
 assert(/#npc-talk\.game-ui-frame\.sage-art #npc-talk-head \{[^}]*inset:\s*30% 8% auto 57%[^}]*font-size:\s*clamp\(19px, 2\.1vw, 24px\)[^}]*line-height:\s*1\.25/.test(css)
@@ -625,9 +641,9 @@ assert(/function resetNpcCue\(/.test(npcSource)
     && /document\.removeEventListener\('keydown', npcCueKeydown\)/.test(npcSource)
     && /function clearAmbientNpcs\(\) \{\s*resetNpcCue\(\)/.test(npcSource),
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
-assert(html.includes('style.css?v=20260825-nationtag1')
+assert(html.includes('style.css?v=20260825-npcportrait1')
     && html.includes('tune_defaults.js?v=20260825-herotalk1')
-    && html.includes('js/npcs.js?v=20260825-genart1'),
+    && html.includes('js/npcs.js?v=20260825-npcportrait1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');

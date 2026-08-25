@@ -227,7 +227,7 @@ function initNpcTalk() {
   });
 }
 /** 2026-08-22 — 임시 대화창은 단일 진입점으로 두어 이후 디자인 교체가 지급 로직에 닿지 않게 한다. */
-function openNpcTalk({ actor = null, name, icon, line, giftText = '', art = '' }) {
+function openNpcTalk({ actor = null, name, icon, line, giftText = '', art = '', portraitSheet = '' }) {
   const spoken = String(line || '').trim();
   if (!spoken) return false;
   if (typeof log === 'function') log(`💬 [${name}] "${spoken}"`, 't-info');
@@ -240,6 +240,9 @@ function openNpcTalk({ actor = null, name, icon, line, giftText = '', art = '' }
   if (!panel || !nameEl || !portrait || !body || !gift) return false;
   nameEl.textContent = name || '마을 주민';
   portrait.style.setProperty('--npc-talk-icon', JSON.stringify(icon || '👤'));
+  // 2026-08-25 — 걷기 시트가 있으면 첫 칸을 초상화로 쓰고, 없으면 이모지 폴백만 남긴다.
+  portrait.classList.toggle('has-sheet', !!portraitSheet);
+  portrait.style.setProperty('--npc-portrait-sheet', portraitSheet || 'none');
   if (typeof portrait.setAttribute === 'function') portrait.setAttribute('aria-label', `${name || '마을 주민'} 초상화`);
   body.textContent = spoken;
   gift.textContent = String(giftText || '');
@@ -797,7 +800,8 @@ function townNpcTalk(npc, rng = Math.random) {
   }
   showNpcNarration(npc, line, false);
   openNpcTalk({ actor: npc, name: npc.name,
-    icon: (TOWN_NPC_KINDS.find(r => r.key === npc.kind) || {}).icon, line, giftText });
+    icon: (TOWN_NPC_KINDS.find(r => r.key === npc.kind) || {}).icon, line, giftText,
+    portraitSheet: (townNpcArtOf(npc.kind) || {}).walk || '' });
   return true;
 }
 /** 2026-08-25 — 지원 NPC는 선물 없이, 대사표가 채워졌을 때만 대화한다. */
@@ -818,7 +822,8 @@ function supportNpcTalk(npc, rng = Math.random) {
   npc.talkAt = gameTime;
   showNpcNarration(npc, line, false);
   openNpcTalk({ actor: npc, name: npc.name,
-    icon: (SUPPORT_NPC_ROLES.find(r => r.key === npc.kind) || {}).icon, line });
+    icon: (SUPPORT_NPC_ROLES.find(r => r.key === npc.kind) || {}).icon, line,
+    portraitSheet: (supportNpcArtOf(npc.kingdom, npc.kind) || {}).walk || '' });
   return true;
 }
 function sageTalk(s) {
