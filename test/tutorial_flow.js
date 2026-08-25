@@ -989,7 +989,7 @@ assert(/\.tutorial-siege-message-copy strong \{[^}]*font:\s*900 clamp\(16px, 2\.
 assert(tutorialSource.includes("text: '나의 대규모 공급을 받으시오!'"),
   '두 번째 공성 대사가 아직 무엇을 넣는지 알 수 없다');
 assert(!tutorialSource.includes('지금 안 넣으면 평생 못 넣는다'), '옛 대사가 남았다');
-assert(/SAGE_LINES = \{[\s\S]{0,400}재건축은 기다리는 자의 것이오/.test(npcSource),
+assert(/SAGE_LINES = \{[\s\S]{0,400}재건축은 기다리는 자의 것이나/.test(npcSource),
   '도사 대사표가 아직 비어 있다');
 /* §3 — 설명 카드 */
 assert(/#tutorial-summary-card \{[^}]*font-size:\s*var\(--fs-lg\)/.test(styleSource),
@@ -1788,7 +1788,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
-assert(indexSource.includes('js/npcs.js?v=20260825-supportline1'));
+assert(indexSource.includes('js/npcs.js?v=20260825-npcline3'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
 assert(indexSource.includes('js/app.js?v=20260824-startcore1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));

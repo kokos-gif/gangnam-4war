@@ -11,7 +11,7 @@ const { loadGameJoined, TERRITORY_FILES, ITEM_FILES, ROOT } = require('./_load')
 const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
   TUNE, NPC_LOOKS, KINGDOMS, guAt, nearHanRiver, haversine,
   supportNpcArtOf, townNpcArtOf, blockAmbientNpcMapClick,
-  sageLinesFilled: Object.values(SAGE_LINES).every(pair => pair.length === 2 && pair.every(pool => pool.length === 1)),
+  sageLinesFilled: Object.values(SAGE_LINES).every(pair => pair.length === 2 && pair.every(pool => pool.length >= 1)),
   sageLineCycleProbe() {
     const pool = SAGE_LINES.wei[0];
     const before = pool.slice();
@@ -265,7 +265,7 @@ const towns = one.ambient.filter(n => n.scope === 'town');
 assert.strictEqual(one.sages, 8);
 assert.deepStrictEqual(Array.from(one.sageSlots), [0, 1, 0, 1, 0, 1, 0, 1],
   '도사·거사 개체에 대사표 슬롯이 남지 않았다');
-assert(G.sageLinesFilled, '도사·거사 대사표 여덟 자리가 한 줄씩 채워져야 한다');
+assert(G.sageLinesFilled, '도사·거사 대사표 여덟 자리 중 빈 자리가 있다');
 assert.deepStrictEqual(Array.from(G.sageLineCycleProbe()), ['첫째', '둘째', '첫째'],
   '도사 대사가 만날 때마다 순서대로 순환하지 않는다');
 assert.strictEqual(supports.length, 16);
@@ -373,7 +373,7 @@ const supportTalk = JSON.parse(JSON.stringify(GiftG.supportTalkProbe()));
 assert(supportTalk.own && !supportTalk.cooling && supportTalk.foreign,
   '지원 NPC의 아군 대화·90초 재대화 제한·적국 대화가 함께 동작하지 않는다');
 assert.deepStrictEqual(supportTalk.opened, [
-  { line: '이 판은 숫자가 아니라 심리요.', giftText: '' },
+  { line: '모두가 아는 호재라면 적군도 벌써 알고 있소.', giftText: '' },
   { line: '남의 나라 장수에게 내어 줄 말은 없소.', giftText: '' },
 ], '지원 NPC 대사창이 열리지 않거나 적국 지원 NPC가 선물을 준다');
 assert.strictEqual(supportTalk.talkAt, 1090, '지원 NPC 재대화 시간이 기록되지 않았다');
@@ -449,7 +449,7 @@ assert(/function resetNpcCue\(/.test(npcSource)
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
 assert(html.includes('style.css?v=20260825-bldwebp1')
     && html.includes('tune_defaults.js?v=20260825-npctalk1')
-    && html.includes('js/npcs.js?v=20260825-supportline1'),
+    && html.includes('js/npcs.js?v=20260825-npcline3'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
 console.log('✓ NPC 배치: 병사 16 · 마을사람 37 · 수상 0 · TOWN_PER_DONG=0 차단');
