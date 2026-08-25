@@ -109,15 +109,17 @@ function toheoRiderEl(kind, chief, flip) {
 }
 function toheoSpawnRiders(line, count) {
   if (typeof maplibregl !== 'object' || typeof map === 'undefined' || !map) return [];
-  const colGap = toheoTune('TOHEO_COL_GAP_M', 70);
-  const rowGap = toheoTune('TOHEO_ROW_GAP_M', 90);
+  const colGap = toheoTune('TOHEO_COL_GAP_M', 150);
+  const rowGap = toheoTune('TOHEO_ROW_GAP_M', 170);
+  const cols = Math.max(1, Math.round(toheoTune('TOHEO_COLS', 4)));
   const flip = Math.sin(line.heading * Math.PI / 180) < 0;   // 서진이면 좌우 반전
   const riders = [];
   for (let i = 0; i < count; i++) {
     const chief = i === 0;
     const kind = chief ? 'chief' : TOHEO_KINDS[(i - 1) % TOHEO_KINDS.length];
-    const lat = chief ? 0 : (((i - 1) % 3) - 1) * colGap;
-    const back = chief ? 0 : (Math.floor((i - 1) / 3) + 1) * rowGap;
+    // 2026-08-26 — 3열 세로 행렬을 TUNE 기반의 넓고 얕은 횡대로 편다.
+    const lat = chief ? 0 : (((i - 1) % cols) - (cols - 1) / 2) * colGap;
+    const back = chief ? 0 : (Math.floor((i - 1) / cols) + 1) * rowGap;
     const rider = { lat, back, el: toheoRiderEl(kind, chief, flip) };
     rider.marker = new maplibregl.Marker({ element: rider.el, anchor: 'bottom' })
       .setLngLat(toheoRiderPos(line, rider, 0)).addTo(map);

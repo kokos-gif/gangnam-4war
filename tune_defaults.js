@@ -213,7 +213,8 @@ const TUNE_DEFAULTS = {
    *   admin(🛠 밸런스)에서 되돌릴 수 있는 값이고, 좁히면 다시 모여 선다. */
   CAPTURE_RATE: 0.30, // 2026-08-22 — 0.12는 구청 안 2부대로도 139게임초가 걸렸다
   CAPTURE_PLAYER_W: 3, // 2026-08-23 — 주인공이 구청에 직접 서 있을 때 수비 1부대만큼 추가
-  CAPTURE_DECAY_RATE: 0.06, // 2026-08-22 — 옛 0.15는 점령 상승보다 빨리 진행도를 지웠다
+  CAPTURE_DECAY_RATE: 0.12, // 2026-08-26 — 무주둔 점령도도 공격보다 느린 범위에서 빠르게 지운다
+  CAPTURE_PUSHBACK_RATE: 0.20, // 2026-08-26 — 수비 초과 가중치 1당 점령도 되돌림
   OFFICE_RADIUS: 450,
   OFFICE_HEAL_RADIUS: 150, // 아군 성 부상병 회복 반경 — 점령·수비대 배치 반경과 분리
   // MINOR = ★1 동·동맹성의 소병력.
@@ -539,8 +540,9 @@ const TUNE_DEFAULTS = {
   TOHEO_MARCH_SEC: 20,          // 행진 시간(게임초) — 피해도 이 구간에 고르게 나뉜다
   TOHEO_MARCH_SPAN_M: 2600,     // 중심에서 앞뒤로 뻗는 직선 길이 — 지도 밖에서 들어와 밖으로 빠진다
   TOHEO_SMALL_PASS_M: 150,      // 소규모가 플레이어 옆을 스치는 거리
-  TOHEO_COL_GAP_M: 70,          // 좌우 열 간격(3열)
-  TOHEO_ROW_GAP_M: 90,          // 앞뒤 줄 간격
+  TOHEO_COL_GAP_M: 150,         // 좌우 열 간격 — 상용 줌에서 기병 시트가 겹치지 않게 한다
+  TOHEO_ROW_GAP_M: 170,         // 앞뒤 줄 간격
+  TOHEO_COLS: 4,                // 횡대 열 수 — 넓고 얕아야 쓸고 가는 대형으로 읽힌다
   TOHEO_SHAKE_PX: 6,            // 등장 순간 화면 흔들림 — hit_fx 의 흔들림 계통을 그대로 쓴다
   TOHEO_CAM_SEC: 4,             // 대규모 시선 이동 시간(실시간 초) — 이 동안 추적 카메라를 멈춘다
   TOHEO_CAM_FLY_MS: 900,        // 시선이 옮겨가는 데 걸리는 시간(실시간 ms)
@@ -780,6 +782,7 @@ const TUNE_GROUPS = [
     ['TOHEO_SMALL_PASS_M', '소규모 통과 거리', 'm — 플레이어 옆을 스치는 거리'],
     ['TOHEO_COL_GAP_M', '좌우 열 간격', 'm'],
     ['TOHEO_ROW_GAP_M', '앞뒤 줄 간격', 'm'],
+    ['TOHEO_COLS', '횡대 열 수', '개 — 넓을수록 쓸고 가는 느낌. 4가 12기·8기 모두 줄이 고르다'],
     ['TOHEO_SHAKE_PX', '등장 화면 흔들림', 'px'],
     ['TOHEO_CAM_SEC', '대규모 시선 이동', '실시간 초 — 이 동안 추적 카메라가 멈춘다'],
     ['TOHEO_CAM_FLY_MS', '시선 이동 속도', '실시간 ms'],
@@ -1030,6 +1033,7 @@ const TUNE_GROUPS = [
     ['CAPTURE_RATE', '초당 점령 상승', '가중치1 기준 — 구청 안에서는 부대당 가중치 3'],
     ['CAPTURE_PLAYER_W', '주인공 점령 가산', '수비 1부대 = 3 — 0이면 옛 동작'],
     ['CAPTURE_DECAY_RATE', '점령도 감소', '초당 — 공격이 끊겼을 때. 상승값보다 크면 잠깐 밀려도 다 녹는다'],
+    ['CAPTURE_PUSHBACK_RATE', '수비 되돌림', '초당/가중치 — 수비가 공격을 넘어선 만큼 점령도를 깎는다'],
     ['OFFICE_RADIUS', '거점 영향 반경', 'm(안에서 ×3)'],
     ['OFFICE_HEAL_RADIUS', '성 회복 반경', 'm — 아군 성 부상병 일괄 회복'],
     ['GARRISON_TROOPS', '수비대 병력', '명 — ★2 이상'],

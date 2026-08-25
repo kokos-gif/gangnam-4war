@@ -182,6 +182,15 @@ assert(advisorSource.includes("key: 'injured'")
     && advisorSource.includes("advisorTune('ADVISOR_RESEARCH_TIP_GOLD', 40)")
     && advisorSource.includes('Number(player.gold)'),
   '부상병 치료소·개발 조언의 조건이 빠졌다');
+const researchTipAt = advisorSource.indexOf("key: 'research'");
+const cavalryTipAt = advisorSource.indexOf("key: 'cavalry'");
+const endgameTipAt = advisorSource.indexOf("key: 'endgame'");
+assert(researchTipAt >= 0 && cavalryTipAt > researchTipAt && endgameTipAt > cavalryTipAt
+    && advisorSource.includes('전직하면 이동 ×1.67에 공격 +30%, 그리고 본성 공성이 열립니다.')
+    && advisorSource.includes('우상향의 끝은 언제나 남의 집 대문이었습니다.')
+    && advisorSource.includes('return !!player.elite && !player.mounted;')
+    && advisorSource.includes('return !!player.mounted;'),
+  '기병 전직·던전·공성 조언의 문안, 조건 또는 우선순위가 깨졌다');
 assert(advisorSource.includes('sessionStorage.getItem(`advisorSeen_${key}_v1`)')
     && advisorSource.includes('sessionStorage.setItem(`advisorSeen_${key}_v1`, \'1\')')
     && advisorSource.includes("tutorialModeActive()) return")
@@ -2005,7 +2014,7 @@ assert(indexSource.includes('tune_defaults.js?v=20260826-fix2'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
-assert(indexSource.includes('js/data.js?v=20260826-outskirt1'));
+assert(indexSource.includes('js/data.js?v=20260826-fix2'));
 assert(indexSource.includes('js/preheat.js?v=20260826-preheat3')
     && indexSource.includes('js/loop.js?v=20260826-toheo1')
     && indexSource.indexOf('js/preheat.js') < indexSource.indexOf('js/loop.js'));
@@ -2026,7 +2035,7 @@ assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/combat.js?v=20260826-skillfx2'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260825-goldcoin1'));
+assert(indexSource.includes('js/territory.js?v=20260826-fix2'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
@@ -2115,8 +2124,12 @@ assert(indexSource.includes('js/uimenu.js?v=20260823-narrow'));
 assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260824-fontstage1'));
 assert(indexSource.includes('js/wide_frame_theme.js?v=20260823-reviewfix1'));
 assert(tuneSource.includes('CAPTURE_RATE: 0.30'));
-assert(tuneSource.includes('CAPTURE_DECAY_RATE: 0.06'));
-assert(dataSource.includes('const DECAY_RATE = TUNE.CAPTURE_DECAY_RATE;'));
+assert(tuneSource.includes('CAPTURE_DECAY_RATE: 0.12')
+    && tuneSource.includes('CAPTURE_PUSHBACK_RATE: 0.20'));
+assert(dataSource.includes('const DECAY_RATE = TUNE.CAPTURE_DECAY_RATE;')
+    && dataSource.includes('const PUSHBACK_RATE = TUNE.CAPTURE_PUSHBACK_RATE;'));
+assert(territorySource.includes('const surplus = Math.max(0, defW - atkW);')
+    && territorySource.includes('(DECAY_RATE + surplus * PUSHBACK_RATE) * gdt'));
 assert(territorySource.includes('`점령 중 ${Math.min(100, Math.floor(st.progress))}%`'));
 assert(styleSource.includes('.gu-capture-status.contested { display: flex; }'));
 // 동물·괴물은 병력 단위를 쓰지 않는다.

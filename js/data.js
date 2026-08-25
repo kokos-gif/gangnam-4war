@@ -214,6 +214,7 @@ const OFFICE_RADIUS = TUNE.OFFICE_RADIUS;   // 구청 거점 반경(m) — 안�
 const OFFICE_HEAL_RADIUS = TUNE.OFFICE_HEAL_RADIUS || Math.min(OFFICE_RADIUS, 150); // 성 회복은 점령 반경보다 좁게
 const CAPTURE_RATE = TUNE.CAPTURE_RATE;   // 초당 영향력 상승 (가중치 1 기준, 게임초)
 const DECAY_RATE = TUNE.CAPTURE_DECAY_RATE;   // 공격 세력 없을 때 초당 감소
+const PUSHBACK_RATE = TUNE.CAPTURE_PUSHBACK_RATE; // 2026-08-26 — 수비 초과분이 점령도를 되돌리는 초당 속도
 
 const TYPES = {
   inf:   { name: '보병', eliteName: '특임보병', mountName: '기병',   icon: '⚔️', beats: 'arc'   },

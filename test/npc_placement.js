@@ -148,6 +148,15 @@ const G = loadGameJoined(TERRITORY_FILES.concat(['js/npcs.js']), `({
 
 const ToheoG = loadGameJoined(TERRITORY_FILES.concat(['js/toheo.js']), `({
   riderKinds: TOHEO_KINDS.slice(),
+  formationTune: { cols: TUNE.TOHEO_COLS, colGap: TUNE.TOHEO_COL_GAP_M, rowGap: TUNE.TOHEO_ROW_GAP_M },
+  formationProbe(count) {
+    const oldMap = map;
+    try {
+      map = {};
+      return toheoSpawnRiders({ heading: 0, from: [127, 37], to: [127.01, 37] }, count)
+        .map(rider => ({ lat: rider.lat, back: rider.back }));
+    } finally { map = oldMap; }
+  },
   strikeProbe() {
     const playerSq = { troops: 100, injured: 2, faction: 'player', dead: false, gauge: 0,
       renderGauge() { this.gauge++; } };
@@ -725,12 +734,22 @@ assert.deepStrictEqual(JSON.parse(JSON.stringify(ToheoG.resetProbe())), {
   removed: 1, elapsed: 0, smallAt: 300, bigAt: 900, camHoldUntil: 0, raid: null,
 }, '새 게임 초기화가 행렬 마커·게임초 타이머·카메라 보류를 남긴다');
 assert.deepStrictEqual(Array.from(ToheoG.riderKinds), ['saber', 'spear', 'mace', 'bow']);
+assert.deepStrictEqual(JSON.parse(JSON.stringify(ToheoG.formationTune)), {
+  cols: 4, colGap: 150, rowGap: 170,
+}, '토허족 횡대 TUNE 값이 바뀌었다');
+const toheoFormation = JSON.parse(JSON.stringify(ToheoG.formationProbe(12)));
+assert.deepStrictEqual(toheoFormation.map(r => r.lat),
+  [0, -225, -75, 75, 225, -225, -75, 75, 225, -225, -75, 75],
+  '토허족 4열 횡대가 좌우 대칭으로 펼쳐지지 않는다');
+assert.deepStrictEqual(toheoFormation.map(r => r.back),
+  [0, 170, 170, 170, 170, 340, 340, 340, 340, 510, 510, 510],
+  '토허족 12기가 족장+4+4+3의 넓고 얕은 줄로 배치되지 않는다');
 for (const kind of ['bow', 'chief', 'mace', 'saber', 'spear']) {
   assert(fs.existsSync(path.join(ROOT, 'img', 'sheet', 'npc', 'toheo', `toheo_big_${kind}_walking_sheet_A.png`)),
     `토허족 ${kind} 배포 시트가 없다`);
 }
 const advisorScriptAt = html.indexOf('<script src="js/advisor.js?v=20260826-fix2"></script>');
-const toheoScriptAt = html.indexOf('<script src="js/toheo.js?v=20260826-toheo1"></script>');
+const toheoScriptAt = html.indexOf('<script src="js/toheo.js?v=20260826-fix2"></script>');
 assert(advisorScriptAt >= 0 && toheoScriptAt > advisorScriptAt,
   '토허족 스크립트가 손절부인 배너 뒤에 로드되지 않는다');
 assert(/\.toheo-marker \{[^}]*pointer-events:\s*none/.test(css)

@@ -53,6 +53,25 @@ const ADVISOR_TIPS = Object.freeze([
       return (Number(player.gold) || 0) >= advisorTune('ADVISOR_RESEARCH_TIP_GOLD', 40);
     },
   }),
+  Object.freeze({
+    key: 'cavalry',
+    text: '특임대에 오르셨으면 이제 말에 오르실 때입니다. 진영의 기마훈련소에서 기병으로 '
+      + '전직하면 이동 ×1.67에 공격 +30%, 그리고 본성 공성이 열립니다. '
+      + '끝까지 가는 자만 아는 구간이 있는 법.',
+    ready() {
+      if (typeof player === 'undefined' || !player) return false;
+      return !!player.elite && !player.mounted;
+    },
+  }),
+  Object.freeze({
+    key: 'endgame',
+    text: '기병이 되셨으면 남은 길은 둘입니다. 지하 탑을 돌아 장비를 채우고, 그 다음이 '
+      + '적 본성 공성입니다. 우상향의 끝은 언제나 남의 집 대문이었습니다.',
+    ready() {
+      if (typeof player === 'undefined' || !player) return false;
+      return !!player.mounted;
+    },
+  }),
 ]);
 
 const advisorState = { mainElapsed: 0, lastShownAt: -Infinity, hideTimer: 0, wired: false };

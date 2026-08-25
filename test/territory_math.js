@@ -44,7 +44,7 @@ function contract(actual, expected, what) {
 }
 
 const G = loadGameJoined(TERRITORY_FILES, `({
-  GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG, CAPTURE_RATE, DECAY_RATE, TUNE,
+  GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG, CAPTURE_RATE, DECAY_RATE, PUSHBACK_RATE, TUNE,
   ALLY_MUL, dongPoints, inOwnArea, nearHanRiver, nearHanMain, pointInHanRiver, clampMoveBeforeHan,
   routeEntersHanRiver, haversine, DONG_ALIAS, dongShort,
   captureSwitchProbe: () => {
@@ -126,9 +126,35 @@ const G = loadGameJoined(TERRITORY_FILES, `({
       player = beforePlayer; enemies = beforeEnemies; guScanCd = beforeScan; log = beforeLog;
     }
   },
+  capturePushbackProbe: () => {
+    const beforePlayer = player, beforeEnemies = enemies, beforeScan = guScanCd;
+    let name = null, oldState;
+    try {
+      name = Object.keys(GU_OFFICE).find(n => n !== '용산구' && guFaction(n) !== playerKingdom);
+      const owner = guFaction(name), office = GU_OFFICE[name].slice();
+      oldState = guState[name];
+      const el = document.createElement('div');
+      guState[name] = { owner, attacker: playerKingdom, progress: 53, frontlineAdded: true,
+        holdLogged: false, barEl: el, fillEl: el, capLabelEl: null };
+      player = null;
+      enemies = [{ faction: 'enemy', kingdom: owner, state: 'idle', guName: name, pos: office }];
+      guScanCd = 1;
+      tickCapture(1, 0.1);
+      const defended = guState[name].progress;
+      enemies = [];
+      tickCapture(1, 0.1);
+      return { defended, unoccupied: guState[name].progress };
+    } finally {
+      if (name) {
+        if (oldState === undefined) delete guState[name];
+        else guState[name] = oldState;
+      }
+      player = beforePlayer; enemies = beforeEnemies; guScanCd = beforeScan;
+    }
+  },
 })`);
 
-const { GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG, CAPTURE_RATE, DECAY_RATE, TUNE,
+const { GU_OFFICE, GU_POINTS, SEOUL_GU, KINGDOMS, guFaction, isAlly, ALLY_DONG, CAPTURE_RATE, DECAY_RATE, PUSHBACK_RATE, TUNE,
         ALLY_MUL, dongPoints, inOwnArea, nearHanRiver, nearHanMain, pointInHanRiver, clampMoveBeforeHan,
         routeEntersHanRiver, haversine, DONG_ALIAS, dongShort } = G;
 
@@ -237,8 +263,13 @@ ok(heldCapture.progress === 0 && heldCapture.holdLogged && heldCapture.holdLogs 
   `수비 4부대 우세 때 점령도가 멈춘 이유를 한 번만 알려야 한다 (${JSON.stringify(heldCapture)})`);
 near(heldCapture.clearedProgress, 2.7,
   '수비 전멸 뒤 구청 위 주인공+영웅의 1게임초 점령도', 1e-9);
-ok(CAPTURE_RATE === 0.30 && DECAY_RATE === 0.06,
-  `전체 점령 상승·감소 노브가 바뀌었다 (상승 ${CAPTURE_RATE} · 감소 ${DECAY_RATE})`);
+const pushedBack = G.capturePushbackProbe();
+near(pushedBack.defended, 52.28,
+  '구청 안 수비 1부대가 53% 점령도를 1게임초 되돌린 결과', 1e-9);
+near(pushedBack.unoccupied, 52.16,
+  '수비가 사라진 뒤 1게임초 자연 감소 결과', 1e-9);
+ok(CAPTURE_RATE === 0.30 && DECAY_RATE === 0.12 && PUSHBACK_RATE === 0.20,
+  `점령 상승·자연 감소·수비 되돌림 노브가 바뀌었다 (상승 ${CAPTURE_RATE} · 감소 ${DECAY_RATE} · 수비 ${PUSHBACK_RATE})`);
 /* 2026-08-23 — 주인공이 성에 서 있어도 4부대 수비(12)는 못 민다.
  * 수비를 깬 뒤의 소요 시간만 짧아진다는 계약을 고정한다. */
 near(3 + TUNE.CAPTURE_PLAYER_W, 6, '구청 위 주인공 가중치');

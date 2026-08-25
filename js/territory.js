@@ -589,7 +589,11 @@ function tickCapture(gdt, dt) {
         log(`🛡 ${dongShort(name)} 수비대 ${n}부대가 버티고 있습니다 — 먼저 무너뜨려야 점령도가 오릅니다`, 't-battle');
       }
       if (!meHere) st.holdLogged = false;
-      st.progress = Math.max(0, st.progress - DECAY_RATE * gdt);
+      /* 2026-08-26 — 고정 감소만 쓰면 수비대를 늘려도 점령도를 되돌리는 속도가 같았다.
+       * 방어도 병력차에 비례시켜 아군 주둔이 점령 진행도를 실제로 밀어내게 한다. */
+      const surplus = Math.max(0, defW - atkW);
+      st.progress = Math.max(0, st.progress
+        - (DECAY_RATE + surplus * PUSHBACK_RATE) * gdt);
       if (st.progress === 0) { st.attacker = null; st.frontlineAdded = false; }
     }
     // 수비대가 밀려 점령도가 오를 때만 성 위에 0→100% 게이지를 표시한다.

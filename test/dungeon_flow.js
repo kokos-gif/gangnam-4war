@@ -695,11 +695,11 @@ ok(html.includes('js/wasd_move.js?v=20260826-toheo1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 갱신돼야 한다');
 ok(html.includes('tune_defaults.js?v=20260826-fix2'),
   '밸런스 기본값 캐시버스터가 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260826-outskirt1'),
+ok(html.includes('js/data.js?v=20260826-fix2'),
   '장군 이름 데이터 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/audio.js?v=20260824-fanfarehold1')
   && html.includes('js/mob.js?v=20260824-reviewfix1')
-  && html.includes('js/territory.js?v=20260825-goldcoin1')
+  && html.includes('js/territory.js?v=20260826-fix2')
   && html.includes('js/preheat.js?v=20260826-preheat3')
   && html.includes('js/loop.js?v=20260826-toheo1')
     && html.includes('js/quests.js?v=20260825-itemmeme1'),
