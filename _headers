@@ -1,0 +1,14 @@
+/*
+  X-Content-Type-Options: nosniff
+
+/
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://router.project-osrm.org; worker-src blob:; base-uri 'self'; frame-ancestors 'self'; object-src 'none'
+  Cache-Control: no-cache
+
+/index.html
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://router.project-osrm.org; worker-src blob:; base-uri 'self'; frame-ancestors 'self'; object-src 'none'
+  Cache-Control: no-cache
+
+/*.html
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org https://nominatim.openstreetmap.org https://routing.openstreetmap.de https://router.project-osrm.org; worker-src blob:; base-uri 'self'; frame-ancestors 'self'; object-src 'none'
+  Cache-Control: no-cache

@@ -41,15 +41,31 @@ const diagSource = readSrc(path.join(__dirname, '..', 'js', 'diag.js'));
 const dollSource = readSrc(path.join(__dirname, '..', 'js', 'doll.js'));
 const wasdSource = readSrc(path.join(__dirname, '..', 'js', 'wasd_move.js'));
 const indexV2ScriptSource = readSrc(path.join(__dirname, '..', 'js', 'index_v2.js'));
+const deployHeadersSource = readSrc(path.join(__dirname, '..', '_headers'));
+const deployBuild = require(path.join(__dirname, '..', 'tools', 'build_dist.js'));
 assert(fs.existsSync(path.join(__dirname, '..', 'map-style.json')), '오프라인 지도 폴백 map-style.json 누락');
 assert(indexV2Source.includes('js/index_v2.js?v=20260818-wasd1'));
 assert(indexV2ScriptSource.includes("location.replace('index.html?wasd=1' + location.hash)"));
 assert(indexSource.includes('js/wasd_move.js?v=20260824-attacklock1'));
-assert(utilSource.includes('function wasdMode()'));
+const wasdModeContract = /function wasdMode\(\) \{[\s\S]*?\n\}/.exec(utilSource)?.[0] || '';
+assert(wasdModeContract.includes('classic=1') && wasdModeContract.includes('return true;')
+    && !wasdModeContract.includes('index_v2\\.html') && !wasdModeContract.includes('dungeonActive'),
+  '기본 진입이 WASD 판이 아니거나 index_v2.html 경로에 의존한다');
 assert(utilSource.includes('const M_PER_DEG_LAT = 111320'));
 assert(utilSource.includes('function mPerDegLng(lat)'));
 assert(wasdSource.includes("if (typeof wasdMode !== 'function' || !wasdMode()) {"));
-assert(utilSource.includes("typeof dungeonActive === 'function' && dungeonActive()"));
+const forbiddenDeployEntries = new Set(['server.js', 'admin.html', 'test.html', 'index_test.html', 'test_sandbox.js']);
+assert(![...deployBuild.ROOT_FILES, ...deployBuild.TRACKED_DIRS].some(file => forbiddenDeployEntries.has(file)),
+  '정적 배포 허용목록에 개발 파일이 들어갔다');
+const deployHosts = [...new Set([...deployHeadersSource.matchAll(/https:\/\/([a-z0-9.-]+)/gi)].map(match => match[1]))].sort();
+assert(!deployHeadersSource.includes("'unsafe-eval'")
+    && /^\/$/m.test(deployHeadersSource) && /^\/index\.html$/m.test(deployHeadersSource)
+    && /^\/\*\.html$/m.test(deployHeadersSource),
+  '정적 CSP에 unsafe-eval이 있거나 루트·HTML 헤더 규칙이 빠졌다');
+assert.deepStrictEqual(deployHosts, [
+  'nominatim.openstreetmap.org', 'router.project-osrm.org',
+  'routing.openstreetmap.de', 'tiles.openfreemap.org',
+], '정적 CSP 외부 호스트가 실제 사용처 4곳과 다르다');
 assert(wasdSource.includes('function swapNavControl()'));
 assert(wasdSource.includes('map.removeControl(wasdNavControl)'));
 assert(wasdSource.includes("tune('WASD_CAM_YIELD_MAX_MS', 2200)"));
@@ -1638,7 +1654,7 @@ assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260820-skillshake1'));
 assert(indexSource.includes('style.css?v=20260825-bldwebp1'));
-assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
+assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(audioSource.includes('fetch(path)'));
@@ -1740,7 +1756,7 @@ assert(indexSource.includes('tune_defaults.js?v=20260825-npctalk1'));
 assert(indexSource.includes('item_defs.js?v=20260823-signpad'));
 assert(indexSource.includes('js/data.js?v=20260824-meme3'));
 assert(indexSource.includes('js/loop.js?v=20260823-signpad'));
-assert(indexSource.includes('js/util.js?v=20260821-arrowanchor1'));
+assert(indexSource.includes('js/util.js?v=20260825-wasddefault1'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
 assert(indexSource.includes('js/combat.js?v=20260823-fallbackmp1'));

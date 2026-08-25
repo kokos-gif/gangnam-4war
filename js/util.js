@@ -6,13 +6,11 @@
  * =================================================================== */
 'use strict';
 
-/* ⌨ 이 판이 WASD 판인가 (2026-08-18 대개편)
- * 원판(길 따라가기)과 WASD 판을 나란히 띄워 비교하기 위한 스위치다.
- * 게임 파일은 한 벌뿐이고, 동작이 갈려야 하는 곳은 전부 이 함수 하나를 본다.
- * 켜는 법: index_v2.html 로 들어오거나, 주소에 ?wasd=1 을 붙인다. */
+/* 2026-08-25 — 정적 배포의 기본 착지점을 WASD 판으로 옮긴다.
+ * 원판(길 따라가기)은 사라지지 않고 주소에 ?classic=1을 붙였을 때만 연다. */
 function wasdMode() {
-  return /index_v2\.html$/i.test(location.pathname) || /[?&]wasd=1/.test(location.search)
-    || (typeof dungeonActive === 'function' && dungeonActive());
+  if (/[?&]classic=1/.test(location.search)) return false;
+  return true;
 }
 
 /* ==================== 유틸 ==================== */
