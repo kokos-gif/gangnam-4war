@@ -19,8 +19,8 @@ const ROOT_FILES = Object.freeze([
   'index_v2.html',
 ]);
 const HEADER_FILE = '_headers';
-const EXPECTED_TRACKED_DIR_FILES = 543;   // 2026-08-25 — 화살 그림(hwasal.webp) 1개 추가
-const EXPECTED_TRACKED_DIR_MIB = 130.0;   // 2026-08-25 — 압구정 궁병 기병 sk3·sk4 진짜 그림 +1.48MiB
+const EXPECTED_TRACKED_DIR_FILES = 545;   // 2026-08-25 — big_dokkaebi 걷기·공격 2장 복구
+const EXPECTED_TRACKED_DIR_MIB = 131.0;   // 2026-08-25 — 위 2장 +0.95MiB
 const TRACKED_DIR_MIB_TOLERANCE = 1;
 const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;
 

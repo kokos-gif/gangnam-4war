@@ -30,6 +30,8 @@ function preheatMobAtkUrls() {
       urls.push(`img/sheet/mob/${sheet.fam}/boss_${prefix}${sheet.fam}_atk_sheet_A.png`);
     }
   }
+  // 2026-08-25 — raid.js 가 강제하는 변종은 MOB_TYPES 목록에 없어 위 반복이 못 집는다.
+  urls.push('img/sheet/mob/dokkaebi/big_dokkaebi_atk_sheet_A.png');
   return urls;
 }
 

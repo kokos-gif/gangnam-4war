@@ -1837,12 +1837,12 @@ assert(indexSource.includes('style.css?v=20260826-arrow1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-outskirt1'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-outskirt2'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
 assert(indexSource.includes('js/data.js?v=20260826-outskirt1'));
-assert(indexSource.includes('js/preheat.js?v=20260826-preheat2')
+assert(indexSource.includes('js/preheat.js?v=20260826-preheat3')
     && indexSource.includes('js/loop.js?v=20260826-preheat1')
     && indexSource.indexOf('js/preheat.js') < indexSource.indexOf('js/loop.js'));
 assert(loopSource.includes("typeof preheatCombatSheets === 'function'")
@@ -1852,6 +1852,7 @@ assert(preheatSource.includes('const preheatKeep = []')
     && preheatSource.includes("const prefix = variant ? `${variant}_` : '';")
     && preheatSource.includes('${prefix}${sheet.fam}_atk_sheet_A.png')
     && preheatSource.includes('boss_${prefix}${sheet.fam}_atk_sheet_A.png')
+    && preheatSource.includes("urls.push('img/sheet/mob/dokkaebi/big_dokkaebi_atk_sheet_A.png')")
     && preheatSource.includes('setTimeout(next, 30)')
     && preheatSource.includes("const SKIP = ['img/png/vill.png', 'img/png/vill_barr.png', 'img/png/upmyun.png'];")
     && preheatSource.includes('.filter(url => !SKIP.includes(url))')

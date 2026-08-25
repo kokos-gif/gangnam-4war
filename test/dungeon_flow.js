@@ -661,6 +661,15 @@ ok(JSON.stringify(Array.from(dokkaebiSheet.boss)) === JSON.stringify(['big'])
   `돈깨비왕 전용 시트 목록이 비면 왕이 수행원 그림을 쓴다 (${JSON.stringify(dokkaebiSheet)})`);
 ok(Object.values(bigDokkaebiSheets).every(v => !dokkaebiSheet.vars.includes(v)),
   `새 도깨비 6종이 돈깨비 변종 목록에 섞이면 층별 배치가 무작위로 흐트러진다 (${JSON.stringify(dokkaebiSheet.vars)})`);
+/* 2026-08-25 — js/raid.js 가 수도 순찰 수행원을 sheetVariant:'big' 으로 강제한다.
+ * 이 경로는 소스에 문자열로 없어(fam+변종을 런타임에 이어 붙인다) 파일명 grep 으로는
+ * 참조 0건으로 보인다 — 실제로 2026-08-25 에 '안 쓰는 그림'으로 지워져 수행원 8명이
+ * 통째로 투명해졌다. dokkaebi.sheet 에는 optional 이 없어 이모지 폴백도 못 한다. */
+for (const act of ['walking', 'atk']) {
+  const rel = `img/sheet/mob/dokkaebi/big_dokkaebi_${act}_sheet_A.png`;
+  ok(fs.existsSync(path.join(ROOT, ...rel.split('/'))),
+    `${rel} 은 raid.js 가 sheetVariant:'big' 으로 강제해 쓰는 파일이라 지우면 수행원이 투명해진다`);
+}
 ok((t1.mobs || []).filter(row => row.key === 'dokkaebi').every(row => !row.boss),
   'T1 돈깨비 목록에 왕 몹이 들어가면 안 된다');
 
@@ -684,14 +693,14 @@ ok(html.includes('style.css?v=20260826-arrow1')
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260825-spearmob1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 갱신돼야 한다');
-ok(html.includes('tune_defaults.js?v=20260826-outskirt1'),
+ok(html.includes('tune_defaults.js?v=20260826-outskirt2'),
   '밸런스 기본값 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/data.js?v=20260826-outskirt1'),
   '장군 이름 데이터 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/audio.js?v=20260824-fanfarehold1')
   && html.includes('js/mob.js?v=20260824-reviewfix1')
   && html.includes('js/territory.js?v=20260825-goldcoin1')
-  && html.includes('js/preheat.js?v=20260826-preheat2')
+  && html.includes('js/preheat.js?v=20260826-preheat3')
   && html.includes('js/loop.js?v=20260826-preheat1')
     && html.includes('js/quests.js?v=20260825-itemmeme1'),
   '던전 좌표·몹 피해·벽 판정 스크립트의 캐시버스터가 함께 갱신돼야 한다');
