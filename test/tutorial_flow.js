@@ -2068,7 +2068,7 @@ assert(indexSource.includes('style.css?v=20260826-fix2'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-sfx2'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-aoe1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
@@ -2091,7 +2091,7 @@ assert(preheatSource.includes('const preheatKeep = []')
 assert(indexSource.includes('js/util.js?v=20260826-fix2'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
-assert(indexSource.includes('js/combat.js?v=20260826-sfx1'));
+assert(indexSource.includes('js/combat.js?v=20260826-aoe1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
@@ -2217,7 +2217,7 @@ assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MIN_M ?? 520"));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MAX_M ?? 700"));
 assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, spawnMinM, spawnMaxM)'));
-assert(indexSource.includes('js/combat.js?v=20260826-sfx1'));
+assert(indexSource.includes('js/combat.js?v=20260826-aoe1'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));

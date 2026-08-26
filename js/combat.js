@@ -767,6 +767,11 @@ function playerSkill2MobDamage(attacker) {
   return Math.max(1, Math.round((TUNE.MOB_PLAYER_DMG || 1) * attacker.atkMul * (TUNE.SKILL2_DMG_MUL ?? 2.5)));
 }
 function playerSkill2Radius() { return Math.max(1, TUNE.SKILL2_RADIUS || 60); }
+/* 2026-08-26 — 플레이어 광역기를 넓혀도 적군 난이도가 함께 뛰지 않도록 반경을 분리한다. */
+function enemySkill2Radius() {
+  return Math.max(1, typeof TUNE === 'object'
+    ? (TUNE.ENEMY_SKILL2_RADIUS ?? TUNE.SKILL2_RADIUS ?? 60) : 60);
+}
 function playerSkill2Cooldown() { return TUNE.SKILL2_COOLDOWN || 5; }
 function playerSkill2CooldownRemain() {
   return player ? Math.max(0, (player.skill2ReadyAt || 0) - gameTime) : 0;
@@ -786,7 +791,7 @@ function enemySkillDamageMul(skillNo) {
   return playerMul * Math.max(0, enemyMul);
 }
 function enemySkillAreaTargets(caster) {
-  const kingdom = squadKingdom(caster), radius = playerSkill2Radius();
+  const kingdom = squadKingdom(caster), radius = enemySkill2Radius();
   const all = (player ? [player] : []).concat(enemies || []);
   return all.filter(target => target && target !== caster
     && target.state !== 'dead' && target.state !== 'retreat'

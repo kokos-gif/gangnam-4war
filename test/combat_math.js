@@ -484,7 +484,15 @@ near(rollCombatShownDamage(100, 2, () => 0.5), 200, '치명타 화면 숫자는 
 near(playerSkill1Cost(), TUNE.MP_MAX * TUNE.SKILL1_MP_COST, '스킬1 공력 소모는 TUNE 비율을 따른다');
 near(playerSkill2Cost(), TUNE.MP_MAX * TUNE.SKILL2_MP_COST, '스킬2 공력 소모는 TUNE 비율을 따른다');
 near(playerSkill2Radius(), TUNE.SKILL2_RADIUS, '스킬2 광역 반경은 TUNE 값을 따른다');
-near(TUNE.SKILL2_RADIUS, 60, '스킬2 광역 반경은 60m');
+near(TUNE.SKILL2_RADIUS, 140, '스킬2 광역 반경은 140m');
+/* 2026-08-26 — 광역기가 평타보다 좁아지는 회귀를 마창병의 120m 상한으로 막는다. */
+ok(TUNE.SKILL2_RADIUS > TUNE.SPEAR_RANGE * TUNE.CAV_ATK_RANGE_MUL,
+  `스킬2 반경(${TUNE.SKILL2_RADIUS}m)이 마창병 평타(${TUNE.SPEAR_RANGE * TUNE.CAV_ATK_RANGE_MUL}m)보다 좁다`);
+ok(TUNE.ENEMY_SKILL2_RADIUS <= TUNE.SKILL2_RADIUS,
+  '적군 광역 반경이 플레이어보다 넓다 — 난이도가 조용히 뒤집힌다');
+const combatSource = readSrc(path.join(__dirname, '..', 'js', 'combat.js'));
+ok(/const kingdom = squadKingdom\(caster\), radius = enemySkill2Radius\(\);/.test(combatSource),
+  '적군 광역기가 아직 플레이어 반경을 공유한다');
 near(playerSkill2MobDamage({ atkMul: 1 }), Math.round(TUNE.MOB_PLAYER_DMG * TUNE.SKILL2_DMG_MUL),
   '몹 대상 스킬2도 일반 몹 공격력의 스킬 배수를 따른다');
 near(playerSkill1MobDamage({ atkMul: 1 }), Math.round(TUNE.MOB_PLAYER_DMG * TUNE.SKILL1_DMG_MUL),
@@ -1449,7 +1457,7 @@ ok(skill3TimerReset.before.immediate === 0 && skill3TimerReset.before.fired === 
 const skillRingReset = G.skillRingResetProbe();
 ok(skillRingReset.before.pending === 3 && skillRingReset.before.queued === 3
     && skillRingReset.before.rings.map(x => x.cls).join(',') === 'skill2-ring ring-s1,skill2-ring,skill2-ring ring-s3'
-    && skillRingReset.before.rings.map(x => x.radius).join(',') === '26.0px,60.0px,44.0px'
+    && skillRingReset.before.rings.map(x => x.radius).join(',') === `26.0px,${TUNE.SKILL2_RADIUS.toFixed(1)}px,44.0px`
     && skillRingReset.pending === 0 && skillRingReset.queued === 0 && skillRingReset.removed === 3,
   '스킬1·2·3 링의 반경·색상 클래스 또는 resetHitFx 수명주기 정리가 깨졌다');
 const skillCasterReset = G.skillCasterResetProbe();
