@@ -1888,7 +1888,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260826-sfx2'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
-assert(indexSource.includes('style.css?v=20260826-fix2'));
+assert(indexSource.includes('style.css?v=20260826-ambient1'));
 assert(styleSource.includes('--arrow-len: 60px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -2064,7 +2064,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-fix2'));
+assert(indexSource.includes('style.css?v=20260826-ambient1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -2709,6 +2709,19 @@ assert(styleSource.includes('@keyframes intro-ring'), '충격파 고리가 없�
 assert(styleSource.includes('@keyframes intro-sheen'), '로고 금빛 반짝임이 없다');
 assert(styleSource.includes('@keyframes intro-mote'), '떠다니는 티끌이 없다');
 assert(styleSource.includes('@keyframes intro-auto-drain'), '자동 진행 진행막대가 없다');
+/* 2026-08-26 — CSS 전용 앰비언트의 층·흔들림·바람·결말 입자가 빠지는 회귀를 막는다. */
+assert(styleSource.includes('@keyframes intro-mote-sway'),
+  '티끌이 좌우로 안 흔들린다 — 직선 낙하는 눈이 배경 노이즈로 흘려 버린다');
+assert(indexSource.includes('id="intro-motes-near"'),
+  '근경 티끌 층이 없다 — 한 층뿐이면 깊이가 안 생긴다');
+assert((indexSource.match(/<i style="--x:/g) || []).length >= 18,
+  '티끌 수가 다시 줄었다 — 9개로는 화면에 평균 2~3개만 보인다');
+assert(styleSource.includes('@keyframes pick-wind-blow') && indexSource.includes('id="pick-wind"'),
+  '카드 화면 바람이 없다 — 카드가 펼쳐진 뒤 완전한 정지화면이 된다');
+assert(styleSource.includes('#pick-overlay.skipped #pick-wind i'),
+  '건너뛰기의 `*` 규칙이 바람을 .001s 무한 반복으로 만든다 — 스트로브가 된다');
+assert(indexSource.includes('id="siege-embers"') && indexSource.includes('id="gameover-ash"'),
+  '결말 화면 입자가 배선되지 않았다');
 assert(styleSource.includes('#intro-bg::before'),
   '배경 시차와 줌이 같은 요소에 겹쳐 있다 — transform 이 서로를 덮는다');
 assert(styleSource.includes('min(41vw, 73vh)'),
@@ -2974,7 +2987,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-fix2')
+assert(indexSource.includes('style.css?v=20260826-ambient1')
     && indexSource.includes('js/audio.js?v=20260826-sfx2')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

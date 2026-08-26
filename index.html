@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>강남 4국지 — 강남에서 한판 붙자</title>
 <link href="vendor/maplibre-gl/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=20260826-fix2" rel="stylesheet">
+<link href="style.css?v=20260826-ambient1" rel="stylesheet">
 <link href="img/ui/wide_frames/frame-themes.css?v=20260824-fontstage1" rel="stylesheet">
 <!-- 에셋 툴(char_make_tool)이 통째로 쓰는 파일. 손으로 고치지 말 것 —
      UI 작업대의 [게임에 넣기] 가 그림 경로와 9분할 숫자를 여기 적는다. -->
@@ -34,15 +34,19 @@
 <div id="intro-overlay" class="hidden" aria-label="강남 4국지 메인 화면">
   <div id="intro-bg" aria-hidden="true"></div>
   <div id="intro-motes" aria-hidden="true">
-    <i style="--x:7%;--d:0s;--t:12s;--s:1"></i>
-    <i style="--x:19%;--d:-3.4s;--t:15s;--s:.6"></i>
-    <i style="--x:31%;--d:-7.1s;--t:11s;--s:.8"></i>
-    <i style="--x:44%;--d:-1.8s;--t:17s;--s:.5"></i>
-    <i style="--x:57%;--d:-9.6s;--t:13s;--s:.9"></i>
-    <i style="--x:68%;--d:-5.2s;--t:16s;--s:.6"></i>
-    <i style="--x:79%;--d:-11.3s;--t:12s;--s:.8"></i>
-    <i style="--x:88%;--d:-2.6s;--t:18s;--s:.5"></i>
-    <i style="--x:95%;--d:-8.4s;--t:14s;--s:.7"></i>
+    <i style="--x:4%;--d:-6.2s;--t:16s;--s:.55"><b></b></i>
+    <i style="--x:11%;--d:-13.4s;--t:19s;--s:.42"><b></b></i>
+    <i style="--x:19%;--d:-3.4s;--t:15s;--s:.68"><b></b></i>
+    <i style="--x:26%;--d:-9.8s;--t:17s;--s:.5"><b></b></i>
+    <i style="--x:33%;--d:-7.1s;--t:12s;--s:.82"><b></b></i>
+    <i style="--x:41%;--d:-16.5s;--t:18s;--s:.46"><b></b></i>
+    <i style="--x:48%;--d:-1.8s;--t:14s;--s:.6"><b></b></i>
+    <i style="--x:57%;--d:-9.6s;--t:13s;--s:.9"><b></b></i>
+    <i style="--x:64%;--d:-4.7s;--t:16s;--s:.52"><b></b></i>
+    <i style="--x:72%;--d:-11.3s;--t:12s;--s:.76"><b></b></i>
+    <i style="--x:80%;--d:-2.6s;--t:19s;--s:.44"><b></b></i>
+    <i style="--x:88%;--d:-14.9s;--t:15s;--s:.66"><b></b></i>
+    <i style="--x:95%;--d:-8.4s;--t:17s;--s:.58"><b></b></i>
   </div>
   <div id="intro-ring" aria-hidden="true"></div>
   <div id="intro-ink" aria-hidden="true"></div>
@@ -53,6 +57,14 @@
     <!-- 붓글씨 — 마스크가 왼쪽부터 걷히며 쓰이고, 붓끝 빛이 경계를 따라간다. -->
     <img id="intro-cali" src="img/ui/intro/cali.png" alt="강남에서 한판 붙자!!">
     <div id="intro-cali-tip"></div>
+  </div>
+  <!-- 2026-08-26 — 로고 앞을 지나는 근경 티끌로 깊이를 만들고 메뉴보다 앞서 배치해 글씨를 가리지 않는다. -->
+  <div id="intro-motes-near" aria-hidden="true">
+    <i style="--x:9%;--d:-3.1s;--t:9s;--s:.9"><b></b></i>
+    <i style="--x:31%;--d:-7.6s;--t:11s;--s:.7"><b></b></i>
+    <i style="--x:53%;--d:-1.2s;--t:8s;--s:1.1"><b></b></i>
+    <i style="--x:69%;--d:-9.4s;--t:10s;--s:.8"><b></b></i>
+    <i style="--x:86%;--d:-5.5s;--t:9.5s;--s:1"><b></b></i>
   </div>
   <div id="intro-flash" aria-hidden="true"></div>
   <div id="intro-menu">
@@ -70,6 +82,19 @@
      .type-choice 3버튼과 #tutorial-begin-btn 을 그대로 유지한다. -->
 <div id="pick-overlay" class="hidden" aria-label="국가와 병종 선택">
   <div id="pick-bg" aria-hidden="true"></div>
+  <!-- 2026-08-26 — 카드가 펼쳐진 뒤에도 화면이 살아 있도록 카드 아래에 가로 바람을 둔다. -->
+  <div id="pick-wind" aria-hidden="true">
+    <i style="--y:14%;--d:-2.4s;--t:9s;--s:.8"><b></b></i>
+    <i style="--y:23%;--d:-7.9s;--t:12s;--s:.55"><b></b></i>
+    <i style="--y:35%;--d:-4.1s;--t:8s;--s:1"><b></b></i>
+    <i style="--y:44%;--d:-11.2s;--t:14s;--s:.45"><b></b></i>
+    <i style="--y:52%;--d:-1.3s;--t:10s;--s:.72"><b></b></i>
+    <i style="--y:61%;--d:-6.6s;--t:11s;--s:.6"><b></b></i>
+    <i style="--y:70%;--d:-9.8s;--t:8.5s;--s:.9"><b></b></i>
+    <i style="--y:79%;--d:-3.5s;--t:13s;--s:.5"><b></b></i>
+    <i style="--y:88%;--d:-12.7s;--t:10.5s;--s:.78"><b></b></i>
+    <i style="--y:95%;--d:-5.2s;--t:9.5s;--s:.62"><b></b></i>
+  </div>
 
   <p id="pick-hint">출정할 국가를 고르시오</p>
 
@@ -337,6 +362,17 @@
 
 <div id="siege-ending" class="tutorial-overlay hidden" role="dialog" aria-modal="true"
   aria-labelledby="siege-ending-title" aria-describedby="siege-ending-card">
+  <div id="siege-embers" aria-hidden="true">
+    <i style="--x:6%;--d:-2.2s;--t:7s;--s:.7"><b></b></i>
+    <i style="--x:17%;--d:-6.8s;--t:9s;--s:.5"><b></b></i>
+    <i style="--x:28%;--d:-1.1s;--t:8s;--s:.95"><b></b></i>
+    <i style="--x:39%;--d:-5.4s;--t:10s;--s:.6"><b></b></i>
+    <i style="--x:52%;--d:-8.3s;--t:7.5s;--s:.8"><b></b></i>
+    <i style="--x:63%;--d:-3.7s;--t:9.5s;--s:.55"><b></b></i>
+    <i style="--x:74%;--d:-7.1s;--t:8.5s;--s:1"><b></b></i>
+    <i style="--x:85%;--d:-4.5s;--t:11s;--s:.65"><b></b></i>
+    <i style="--x:94%;--d:-9.6s;--t:8s;--s:.75"><b></b></i>
+  </div>
   <div class="tutorial-box siege-ending-box">
     <p class="tutorial-kicker">본성 함락</p>
     <h1 id="siege-ending-title">본성 함락 — 강남 4국지</h1>
@@ -410,6 +446,15 @@
 
 <!-- 퇴각·전멸 뒤 현재 전장을 유지하는 부활 안내 -->
 <div id="gameover-overlay" class="hidden">
+  <div id="gameover-ash" aria-hidden="true">
+    <i style="--x:9%;--d:-4.3s;--t:12s;--s:.6"><b></b></i>
+    <i style="--x:24%;--d:-9.1s;--t:15s;--s:.45"><b></b></i>
+    <i style="--x:38%;--d:-1.7s;--t:13s;--s:.75"><b></b></i>
+    <i style="--x:51%;--d:-6.5s;--t:11s;--s:.55"><b></b></i>
+    <i style="--x:66%;--d:-11.8s;--t:14s;--s:.68"><b></b></i>
+    <i style="--x:81%;--d:-3.2s;--t:12.5s;--s:.5"><b></b></i>
+    <i style="--x:92%;--d:-8.4s;--t:16s;--s:.62"><b></b></i>
+  </div>
   <div class="start-box">
     <h1 id="gameover-title">퇴각 후 재정비</h1>
     <p id="gameover-desc"></p>

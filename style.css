@@ -272,20 +272,41 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
                                rgba(6,9,16,0) 52%, rgba(6,9,16,.78) 100%);
 }
 
-#intro-motes { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
-#intro-motes i {
-  position: absolute; top: -8%; left: var(--x);
-  width: calc(7px * var(--s)); height: calc(7px * var(--s));
-  border-radius: 60% 0 60% 60%;
-  background: rgba(255, 231, 172, .62);
-  filter: blur(.5px);
+/* 2026-08-26 — 티끌을 로고 앞뒤 두 층으로 나누고 크기·광채·흔들림을 올려 빛가루로 읽히게 한다.
+ * 낙하는 바깥 i, 흔들림은 안쪽 b가 맡아 두 transform이 서로를 덮지 않게 한다. */
+#intro-motes, #intro-motes-near {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+}
+#intro-motes { z-index: 2; }
+#intro-motes-near { z-index: 4; }
+#intro-motes i, #intro-motes-near i {
+  position: absolute; top: -10%; left: var(--x);
   animation: intro-mote var(--t) linear var(--d) infinite;
 }
+#intro-motes i > b, #intro-motes-near i > b {
+  display: block;
+  width: calc(7px * var(--s)); height: calc(7px * var(--s));
+  border-radius: 60% 0 60% 60%;
+  background: rgba(255, 235, 186, .78);
+  box-shadow: 0 0 calc(8px * var(--s)) rgba(255, 214, 132, .55);
+  animation: intro-mote-sway calc(var(--t) / 3.4) ease-in-out var(--d) infinite alternate;
+}
+#intro-motes i > b { opacity: .66; filter: blur(.7px); }
+#intro-motes-near i > b {
+  width: calc(13px * var(--s)); height: calc(13px * var(--s));
+  background: rgba(255, 240, 202, .9);
+  box-shadow: 0 0 calc(16px * var(--s)) rgba(255, 206, 112, .7);
+  filter: blur(1.4px);
+}
 @keyframes intro-mote {
-  0%   { transform: translate3d(0, 0, 0) rotate(0deg); opacity: 0; }
-  9%   { opacity: .9; }
-  88%  { opacity: .7; }
-  100% { transform: translate3d(52px, 122vh, 0) rotate(520deg); opacity: 0; }
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  7%   { opacity: 1; }
+  86%  { opacity: 1; }
+  100% { transform: translate3d(0, 128vh, 0); opacity: 0; }
+}
+@keyframes intro-mote-sway {
+  from { transform: translate3d(-26px, 0, 0) rotate(-40deg); }
+  to   { transform: translate3d(26px, 0, 0) rotate(210deg); }
 }
 
 #intro-ring {
@@ -510,7 +531,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
   #intro-overlay { animation: none; }
   #intro-bg::before { animation: none; transform: scale(1.05); }
   #intro-logo { animation: none; transform: translate(-50%, -50%); }
-  #intro-sheen, #intro-ring, #intro-flash, #intro-motes,
+  #intro-sheen, #intro-ring, #intro-flash, #intro-motes, #intro-motes-near,
   #intro-ink, #intro-dust, #intro-cali-tip { display: none; }
   #intro-cali {
     animation: none;
@@ -545,19 +566,64 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 #pick-overlay.skipped * { animation-delay: 0s !important; animation-duration: .001s !important; }
 @media (prefers-reduced-motion: reduce) {
   #pick-overlay * { animation-delay: 0s !important; animation-duration: .001s !important; }
+  #pick-bg::before { animation: none; transform: scale(1.02); }
+  #pick-wind { display: none; }
 }
 #pick-bg {
   position: absolute; inset: 0; z-index: 0;
-  background: url('img/ui/intro/pick_bg.webp') center/cover no-repeat;
   animation: pick-bg-in .5s ease-out .1s both;
+}
+/* 2026-08-26 — 바깥은 등장, 의사요소는 느린 드리프트를 맡아 transform 충돌과 빈 가장자리를 막는다. */
+#pick-bg::before {
+  content: ''; position: absolute; inset: -3%;
+  background: url('img/ui/intro/pick_bg.webp') center/cover no-repeat;
+  animation: pick-bg-drift 30s ease-in-out .6s infinite alternate;
 }
 @keyframes pick-bg-in {
   from { opacity: 0; transform: scale(1.04); }
   to { opacity: 1; transform: scale(1); }
 }
+@keyframes pick-bg-drift {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to   { transform: scale(1.06) translate3d(-1.4%, -.8%, 0); }
+}
 #pick-overlay::after {
   content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(to bottom, rgba(10,12,18,0) 42%, rgba(10,12,18,.58) 100%);
+}
+/* 2026-08-26 — 카드가 펼쳐진 뒤의 정지감을 줄이도록 카드 아래에 가로 바람을 둔다. */
+#pick-wind {
+  position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none;
+}
+#pick-wind i {
+  position: absolute; left: -8%; top: var(--y);
+  animation: pick-wind-blow var(--t) linear var(--d) infinite;
+}
+#pick-wind i > b {
+  display: block;
+  width: calc(9px * var(--s)); height: calc(9px * var(--s));
+  border-radius: 60% 0 60% 60%;
+  background: rgba(255, 234, 190, .72);
+  box-shadow: 0 0 calc(11px * var(--s)) rgba(246, 200, 120, .5);
+  filter: blur(.8px);
+  animation: pick-wind-bob calc(var(--t) / 2.6) ease-in-out var(--d) infinite alternate;
+}
+@keyframes pick-wind-blow {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  8%   { opacity: 1; }
+  84%  { opacity: 1; }
+  100% { transform: translate3d(118vw, -13vh, 0); opacity: 0; }
+}
+@keyframes pick-wind-bob {
+  from { transform: translate3d(0, -15px, 0) rotate(-30deg); }
+  to   { transform: translate3d(0, 15px, 0) rotate(255deg); }
+}
+/* 2026-08-26 — 건너뛰기의 .001s 규칙이 무한 바람을 스트로브로 만들지 않게 원래 시간을 복구한다. */
+#pick-overlay.skipped #pick-wind i {
+  animation-duration: var(--t) !important; animation-delay: var(--d) !important;
+}
+#pick-overlay.skipped #pick-wind i > b {
+  animation-duration: calc(var(--t) / 2.6) !important; animation-delay: var(--d) !important;
 }
 #pick-hint {
   /* 2026-08-24 — 화면 비율이 아니라 카드 위끝에서 거꾸로 매달아 간격을 유지한다. */
@@ -3513,6 +3579,58 @@ body.in-dungeon .dungeon-stairs {
 }
 .siege-ending-box { min-height: 280px; }
 #siege-ending-card { margin: 18px 0; padding: 18px; border-radius: 11px; background: rgba(255,255,255,.07); line-height: 1.75; }
+/* 2026-08-26 — 승리는 금빛 상승, 패배는 잿가루 낙하로 결말의 정지감을 줄인다. */
+#siege-embers, #gameover-ash {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+}
+#siege-embers i, #gameover-ash i { position: absolute; left: var(--x); }
+#siege-embers i { bottom: -8%; animation: ending-rise var(--t) linear var(--d) infinite; }
+#gameover-ash i { top: -8%; animation: ending-fall var(--t) linear var(--d) infinite; }
+#siege-embers i > b, #gameover-ash i > b {
+  display: block;
+  width: calc(8px * var(--s)); height: calc(8px * var(--s));
+  border-radius: 60% 0 60% 60%;
+  animation: ending-sway calc(var(--t) / 3) ease-in-out var(--d) infinite alternate;
+}
+#siege-embers i > b {
+  background: rgba(255, 226, 150, .85);
+  box-shadow: 0 0 calc(13px * var(--s)) rgba(255, 190, 90, .75);
+  filter: blur(.6px);
+}
+#gameover-ash i > b {
+  background: rgba(196, 200, 210, .5);
+  filter: blur(1.1px);
+}
+@keyframes ending-rise {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  10%  { opacity: 1; }
+  78%  { opacity: .85; }
+  100% { transform: translate3d(0, -114vh, 0); opacity: 0; }
+}
+@keyframes ending-fall {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  12%  { opacity: 1; }
+  80%  { opacity: .7; }
+  100% { transform: translate3d(0, 118vh, 0); opacity: 0; }
+}
+@keyframes ending-sway {
+  from { transform: translate3d(-18px, 0, 0) rotate(-25deg); }
+  to   { transform: translate3d(18px, 0, 0) rotate(200deg); }
+}
+#siege-ending::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(58% 46% at 50% 50%,
+    rgba(255, 214, 130, .5), rgba(255, 214, 130, 0) 70%);
+  animation: ending-bloom 1.15s ease-out both;
+}
+@keyframes ending-bloom {
+  0%   { opacity: 0; transform: scale(.7); }
+  22%  { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #siege-embers, #gameover-ash, #siege-ending::before { display: none; }
+}
 .tutorial-capture-marker { font-size: 52px; filter: drop-shadow(0 0 12px #f5cf63); }
 .tutorial-mode .unit .name-tag { padding: 2px 5px; font-size: max(var(--nametag-min), calc(var(--fs-2xs) * var(--nametag-scale))); }
 /* 2026-08-24 — 훈련장에서 병사 이름표만 줄어 도사 이름판이 혼자 커 보였다. */
