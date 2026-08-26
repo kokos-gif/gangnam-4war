@@ -109,12 +109,15 @@ button, input, select, textarea { font-family: inherit; }
    * ⚠ js/squad.js 의 skillMotionMs 가 이 값 + 30ms 를 모션 클래스 길이로 쓴다.
    *   그쪽은 고치지 않는다 — 변수를 읽으므로 저절로 450ms 로 따라온다. */
   --char-sk2: .42s;
-  /* 궁병 sk2 전용 — 4칸 × 70ms. 2026-08-26 불화살 재배치로 궁병만 칸이 4개다.
-   * 클래스는 450ms 붙어 있고 그림은 280ms 에 끝나므로 **남는 170ms 는 마지막 칸
-   * (활을 놓은 뒤 자세)에서 멈춘다.** animation-fill-mode: both 라 걷기 그림으로
-   * 튀지 않는다 — 후딜로 읽히는 정상 동작이다.
-   * 멈춤이 거슬리면 이 값만 .35s(87.5ms/칸 · 정지 100ms)로 올린다. 다른 줄은 그대로. */
-  --char-sk2-arc: .28s;
+  /* 궁병 sk2 전용 — 칸 4개 중 **앞 3칸만** 이 시간에 넘긴다(3 × 70ms).
+   * 4번째 칸은 sheetSkill2Arc 의 steps(3) 이 끝나면서 도착해, 클래스가 떨어지는
+   * 450ms 까지 240ms 동안 정지한다(활을 놓은 뒤 자세 = 후딜).
+   * ⚠ 2026-08-26 사고 기록: 예전엔 steps(4) + `* -4` 라 재생이 끝나면
+   *   background-position 이 **시트 밖(-720.8px)** 으로 가 궁병이 170ms 사라졌다.
+   *   fill-mode: both 는 마지막 칸이 아니라 **to 키프레임의 값**을 붙잡는다.
+   *   칸 수가 N 이면 steps(N-1) + `* -(N-1)` 이어야 마지막 칸에서 멈춘다.
+   * 정지가 길어 거슬리면 이 값만 .28s(93ms/칸 · 정지 170ms)로 올린다. 다른 줄은 그대로. */
+  --char-sk2-arc: .21s;
   --char-sk3: .56s; /* 보병 6칸·창병/궁병 8칸이 함께 쓰는 연속기 지속시간. */
   --char-sk4: .56s; /* 보병 6칸·창병/궁병 8칸이 함께 쓰는 강화 지속시간. */
   /* 스킬 칸은 **좌우로 2배 넓다**(원본 680×270 · 기본 칸은 340×270 · 6칸) — 2026-08-15.
@@ -3157,9 +3160,13 @@ body.in-dungeon .dungeon-stairs {
          background-position-x: calc(var(--sheet-frame) * -8); }
 }
 /* 2026-08-26 — 불화살의 앞뒤 공간을 늘리려고 8칸×340을 4칸×680으로 옮겼다.
- * steps(4), 이동 칸 수 -4, 원본 메타데이터의 frames는 항상 함께 바꾼다. */
+ * ⚠ 시트는 4칸인데 steps 는 **3**이다. 오타가 아니다 — steps(N)+`* -N` 으로 두면
+ *   재생이 끝난 뒤 fill-mode: both 가 **시트 밖 5번째 자리**를 붙잡아 궁병이 사라진다
+ *   (2026-08-26 실측: -720.8px · no-repeat 라 완전 투명 · 170ms 동안). 마지막 칸에서
+ *   멈추게 하려면 언제나 steps(칸수-1) + `* -(칸수-1)` 이다.
+ * ⚠ char_make_tool/skills.json 의 "frames" 는 **시트의 칸 수**라 4 그대로 둔다. */
 @keyframes sheetSkill2Arc {
-  from { animation-timing-function: steps(4);
+  from { animation-timing-function: steps(3);
          background-image: var(--arc-sk2-sheet); background-size: auto var(--sheet-h);
          width: var(--sk1-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
@@ -3169,7 +3176,7 @@ body.in-dungeon .dungeon-stairs {
          width: var(--sk1-frame);
          margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
-         background-position-x: calc(var(--sk1-frame) * -4); }
+         background-position-x: calc(var(--sk1-frame) * -3); }
 }
 /* 스킬3·4 도 스킬1·2 처럼 **병종별로 가른다**(2026-08-18).
  * 옛 sheetSkill3/sheetSkill4 는 3병종 공용이라 보병만 6칸으로 바꿀 방법이 없었다.
