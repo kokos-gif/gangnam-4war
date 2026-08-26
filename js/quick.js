@@ -92,7 +92,9 @@ function renderQuick() {
     const s = quickSkillState(i);
     return `${Math.ceil(s.cd)}:${s.active}`;
   }).join('|');
-  const sig = `guide:${guidePulse}|skills:${skillSig}|` + quickBar.map(k => {
+  const skillType = typeof player !== 'undefined' && player
+    && ['inf', 'arc', 'spear'].includes(player.type) ? player.type : 'inf';
+  const sig = `type:${skillType}|guide:${guidePulse}|skills:${skillSig}|` + quickBar.map(k => {
     if (!k || !TIMED_ITEMS[k]) return '.';
     const c = TIMED_ITEMS[k];
     const n = typeof potionCount === 'function' ? potionCount(c) : 0;
@@ -101,6 +103,7 @@ function renderQuick() {
   }).join('|');
   if (sig === quickSig && grid.children.length === QUICK_SLOTS) return;
   quickSig = sig;
+  grid.dataset.skillType = skillType;
 
   grid.innerHTML = '';
   for (let i = 0; i < QUICK_SLOTS; i++) {

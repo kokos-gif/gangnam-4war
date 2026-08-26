@@ -688,14 +688,14 @@ const sitesLairsSource = readSrc(path.join(ROOT, 'js/sites_lairs.js'));
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260826-arcfix')
+ok(html.includes('style.css?v=20260826-skillvis1')
     && html.includes('js/dungeon.js?v=20260826-sfx1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260826-toheo1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 갱신돼야 한다');
 ok(html.includes('tune_defaults.js?v=20260826-drop1'),
   '밸런스 기본값 캐시버스터가 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260826-sfx1'),
+ok(html.includes('js/data.js?v=20260826-cavoff1'),
   '장군 이름 데이터 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/audio.js?v=20260826-sfx2')
   && html.includes('js/mob.js?v=20260826-drop1')
@@ -715,13 +715,14 @@ ok(G.TUNE.MOB_CHASE_SPREAD_M === 30
     && G.TUNE.MOB_HUNT_RADIUS === 60
     && G.TUNE.DOKKAEBI_RAID_COMBAT_GAP_M === 50,
   '추격 산개만 30m 상한까지 넓히고 교전 거리·편대 전투 간격은 유지해야 한다');
-ok(html.includes('id="cavalry-test-row"') && html.includes('id="cavalry-test-btn"')
+ok(html.includes('id="cavalry-test-row" class="menu-row hidden"') && html.includes('id="cavalry-test-btn"')
     && html.includes('js/app.js?v=20260826-sfx1')
+    && dataSource.includes('const TEST_CAVALRY_BUTTON = false;')
     && appSource.includes('function activateCavalrySkillTest()')
     && appSource.includes('player.rankIdx = RANKS.length - 1')
     && appSource.includes('player.mounted = true')
     && appSource.includes('player.skill4ReadyAt = 0'),
-  '설정창 임시 기병 테스트 버튼이 만렙 전직·스킬 쿨다운 초기화에 연결돼야 한다');
+  '설정창 임시 기병 테스트는 숨겨 두되 복구용 만렙 전직·스킬 초기화 배선은 남아야 한다');
 ok(wasdSource.includes("typeof dungeonPlayerMoveMul === 'function'")
   && wasdSource.includes('player.tickVel(dt * timescale * dungeonMul)'),
   '던전 이동 보정이 WASD 위치 적분에 실제로 연결돼야 한다');

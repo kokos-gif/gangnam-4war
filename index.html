@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>강남 4국지 — 강남에서 한판 붙자</title>
 <link href="vendor/maplibre-gl/maplibre-gl.css" rel="stylesheet">
-<link href="style.css?v=20260826-arcfix" rel="stylesheet">
+<link href="style.css?v=20260826-skillvis1" rel="stylesheet">
 <link href="img/ui/wide_frames/frame-themes.css?v=20260824-fontstage1" rel="stylesheet">
 <!-- 에셋 툴(char_make_tool)이 통째로 쓰는 파일. 손으로 고치지 말 것 —
      UI 작업대의 [게임에 넣기] 가 그림 경로와 9분할 숫자를 여기 적는다. -->
@@ -291,7 +291,7 @@
     <div class="menu-row">
       <button id="save-btn" class="mini-btn">저장</button>
     </div>
-    <div class="menu-row"><button id="tutorial-replay-btn" class="mini-btn">튜토리얼 다시 보기</button></div>
+    <div class="menu-row"><button id="tutorial-replay-btn" class="mini-btn">튜토리얼 다시 보기</button><button id="controls-guide-btn" class="mini-btn">조작 안내</button></div>
     <div class="menu-row"><span class="menu-title">지도</span>
       <button id="tilt-btn" class="mini-btn">2D / 3D</button>
       <button id="basemap-btn" class="mini-btn" type="button">지도변경</button>
@@ -318,6 +318,15 @@
     <ol id="quest-tour-list"></ol>
     <button id="quest-siege-btn" class="mini-btn gold hidden" type="button">[공성으로 이동]</button>
   </section>
+</div>
+
+<!-- 조작 안내 카드 — 튜토리얼 시작 전 + 메뉴 [조작 안내] (js/controls_guide.js · 강남 전용) -->
+<div id="controls-guide" class="hidden" role="dialog" aria-label="조작 안내" aria-hidden="true" tabindex="-1">
+  <div id="controls-guide-box">
+    <img src="img/ui/controls_guide.webp?v=20260826-guide1" draggable="false"
+      alt="조작 안내 — W·A·S·D와 방향키 이동 · Shift 질주 · 좌클릭 공격 · 1·2·3·4 스킬 · Q·E·R·T 빠른칸 · F 대화 · 휠 줌과 지도 이동 · 우클릭 드래그 회전 · 우클릭 부대 정보">
+    <button id="controls-guide-ok" type="button">확인</button>
+  </div>
 </div>
 
 <!-- 전투를 멈추지 않는 짧은 조작 안내 -->
@@ -474,7 +483,7 @@
 
 <!-- 舊 game.js 분할 (원본 순서 그대로 — 로드 순서 변경 금지, 각 파일 배너 참조) -->
 <script src="item_defs.js?v=20260825-itemmeme1"></script><!-- 🎁 사람이 관리하는 A/B/C 장비·소모품 표. char_make_tool의 [아이템 넣기]는 사용하지 않는다. data.js 앞 -->
-<script src="js/data.js?v=20260826-sfx1"></script>
+<script src="js/data.js?v=20260826-cavoff1"></script>
 <script src="js/audio.js?v=20260826-sfx2"></script><!-- 첫 입력 뒤 전투음, 게임 시작 뒤 BGM을 지연 로드 -->
 <script src="js/hit_fx.js?v=20260826-juice1"></script>
 <script src="js/util.js?v=20260826-fix2"></script>
@@ -496,15 +505,16 @@
 <script src="js/dungeon.js?v=20260826-sfx1"></script>
 <script src="js/farming.js?v=20260823-buffdrop"></script><!-- 2026-08-20: 외곽 자원·타격 채집·재료 가방 — territory 뒤, app 앞 -->
 <script src="js/save.js?v=20260820-farming1"></script><!-- 저장본 형식 검증·구버전 정규화 — app 앞 -->
-<script src="js/tutorial.js?v=20260825-tutorart1"></script><!-- 네 진영 첫 공성·적 영웅 목표·병종 선택 -->
+<script src="js/tutorial.js?v=20260826-guide2"></script><!-- 네 진영 첫 공성·적 영웅 목표·병종 선택 -->
 <script src="js/intro.js?v=20260825-mobmeme1"></script><!-- 메인 페이지 · 인트로 연출. app.js 의 initApp 이 부른다 -->
 <script src="js/pick.js?v=20260824-pickback1"></script><!-- 2026-08-24 — 새 게임 뒤 국가·병종을 카드로 고른다 -->
 <script src="js/app.js?v=20260826-sfx1"></script>
-<script src="js/quick.js?v=20260826-skillfx1"></script><!-- 4열×2줄 스킬·아이템 조작창 — 강남 전용(부모엔 없다) -->
+<script src="js/quick.js?v=20260826-skillicon1"></script><!-- 4열×2줄 스킬·아이템 조작창 — 강남 전용(부모엔 없다) -->
 <script src="js/advisor.js?v=20260826-word1"></script><!-- 손절부인 우상향 안내 배너 — 강남 전용(부모엔 없다) -->
 <script src="js/toheo.js?v=20260826-fast1"></script><!-- 토허족 침입 — 강남 전용(부모엔 없다) -->
 <script src="js/doll.js?v=20260822-armor1"></script><!-- 장착창(사람 형상) — 강남 전용. 칸 표가 여기 있다 -->
 <script src="js/uimenu.js?v=20260823-narrow"></script><!-- ⚙ 메뉴 — 강남 전용(부모판엔 없다). 여닫이·표시 토글만 담당 -->
+<script src="js/controls_guide.js?v=20260826-guide1"></script><!-- 조작 안내 카드 — 강남 전용(부모엔 없다) -->
 <script src="js/wide_frame_theme.js?v=20260823-reviewfix1"></script><!-- 인게임 패널 단일 프레임 틀 — 그래픽 에셋 완성 뒤 한 곳에서 지정 -->
 <script src="js/diag.js?v=20260814-crowdgeo1"></script><!-- 진단 표시 — 주소에 ?diag=1 을 붙였을 때만 돈다. 평소엔 첫 줄에서 끝나 아무 일도 안 한다 -->
 <script src="js/wasd_move.js?v=20260826-toheo1"></script>

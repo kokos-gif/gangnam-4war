@@ -19,8 +19,8 @@ const ROOT_FILES = Object.freeze([
   'index_v2.html',
 ]);
 const HEADER_FILE = '_headers';
-const EXPECTED_TRACKED_DIR_FILES = 588;   // 2026-08-26 — 클릭음 1종을 3변형으로 교체해 배포 음원 19종
-const EXPECTED_TRACKED_DIR_MIB = 136.9;   // 2026-08-26 — audio/etc 19종도 기존 크기 관문 안에서 관리
+const EXPECTED_TRACKED_DIR_FILES = 591;   // 2026-08-26 — 조작 안내 스크립트 1종과 실제 사용 UI 그림 2장을 배포본에 포함
+const EXPECTED_TRACKED_DIR_MIB = 137.0;   // 2026-08-26 — 조작 안내·스킬 아이콘 그림 약 0.6MiB 증가를 반영
 const TRACKED_DIR_MIB_TOLERANCE = 1;
 const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;
 

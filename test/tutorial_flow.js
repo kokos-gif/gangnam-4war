@@ -22,6 +22,7 @@ const dataSource = readSrc(path.join(__dirname, '..', 'js', 'data.js'));
 const defsSource = readSrc(path.join(__dirname, '..', 'item_defs.js'));
 const appSource = readSrc(path.join(__dirname, '..', 'js', 'app.js'));
 const quickSource = readSrc(path.join(__dirname, '..', 'js', 'quick.js'));
+const controlsGuideSource = readSrc(path.join(__dirname, '..', 'js', 'controls_guide.js'));
 const advisorSource = readSrc(path.join(__dirname, '..', 'js', 'advisor.js'));
 const iconSource = readSrc(path.join(__dirname, '..', 'js', 'icons.js'));
 const audioSource = readSrc(path.join(__dirname, '..', 'js', 'audio.js'));
@@ -157,6 +158,41 @@ assert(!/const v = attackHeld \? null : inputVec\(\)/.test(wasdSource),
   '옛 반쪽 이동 게이트가 남아 있다');
 assert(wasdSource.includes("geometry: { type: 'LineString', coordinates }"));
 assert(indexSource.includes('id="control-help"'));
+const controlsGuideAsset = path.join(__dirname, '..', 'img', 'ui', 'controls_guide.webp');
+const skillIconAsset = path.join(__dirname, '..', 'img', 'ui', 'skill_icons_12.png');
+assert(indexSource.includes('id="controls-guide"') && indexSource.includes('id="controls-guide-ok"')
+    && indexSource.includes('id="controls-guide-btn"')
+    && indexSource.includes('img/ui/controls_guide.webp?v=20260826-guide1')
+    && indexSource.includes('js/controls_guide.js?v=20260826-guide1'),
+  '조작 안내 그림·실제 확인 버튼·메뉴 재열기 배선이 빠졌다');
+assert(fs.existsSync(controlsGuideAsset) && fs.statSync(controlsGuideAsset).size < 1048576
+    && fs.existsSync(skillIconAsset) && fs.statSync(skillIconAsset).size < 1048576,
+  '조작 안내 또는 12칸 스킬 시트가 없거나 1MiB를 넘는다');
+const tutorialSkipHandlerAt = tutorialSource.indexOf("getElementById('tutorial-skip-btn').addEventListener");
+const tutorialSkipGuideAt = tutorialSource.indexOf('await showControlsGuideBeforeTutorial()', tutorialSkipHandlerAt);
+const tutorialSkipDoneAt = tutorialSource.indexOf('tutorialMarkDone(null)', tutorialSkipHandlerAt);
+const tutorialBeginHandlerAt = tutorialSource.indexOf('async function tutorialBeginPicked()');
+const controlsGuideAwaitAt = tutorialSource.indexOf('await showControlsGuideBeforeTutorial()', tutorialBeginHandlerAt);
+const tutorialStartAt = tutorialSource.indexOf('await startGame(');
+assert(controlsGuideAwaitAt >= 0 && tutorialStartAt > controlsGuideAwaitAt
+    && tutorialSkipHandlerAt >= 0 && tutorialSkipGuideAt > tutorialSkipHandlerAt
+    && tutorialSkipDoneAt > tutorialSkipGuideAt
+    && (tutorialSource.match(/await showControlsGuideBeforeTutorial\(\)/g) || []).length === 2
+    && controlsGuideSource.includes('function showControlsGuideBeforeTutorial()')
+    && controlsGuideSource.includes("ov.addEventListener('keydown'")
+    && controlsGuideSource.includes('e.preventDefault();')
+    && controlsGuideSource.includes('e.stopPropagation();')
+    && !controlsGuideSource.includes('localStorage') && !loopSource.includes('showControlsGuideOnce'),
+  '조작 안내가 튜토리얼·훈련 건너뛰기 전에 기다리지 않거나 닫는 키가 첫 전투 입력으로 샌다');
+assert(styleSource.includes("--skill-sheet: url('img/ui/skill_icons_12.png?v=20260826-skillicon1')")
+    && /\.q-slot\.skill::before \{[^}]*inset:\s*-4px;[^}]*background-size:\s*400% 300%;[^}]*opacity:\s*\.78/.test(styleSource)
+    && /\.q-skill-name \{[^}]*position:\s*absolute;[^}]*bottom:\s*3px;[^}]*background:\s*rgba\(247,240,222,\.94\)/.test(styleSource)
+    && styleSource.includes('#quick-grid[data-skill-type="inf"] { --skill-y: 0%; }')
+    && styleSource.includes('#quick-grid[data-skill-type="arc"] { --skill-y: 50%; }')
+    && styleSource.includes('#quick-grid[data-skill-type="spear"] { --skill-y: 100%; }')
+    && quickSource.includes('grid.dataset.skillType = skillType;')
+    && quickSource.includes('`type:${skillType}|guide:${guidePulse}|skills:${skillSig}|`'),
+  '병종 3행×스킬 4열 시트 또는 글씨와 분리된 반투명 그림 레이어가 빠졌다');
 assert(indexSource.includes('<div class="quest-tour-head"><b>퀘스트</b></div>')
     && !indexSource.includes('<span>아무 순서로</span>')
     && !styleSource.includes('.quest-tour-head span'),
@@ -1914,7 +1950,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260826-sfx2'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
-assert(indexSource.includes('style.css?v=20260826-arcfix'));
+assert(indexSource.includes('style.css?v=20260826-skillvis1'));
 assert(styleSource.includes('--arrow-len: 60px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -2092,7 +2128,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-arcfix'));
+assert(indexSource.includes('style.css?v=20260826-skillvis1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -2100,7 +2136,7 @@ assert(indexSource.includes('tune_defaults.js?v=20260826-drop1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
-assert(indexSource.includes('js/data.js?v=20260826-sfx1'));
+assert(indexSource.includes('js/data.js?v=20260826-cavoff1'));
 assert(indexSource.includes('js/preheat.js?v=20260826-preheat3')
     && indexSource.includes('js/loop.js?v=20260826-sfx1')
     && indexSource.indexOf('js/preheat.js') < indexSource.indexOf('js/loop.js'));
@@ -2125,7 +2161,7 @@ assert(indexSource.includes('js/territory.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260826-drop1'));
 assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
-assert(indexSource.includes('js/tutorial.js?v=20260825-tutorart1'));
+assert(indexSource.includes('js/tutorial.js?v=20260826-guide2'));
 assert(indexSource.includes('js/audio.js?v=20260826-sfx2'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
 assert(indexSource.includes('js/raid.js?v=20260826-raid2'));
@@ -2133,7 +2169,8 @@ assert(raidSource.includes("const who = outskirt ? '도깨비 장수 순찰대' 
     && raidSource.includes('log(`🏆 ${who} 격퇴! 잠시 뒤 ${nextPatrol}로 돌아옵니다`'));
 assert(indexSource.includes('id="cavalry-test-row"'));
 assert(indexSource.includes('id="cavalry-test-btn"'));
-assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));
+assert(dataSource.includes('const TEST_CAVALRY_BUTTON = false;'),
+  '정식 출시 전 임시 기병 테스트 버튼은 닫혀 있어야 한다');
 assert(appSource.includes('function activateCavalrySkillTest()'));
 assert(indexSource.includes('js/quests.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/dungeon.js?v=20260826-sfx1'));
@@ -2205,7 +2242,7 @@ assert(appSource.includes('B0 * Math.pow(2, (z - Z0) * 0.35)'));
 assert(appSource.includes('const Z0 = 15.3;'));
 assert(indexSource.includes('js/doll.js?v=20260822-armor1'));
 assert(indexSource.includes('js/power.js?v=20260824-meme3'));
-assert(indexSource.includes('js/quick.js?v=20260826-skillfx1'));
+assert(indexSource.includes('js/quick.js?v=20260826-skillicon1'));
 assert(indexSource.includes('js/uimenu.js?v=20260823-narrow'));
 assert(indexSource.includes('img/ui/wide_frames/frame-themes.css?v=20260824-fontstage1'));
 assert(indexSource.includes('js/wide_frame_theme.js?v=20260823-reviewfix1'));
@@ -2375,6 +2412,63 @@ assert(dataSource.includes('permaLost = Math.max(0, player.permaLost'));
 assert(mobSource.includes('mobRecruitBookDrop(mob, tier)') && mobSource.includes('mobBuffItemDrop(mob, tier)'));
 assert(mobSource.includes("mobTune('BUFF_ITEM_DROP', 0.15)"));
 assert(mobSource.includes('!d.recruitPct'));
+/* 2026-08-26 — 드롭 실패 보호는 문자열이 아니라 실제 후보 재시도·게임초 쿨다운으로 검증한다. */
+const mobDropProbe = loadGameJoined(ITEM_FILES.concat(['js/mob.js']), `(() => {
+  const oldAddPotion = addPotion;
+  const oldRand = rand;
+  const oldFloatText = floatText;
+  const oldLog = log;
+  const oldGameTime = gameTime;
+  const mob = { pos: [127, 37.5], type: { name: '검사용 몹' } };
+  const attempts = [];
+  const logs = [];
+  try {
+    rand = pool => pool[0];
+    floatText = () => null;
+    log = msg => logs.push(msg);
+    addPotion = id => { attempts.push(id); return attempts.length === 1 ? 0 : 1; };
+    const buffGranted = mobBuffItemDrop(mob, 1, 0);
+    const buffAttempts = attempts.slice();
+
+    attempts.length = 0;
+    logs.length = 0;
+    addPotion = id => { attempts.push(id); return 0; };
+    delete mobRecruitBookDrop.saidAt;
+    gameTime = 100;
+    const recruitResults = [mobRecruitBookDrop(mob, 1, 0)];
+    const logCounts = [logs.length];
+    gameTime = 129;
+    recruitResults.push(mobRecruitBookDrop(mob, 1, 0));
+    logCounts.push(logs.length);
+    gameTime = 130;
+    recruitResults.push(mobRecruitBookDrop(mob, 1, 0));
+    logCounts.push(logs.length);
+    clearMobs();
+    gameTime = 131;
+    recruitResults.push(mobRecruitBookDrop(mob, 1, 0));
+    logCounts.push(logs.length);
+    return { buffGranted, buffAttempts, recruitResults, logCounts,
+      fullLogs: logs.filter(msg => msg.includes('가득 참')).length };
+  } finally {
+    addPotion = oldAddPotion;
+    rand = oldRand;
+    floatText = oldFloatText;
+    log = oldLog;
+    gameTime = oldGameTime;
+  }
+})()`);
+const mobDropResult = JSON.parse(JSON.stringify(mobDropProbe));
+assert.strictEqual(mobDropResult.buffGranted, true,
+  '첫 버프 후보가 가득 차면 다음 빈 후보를 지급해야 한다');
+assert.strictEqual(mobDropResult.buffAttempts.length, 2,
+  '가득 찬 버프 후보 하나만 보고 드롭 당첨을 버렸다');
+assert.notStrictEqual(mobDropResult.buffAttempts[0], mobDropResult.buffAttempts[1],
+  '가득 찬 같은 버프 후보만 반복해 재시도한다');
+assert.deepStrictEqual(mobDropResult.recruitResults, [false, false, false, false]);
+assert.deepStrictEqual(mobDropResult.logCounts, [1, 1, 2, 3],
+  '모병책 가득 참 안내의 30게임초 쿨다운 또는 clearMobs 초기화가 깨졌다');
+assert.strictEqual(mobDropResult.fullLogs, 3,
+  '모병책 가득 참 안내가 누락됐거나 쿨다운 중 중복 출력됐다');
 assert(!tutorialSource.includes('herbal_medicine'));
 assert(tuneSource.includes('MOB_ITEM_DROP: 0.32') && tuneSource.includes('MOB_RING1_ITEM_DROP: 0.55'));
 assert(tuneSource.includes('MOB_LAIR_ITEM_DROP: 0.55'));
@@ -3015,7 +3109,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-arcfix')
+assert(indexSource.includes('style.css?v=20260826-skillvis1')
     && indexSource.includes('js/audio.js?v=20260826-sfx2')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

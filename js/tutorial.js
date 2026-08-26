@@ -269,7 +269,9 @@ function initTutorialUI() {
     document.getElementById('tutorial-begin-btn').disabled = false;
   }));
   document.getElementById('tutorial-begin-btn').addEventListener('click', tutorialBeginPicked);
-  document.getElementById('tutorial-skip-btn').addEventListener('click', () => {
+  document.getElementById('tutorial-skip-btn').addEventListener('click', async () => {
+    /* 2026-08-26 — 훈련을 건너뛴 사람도 조작 안내 없이 본게임에 떨어지지 않게 한다. */
+    if (typeof showControlsGuideBeforeTutorial === 'function') await showControlsGuideBeforeTutorial();
     tutorialMarkDone(null);
     tutorialShowAddress();
   });
@@ -301,6 +303,8 @@ async function tutorialBeginPicked() {
     if (typeof waitForAppMapReady === 'function') await waitForAppMapReady();
     const cfg = tutorialBattleConfig(tutorialPickKingdom);
     if (!cfg || !KINGDOMS[cfg.enemy] || !CAPITAL_POS[KINGDOMS[cfg.enemy].capital]) return;
+    /* 2026-08-26 — 조작 카드를 닫는 키가 첫 전투 입력으로 새지 않게 전장 생성 전에 기다린다. */
+    if (typeof showControlsGuideBeforeTutorial === 'function') await showControlsGuideBeforeTutorial();
     document.getElementById('tutorial-overlay').classList.add('hidden');
     const target = CAPITAL_POS[KINGDOMS[cfg.enemy].capital].slice();
     const towardHome = bearingBetween(target, CAPITAL_POS[KINGDOMS[tutorialPickKingdom].capital]);

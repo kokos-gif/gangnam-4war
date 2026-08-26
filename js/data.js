@@ -426,7 +426,7 @@ function typeMod(t) { return TYPE_MOD[t] || TYPE_MOD.inf; } // 모르는 병종�
 // [테스트] 궁병만 등장 — PNG 캐릭터 스프라이트 검증용. 테스트 완료 → false(창·검·활 3병종 복귀)
 const TEST_ARCHER_ONLY = false;
 // 2026-08-21: 정식 출시 전 false로 바꾸면 설정창의 임시 기병 테스트 행이 숨겨진다.
-const TEST_CAVALRY_BUTTON = true;
+const TEST_CAVALRY_BUTTON = false;
 
 /* ---------- 계급 체계: 100명으로 시작, 처치할수록 승급 (단위 완만하게) ---------- */
 /* ⚠ '백인대'는 2026-08-08 사용자 지시로 **전 시스템에서 뺐다**(부대 이름·계급 둘 다).
