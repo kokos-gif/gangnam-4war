@@ -1211,6 +1211,8 @@ const dodgeOf = (bonus) => dodgeGet.call({ ...POT, dodgeBonus: bonus });
 
 finite(dodgeOf(0), '회피 기본값');
 near(dodgeOf(0), TUNE.DODGE_BASE, '아이템이 없으면 기본 회피 그대로');
+near(dodgeGet.call({ ...POT, dodgeBonus: 0, goldPillMul: 1.1 }), dodgeOf(0),
+  '황금환약이 회피 확률까지 곱하면 안 된다');
 // 사용자 설계: 기본 3% 에서 시작해 아이템으로 올린다 — 12%p 를 얹으면 15%(10번에 1~2번)
 near(dodgeOf(0.12), 0.15, '기본 3% + 아이템 12%p = 15%');
 for (const b of [0, 0.05, 0.2, 0.5, 1, 10]) {
@@ -1334,6 +1336,22 @@ for (const [getter, field, label] of AXES) {
   ok(fake(999) / base <= 1 + TUNE.ITEM_MUL_MAX + 1e-9, `${label}: 아이템 상한이 이 축에서 안 걸린다`);
 }
 
+/* 2026-08-26 — 황금환약은 네 실전 배수에만 곱셈 누적되며, 구 판의 undefined와 손상된 0은 1이다. */
+for (const [getter, field, label] of AXES) {
+  const get = Object.getOwnPropertyDescriptor(Squad.prototype, getter).get;
+  const unit = {
+    faction: 'enemy', type: 'inf', elite: false, mounted: false,
+    weapon: { atk: 1 }, clinicOn: false, medOn: false, buffOn: () => false,
+    villageMul: 1, tacticsBonus: 0, formationBonus: 0,
+    ...POT, [field]: 0,
+  };
+  const base = get.call(unit);
+  finite(base, `${label}: 황금환약 없는 구 판`);
+  near(get.call({ ...unit, goldPillMul: 0 }), base, `${label}: 황금환약 0 폴백이 1이 아니다`);
+  near(get.call({ ...unit, goldPillMul: 1.1 }) / base, 1.1, `${label}: 황금환약 한 개가 1.1배가 아니다`);
+  near(get.call({ ...unit, goldPillMul: 1.21 }) / base, 1.21, `${label}: 황금환약 두 개가 1.21배가 아니다`);
+}
+
 // 치명타 피해도 같은 확인 — 이쪽은 배수에 덧셈이다
 const critMulGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'critMul').get;
 const critMulOf = (b) => critMulGet.call({ ...POT, type: 'inf', critMulBonus: b });
@@ -1349,6 +1367,8 @@ const critGet = Object.getOwnPropertyDescriptor(Squad.prototype, 'critChance').g
 const critOf = (bonus, type = 'inf') => critGet.call({ ...POT, type, critChanceBonus: bonus, buffOn: () => false });
 const critBase = critOf(0);
 near(critOf(0.05) - critBase, 0.05, '치명타 확률 +5%p 는 정확히 5%p 만큼 오른다(곱연산이 아니다)');
+near(critGet.call({ ...POT, type: 'inf', critChanceBonus: 0, buffOn: () => false, goldPillMul: 1.1 }),
+  critBase, '황금환약이 치명타 확률까지 곱하면 안 된다');
 ok(critOf(99) <= TUNE.CRIT_CHANCE_MAX, `치명타 확률 상한 ${TUNE.CRIT_CHANCE_MAX} 이 아이템으로 뚫리면 안 된다`);
 
 /* =================================================================

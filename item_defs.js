@@ -10,7 +10,7 @@
  * tier = A 6 · B 3 · C 1. 파일명의 A/B/C는 등급 별명이고 게임은 숫자를 읽는다.
  * cat  = 장비 종류. 무기는 병종별이며 방패·투구·갑옷은 독립 칸, 나머지는 공용 장신구 칸을 쓴다.
  * row  = 시트 줄 번호 참고값.
- * 즉시형 소모품은 healRate·healInj·revive·maxUp·recruitPct 중 값이 있는 칸만 등록된다.
+ * 즉시형 소모품은 healRate·healInj·revive·maxUp·recruitPct·mp·permaAll 중 값이 있는 칸만 등록된다.
  */
 window.ITEM_DEFS = [
   // 검 — 보병 전용
@@ -90,6 +90,9 @@ window.POTION_DEFS = [
   { id: "recruit_book_c", name: "모병책 (하급)", png: "img/item/IDC_BOOK/C_farmers_secret_book.png", cat: "buff", tier: 1, axis: null, v: 0, dur: 0, stack: 1, hold: 5, recruitPct: 0.25 },
   { id: "recruit_book_b", name: "모병책 (중급)", png: "img/item/IDC_BOOK/B_general_order.png", cat: "buff", tier: 3, axis: null, v: 0, dur: 0, stack: 1, hold: 5, recruitPct: 0.50 },
   { id: "recruit_book_a", name: "모병책 (상급)", png: "img/item/IDC_BOOK/A_king_order.png", cat: "buff", tier: 6, axis: null, v: 0, dur: 0, stack: 1, hold: 5, recruitPct: 1.00 },
+
+  // 2026-08-26 — 던전 최심부 상자 전용 영구 보상이라 상점 구매가는 두지 않는다.
+  { id: "gold_hwanyak", name: "황금환약(黃金丸藥)", png: "img/goldbox/goldhwanyak.webp", icon: "💊", cat: "buff", tier: 6, axis: null, v: 0, dur: 0, stack: 1, hold: 2, permaAll: 0.10 },
 ];
 
 window.MATERIAL_DEFS = [];

@@ -266,13 +266,14 @@ class Squad {
       * this.itemMul(this.atkBonus)                                // 장착 아이템
       * this.potionMul('atk')                                      // 복용 중인 물약
       * (this.faction === 'player' && typeof playerSkill4Multiplier === 'function' ? playerSkill4Multiplier() : 1)
+      * (this.goldPillMul || 1)                                    // 2026-08-26 — 황금환약 영구 배수, 없는 판은 undefined→1
       * this.villageMul;
   }
   // 기병 이동 배수 (경로 지시 시점에 고정) × 학당 병법 영구 보너스(tacticsBonus — 학당 없는 판은 0)
   /* ⚠ sage* 는 **TUNE 키를 안 쓴다** — 값은 이 파일 밖(강남 js/npcs.js)에서 계산해 넣고,
    *   여기는 곱하기만 한다. 학당의 tacticsBonus 와 같은 방식이고 같은 이유다: 공유 파일이
    *   새 TUNE 키를 읽기 시작하면 그 키가 없는 부모판이 undefined 곱셈으로 조용히 NaN 이 된다. */
-  get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1) * this.itemMul(this.moveBonus) * this.potionMul('move'); }
+  get moveMul() { return (this.mounted ? MOUNT_SPEED_MUL : 1) * (1 + (this.tacticsBonus || 0)) * (this.sageMove || 1) * this.itemMul(this.moveBonus) * this.potionMul('move') * (this.goldPillMul || 1); }
   /* 주인공 기본 이동과 인삼 — 행군 도중 복용·만료돼도 tick에서 즉시 바뀐다.
    * 인삼 ×4.55는 기본 ×2.925 위에 곱하지 않고 대체한다. NPC 부대는 두 배수 모두 받지 않는다. */
   get moveBoost() {
@@ -313,7 +314,7 @@ class Squad {
   }
   /* 공격속도(육포) — 때리는 빈도만 올린다. 피해량(atkMul)과 무관.
    * × 학당 진법 영구 보너스(formationBonus — 학당 없는 판은 0) */
-  get atkSpeedMul() { return (this.faction === 'player' && jerkyUntil > Date.now() ? TUNE.JERKY_ATK_SPEED : 1) * (1 + (this.formationBonus || 0)) * this.itemMul(this.atkSpeedBonus) * this.potionMul('atkspd'); }
+  get atkSpeedMul() { return (this.faction === 'player' && jerkyUntil > Date.now() ? TUNE.JERKY_ATK_SPEED : 1) * (1 + (this.formationBonus || 0)) * this.itemMul(this.atkSpeedBonus) * this.potionMul('atkspd') * (this.goldPillMul || 1); }
   /* ---------- 치명타 ----------
    * 아이템 보정은 두 칸(critChanceBonus·critMulBonus)에만 들어온다. 기본값 0이면
    * 아무 일도 안 일어나므로, 아이템이 아직 없어도 이 코드는 그대로 돌아간다.
@@ -428,6 +429,7 @@ class Squad {
       * this.itemMul(this.defBonus)                                 // 장착 아이템
       * this.potionMul('def')                                       // 복용 중인 물약
       * (this.faction === 'player' && typeof playerSkill4Multiplier === 'function' ? playerSkill4Multiplier() : 1)
+      * (this.goldPillMul || 1)                                     // 2026-08-26 — 황금환약 영구 배수, 없는 판은 undefined→1
       * this.villageMul;
   }
   /* 화면 전투 숫자용 공격력 총합 — 실제 병력 차감 공식과 분리한다.

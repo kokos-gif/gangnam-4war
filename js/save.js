@@ -61,6 +61,7 @@ function normalizeGameSave(raw) {
     },
     gold: saveFinite(raw.gold),
     weaponTier: Math.max(1, Math.floor(saveFinite(raw.weaponTier, 1, 1))),
+    goldPillMul: Math.max(1, saveFinite(raw.goldPillMul, 1, 1)),
     ginseng: saveFinite(raw.ginseng),
     jerky: saveFinite(raw.jerky),
     bag: savePlainObject(raw.bag),

@@ -162,3 +162,15 @@ function resetAdvisorRuntimeState() {
   el.classList.remove('show', 'leave');
   el.classList.add('hidden');
 }
+
+/* 2026-08-26 — 던전 입장은 사건이라 경과 시간 표와 분리해 최심부 보상을 세션당 한 번 알린다. */
+function advisorDungeonTip() {
+  if (advisorSeen('dungeonPill')) return false;
+  advisorMarkSeen('dungeonPill');
+  advisorState.lastShownAt = advisorState.mainElapsed;
+  return showAdvisorBanner({
+    key: 'dungeonPill',
+    text: '최상층까지 밀면 황금상자가 열립니다. 안의 황금환약을 드시면 공격·방어·이동·공격속도가 '
+      + '영구히 10% 오릅니다. 한 번 산 우량주는 팔지 않는 법입니다.',
+  });
+}

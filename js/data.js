@@ -778,13 +778,26 @@ function applyInstantPotion(c) {
     const gained = Math.max(0, playerMp - before);
     if (gained > 0) out.push(`공력 ${gained} 회복`);
   }
+  /* 2026-08-26 — 던전 최심부 황금환약은 네 전투 배수를 곱셈으로 영구 누적한다.
+   * 값은 플레이어에 두고 공유 부대 계산은 없는 값에 || 1 폴백만 적용한다. */
+  if (i.permaAll) {
+    player.goldPillMul = (Number(player.goldPillMul) || 1) * (1 + i.permaAll);
+    const pct = Math.round((player.goldPillMul - 1) * 100);
+    out.push(`공격·방어·이동·공격속도 영구 +${Math.round(i.permaAll * 100)}% (누적 +${pct}%)`);
+  }
   if (!out.length) {
     log(`${c.icon} ${c.name} — 지금은 아무 효과도 없습니다 (아껴 둡니다)`, 't-info');
     return false;
   }
   player.renderGauge();
-  floatText(player.pos, `${c.icon} ${c.name}!`, true);
-  log(`${c.icon} ${c.name} 사용 — ${out.join(' · ')}`, 't-win');
+  if (i.permaAll) {
+    const pct = Math.round((player.goldPillMul - 1) * 100);
+    floatText(player.pos, `💊 영구 +${Math.round(i.permaAll * 100)}%!`, true);
+    log(`💊 황금환약 복용 — 공격·방어·이동·공격속도가 영구히 +${Math.round(i.permaAll * 100)}% (누적 +${pct}%)`, 't-win');
+  } else {
+    floatText(player.pos, `${c.icon} ${c.name}!`, true);
+    log(`${c.icon} ${c.name} 사용 — ${out.join(' · ')}`, 't-win');
+  }
   return true;
 }
 /** 순차회복 한 틱 — loop 가 게임초 간격(gdt)으로 부른다. 정수 인원만 옮긴다(병력이 소수가 되면 화면이 깨진다). */
@@ -881,6 +894,7 @@ function potionEffectText(c) {
     if (i.maxUp) out.push(`병력 상한 +${i.maxUp}% (영구)`);
     if (i.recruitPct) out.push(`빈 병력의 ${Math.round(i.recruitPct * 100)}% 현지 모병`);
     if (i.mp) out.push(`공력 ${i.mp} 회복`);
+    if (i.permaAll) out.push(`공격·방어·이동·공격속도 +${Math.round(i.permaAll * 100)}% (영구)`);
     return out.join(' · ') || '효과 없음';
   }
   const v = typeof c.mul === 'string' ? TUNE[c.mul] : c.mul;
@@ -904,7 +918,7 @@ function grantBuffItem(pos, tier, sourceLabel, rate = 1, roll = Math.random()) {
   if (typeof addPotion !== 'function' || typeof POTION_DEFS === 'undefined') return false;
   const snapped = typeof snapItemTier === 'function' ? snapItemTier(tier) : tier;
   const pool = POTION_DEFS.filter(d => d.cat === 'buff' && itemTier(d) === snapped
-    && !d.recruitPct && !d.mp && POTION_BY_ID[d.id]);
+    && !d.recruitPct && !d.mp && !d.permaAll && POTION_BY_ID[d.id]);
   /* 2026-08-23 — 먼저 뽑힌 종류가 보유 상한이면 다른 빈 종류가 있어도 확정 보상이
    * 사라졌다. 실패한 종류만 후보에서 빼고, 실제로 하나 들어갈 때까지 다시 고른다. */
   while (pool.length) {
@@ -1321,7 +1335,7 @@ const DUNGEON_FLOORS = {
     mobScale: 1.8,
     clearNeedsMobs: true,
     expeditionPx: [[760, 480]], expeditionCount: 1,
-    topDrop: true,
+    topDrop: true, goldBox: 'black',   // 2026-08-26 — 지하 최심부 검은 상자
   },
   T1: {
     no: 1, label: '탑던전 1층', image: 'img/dungeon/t_map.webp',
@@ -1388,7 +1402,7 @@ const DUNGEON_FLOORS = {
     expeditionStrengthMul: TUNE.TOWER_EXPEDITION_STRENGTH_MUL,
     expeditionCount: TUNE.TOWER_EXPEDITION_COUNT,
     expeditionPx: [[400, 700], [750, 700], [575, 860]],
-    topDrop: true,
+    topDrop: true, goldBox: 'white',   // 2026-08-26 — 탑 꼭대기 흰 상자
   },
 };
 let dungeonProgressCache = null;

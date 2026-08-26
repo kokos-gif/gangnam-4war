@@ -40,6 +40,7 @@ const sitesSource = readSrc(path.join(__dirname, '..', 'js', 'sites.js'));
 const powerSource = readSrc(path.join(__dirname, '..', 'js', 'power.js'));
 const dungeonSource = readSrc(path.join(__dirname, '..', 'js', 'dungeon.js'));
 const farmingSource = readSrc(path.join(__dirname, '..', 'js', 'farming.js'));
+const saveSource = readSrc(path.join(__dirname, '..', 'js', 'save.js'));
 const npcSource = readSrc(path.join(__dirname, '..', 'js', 'npcs.js'));
 const diagSource = readSrc(path.join(__dirname, '..', 'js', 'diag.js'));
 const dollSource = readSrc(path.join(__dirname, '..', 'js', 'doll.js'));
@@ -204,7 +205,7 @@ assert(!loopSource.includes('⌨ W·A·S·D로 이동하고'), '옛 입성 로�
 assert(loopSource.includes("if (typeof tickAdvisor === 'function') tickAdvisor(gdt);"));
 assert(loopSource.includes("if (typeof resetAdvisorRuntimeState === 'function') resetAdvisorRuntimeState();"));
 assert(indexSource.includes('id="advisor-banner"'));
-assert(indexSource.includes('js/advisor.js?v=20260826-meritshop1'));
+assert(indexSource.includes('js/advisor.js?v=20260826-goldpill1'));
 assert(indexSource.includes('손절부인 우상향(右上向)'));
 assert(advisorSource.includes('W·A·S·D로 움직이고, Shift로 질주하고, 좌클릭으로 앞쪽을 벱니다. 지도를 클릭해도 행군합니다. 무릇 판세란 우상향이어야 하는 법.')
     && advisorSource.includes('공력은 스킬 넷이 함께 쓰는 자원입니다. 적을 처치하면 차오르고, 급할 땐 T의 공력 물약을 드십시오. 바닥에서 파는 자, 고점에서 웁니다.')
@@ -248,6 +249,13 @@ assert(advisorSource.includes('function resetAdvisorRuntimeState()')
     && advisorSource.includes('clearTimeout(advisorState.hideTimer)')
     && !indexSource.includes('onclick='),
   '손절부인 배너 타이머 리셋이 없거나 인라인 이벤트가 추가됐다');
+assert(advisorSource.includes('function advisorDungeonTip()')
+    && advisorSource.includes("advisorSeen('dungeonPill')")
+    && advisorSource.includes("advisorMarkSeen('dungeonPill')")
+    && advisorSource.includes('최상층까지 밀면 황금상자가 열립니다.')
+    && advisorSource.includes('공격·방어·이동·공격속도')
+    && dungeonSource.includes("if (typeof advisorDungeonTip === 'function') advisorDungeonTip();"),
+  '던전 입장 순간 세션 1회 황금상자·황금환약 안내가 빠졌다');
 assert(styleSource.includes('width: min(60vw, 720px)')
     && styleSource.includes('left: 36%; right: 7%; top: 15%; bottom: 17%')
     && styleSource.includes('font-size: clamp(17px, 2.1vw, 28px)')
@@ -441,6 +449,40 @@ const stackG = loadGameJoined(ITEM_FILES.concat(['js/hud.js']), `({
     const registered = registerPotions();
     const c = TIMED_ITEMS.recruit_book_c;
     return { registered, pct: c && c.inst && c.inst.recruitPct, effect: c && potionEffectText(c) };
+  },
+  goldPillProbe: () => {
+    registerPotions();
+    const c = TIMED_ITEMS.gold_hwanyak;
+    const beforePlayer = player, beforeBag = potionBag;
+    const beforeLog = log, beforeFloat = floatText, beforeHud = updateHUD, beforeInventory = renderInventory;
+    const beforeRandom = Math.random;
+    try {
+      const logs = [];
+      player = { state: 'idle', pos: [127, 37.5], renderGauge() {} };
+      potionBag = { gold_hwanyak: 2 };
+      log = msg => logs.push(String(msg));
+      floatText = () => ({}); updateHUD = () => {}; renderInventory = () => {};
+      useTimedItem('gold_hwanyak');
+      const first = { mul: player.goldPillMul, count: potionBag.gold_hwanyak };
+      useTimedItem('gold_hwanyak');
+      const second = { mul: player.goldPillMul, count: potionBag.gold_hwanyak };
+
+      potionBag = {};
+      for (const d of POTION_DEFS.filter(d => itemTier(d) === 6 && !d.recruitPct && !d.mp && !d.permaAll)) {
+        potionBag[d.id] = d.hold;
+      }
+      Math.random = () => 0;
+      const ordinaryGranted = grantBuffItem(null, 6, '일반 전리품', 1, 0);
+      return {
+        registered: !!c && c.inst.permaAll,
+        effect: potionEffectText(c), first, second, logs,
+        ordinaryGranted, ordinaryGold: potionBag.gold_hwanyak || 0,
+      };
+    } finally {
+      player = beforePlayer; potionBag = beforeBag;
+      log = beforeLog; floatText = beforeFloat; updateHUD = beforeHud; renderInventory = beforeInventory;
+      Math.random = beforeRandom;
+    }
   },
   healPotionMax: () => {
     registerPotions();
@@ -815,7 +857,22 @@ assert.deepStrictEqual(Array.from(g.weapons.inf), ['worn_dagger', 'sharp_sword',
 assert.deepStrictEqual(Array.from(g.weapons.arc), ['bamboo_bow', 'horn_bow', 'gold_bow']);
 assert.deepStrictEqual(Array.from(g.weapons.spear), ['iron_spear', 'general_spear', 'hwando']);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(stackG.potionProbe())),
-  { registered: 21, pct: 0.25, effect: '빈 병력의 25% 현지 모병' });
+  { registered: 22, pct: 0.25, effect: '빈 병력의 25% 현지 모병' });
+{
+  const pill = JSON.parse(JSON.stringify(stackG.goldPillProbe()));
+  assert.strictEqual(pill.registered, 0.1);
+  assert.strictEqual(pill.effect, '공격·방어·이동·공격속도 +10% (영구)');
+  assert(Math.abs(pill.first.mul - 1.1) < 1e-12 && pill.first.count === 1,
+    '황금환약 첫 복용이 1.1배가 아니거나 한 개를 소모하지 않았다');
+  assert(Math.abs(pill.second.mul - 1.21) < 1e-12 && pill.second.count === 0,
+    '황금환약 두 번째 복용이 곱셈 누적 1.21배가 아니거나 소모되지 않았다');
+  assert.deepStrictEqual(pill.logs, [
+    '💊 황금환약 복용 — 공격·방어·이동·공격속도가 영구히 +10% (누적 +10%)',
+    '💊 황금환약 복용 — 공격·방어·이동·공격속도가 영구히 +10% (누적 +21%)',
+  ]);
+  assert.strictEqual(pill.ordinaryGranted, false, '황금환약이 일반 6등급 버프 보상으로 새어 나간다');
+  assert.strictEqual(pill.ordinaryGold, 0, '황금환약은 던전 최심부 상자 전용이어야 한다');
+}
 const strength = stackG.potionStrengthProbe();
 assert.strictEqual(strength.afterWeak.v, 0.55);
 assert.strictEqual(strength.afterWeak.id, 'black_ginseng');
@@ -829,7 +886,7 @@ const potionDefs = Object.values(g.potions);
 assert.strictEqual(g.potions.herbal_drink.axis, 'critc');
 assert.strictEqual(g.potions.premium_herbal_drink.axis, 'dodge');
 assert.strictEqual(g.potions.premium_herbal_pill.axis, 'dodge');
-const instantPotionKeys = ['healRate', 'healInj', 'revive', 'maxUp', 'recruitPct', 'mp'];
+const instantPotionKeys = ['healRate', 'healInj', 'revive', 'maxUp', 'recruitPct', 'mp', 'permaAll'];
 assert.strictEqual(potionDefs.filter(d => !d.axis && !instantPotionKeys.some(k => d[k])).length, 0,
   '축도 즉시효과도 없어 registerPotions가 버리는 버프템이 있다');
 for (const d of potionDefs) {
@@ -1981,7 +2038,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260826-hitfeel1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-hitfeel1'));
-assert(indexSource.includes('style.css?v=20260826-meritshop1'));
+assert(indexSource.includes('style.css?v=20260826-goldpill1'));
 assert(styleSource.includes('--arrow-len: 60px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -2007,8 +2064,8 @@ assert(!/clamp\(12px, 1\.45vw, 16px\)/.test(sageArtBlock), '옛 16px 본문 상�
 assert(!/\.sage-art\.f-(wei|shu|wu|jin)|sage-art\[data-kingdom/.test(styleSource),
   '도사·장군 대화창에 진영별 분기가 생겼다 — 한 블록으로 유지할 것');
 assert(indexSource.includes('js/util.js?v=20260826-fix2'));
-assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
-assert(indexSource.includes('js/mob.js?v=20260826-seal1'));
+assert(indexSource.includes('js/squad.js?v=20260826-goldpill1'));
+assert(indexSource.includes('js/mob.js?v=20260826-goldpill1'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
 assert(audioSource.includes('primeGameAudioContext();'));
@@ -2163,15 +2220,15 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-meritshop1'));
+assert(indexSource.includes('style.css?v=20260826-goldpill1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
 assert(indexSource.includes('tune_defaults.js?v=20260826-meritshop1'));
-assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
+assert(indexSource.includes('item_defs.js?v=20260826-goldpill1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
-assert(indexSource.includes('js/data.js?v=20260826-cavoff1'));
+assert(indexSource.includes('js/data.js?v=20260826-goldpill1'));
 assert(indexSource.includes('js/preheat.js?v=20260826-preheat3')
     && indexSource.includes('js/loop.js?v=20260826-sfx1')
     && indexSource.indexOf('js/preheat.js') < indexSource.indexOf('js/loop.js'));
@@ -2189,13 +2246,13 @@ assert(preheatSource.includes('const preheatKeep = []')
     && (preheatSource.match(/\bnext\(\);/g) || []).length === 2);
 assert(indexSource.includes('js/util.js?v=20260826-fix2'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
-assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
+assert(indexSource.includes('js/squad.js?v=20260826-goldpill1'));
 assert(indexSource.includes('js/combat.js?v=20260826-meritshop1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
-assert(indexSource.includes('js/mob.js?v=20260826-seal1'));
-assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
+assert(indexSource.includes('js/mob.js?v=20260826-goldpill1'));
+assert(indexSource.includes('js/hud.js?v=20260826-goldpill1'));
 assert(indexSource.includes('js/tutorial.js?v=20260826-guide2'));
 assert(indexSource.includes('js/audio.js?v=20260826-hitfeel1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-hitfeel1'));
@@ -2208,9 +2265,9 @@ assert(dataSource.includes('const TEST_CAVALRY_BUTTON = false;'),
   '정식 출시 전 임시 기병 테스트 버튼은 닫혀 있어야 한다');
 assert(appSource.includes('function activateCavalrySkillTest()'));
 assert(indexSource.includes('js/quests.js?v=20260826-sfx1'));
-assert(indexSource.includes('js/dungeon.js?v=20260826-sfx1'));
+assert(indexSource.includes('js/dungeon.js?v=20260826-goldpill1'));
 assert(indexSource.includes('js/farming.js?v=20260823-buffdrop'));
-assert(indexSource.includes('js/sites.js?v=20260826-meritshop1'));
+assert(indexSource.includes('js/sites.js?v=20260826-goldpill1'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">월가상단(月街)</span>')
     && sitesSource.includes("title: '월가상단(月街)'")
     && sitesSource.includes(": '월가상단(月街)';"));
@@ -2225,8 +2282,8 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
 assert(indexSource.includes('js/npcs.js?v=20260826-sfx1'));
-assert(indexSource.includes('js/save.js?v=20260820-farming1'));
-assert(indexSource.includes('js/app.js?v=20260826-meritshop1'));
+assert(indexSource.includes('js/save.js?v=20260826-goldpill1'));
+assert(indexSource.includes('js/app.js?v=20260826-goldpill1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
 assert(hudSource.includes('function updateCavalryAdvanceBtn()'));
 assert(hudSource.includes("document.querySelectorAll('.stable-advance-btn')"));
@@ -2570,6 +2627,12 @@ assert(dataSource.includes('!d.recruitPct && !d.mp'),
   'grantBuffItem이 공력을 다시 품으면 전용 굴림과 이중 지급이 된다');
 assert(mobSource.includes('!d.recruitPct && !d.mp'),
   'mobBuffItemDrop이 공력을 다시 품으면 몹에서 이중 지급이 된다');
+assert(dataSource.includes('!d.recruitPct && !d.mp && !d.permaAll')
+    && mobSource.includes('!d.recruitPct && !d.mp && !d.permaAll'),
+  '황금환약이 일반 부대·성·채집·몹 버프 추첨으로 새어 나간다');
+assert(sitesSource.includes('POTION_DEFS.filter(d => !d.permaAll && potionTiers.includes(itemTier(d))')
+    && sitesSource.includes('if (d.permaAll || !potionTiers || !potionTiers.includes(itemTier(d))) return;'),
+  '황금환약이 6등급 상점 진열 또는 직접 구매 경로로 새어 나간다');
 assert(tuneSource.includes('MP_POTION_DROP: 0.22'));
 assert(npcSource.includes('function relocateKingdomNpcs('), '본성 함락 시 NPC 재배치 함수가 없다');
 assert(territorySource.includes('relocateKingdomNpcs('), 'captureGu가 NPC 재배치를 안 부른다');
@@ -2690,6 +2753,24 @@ assert(styleSource.includes('font-size: calc(48px * var(--hit-float-scale, 1))')
 assert.strictEqual(g.potions.recruit_book_c.recruitPct, 0.25);
 assert.strictEqual(g.potions.recruit_book_b.recruitPct, 0.50);
 assert.strictEqual(g.potions.recruit_book_a.recruitPct, 1.00);
+assert.strictEqual(g.potions.gold_hwanyak.permaAll, 0.10);
+assert.strictEqual(g.potions.gold_hwanyak.hold, 2);
+assert.strictEqual(g.potions.gold_hwanyak.png, 'img/goldbox/goldhwanyak.webp');
+assert(!Object.prototype.hasOwnProperty.call(g.potions.gold_hwanyak, 'buy'),
+  '황금환약에 구매가를 넣으면 상점 판매품이 된다');
+assert(hudSource.includes('permaAll: d.permaAll || 0')
+    && hudSource.includes('inst.recruitPct || inst.mp || inst.permaAll'),
+  '황금환약 즉시효과가 TIMED_ITEMS 등록에서 빠진다');
+assert(dataSource.includes('player.goldPillMul = (Number(player.goldPillMul) || 1) * (1 + i.permaAll)')
+    && saveSource.includes('goldPillMul: Math.max(1, saveFinite(raw.goldPillMul, 1, 1))')
+    && appSource.includes('goldPillMul: player.goldPillMul || 1')
+    && appSource.includes('player.goldPillMul = Math.max(1, Number(s.goldPillMul) || 1)'),
+  '황금환약 곱셈 누적 또는 저장·복원 하한 1 배선이 빠졌다');
+for (const name of ['black.webp', 'white.webp', 'goldhwanyak.webp']) {
+  const file = path.join(__dirname, '..', 'img', 'goldbox', name);
+  assert(fs.existsSync(file) && fs.statSync(file).size > 0 && fs.statSync(file).size < 1048576,
+    `황금상자 자산이 없거나 1MiB를 넘는다: ${name}`);
+}
 assert.strictEqual(g.potions.herbal_decoction.healRate, 3);
 assert.strictEqual(g.potions.herbal_decoction.dur, 10);
 /* 2026-08-23 — hold가 시작 지급 수보다 작으면 addTimedItem이 조용히 자른다. */
@@ -3192,7 +3273,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-meritshop1')
+assert(indexSource.includes('style.css?v=20260826-goldpill1')
     && indexSource.includes('js/audio.js?v=20260826-hitfeel1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

@@ -187,6 +187,18 @@ function dungeonGrantTopItem(floor) {
     const n = Math.max(0, Math.floor(dungeonTune('DUNGEON_TOP_BUFF_ITEMS', 1)));
     for (let i = 0; i < n; i++) grantBuffItem(player.pos, 6, `${floor.label} 돌파 전리품`);
   }
+  /* 2026-08-26 — 최심부 황금상자는 B4·T3 전멸 보상에만 황금환약을 더한다. */
+  if (floor.goldBox && typeof addPotion === 'function' && typeof POTION_BY_ID === 'object') {
+    const pill = POTION_BY_ID.gold_hwanyak;
+    if (pill) {
+      if (addPotion('gold_hwanyak', 1) >= 1) {
+        floatText(player.pos, `${floor.goldBox === 'black' ? '🖤' : '🤍'} 황금상자!`, true);
+        log(`${floor.goldBox === 'black' ? '🖤' : '🤍'} ${floor.label} 최심부 황금상자 — [${pill.name}] 획득! 가방에서 먹으면 영구 +10%`, 't-win');
+      } else {
+        log(`💊 [${pill.name}]을(를) 더 지닐 수 없습니다 — 가진 것을 먼저 드십시오`, 't-info');
+      }
+    }
+  }
   if (typeof renderInventory === 'function') renderInventory();
 }
 
@@ -622,6 +634,7 @@ function initDungeon() {
     if (act.kind === 'enter') {
       if (typeof playEtcSound === 'function') playEtcSound('dungeonEnter');
       enterDungeon(act.gateKey);
+      if (typeof advisorDungeonTip === 'function') advisorDungeonTip();
     }
     else if (act.kind === 'descend') changeDungeonFloor(act.toFloor);
   });

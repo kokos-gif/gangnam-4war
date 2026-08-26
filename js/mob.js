@@ -553,7 +553,7 @@ function mobBuffItemDrop(mob, tier, roll = Math.random()) {
   if (!mob || roll >= rate || typeof addPotion !== 'function'
       || typeof POTION_DEFS === 'undefined') return false;
   const snapped = snapItemTier(tier);
-  const pool = POTION_DEFS.filter(d => itemTier(d) === snapped && !d.recruitPct && !d.mp
+  const pool = POTION_DEFS.filter(d => itemTier(d) === snapped && !d.recruitPct && !d.mp && !d.permaAll
     && typeof POTION_BY_ID === 'object' && POTION_BY_ID[d.id]);
   /* 2026-08-26 — 먼저 뽑힌 종류가 보유 상한이면 다른 빈 종류가 남아 있어도 당첨이
    * 사라졌다. grantBuffItem(js/data.js)이 쓰는 재시도와 같은 방식으로 맞춘다. */

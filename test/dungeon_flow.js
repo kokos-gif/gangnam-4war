@@ -5,7 +5,7 @@ const path = require('path');
 /* 작업 폴더 줄바꿈은 PC 마다 다르다(.gitattributes — 저장소만 LF 보장).
  * `\n` 리터럴 단언이 CRLF 체크아웃에서 깨지지 않게 읽을 때 접는다. */
 const readSrc = p => fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
-const { loadGameJoined, LAIR_FILES, ROOT } = require('./_load.js');
+const { loadGameJoined, LAIR_FILES, ITEM_FILES, ROOT } = require('./_load.js');
 
 let pass = 0;
 const fails = [];
@@ -271,6 +271,32 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
       enemies = beforeEnemies;
       DUNGEON_RUNTIME.expeditions = beforeExpeditions;
       DUNGEON_RUNTIME.floorKey = beforeFloor;
+    }
+  },
+})`);
+
+const GOLD = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/dungeon.js']), `({
+  rewardProbe: () => {
+    const beforePlayer = player, beforePotionBag = potionBag;
+    const beforeBagAdd = bagAdd, beforeGrantBuff = grantBuffItem;
+    const beforeLog = log, beforeFloat = floatText, beforeRender = renderInventory;
+    try {
+      registerPotions();
+      player = { type: 'inf', state: 'idle', pos: [127, 37.5] };
+      potionBag = {};
+      const logs = [], floats = [];
+      bagAdd = () => 1; grantBuffItem = () => false; renderInventory = () => {};
+      log = msg => logs.push(String(msg)); floatText = (_pos, text) => floats.push(String(text));
+      dungeonGrantTopItem(DUNGEON_FLOORS.B4);
+      const afterBlack = potionBag.gold_hwanyak || 0;
+      dungeonGrantTopItem(DUNGEON_FLOORS.T3);
+      const afterWhite = potionBag.gold_hwanyak || 0;
+      dungeonGrantTopItem(DUNGEON_FLOORS.B4);
+      return { afterBlack, afterWhite, afterFull: potionBag.gold_hwanyak || 0, logs, floats };
+    } finally {
+      player = beforePlayer; potionBag = beforePotionBag;
+      bagAdd = beforeBagAdd; grantBuffItem = beforeGrantBuff;
+      log = beforeLog; floatText = beforeFloat; renderInventory = beforeRender;
     }
   },
 })`);
@@ -593,6 +619,20 @@ const topDropFloors = Object.entries(G.DUNGEON_FLOORS).filter(([, dungeonFloor])
 ok(topDropFloors.map(([key]) => key).sort().join(',') === 'B4,T3'
     && topDropFloors.every(([, dungeonFloor]) => (dungeonFloor.expeditionPx || []).length > 0),
   '최심층 B4·T3만 원정대가 있는 topDrop 보상층이어야 한다');
+ok(b4.goldBox === 'black' && t3.goldBox === 'white'
+    && [floor, b2, b3, t1, t2].every(dungeonFloor => dungeonFloor.goldBox === undefined),
+  '황금상자 표식은 B4 검은 상자·T3 흰 상자에만 있어야 한다');
+{
+  const reward = GOLD.rewardProbe();
+  ok(reward.afterBlack === 1 && reward.afterWhite === 2 && reward.afterFull === 2,
+    `최심부 둘에서 황금환약이 한 개씩 지급되고 보유 2개에서 멈춰야 한다 (${JSON.stringify(reward)})`);
+  ok(reward.logs.some(line => line.includes('🖤 지하 4층 최심부 황금상자'))
+      && reward.logs.some(line => line.includes('🤍 탑던전 3층 최심부 황금상자'))
+      && reward.logs.some(line => line.includes('더 지닐 수 없습니다')),
+    `검은·흰 황금상자 획득과 보유 상한 안내가 빠졌다 (${JSON.stringify(reward.logs)})`);
+  ok(reward.floats.includes('🖤 황금상자!') && reward.floats.includes('🤍 황금상자!'),
+    `최심부 황금상자 화면 문구가 빠졌다 (${JSON.stringify(reward.floats)})`);
+}
 for (const floorKey of ['T1', 'T3']) {
   const towerForWei = G.towerExpeditionProbe('wei', floorKey);
   const towerForJin = G.towerExpeditionProbe('jin', floorKey);
@@ -688,17 +728,17 @@ const sitesLairsSource = readSrc(path.join(ROOT, 'js/sites_lairs.js'));
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260826-meritshop1')
-    && html.includes('js/dungeon.js?v=20260826-sfx1'),
+ok(html.includes('style.css?v=20260826-goldpill1')
+    && html.includes('js/dungeon.js?v=20260826-goldpill1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260826-toheo1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 갱신돼야 한다');
 ok(html.includes('tune_defaults.js?v=20260826-meritshop1'),
   '밸런스 기본값 캐시버스터가 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260826-cavoff1'),
+ok(html.includes('js/data.js?v=20260826-goldpill1'),
   '장군 이름 데이터 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/audio.js?v=20260826-hitfeel1')
-  && html.includes('js/mob.js?v=20260826-seal1')
+  && html.includes('js/mob.js?v=20260826-goldpill1')
   && html.includes('js/territory.js?v=20260826-sfx1')
   && html.includes('js/preheat.js?v=20260826-preheat3')
   && html.includes('js/loop.js?v=20260826-sfx1')
@@ -716,7 +756,7 @@ ok(G.TUNE.MOB_CHASE_SPREAD_M === 30
     && G.TUNE.DOKKAEBI_RAID_COMBAT_GAP_M === 50,
   '추격 산개만 30m 상한까지 넓히고 교전 거리·편대 전투 간격은 유지해야 한다');
 ok(html.includes('id="cavalry-test-row" class="menu-row hidden"') && html.includes('id="cavalry-test-btn"')
-    && html.includes('js/app.js?v=20260826-meritshop1')
+    && html.includes('js/app.js?v=20260826-goldpill1')
     && dataSource.includes('const TEST_CAVALRY_BUTTON = false;')
     && appSource.includes('function activateCavalrySkillTest()')
     && appSource.includes('player.rankIdx = RANKS.length - 1')

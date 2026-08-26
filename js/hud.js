@@ -302,8 +302,9 @@ function registerPotions() {
      * 표에 등록한 탕약·모병책이 게임에서 조용히 사라진다(2026-08-08 신설).
      * ⚠ 이 키들이 없는 판(부모)에서는 전부 undefined → inst 가 거짓이라 옛 동작 그대로다. */
     const inst = { healRate: d.healRate || 0, healInj: d.healInj || 0, revive: d.revive || 0,
-      maxUp: d.maxUp || 0, recruitPct: d.recruitPct || 0, mp: d.mp || 0 };
-    const hasInst = !!(inst.healRate || inst.healInj || inst.revive || inst.maxUp || inst.recruitPct || inst.mp);
+      maxUp: d.maxUp || 0, recruitPct: d.recruitPct || 0, mp: d.mp || 0, permaAll: d.permaAll || 0 };
+    const hasInst = !!(inst.healRate || inst.healInj || inst.revive || inst.maxUp
+      || inst.recruitPct || inst.mp || inst.permaAll);
     if (!axis && !hasInst) continue;                  // 축도 즉시효과도 없으면 아무 일도 못 한다
     const mulAxis = POTION_MUL_AXES.includes(axis);
     TIMED_ITEMS[d.id] = {

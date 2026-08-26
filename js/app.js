@@ -577,6 +577,7 @@ function initUI() {
       },
       // 골드 · 무기 · 아이템
       gold: player.gold, weaponTier: player.weaponTier, weaponTierEquipped: player.weaponTierEquipped !== false,
+      goldPillMul: player.goldPillMul || 1,
       ginseng: player.ginseng, jerky: player.jerky, // 🫚홍삼은 2026-08-06 개편에서 인삼에 흡수
       // 툴이 등록한 물약 — 가방(개수)과 켜져 있는 효과를 통째로. 몇 종이 늘어도 이 두 줄뿐이다
       bag: typeof potionBag === 'object' ? potionBag : undefined,
@@ -618,6 +619,7 @@ function initUI() {
     player.gold = s.gold;
     // 구 저장본 호환: 불리언 2개(강화/철제) → 등급제. 철제=3등급, 강화=2등급으로 승계
     player.weaponTier = s.weaponTier || (s.ironWeapon ? 3 : s.weaponPlus ? 2 : 0);
+    player.goldPillMul = Math.max(1, Number(s.goldPillMul) || 1);
     // 구 저장본 호환: 남아 있던 홍삼은 인삼으로 환산해 돌려준다(버리면 재산이 증발한다)
     player.ginseng = Math.min(TUNE.GINSENG_MAX, (s.ginseng || 0) + (s.redGinseng || 0));
     player.jerky = s.jerky;

@@ -163,7 +163,7 @@ checks++;
       potionBag = {};
       registerPotions();
       const pool = POTION_DEFS.filter(d => d.cat === 'buff' && itemTier(d) === 6
-        && !d.recruitPct && !d.mp && POTION_BY_ID[d.id]);
+        && !d.recruitPct && !d.mp && !d.permaAll && POTION_BY_ID[d.id]);
       if (pool.length < 2) return { granted: false, reason: '6티어 버프 후보 부족' };
       for (const d of pool) potionBag[d.id] = 0;
       const first = pool[0];
@@ -361,6 +361,12 @@ checks++;
   if (!normalized || normalized.wins !== 3.25 || normalized.addr.name !== '시험 주둔지') {
     fail('정상 저장본을 거부하거나 전과를 바꾼다', JSON.stringify(normalized),
       'save.js의 필수 필드·소수 전과 정규화를 확인할 것');
+  }
+  if (normalized.goldPillMul !== 1
+      || S.normalizeGameSave({ ...valid, goldPillMul: 1.21 }).goldPillMul !== 1.21
+      || S.normalizeGameSave({ ...valid, goldPillMul: 0 }).goldPillMul !== 1) {
+    fail('황금환약 영구 배수 저장 하한이 깨졌다', JSON.stringify(normalized),
+      '구 저장본·손상된 0은 1배, 정상 1.21배는 그대로 보존할 것');
   }
   if (normalized.char.baseMax !== 100 || normalized.char.troops !== 90 || normalized.char.troopScaleVersion !== 2) {
     fail('구 저장본 병력을 30%로 한 번만 이관하지 않는다', JSON.stringify(normalized.char),

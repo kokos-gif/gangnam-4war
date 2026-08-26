@@ -165,7 +165,7 @@ function renderShop() {
    * 성은 가장 자주 들르는 곳이라 하급·중급 회복 수단이 여기 있어야 한다. */
   const potionTiers = { castle: [1, 3], trade: [1, 3], caravan: [3, 6], world: [6] }[shop.kind];
   if (potionTiers && typeof POTION_DEFS !== 'undefined') {
-    const stock = POTION_DEFS.filter(d => potionTiers.includes(itemTier(d))
+    const stock = POTION_DEFS.filter(d => !d.permaAll && potionTiers.includes(itemTier(d))
       && typeof TIMED_ITEMS === 'object' && TIMED_ITEMS[d.id]);
     if (stock.length) {
       const head = document.createElement('div');
@@ -281,7 +281,7 @@ function buyPotionItem(id) {
   const d = typeof POTION_BY_ID === 'object' ? POTION_BY_ID[id] : null;
   if (!shop || !d || !player) return;
   const potionTiers = { castle: [1, 3], trade: [1, 3], caravan: [3, 6], world: [6] }[shop.kind];
-  if (!potionTiers || !potionTiers.includes(itemTier(d))) return;
+  if (d.permaAll || !potionTiers || !potionTiers.includes(itemTier(d))) return;
   const price = itemBuyPrice(d);
   if (!(price > 0) || player.gold < price) return;
   if (typeof addPotion !== 'function' || addPotion(id, 1) < 1) {
