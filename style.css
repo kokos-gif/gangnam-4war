@@ -3806,6 +3806,14 @@ body.in-dungeon .dungeon-stairs {
   color: var(--panel-ink); border-top: 1px solid rgba(47,38,26,.18);
   display: flex; justify-content: space-between; align-items: center;
 }
+/* 2026-08-26 — 전직까지 남은 전과. 가방 머리와 전직 버튼 사이의 틈을 이 줄이 갖는다. */
+.merit-left {
+  margin: 6px 0 2px; padding: 6px 9px; border-radius: 8px;
+  border: 1px solid rgba(201,164,92,.45); background: rgba(201,164,92,.14);
+  color: var(--ink); font-size: var(--fs-sm); line-height: 1.45; text-align: center;
+}
+.merit-left b { color: #8a5a12; }
+.merit-left.ready { border-color: #2f9e5e; background: rgba(47,158,94,.16); }
 #inv-count { font-weight: 700; color: #8a7a5e; font-size: var(--fs-xs); }
 /* 칸 수는 TUNE.BAG_SLOTS(16)가 정한다 — 4열이면 네 줄로 딱 떨어진다.
  * ⚠ 2026-08-08: 8열 2줄 → **4열 4줄**. 칸이 30px 에서 약 69px 로 2.3배 커졌다

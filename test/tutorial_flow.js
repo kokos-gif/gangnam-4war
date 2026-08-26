@@ -204,7 +204,7 @@ assert(!loopSource.includes('⌨ W·A·S·D로 이동하고'), '옛 입성 로�
 assert(loopSource.includes("if (typeof tickAdvisor === 'function') tickAdvisor(gdt);"));
 assert(loopSource.includes("if (typeof resetAdvisorRuntimeState === 'function') resetAdvisorRuntimeState();"));
 assert(indexSource.includes('id="advisor-banner"'));
-assert(indexSource.includes('js/advisor.js?v=20260826-word1'));
+assert(indexSource.includes('js/advisor.js?v=20260826-meritshop1'));
 assert(indexSource.includes('손절부인 우상향(右上向)'));
 assert(advisorSource.includes('W·A·S·D로 움직이고, Shift로 질주하고, 좌클릭으로 앞쪽을 벱니다. 지도를 클릭해도 행군합니다. 무릇 판세란 우상향이어야 하는 법.')
     && advisorSource.includes('공력은 스킬 넷이 함께 쓰는 자원입니다. 적을 처치하면 차오르고, 급할 땐 T의 공력 물약을 드십시오. 바닥에서 파는 자, 고점에서 웁니다.')
@@ -219,6 +219,16 @@ assert(advisorSource.includes("key: 'injured'")
     && advisorSource.includes("advisorTune('ADVISOR_RESEARCH_TIP_GOLD', 40)")
     && advisorSource.includes('Number(player.gold)'),
   '부상병 치료소·개발 조언의 조건이 빠졌다');
+const introTipAt = advisorSource.indexOf("key: 'intro'");
+const meritTipAt = advisorSource.indexOf("key: 'merit'");
+const mpTipAt = advisorSource.indexOf("key: 'mp'");
+assert(introTipAt >= 0 && meritTipAt > introTipAt && mpTipAt > meritTipAt
+    && advisorSource.includes("advisorTune('ADVISOR_MERIT_TIP_SEC', 25)")
+    && advisorSource.includes("typeof nextRank === 'function' ? nextRank() : null")
+    && advisorSource.includes("typeof wins === 'number' && wins < nr.need")
+    && advisorSource.includes('적 부대를 물리치면 1, 소굴 몹은 0.25입니다')
+    && advisorSource.includes('특임대가 되어야 기마훈련소가 열립니다.'),
+  '첫 조작 안내 다음의 전과 벌이·기마훈련소 조언이 빠졌다');
 const researchTipAt = advisorSource.indexOf("key: 'research'");
 const cavalryTipAt = advisorSource.indexOf("key: 'cavalry'");
 const endgameTipAt = advisorSource.indexOf("key: 'endgame'");
@@ -248,6 +258,8 @@ assert(styleSource.includes('width: min(60vw, 720px)')
 assert(tuneSource.includes('ADVISOR_SHOW_SEC: 8')
     && tuneSource.includes('ADVISOR_GAP_SEC: 12')
     && tuneSource.includes('ADVISOR_INTRO_DELAY_SEC: 2')
+    && tuneSource.includes('ADVISOR_MERIT_TIP_SEC: 25')
+    && tuneSource.includes("['ADVISOR_MERIT_TIP_SEC', '전과 안내 시점'")
     && tuneSource.includes('ADVISOR_MP_TIP_PCT: 30')
     && tuneSource.includes('ADVISOR_INJURED_TIP: 12')
     && tuneSource.includes('ADVISOR_RESEARCH_TIP_GOLD: 40'),
@@ -1969,7 +1981,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260826-hitfeel1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-hitfeel1'));
-assert(indexSource.includes('style.css?v=20260826-hitfeel1'));
+assert(indexSource.includes('style.css?v=20260826-meritshop1'));
 assert(styleSource.includes('--arrow-len: 60px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -2079,8 +2091,8 @@ assert(etcCallCount(combatSource, 'castleFall') === 1 && etcCallCount(combatSour
   '함락·패배·퀘스트·필드 아이템 진행음 배선이 빠졌다(격파음은 0이 정상)');
 assert(etcCallCount(sitesSource, 'buyCoin') === 5 && etcCallCount(sitesSource, 'uiDeny') === 1
     && etcCallCount(sitesSource, 'uiOpen') === 4 && etcCallCount(sitesSource, 'researchDone') === 2
-    && etcCallCount(appSource, 'promote') === 1 && etcCallCount(dataSource, 'itemGet') === 2,
-  '거래·연구·승급·지급·패널음 배선 수가 계약과 다르다');
+    && etcCallCount(appSource, 'promote') === 0 && etcCallCount(dataSource, 'itemGet') === 2,
+  '거래·연구·지급·패널음 배선 수가 계약과 다르다(승급음은 0이 정상)');
 assert(etcCallCount(advisorSource, 'advisor') === 1 && etcCallCount(toheoSource, 'alarmRaid') === 1
     && etcCallCount(raidSource, 'alarmRaid') === 1 && etcCallCount(npcSource, 'npcTalk') === 1
     && etcCallCount(dungeonSource, 'uiOpen') === 1 && etcCallCount(dungeonSource, 'dungeonEnter') === 1
@@ -2151,11 +2163,11 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-hitfeel1'));
+assert(indexSource.includes('style.css?v=20260826-meritshop1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-hitfeel1'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-meritshop1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
@@ -2178,7 +2190,7 @@ assert(preheatSource.includes('const preheatKeep = []')
 assert(indexSource.includes('js/util.js?v=20260826-fix2'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
-assert(indexSource.includes('js/combat.js?v=20260826-sfx2'));
+assert(indexSource.includes('js/combat.js?v=20260826-meritshop1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
@@ -2198,7 +2210,7 @@ assert(appSource.includes('function activateCavalrySkillTest()'));
 assert(indexSource.includes('js/quests.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/dungeon.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/farming.js?v=20260823-buffdrop'));
-assert(indexSource.includes('js/sites.js?v=20260826-sfx1'));
+assert(indexSource.includes('js/sites.js?v=20260826-meritshop1'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">월가상단(月街)</span>')
     && sitesSource.includes("title: '월가상단(月街)'")
     && sitesSource.includes(": '월가상단(月街)';"));
@@ -2214,7 +2226,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
 }
 assert(indexSource.includes('js/npcs.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
-assert(indexSource.includes('js/app.js?v=20260826-sfx1'));
+assert(indexSource.includes('js/app.js?v=20260826-meritshop1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
 assert(hudSource.includes('function updateCavalryAdvanceBtn()'));
 assert(hudSource.includes("document.querySelectorAll('.stable-advance-btn')"));
@@ -2224,6 +2236,51 @@ const powerPageSource = indexSource.slice(indexSource.indexOf('data-page="power"
 assert(unitPageSource.includes('id="promote-btn"') && !powerPageSource.includes('id="promote-btn"')
     && !indexSource.includes('class="hud-row btn-row"'),
   '승급 버튼이 장착창으로 옮겨지지 않았거나 전투력 탭에 빈 줄이 남았다');
+assert(unitPageSource.indexOf('id="promote-btn"') < unitPageSource.indexOf('id="merit-left"')
+    && unitPageSource.indexOf('id="merit-left"') < unitPageSource.indexOf('id="inv-head"')
+    && combatSource.includes('updateMeritLeft();')
+    && combatSource.includes("el.innerHTML = label + '까지 전과 <b>' + meritText(remain) + '</b>'")
+    && combatSource.includes("' — 적 부대 <b>' + Math.ceil(remain) + '</b>'")
+    && combatSource.includes("' 또는 몹 <b>' + Math.ceil(remain / 0.25) + '</b>'")
+    && styleSource.includes('.merit-left.ready'),
+  '장착창 가방 위의 전과 잔여·적 부대·몹 환산 표시가 빠졌다');
+{
+  const meritEl = {
+    className: 'merit-left hidden', textContent: '', innerHTML: '',
+    classList: {
+      remove(name) {
+        meritEl.className = meritEl.className.split(/\s+/).filter(v => v && v !== name).join(' ');
+      },
+    },
+  };
+  const meritContext = {
+    RANKS: [
+      { name: '정규대', troops: 100, need: 0 },
+      { name: '증강대', troops: 150, need: 5 },
+      { name: '특임대', troops: 200, need: 10, elite: true },
+    ],
+    TYPES: { inf: { eliteName: '특임보병' } },
+    player: { rankIdx: 0, type: 'inf', mounted: false },
+    wins: 0,
+    document: { getElementById: id => id === 'merit-left' ? meritEl : null },
+  };
+  vm.createContext(meritContext);
+  const meritFns = combatSource.slice(combatSource.indexOf('function nextRank()'),
+    combatSource.indexOf('function playerJoinedEnemyBattle'));
+  vm.runInContext(meritFns, meritContext);
+  vm.runInContext('updateMeritLeft()', meritContext);
+  assert.strictEqual(meritEl.innerHTML,
+    '증강대 승급까지 전과 <b>5</b> — 적 부대 <b>5</b> 또는 몹 <b>20</b>');
+  meritContext.wins = 1;
+  vm.runInContext('updateMeritLeft()', meritContext);
+  assert.strictEqual(meritEl.innerHTML,
+    '증강대 승급까지 전과 <b>4</b> — 적 부대 <b>4</b> 또는 몹 <b>16</b>');
+  meritContext.player.rankIdx = 1;
+  meritContext.wins = 10;
+  vm.runInContext('updateMeritLeft()', meritContext);
+  assert.strictEqual(meritEl.textContent, '⭐ 특임대 전직 가능! 전직 버튼을 누르세요');
+  assert.strictEqual(meritEl.className, 'merit-left ready');
+}
 assert(hudSource.includes("player.cavalryAdvance()"));
 assert(npcSource.includes('gift.textContent = String(giftText'),
   '노잣돈 줄이 innerHTML 로 바뀌었다 — textContent 계약을 지킬 것');
@@ -2305,7 +2362,7 @@ assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MIN_M ?? 520"));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MAX_M ?? 700"));
 assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, spawnMinM, spawnMaxM)'));
-assert(indexSource.includes('js/combat.js?v=20260826-sfx2'));
+assert(indexSource.includes('js/combat.js?v=20260826-meritshop1'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));
@@ -2403,9 +2460,12 @@ assert(hudSource.includes('if (!axis && !hasInst) continue;'));
 assert(dataSource.includes('addMp(i.mp)'));
 assert(dataSource.includes('if (i.revive)'));
 assert.strictEqual(potionDefs.filter(d => d.revive).length, 0, 'revive 효과는 사용자 결정 전 다른 아이템으로 옮기면 안 된다');
-assert(sitesSource.includes("{ trade: [1, 3], caravan: [3, 6], world: [6] }[shop.kind]"));
+const castlePotionTiers = "{ castle: [1, 3], trade: [1, 3], caravan: [3, 6], world: [6] }[shop.kind]";
+const shopPotionSource = sitesSource.slice(sitesSource.indexOf('function renderShop()'), sitesSource.indexOf('function buyUniqueItem(id)'));
+const buyPotionSource = sitesSource.slice(sitesSource.indexOf('function buyPotionItem(id)'));
+assert(shopPotionSource.includes(castlePotionTiers) && buyPotionSource.includes(castlePotionTiers),
+  '성 상점 소모품을 진열하거나 구매하는 등급표에서 castle 배선이 빠졌다');
 assert(sitesSource.includes('function buyPotionItem(id)'));
-assert(!/potionTiers[\s\S]{0,200}castle/.test(sitesSource));
 {
   const fn = sitesSource.slice(sitesSource.indexOf('function buyPotionItem(id)'));
   assert(fn.indexOf('addPotion(id, 1)') < fn.indexOf('player.gold -= price'));
@@ -3132,7 +3192,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-hitfeel1')
+assert(indexSource.includes('style.css?v=20260826-meritshop1')
     && indexSource.includes('js/audio.js?v=20260826-hitfeel1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

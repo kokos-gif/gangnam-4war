@@ -161,7 +161,9 @@ function renderShop() {
   }
   /* ── 버프템·회복약 — 무역상 1·3등급 · 국제상인 3·6등급 · 국제무역상 6등급 ──
    * 2026-08-22 — 장비와 달리 potionBag 으로 들어가며, 실제 효과가 등록된 것만 판다. */
-  const potionTiers = { trade: [1, 3], caravan: [3, 6], world: [6] }[shop.kind];
+  /* 2026-08-26 — castle 이 빠져 있어 성 상점에서만 소모품을 못 샀다.
+   * 성은 가장 자주 들르는 곳이라 하급·중급 회복 수단이 여기 있어야 한다. */
+  const potionTiers = { castle: [1, 3], trade: [1, 3], caravan: [3, 6], world: [6] }[shop.kind];
   if (potionTiers && typeof POTION_DEFS !== 'undefined') {
     const stock = POTION_DEFS.filter(d => potionTiers.includes(itemTier(d))
       && typeof TIMED_ITEMS === 'object' && TIMED_ITEMS[d.id]);
@@ -278,7 +280,7 @@ function buyPotionItem(id) {
   const shop = activeShop();
   const d = typeof POTION_BY_ID === 'object' ? POTION_BY_ID[id] : null;
   if (!shop || !d || !player) return;
-  const potionTiers = { trade: [1, 3], caravan: [3, 6], world: [6] }[shop.kind];
+  const potionTiers = { castle: [1, 3], trade: [1, 3], caravan: [3, 6], world: [6] }[shop.kind];
   if (!potionTiers || !potionTiers.includes(itemTier(d))) return;
   const price = itemBuyPrice(d);
   if (!(price > 0) || player.gold < price) return;

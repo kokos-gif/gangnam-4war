@@ -61,6 +61,7 @@ const TUNE_DEFAULTS = {
   ADVISOR_SHOW_SEC: 8,         // 손절부인 배너 표시 시간(실시간 초)
   ADVISOR_GAP_SEC: 12,         // 배너 간 최소 간격(게임초) — 겹침 방지
   ADVISOR_INTRO_DELAY_SEC: 2,  // 입성 안내까지 대기(게임초)
+  ADVISOR_MERIT_TIP_SEC: 25,   // 전과 안내까지 대기(게임초)
   ADVISOR_MP_TIP_PCT: 30,      // 공력 안내 문턱(% · 시작 50%보다 낮아야 즉발 안 함)
   ADVISOR_INJURED_TIP: 12,     // 부상병 조언 문턱 — 이 인원 이상 쌓이면 치료소를 권한다
   ADVISOR_RESEARCH_TIP_GOLD: 40, // 개발 조언 문턱 — 연구 1단계를 두 번 하고도 남는 소지금
@@ -793,6 +794,7 @@ const TUNE_GROUPS = [
     ['ADVISOR_SHOW_SEC', '배너 표시 시간', '실시간 초 — 클릭하면 즉시 닫힘'],
     ['ADVISOR_GAP_SEC', '배너 최소 간격', '게임초 — 안내가 연달아 겹치지 않게 대기'],
     ['ADVISOR_INTRO_DELAY_SEC', '입성 안내 대기', '게임초 — 본게임 입성 뒤 첫 안내까지'],
+    ['ADVISOR_MERIT_TIP_SEC', '전과 안내 시점', '게임초 — 이 시간이 지나고 아직 승급 전이면 뜬다'],
     ['ADVISOR_MP_TIP_PCT', '공력 안내 문턱', '% — 현재 공력이 최대치의 이 비율 미만일 때'],
     ['ADVISOR_INJURED_TIP', '부상병 조언 문턱', '명 — 이 인원 이상이면 치료소를 권한다'],
     ['ADVISOR_RESEARCH_TIP_GOLD', '개발 조언 문턱', '냥 — 이만큼 모이면 연구를 권한다(1단계 15냥)'],

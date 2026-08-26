@@ -19,6 +19,19 @@ const ADVISOR_TIPS = Object.freeze([
     ready(s) { return s.mainElapsed >= advisorTune('ADVISOR_INTRO_DELAY_SEC', 2); },
   }),
   Object.freeze({
+    key: 'merit',
+    /* 2026-08-26 — 전과는 적 1 : 몹 0.25 라 몹만 잡으면 특임대까지 40마리다.
+     * 그 사실이 화면에 없어 초보가 헤맸다. 초반에 한 번만 말한다. */
+    ready(s) {
+      if (s.mainElapsed < advisorTune('ADVISOR_MERIT_TIP_SEC', 25)) return false;
+      const nr = typeof nextRank === 'function' ? nextRank() : null;
+      return !!nr && typeof wins === 'number' && wins < nr.need;
+    },
+    text: '계급을 올리려면 전과가 필요합니다. 적 부대를 물리치면 1, 소굴 몹은 0.25입니다 — '
+      + '넷을 잡아야 하나 값입니다. 특임대가 되어야 기마훈련소가 열립니다. '
+      + '잔챙이만 모아서는 우상향이 오지 않습니다.',
+  }),
+  Object.freeze({
     key: 'mp',
     text: '공력은 스킬 넷이 함께 쓰는 자원입니다. 적을 처치하면 차오르고, 급할 땐 T의 공력 물약을 드십시오. 바닥에서 파는 자, 고점에서 웁니다.',
     ready() {

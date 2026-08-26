@@ -1025,6 +1025,33 @@ function updatePromoteBtn() {
   } else {
     btn.classList.add('hidden');
   }
+  updateMeritLeft();
+}
+/* 2026-08-26 — 전직까지 남은 전과를 "적 몇 · 몹 몇" 으로 풀어 장착창에 띄운다.
+ * 적 1 : 몹 0.25 라 같은 숫자도 4배 차이인데 그 사실이 화면 어디에도 없었다. */
+function updateMeritLeft() {
+  const el = document.getElementById('merit-left');
+  if (!el) return;
+  const nr = nextRank();
+  if (!nr) {
+    el.className = 'merit-left ready';
+    el.textContent = player && player.mounted
+      ? '🏆 최고 계급 · 기병' : '🐎 기마훈련소에서 기병 전직 가능';
+    el.classList.remove('hidden');
+    return;
+  }
+  const remain = Math.max(0, nr.need - wins);
+  const label = nr.elite ? '특임대 전직' : nr.name + ' 승급';
+  if (remain <= 0) {
+    el.className = 'merit-left ready';
+    el.textContent = '⭐ ' + label + ' 가능! 전직 버튼을 누르세요';
+  } else {
+    el.className = 'merit-left';
+    el.innerHTML = label + '까지 전과 <b>' + meritText(remain) + '</b>'
+      + ' — 적 부대 <b>' + Math.ceil(remain) + '</b>'
+      + ' 또는 몹 <b>' + Math.ceil(remain / 0.25) + '</b>';
+  }
+  el.classList.remove('hidden');
 }
 function playerJoinedEnemyBattle(e) {
   return !!(player && e && battles.some(b => (b.a === player && b.b === e) || (b.b === player && b.a === e)));

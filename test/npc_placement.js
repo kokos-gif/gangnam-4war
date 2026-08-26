@@ -706,8 +706,8 @@ assert(/function resetNpcCue\(/.test(npcSource)
     && /document\.removeEventListener\('keydown', npcCueKeydown\)/.test(npcSource)
     && /function clearAmbientNpcs\(\) \{\s*resetNpcCue\(\)/.test(npcSource),
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
-assert(html.includes('style.css?v=20260826-hitfeel1')
-    && html.includes('tune_defaults.js?v=20260826-hitfeel1')
+assert(html.includes('style.css?v=20260826-meritshop1')
+    && html.includes('tune_defaults.js?v=20260826-meritshop1')
     && html.includes('js/npcs.js?v=20260826-sfx1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
@@ -748,7 +748,7 @@ for (const kind of ['bow', 'chief', 'mace', 'saber', 'spear']) {
   assert(fs.existsSync(path.join(ROOT, 'img', 'sheet', 'npc', 'toheo', `toheo_big_${kind}_walking_sheet_A.png`)),
     `토허족 ${kind} 배포 시트가 없다`);
 }
-const advisorScriptAt = html.indexOf('<script src="js/advisor.js?v=20260826-word1"></script>');
+const advisorScriptAt = html.indexOf('<script src="js/advisor.js?v=20260826-meritshop1"></script>');
 const toheoScriptAt = html.indexOf('<script src="js/toheo.js?v=20260826-fast1"></script>');
 assert(advisorScriptAt >= 0 && toheoScriptAt > advisorScriptAt,
   '토허족 스크립트가 손절부인 배너 뒤에 로드되지 않는다');

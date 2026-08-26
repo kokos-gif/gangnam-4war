@@ -489,7 +489,6 @@ function initUI() {
       player.rank = nr.name;
       log(`⭐ ${nr.name} 승급! 병력 ${nr.troops}명 — ${player.retreatThreshold}명 남으면 강제 퇴각`, 't-win');
     }
-    if (typeof playEtcSound === 'function') playEtcSound('promote');
     player.renderChar();
     player.renderGauge();
     updateHUD();
