@@ -101,7 +101,20 @@ button, input, select, textarea { font-family: inherit; }
    * .28s 을 유지하면 칸이 6개로 늘어난 만큼 한 칸이 47ms 로 짧아져 오히려 더 빨라진다 —
    * '쓰고 잠시 멈춤' 을 노린 개편인데 정반대가 된다. 체감은 훈련장 슬라이더로 맞출 것. */
   --char-sk1: .42s;
-  --char-sk2: .56s; /* 8칸 × 70ms — 스킬1과 한 칸당 시간을 맞춘다. */
+  /* 2026-08-26 — .56s → .42s. 스킬1(--char-sk1)과 같은 길이로 맞춘다.
+   * 병종별 칸 수가 6·8·4 로 갈려 한 칸당 시간이 제각각이므로, 이 값 하나로는
+   * 전 병종을 70ms 에 못 맞춘다. .42s 는 **보병·기병(6칸)을 정확히 70ms** 에 두고
+   * 창병(8칸)은 52.5ms 로 조금 빠르다 — 창병 sk2 는 휘두르기라 빠른 편이 낫다.
+   * 궁병(4칸)만 105ms 로 남으므로 아래 --char-sk2-arc 로 따로 준다.
+   * ⚠ js/squad.js 의 skillMotionMs 가 이 값 + 30ms 를 모션 클래스 길이로 쓴다.
+   *   그쪽은 고치지 않는다 — 변수를 읽으므로 저절로 450ms 로 따라온다. */
+  --char-sk2: .42s;
+  /* 궁병 sk2 전용 — 4칸 × 70ms. 2026-08-26 불화살 재배치로 궁병만 칸이 4개다.
+   * 클래스는 450ms 붙어 있고 그림은 280ms 에 끝나므로 **남는 170ms 는 마지막 칸
+   * (활을 놓은 뒤 자세)에서 멈춘다.** animation-fill-mode: both 라 걷기 그림으로
+   * 튀지 않는다 — 후딜로 읽히는 정상 동작이다.
+   * 멈춤이 거슬리면 이 값만 .35s(87.5ms/칸 · 정지 100ms)로 올린다. 다른 줄은 그대로. */
+  --char-sk2-arc: .28s;
   --char-sk3: .56s; /* 보병 6칸·창병/궁병 8칸이 함께 쓰는 연속기 지속시간. */
   --char-sk4: .56s; /* 보병 6칸·창병/궁병 8칸이 함께 쓰는 강화 지속시간. */
   /* 스킬 칸은 **좌우로 2배 넓다**(원본 680×270 · 기본 칸은 340×270 · 6칸) — 2026-08-15.
@@ -2735,7 +2748,7 @@ body.in-dungeon .dungeon-stairs {
 .unit .char-wrap.skill1 .char-png.c-arc   { animation: sheetSkill1Arc var(--char-sk1, .55s) step-end both; }
 .unit .char-wrap.skill2 .char-png.c-inf   { animation: sheetSkill2Inf var(--char-sk2, .56s) step-end both; }
 .unit .char-wrap.skill2 .char-png.c-spear { animation: sheetSkill2Spear var(--char-sk2, .56s) step-end both; }
-.unit .char-wrap.skill2 .char-png.c-arc   { animation: sheetSkill2Arc var(--char-sk2, .56s) step-end both; }
+.unit .char-wrap.skill2 .char-png.c-arc   { animation: sheetSkill2Arc var(--char-sk2-arc, var(--char-sk2, .56s)) step-end both; }
 /* 스킬3·4 도 병종별 틀이다(2026-08-18) — 보병만 넓은 칸 6개, 창병·궁병은 기본 칸 8개.
  * 그림 변수를 --skill-sheet 로 넘기는 이 구조는 그대로다. */
 .unit .char-wrap.skill3 .char-png.c-inf   { --skill-sheet: var(--inf-sk3-sheet); animation: sheetSkill3Inf var(--char-sk3, .56s) step-end both; }

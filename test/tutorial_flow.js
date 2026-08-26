@@ -1493,6 +1493,11 @@ for (const n of [2, 3, 4]) {
     '궁병 sk2는 넓은 칸 4칸이어야 한다');
   assert(body && /calc\(var\(--sk1-frame\) \* -4\)/.test(body[0]),
     '궁병 sk2가 좁은 기본 칸으로 되돌아갔다');
+  /* 2026-08-26 — 궁병만 칸이 4개라 --char-sk2 하나로는 한 칸 70ms 가 안 나온다.
+   * 이 배선이 풀려 --char-sk2 로 되돌아가면 궁병 스킬2만 다시 2배로 느려진다. */
+  assert(/--char-sk2-arc:\s*\.?\d/.test(styleSource), '--char-sk2-arc 상수가 없다');
+  assert(styleSource.includes('animation: sheetSkill2Arc var(--char-sk2-arc, var(--char-sk2, .56s))'),
+    '궁병 sk2 가 전용 재생시간 상수를 안 읽는다');
 }
 /* sk3·sk4가 sk2 폴백으로 돌아가면 8칸 재생틀이 4칸 시트를 읽어 반쪽만 나온다. */
 for (const n of ['ban', 'jam', 'ap', 'dae']) {
@@ -1905,7 +1910,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260826-sfx2'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
-assert(indexSource.includes('style.css?v=20260826-bow4'));
+assert(indexSource.includes('style.css?v=20260826-sk2fast'));
 assert(styleSource.includes('--arrow-len: 60px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -2081,7 +2086,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-bow4'));
+assert(indexSource.includes('style.css?v=20260826-sk2fast'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -3004,7 +3009,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-bow4')
+assert(indexSource.includes('style.css?v=20260826-sk2fast')
     && indexSource.includes('js/audio.js?v=20260826-sfx2')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
