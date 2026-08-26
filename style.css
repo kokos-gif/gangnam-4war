@@ -1829,7 +1829,8 @@ body.in-dungeon .dungeon-goldbox {
   z-index: 700 !important;
 }
 body.in-dungeon .dungeon-goldbox img {
-  width: 84px; height: auto; display: block;
+  /* 2026-08-26 — 최심부 목표물이 너무 작아 기존 84px의 정확히 3배로 키운다. */
+  width: 252px; height: auto; display: block;
   filter: drop-shadow(0 4px 10px rgba(0,0,0,.7));
 }
 body.in-dungeon .dungeon-goldbox small {

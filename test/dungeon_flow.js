@@ -823,7 +823,7 @@ const sitesLairsSource = readSrc(path.join(ROOT, 'js/sites_lairs.js'));
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260826-siege1')
+ok(html.includes('style.css?v=20260826-goldbox3x')
     && html.includes('js/dungeon.js?v=20260826-goldbox1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260826-toheo1'),
@@ -902,6 +902,8 @@ ok(/element: stair, anchor: 'bottom'/.test(dungeonSource)
     '황금상자는 던전 마커 화이트리스트에 들고 지도 클릭을 막지 않아야 한다');
   ok(goldBoxRule && !/\btransform\s*:/.test(goldBoxRule[1]),
     'MapLibre 위치를 깨뜨리는 transform을 황금상자 마커 루트에 걸면 안 된다');
+  ok(/body\.in-dungeon \.dungeon-goldbox img \{[^}]*width:\s*252px/.test(css),
+    '황금상자 그림은 기존 84px의 3배인 252px를 유지해야 한다');
 }
 ok(mobSource.includes("mobDmg(mob.type, mob.kind) * (mob.dungeonPowerMul || 1)"),
   'B2 몹 물기 피해가 층 배수를 적용하고 B1 기본값 1을 보존해야 한다');
