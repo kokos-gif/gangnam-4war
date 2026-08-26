@@ -1977,7 +1977,7 @@ assert(!/\.sage-art\.f-(wei|shu|wu|jin)|sage-art\[data-kingdom/.test(styleSource
   '도사·장군 대화창에 진영별 분기가 생겼다 — 한 블록으로 유지할 것');
 assert(indexSource.includes('js/util.js?v=20260826-fix2'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
-assert(indexSource.includes('js/mob.js?v=20260826-drop1'));
+assert(indexSource.includes('js/mob.js?v=20260826-seal1'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
 assert(audioSource.includes('primeGameAudioContext();'));
@@ -2159,7 +2159,7 @@ assert(indexSource.includes('js/combat.js?v=20260826-sfx2'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
-assert(indexSource.includes('js/mob.js?v=20260826-drop1'));
+assert(indexSource.includes('js/mob.js?v=20260826-seal1'));
 assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/tutorial.js?v=20260826-guide2'));
 assert(indexSource.includes('js/audio.js?v=20260826-sfx2'));

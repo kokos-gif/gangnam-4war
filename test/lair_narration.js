@@ -329,9 +329,9 @@ const DropG = loadGameJoined(ITEM_FILES.concat([
       mobLootDrop({ dokkaebiRaidTeamId: 1, dokkaebiRaidRole: 'boss', boss: true,
         name: '돈깨비왕', type: MOB_TYPES.dokkaebi, pos: [127, 37.5] }, false);
       const ids = Object.keys(bag);
-      const d = ids.length === 1 ? ITEM_BY_ID[ids[0]] : null;
+      const weapon = ids.map(id => ITEM_BY_ID[id]).find(d => d && itemEquipSlot(d) === 'weapon');
       return { count: ids.length, renders,
-        valid: !!(d && itemEquipSlot(d) === 'weapon' && itemUsable(d, type)) };
+        valid: !!(weapon && itemUsable(weapon, type)), seal: ids.includes('royal_seal') };
     } finally {
       player = oldPlayer; bag = oldBag; log = oldLog; floatText = oldFloatText; Math.random = oldRandom;
       if (hadRender) globalThis.renderInventory = oldRender; else delete globalThis.renderInventory;
@@ -534,8 +534,8 @@ ok(G.dokkaebiRaidTopItemDrop(raidMob, 0.099999)
   '돈깨비 최상급 아이템 드롭 10% 경계가 틀렸다');
 for (const type of ['inf', 'arc', 'spear']) {
   const drop = DropG.bossWeaponDropProbe(type);
-  ok(drop.count === 1 && drop.renders === 1 && drop.valid,
-    `돈깨비왕 확정 상급 무기가 ${type} 병종용으로 한 번 지급·갱신되지 않는다`);
+  ok(drop.count === 2 && drop.renders === 1 && drop.valid && drop.seal,
+    `돈깨비왕 확정 전리품(상급 무기 + 종부의 옥세)이 ${type} 병종에게 한 번 지급·갱신되지 않는다`);
 }
 for (const tier of [1, 3, 6]) {
   const drop = DropG.buffDropProbe(tier, 0, 0);

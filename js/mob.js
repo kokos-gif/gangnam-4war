@@ -515,6 +515,14 @@ function dokkaebiRaidBossWeapon(type) {
     && (typeof itemUsable !== 'function' || itemUsable(d, type)));
   return pool.length ? rand(pool) : null;
 }
+/** 돈깨비왕 확정 전리품 둘째 — 종부의 옥세. 장신구라 병종을 안 가려 누구나 낀다.
+ *  2026-08-26 — 옛 판은 옥세가 최상급 무작위 풀에만 있어 10% × 8분의 1 = 1.25%였고,
+ *  사실상 아무도 본 적이 없다. 왕을 잡은 값은 확정으로 준다. */
+function dokkaebiRaidBossSeal() {
+  if (typeof ITEM_BY_ID !== 'object') return null;
+  const d = ITEM_BY_ID.royal_seal;
+  return d && (typeof itemInPlay !== 'function' || itemInPlay(d)) ? d : null;
+}
 /** 장비와 별도 굴림인 현지 모병책. 등급만 같은 몹의 장비 출처를 따른다.
  *  ⚠ 2026-08-26 — 보유 상한(hold)에 걸리면 addPotion 이 0 을 돌려준다. 예전엔 그대로
  *  false 로 끝나 로그 한 줄 없이 사라졌고, 25% 굴림인데 "모병책이 안 나온다" 로 보였다.
@@ -596,16 +604,20 @@ function mobLootDrop(mob, flees) {
   if (mob.dokkaebiRaidTeamId) {
     tier = 6;
     if (mob.dokkaebiRaidRole === 'boss') {
-      const guaranteed = dokkaebiRaidBossWeapon(player.type);
-      if (guaranteed) {
-        if (bagAdd(guaranteed.id)) {
+      /* 2026-08-26 — 확정 전리품이 무기 + 옥세 둘이 되어 지급을 함수로 접는다.
+       * 가방이 가득이면 각각 따로 안내한다 — 무기는 들어갔는데 옥세만 못 든 경우가 있다. */
+      const grantGuaranteed = (d) => {
+        if (!d) return;
+        if (bagAdd(d.id)) {
           guaranteedDropAdded = true;
-          floatText(player.pos, `✨ ${guaranteed.name}!`, true);
-          log(`✨ ${mob.name} 확정 전리품 [${guaranteed.name}] 획득 (${itemTierLabel(guaranteed)}) — 가방에서 눌러 장착`, 't-win');
+          floatText(player.pos, `✨ ${d.name}!`, true);
+          log(`✨ ${mob.name} 확정 전리품 [${d.name}] 획득 (${itemTierLabel(d)}) — 가방에서 눌러 장착`, 't-win');
         } else {
-          log(`🎒 가방이 가득 차 [${guaranteed.name}]을(를) 못 주웠습니다 — 쓰지 않는 것을 상점에 파세요`, 't-info');
+          log(`🎒 가방이 가득 차 [${d.name}]을(를) 못 주웠습니다 — 쓰지 않는 것을 상점에 파세요`, 't-info');
         }
-      }
+      };
+      grantGuaranteed(dokkaebiRaidBossWeapon(player.type));
+      grantGuaranteed(dokkaebiRaidBossSeal());
     }
     equipmentDrop = dokkaebiRaidTopItemDrop(mob);
   } else if (mob.boss) {

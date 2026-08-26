@@ -698,7 +698,7 @@ ok(html.includes('tune_defaults.js?v=20260826-drop1'),
 ok(html.includes('js/data.js?v=20260826-cavoff1'),
   '장군 이름 데이터 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/audio.js?v=20260826-sfx2')
-  && html.includes('js/mob.js?v=20260826-drop1')
+  && html.includes('js/mob.js?v=20260826-seal1')
   && html.includes('js/territory.js?v=20260826-sfx1')
   && html.includes('js/preheat.js?v=20260826-preheat3')
   && html.includes('js/loop.js?v=20260826-sfx1')
