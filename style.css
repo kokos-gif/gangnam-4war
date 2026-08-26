@@ -3120,12 +3120,8 @@ body.in-dungeon .dungeon-stairs {
          margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
          background-position-x: calc(var(--sk1-frame) * -4); }
 }
-/* 스킬2는 기본 340×270 칸 8개다 — **단 보병은 예외다.**
- * 2026-08-18 사용자 결정: 보병 스킬1~4 는 리치가 짧아 한 칸에 다 들어가므로 **sk1 규격으로 통일**한다
- * (넓은 칸 680×270 · 6칸 · 시트 4080×270). 그래서 보병 것만 sheetSkill1Inf 와 같은 산수를 쓰고,
- * 창병·궁병 sk2 는 아래 기본 칸 8칸 그대로다.
- * ⚠ 시트를 아직 안 바꾼 나라는 이 틀에서 깨진다 — 2026-08-18 현재 반포만 4080×270 이고
- *   잠실·압구정·대치 보병 sk2 는 2720×270(옛 8칸)이라 뒤 2칸이 빈다. 재생성 대상이다. */
+/* 스킬2는 병종별 칸 계약이 다르다. 보병은 850×270 6칸, 창병은 340×270 8칸,
+ * 궁병은 2026-08-26부터 불화살 앞뒤 여유를 연 680×270 4칸이다. */
 @keyframes sheetSkill2Inf {
   from { animation-timing-function: steps(6);
          background-image: var(--inf-sk2-sheet); background-size: auto var(--sheet-h);
@@ -3147,11 +3143,20 @@ body.in-dungeon .dungeon-stairs {
   to   { background-image: var(--spr-sk2-sheet); background-size: auto var(--sheet-h);
          background-position-x: calc(var(--sheet-frame) * -8); }
 }
+/* 2026-08-26 — 불화살의 앞뒤 공간을 늘리려고 8칸×340을 4칸×680으로 옮겼다.
+ * steps(4), 이동 칸 수 -4, 원본 메타데이터의 frames는 항상 함께 바꾼다. */
 @keyframes sheetSkill2Arc {
-  from { animation-timing-function: steps(8); background-image: var(--arc-sk2-sheet);
-         background-size: auto var(--sheet-h); background-position-x: 0; }
+  from { animation-timing-function: steps(4);
+         background-image: var(--arc-sk2-sheet); background-size: auto var(--sheet-h);
+         width: var(--sk1-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
+         background-position-x: 0; }
   to   { background-image: var(--arc-sk2-sheet); background-size: auto var(--sheet-h);
-         background-position-x: calc(var(--sheet-frame) * -8); }
+         width: var(--sk1-frame);
+         margin-left: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
+         margin-right: calc((var(--sheet-frame) + 1.1px - var(--sk1-frame)) / 2);
+         background-position-x: calc(var(--sk1-frame) * -4); }
 }
 /* 스킬3·4 도 스킬1·2 처럼 **병종별로 가른다**(2026-08-18).
  * 옛 sheetSkill3/sheetSkill4 는 3병종 공용이라 보병만 6칸으로 바꿀 방법이 없었다.

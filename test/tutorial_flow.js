@@ -1252,7 +1252,7 @@ for (const className of ['spearman', 'archer']) {
     'inf-sk3': [6, 850 / 270], 'inf-sk4': [6, 850 / 270],
     'spr-sk1': [6, 680 / 270], 'spr-sk2': [8, 340 / 270],
     'spr-sk3': [8, 340 / 270], 'spr-sk4': [8, 340 / 270],
-    'arc-sk1': [4, 680 / 270], 'arc-sk2': [8, 340 / 270],
+    'arc-sk1': [4, 680 / 270], 'arc-sk2': [4, 680 / 270],
     'arc-sk3': [8, 340 / 270], 'arc-sk4': [8, 340 / 270],
   };
   const bad = [];
@@ -1479,11 +1479,28 @@ for (const n of [2, 3, 4]) {
 for (const n of [2, 3, 4]) {
   assert(styleSource.includes(`@keyframes sheetSkill${n}Cav`), `sheetSkill${n}Cav 없음`);
 }
-for (const kf of ['sheetSkill2Spear', 'sheetSkill2Arc']) {
-  const body = new RegExp(`@keyframes ${kf}\\s*\\{[\\s\\S]*?\\n\\}`).exec(styleSource);
+/* 창병 sk2는 기본 칸 8칸을 유지한다 — 다른 병종의 넓은 칸 변경에 휩쓸리면 안 된다. */
+{
+  const body = /@keyframes sheetSkill2Spear\s*\{[\s\S]*?\n\}/.exec(styleSource);
   assert(body && /animation-timing-function:\s*steps\(8\)/.test(body[0]),
-    `${kf} 는 기본 칸 8칸이어야 한다 — 보병 통일에 휩쓸리면 안 된다`);
-  assert(!/--sk1-frame/.test(body[0]), `${kf} 가 넓은 칸으로 바뀌었다`);
+    'sheetSkill2Spear 는 기본 칸 8칸이어야 한다');
+  assert(!/--sk1-frame/.test(body[0]), 'sheetSkill2Spear 가 넓은 칸으로 바뀌었다');
+}
+/* 2026-08-26 — 궁병 sk2 불화살만 4칸×680으로 옮겨 앞뒤 공간을 넓혔다. */
+{
+  const body = /@keyframes sheetSkill2Arc\s*\{[\s\S]*?\n\}/.exec(styleSource);
+  assert(body && /animation-timing-function:\s*steps\(4\)/.test(body[0]),
+    '궁병 sk2는 넓은 칸 4칸이어야 한다');
+  assert(body && /calc\(var\(--sk1-frame\) \* -4\)/.test(body[0]),
+    '궁병 sk2가 좁은 기본 칸으로 되돌아갔다');
+}
+/* sk3·sk4가 sk2 폴백으로 돌아가면 8칸 재생틀이 4칸 시트를 읽어 반쪽만 나온다. */
+for (const n of ['ban', 'jam', 'ap', 'dae']) {
+  for (const sk of ['sk3', 'sk4']) {
+    assert(styleSource.includes(
+      `--arc-${sk}-sheet: url('img/sheet/army/${n}/archer/${n}_archer_${sk}_sheet_A.png')`),
+      `${n} 궁병 ${sk}가 sk2 폴백으로 돌아갔다`);
+  }
 }
 assert(squadSource.includes('this.playCombatMotion(`skill${n}`, targetPos, this.skillMotionMs(n), targetSquad)'));
 assert(combatSource.includes('player.skill2(primary ? primary.foe.pos : null'));
@@ -1888,7 +1905,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260826-sfx2'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
-assert(indexSource.includes('style.css?v=20260826-ambient1'));
+assert(indexSource.includes('style.css?v=20260826-bow4'));
 assert(styleSource.includes('--arrow-len: 60px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -2064,7 +2081,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-ambient1'));
+assert(indexSource.includes('style.css?v=20260826-bow4'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -2987,7 +3004,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-ambient1')
+assert(indexSource.includes('style.css?v=20260826-bow4')
     && indexSource.includes('js/audio.js?v=20260826-sfx2')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
