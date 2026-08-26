@@ -112,7 +112,7 @@ const farming = readSrc(path.join(ROOT, 'js', 'farming.js'));
 assert(index.includes('js/farming.js?v=20260823-buffdrop'));
 assert(index.includes('style.css?v=20260826-fix2'));
 assert(index.includes('js/preheat.js?v=20260826-preheat3'));
-assert(index.includes('js/loop.js?v=20260826-toheo1'));
+assert(index.includes('js/loop.js?v=20260826-sfx1'));
 assert(index.indexOf('js/territory.js') < index.indexOf('js/farming.js'));
 assert(index.indexOf('js/farming.js') < index.indexOf('js/save.js'));
 assert(css.includes("url('img/farming/metal.png')") && css.includes("url('img/farming/small_metal.png')"));

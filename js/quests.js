@@ -127,6 +127,7 @@ function questTourAward(index) {
   if (player && typeof floatText === 'function' && typeof map !== 'undefined' && map) {
     floatText(player.pos, `📋 보상 +${received}냥`, true);
   }
+  if (typeof playEtcSound === 'function') playEtcSound('questStep');
 }
 function questTourComplete(index) {
   /* 2026-08-22 — 앞 목표를 건너뛰어도 완료를 인정하고 step 은 완료 개수로만 쓴다. */
@@ -429,6 +430,7 @@ function questTourBeginCapture() {
   const castle = `${t.capital.replace(/동$/, '')}성`;
   if (typeof floatText === 'function') floatText(t.pos, `🏯 ${castle} 함락!`, true);
   if (typeof log === 'function') log(`🏯 ${castle} 함락! 적군이 물러납니다`, 't-win');
+  if (typeof playEtcSound === 'function') playEtcSound('castleFall');
   const hero = typeof heroes === 'object' ? heroes[t.kingdom] : null;
   if (hero) hero.siegeHold = null;
   questTourClearAllies();

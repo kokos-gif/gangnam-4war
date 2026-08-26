@@ -634,6 +634,7 @@ function captureGu(name, k) {
   const pn = KINGDOMS[prev] ? KINGDOMS[prev].label.split(' ')[0] : '?';
   if (isCapitalGu(name)) {
     log(`🔥🔥 본성 함락!! ${kn}군이 ${pn}의 본성 ${name}를 점령했습니다!!`, 't-siege');
+    if (typeof playEtcSound === 'function') playEtcSound('castleFall');
   } else {
     log(`🚩 ${kn}군이 ${name}를 점령! (${pn} → ${kn})`, 't-siege');
   }
@@ -642,7 +643,7 @@ function captureGu(name, k) {
   if (typeof kingdomNpcHomeIs === 'function' && kingdomNpcHomeIs(prev, name)
       && typeof relocateKingdomNpcs === 'function') relocateKingdomNpcs(prev, name);
   floatText(GU_OFFICE[name], '📈 ' + name + ' 신고가 갱신!', k === playerKingdom);
-  if (typeof playGameSound === 'function') playGameSound('capture');
+  if (!isCapitalGu(name) && typeof playGameSound === 'function') playGameSound('capture');
   if (k === playerKingdom && player && prev !== k
       && haversine(player.pos, GU_OFFICE[name]) <= OFFICE_RADIUS
       && typeof questTourEvent === 'function') questTourEvent('capture');
@@ -829,6 +830,7 @@ function removeItem(it) { it.marker.remove(); items = items.filter(x => x !== it
 function pickupItem(it) {
   const t = ITEM_TYPES[it.type];
   floatText(it.pos, `${t.icon} ${t.name}!`, true);
+  if (it.type !== 'coin' && typeof playEtcSound === 'function') playEtcSound('itemGet');
   if (it.type === 'coin') {
     const got = addGold(COIN_GOLD);
     if (typeof playGameSound === 'function') playGameSound('coin');

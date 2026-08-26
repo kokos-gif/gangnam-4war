@@ -326,6 +326,7 @@ function continuousRaidLaunch() {
   }
   floatText(player.pos, `📉 연속 습격 ${pack.length}기!`, false, true);
   log(`📉 연속 습격! 사냥 링의 몹 ${pack.length}기가 몰려옵니다`, 't-battle');
+  if (typeof playEtcSound === 'function') playEtcSound('alarmRaid');
   return true;
 }
 function continuousRaidFinish(defeated) {

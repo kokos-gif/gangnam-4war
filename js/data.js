@@ -915,6 +915,7 @@ function grantBuffItem(pos, tier, sourceLabel, rate = 1, roll = Math.random()) {
     if (pos && typeof floatText === 'function') floatText(pos, `${icon} ${d.name}!`, true);
     log(`${icon} ${sourceLabel} — ${d.name} 획득`, 't-win');
     if (typeof renderInventory === 'function') renderInventory();
+    if (typeof playEtcSound === 'function') playEtcSound('itemGet');
     return true;
   }
   return false;
@@ -939,6 +940,7 @@ function grantMpPotion(pos, tier, sourceLabel, rate = 1, roll = Math.random()) {
   if (pos && typeof floatText === 'function') floatText(pos, `${icon} ${d.name}!`, true);
   log(`${icon} ${sourceLabel} — ${d.name} 획득`, 't-win');
   if (typeof renderInventory === 'function') renderInventory();
+  if (typeof playEtcSound === 'function') playEtcSound('itemGet');
   return true;
 }
 /** 2026-08-23 — 등급표가 없는 부대·성 전리품을 우두머리 굴림과 같은 세 단계로 고른다. */

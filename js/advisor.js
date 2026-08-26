@@ -110,6 +110,7 @@ function showAdvisorBanner(tip) {
   el.classList.remove('hidden', 'leave');
   void el.offsetWidth;
   el.classList.add('show');
+  if (typeof playEtcSound === 'function') playEtcSound('advisor');
   if (!advisorState.wired) {
     el.addEventListener('click', hideAdvisorBanner);
     advisorState.wired = true;

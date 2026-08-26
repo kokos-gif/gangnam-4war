@@ -252,6 +252,7 @@ function openNpcTalk({ actor = null, name, icon, line, giftText = '', art = '', 
   panel.classList.toggle('sage-art', !!art);
   if (art) panel.style.setProperty('--sage-art', `url('${art}')`);
   panel.classList.remove('hidden');
+  if (typeof playEtcSound === 'function') playEtcSound('npcTalk');
   return true;
 }
 function requestNpcNarration(actor, role, reason = 'near') {

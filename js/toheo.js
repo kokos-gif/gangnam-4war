@@ -206,7 +206,7 @@ function startToheoRaid(big) {
   };
   toheoAnnounce(kingdom, big);
   if (typeof triggerScreenShake === 'function') triggerScreenShake(toheoTune('TOHEO_SHAKE_PX', 6));
-  if (typeof playGameSound === 'function') playGameSound('hit');
+  if (typeof playEtcSound === 'function') playEtcSound('alarmRaid');
   /* 대규모만 4초 시선 이동. 추적 카메라는 toheoCameraHold() 로 멈춰 두고, 풀리면
    * 기존 lerp(WASD_CAM_K)가 알아서 플레이어에게 돌아온다 — 복귀 코드가 따로 없다. */
   if (big && typeof map === 'object' && map && typeof map.flyTo === 'function') {

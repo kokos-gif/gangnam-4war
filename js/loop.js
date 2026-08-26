@@ -464,6 +464,7 @@ function gameOver(title, desc) {
     document.getElementById('revive-btn').textContent = request.dungeon
       ? '입구 밖에서 재정비' : '가까운 아군 성에서 부활';
     document.getElementById('gameover-overlay').classList.remove('hidden');
+    if (typeof playEtcSound === 'function') playEtcSound('defeat');
   }, panelDelay);
 }
 

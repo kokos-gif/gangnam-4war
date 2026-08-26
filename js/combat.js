@@ -1048,6 +1048,7 @@ function onEnemyGone(e, outcome = null) {
     const loot = player ? addGold(rewardLoot) : 0;
     if (player) updateHUD();
     floatText(player ? player.pos : e.pos, `🏆 ${city} 함락! +${loot}냥`, true);
+    if (typeof playEtcSound === 'function') playEtcSound('castleFall');
     log(`🏆 ${city} 함락! 수비군 전멸 — +${loot}냥 · ${TUNE.CITY_ATTACK_CD_HOURS}시간 재공격 불가`, 't-win');
     /* 2026-08-23 — 성을 무너뜨리고 금만 받던 보상에 확정 상급 버프 전리품을 더한다. */
     if (playerCredit && typeof grantBuffItem === 'function') {
@@ -1101,6 +1102,7 @@ function onEnemyGone(e, outcome = null) {
   addWarMerit(1);
   log(`🎉 적 부대 [${e.name}] 격파! (전과 +1 · 누적 ${meritText()})`, 't-win');
   floatText(player ? player.pos : e.pos, '승리!', true);
+  if (typeof playEtcSound === 'function') playEtcSound('victory');
   const nr = nextRank();
   if (nr && wins >= nr.need) log(`⭐ ${nr.elite ? TYPES[player.type].eliteName + ' 전직' : nr.name + ' 승급'} 가능!`, 't-win');
   updatePromoteBtn();

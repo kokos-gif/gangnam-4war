@@ -32,6 +32,7 @@ const utilSource = readSrc(path.join(__dirname, '..', 'js', 'util.js'));
 const loopSource = readSrc(path.join(__dirname, '..', 'js', 'loop.js'));
 const preheatSource = readSrc(path.join(__dirname, '..', 'js', 'preheat.js'));
 const raidSource = readSrc(path.join(__dirname, '..', 'js', 'raid.js'));
+const toheoSource = readSrc(path.join(__dirname, '..', 'js', 'toheo.js'));
 const questSource = readSrc(path.join(__dirname, '..', 'js', 'quests.js'));
 const territorySource = readSrc(path.join(__dirname, '..', 'js', 'territory.js'));
 const sitesSource = readSrc(path.join(__dirname, '..', 'js', 'sites.js'));
@@ -167,7 +168,7 @@ assert(!loopSource.includes('⌨ W·A·S·D로 이동하고'), '옛 입성 로�
 assert(loopSource.includes("if (typeof tickAdvisor === 'function') tickAdvisor(gdt);"));
 assert(loopSource.includes("if (typeof resetAdvisorRuntimeState === 'function') resetAdvisorRuntimeState();"));
 assert(indexSource.includes('id="advisor-banner"'));
-assert(indexSource.includes('js/advisor.js?v=20260826-fix2'));
+assert(indexSource.includes('js/advisor.js?v=20260826-sfx1'));
 assert(indexSource.includes('손절부인 우상향(右上向)'));
 assert(advisorSource.includes('W·A·S·D로 움직이고, Shift로 질주하고, 좌클릭으로 앞쪽을 벱니다. 지도를 클릭해도 행군합니다. 무릇 전세란 우상향이어야 하는 법.')
     && advisorSource.includes('공력은 스킬 넷이 함께 쓰는 자원입니다. 적을 처치하면 차오르고, 급할 땐 T의 공력 물약을 드십시오. 바닥에서 파는 자, 고점에서 웁니다.')
@@ -1885,7 +1886,7 @@ assert(styleSource.includes('.unit.battle-paired .battle-pair-ring'));
 assert(styleSource.includes('brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1))'));
 assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
-assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
+assert(indexSource.includes('js/audio.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
 assert(indexSource.includes('style.css?v=20260826-fix2'));
 assert(styleSource.includes('--arrow-len: 60px;')
@@ -1940,9 +1941,58 @@ assert(audioSource.includes("audioTune('SFX_BOW_HIT_DELAY_MS', 320)"));
 assert(hitFxSource.includes('playCombatImpactSound(attacker, defender)'));
 assert(squadSource.includes("playCombatAttackSound(this, targetSquad, 'shot')"));
 assert(mobSource.includes('player.loseTroop(Math.max(1, Math.round(raw / player.defMul)), false, mob)'));
-const wiredAudioPaths = [...audioSource.matchAll(/'(audio\/(?:sfx|amb)\/[^']+\.mp3)'/g)].map(match => match[1]);
-assert.strictEqual(new Set(wiredAudioPaths).size, 31);
+const etcAudioByKey = {
+  crowdFar: 'crowd_bed_far.mp3', uiClick: 'ui_click.mp3', uiOpen: 'ui_open.mp3',
+  uiClose: 'ui_close.mp3', uiDeny: 'ui_deny.mp3', buyCoin: 'buy_coin.mp3',
+  researchDone: 'research_done.mp3', promote: 'promote.mp3', itemGet: 'item_get.mp3',
+  castleFall: 'castle_fall.mp3', victory: 'victory.mp3', defeat: 'defeat.mp3',
+  questStep: 'quest_step.mp3', advisor: 'advisor.mp3', alarmRaid: 'alarm_raid.mp3',
+  npcTalk: 'npc_talk.mp3', dungeonEnter: 'dungeon_enter.mp3',
+};
+for (const [key, file] of Object.entries(etcAudioByKey)) {
+  assert(audioSource.includes(`${key}: ['audio/etc/${file}']`), `사건음 배선 누락: ${key}`);
+}
+assert(!audioSource.includes("crowdFar: ['audio/amb/crowd_bed_far.mp3']"),
+  '공성 원거리 군중음이 -39.2dB 원본을 계속 쓴다');
+const etcDir = path.join(__dirname, '..', 'audio', 'etc');
+assert.deepStrictEqual(fs.readdirSync(etcDir).filter(name => name.endsWith('.mp3')).sort(),
+  Object.values(etcAudioByKey).sort(), 'audio/etc의 배포 음원 17종이 표와 다르다');
+const wiredAudioPaths = [...audioSource.matchAll(/'(audio\/(?:sfx|amb|etc)\/[^']+\.mp3)'/g)].map(match => match[1]);
+assert.strictEqual(new Set(wiredAudioPaths).size, 47);
 for (const audioPath of wiredAudioPaths) assert(fs.existsSync(path.join(__dirname, '..', audioPath)), audioPath);
+assert(audioSource.includes("document.addEventListener('click', onUiSfxClick, true)")
+    && audioSource.includes("const UI_SFX_SELECTOR = 'button, .ptab, .kc, .tc, .type-choice, .shop-buy, [data-tab], [data-k]'")
+    && audioSource.includes('el.dataset.noSfx !== undefined')
+    && audioSource.includes("audioTune('SFX_UI_MIN_GAP_MS', 60)")
+    && /resetGameAudioTransient\(\)[\s\S]{0,100}uiSfxLastAt = 0/.test(audioSource),
+  'UI 클릭 위임의 캡처 배선·제외 표식·연타 제한·리셋 계약이 빠졌다');
+assert(tuneSource.includes('SFX_CROWD_BED_VOLUME: 0.14')
+    && tuneSource.includes('SFX_SIEGE_IDLE_STOP_MS: 12000')
+    && audioSource.includes("audioTune('SFX_CROWD_BED_VOLUME', 0.14)")
+    && audioSource.includes("audioTune('SFX_SIEGE_IDLE_STOP_MS', 12000)")
+    && tuneSource.includes('SFX_UI_VOLUME: 0.30')
+    && tuneSource.includes('SFX_FLOW_VOLUME: 0.45')
+    && tuneSource.includes('SFX_CINE_VOLUME: 0.65')
+    && tuneSource.includes('SFX_ALERT_VOLUME: 0.55')
+    && tuneSource.includes('SFX_UI_MIN_GAP_MS: 60'),
+  '공성 군중음 또는 UI·진행·연출·알림음 게인이 지침값과 다르다');
+const etcCallCount = (source, key) => source.split(`playEtcSound('${key}')`).length - 1;
+assert(etcCallCount(combatSource, 'castleFall') === 1 && etcCallCount(combatSource, 'victory') === 1
+    && etcCallCount(territorySource, 'castleFall') === 1 && etcCallCount(territorySource, 'itemGet') === 1
+    && etcCallCount(loopSource, 'defeat') === 1
+    && etcCallCount(questSource, 'questStep') === 1 && etcCallCount(questSource, 'castleFall') === 1,
+  '함락·승리·패배·퀘스트·필드 아이템 진행음 배선이 빠졌다');
+assert(etcCallCount(sitesSource, 'buyCoin') === 5 && etcCallCount(sitesSource, 'uiDeny') === 1
+    && etcCallCount(sitesSource, 'uiOpen') === 4 && etcCallCount(sitesSource, 'researchDone') === 2
+    && etcCallCount(appSource, 'promote') === 1 && etcCallCount(dataSource, 'itemGet') === 2,
+  '거래·연구·승급·지급·패널음 배선 수가 계약과 다르다');
+assert(etcCallCount(advisorSource, 'advisor') === 1 && etcCallCount(toheoSource, 'alarmRaid') === 1
+    && etcCallCount(raidSource, 'alarmRaid') === 1 && etcCallCount(npcSource, 'npcTalk') === 1
+    && etcCallCount(dungeonSource, 'uiOpen') === 1 && etcCallCount(dungeonSource, 'dungeonEnter') === 1
+    && !toheoSource.includes("playGameSound('hit')"),
+  '조언·침입·습격·NPC·던전 알림음 또는 옛 타격음 제거가 빠졌다');
+assert(territorySource.includes("if (!isCapitalGu(name) && typeof playGameSound === 'function') playGameSound('capture')"),
+  '본성 함락음 위에 일반 점령음이 겹친다');
 assert(fs.existsSync(path.join(__dirname, '..', 'audio/sfx/boar_charge.mp3')));
 assert(squadSource.includes('playPlayerHitFeedback(attacker, this, hitGrade)'));
 assert(combatSource.includes('function playerSkill1Cost() { return TUNE.MP_MAX * (TUNE.SKILL1_MP_COST ?? 0.1); }'));
@@ -2010,13 +2060,13 @@ assert(indexSource.includes('style.css?v=20260826-fix2'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-fix4'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-sfx1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
-assert(indexSource.includes('js/data.js?v=20260826-fix2'));
+assert(indexSource.includes('js/data.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/preheat.js?v=20260826-preheat3')
-    && indexSource.includes('js/loop.js?v=20260826-toheo1')
+    && indexSource.includes('js/loop.js?v=20260826-sfx1')
     && indexSource.indexOf('js/preheat.js') < indexSource.indexOf('js/loop.js'));
 assert(loopSource.includes("typeof preheatCombatSheets === 'function'")
     && loopSource.includes('preheatCombatSheets(playerKingdom, myType)'));
@@ -2033,26 +2083,26 @@ assert(preheatSource.includes('const preheatKeep = []')
 assert(indexSource.includes('js/util.js?v=20260826-fix2'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
-assert(indexSource.includes('js/combat.js?v=20260826-skillfx2'));
+assert(indexSource.includes('js/combat.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
-assert(indexSource.includes('js/territory.js?v=20260826-fix2'));
+assert(indexSource.includes('js/territory.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
 assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/tutorial.js?v=20260825-tutorart1'));
-assert(indexSource.includes('js/audio.js?v=20260824-fanfarehold1'));
+assert(indexSource.includes('js/audio.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
-assert(indexSource.includes('js/raid.js?v=20260826-outskirt2'));
+assert(indexSource.includes('js/raid.js?v=20260826-sfx1'));
 assert(raidSource.includes("const who = outskirt ? '도깨비 장수 순찰대' : '돈깨비 순찰대';")
     && raidSource.includes('log(`🏆 ${who} 격퇴! 잠시 뒤 ${nextPatrol}로 돌아옵니다`'));
 assert(indexSource.includes('id="cavalry-test-row"'));
 assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(/const TEST_CAVALRY_BUTTON = (?:true|false);/.test(dataSource));
 assert(appSource.includes('function activateCavalrySkillTest()'));
-assert(indexSource.includes('js/quests.js?v=20260825-itemmeme1'));
-assert(indexSource.includes('js/dungeon.js?v=20260825-itemmeme1'));
+assert(indexSource.includes('js/quests.js?v=20260826-sfx1'));
+assert(indexSource.includes('js/dungeon.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/farming.js?v=20260823-buffdrop'));
-assert(indexSource.includes('js/sites.js?v=20260826-mobfix1'));
+assert(indexSource.includes('js/sites.js?v=20260826-sfx1'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">월가상단(月街)</span>')
     && sitesSource.includes("title: '월가상단(月街)'")
     && sitesSource.includes(": '월가상단(月街)';"));
@@ -2066,9 +2116,9 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
   assert.strictEqual(camelSheet.readUInt32BE(16), 3536);
   assert.strictEqual(camelSheet.readUInt32BE(20), 351);
 }
-assert(indexSource.includes('js/npcs.js?v=20260826-mobfix1'));
+assert(indexSource.includes('js/npcs.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/save.js?v=20260820-farming1'));
-assert(indexSource.includes('js/app.js?v=20260826-basemap1'));
+assert(indexSource.includes('js/app.js?v=20260826-sfx1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
 assert(hudSource.includes('function updateCavalryAdvanceBtn()'));
 assert(hudSource.includes("document.querySelectorAll('.stable-advance-btn')"));
@@ -2159,7 +2209,7 @@ assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MIN_M ?? 520"));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MAX_M ?? 700"));
 assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, spawnMinM, spawnMaxM)'));
-assert(indexSource.includes('js/combat.js?v=20260826-skillfx2'));
+assert(indexSource.includes('js/combat.js?v=20260826-sfx1'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));
@@ -2458,7 +2508,7 @@ class SuspendedAudioContextStub {
 }
 const audioSandbox = {
   window: { AudioContext: SuspendedAudioContextStub, addEventListener() {} },
-  document: { getElementById() { return null; } },
+  document: { getElementById() { return null; }, addEventListener() {} },
   localStorage: { getItem() { return null; }, setItem() {} },
   fetch() { return Promise.reject(new Error('not needed by unlock test')); },
   performance: { now() { return 0; } },
@@ -2466,11 +2516,15 @@ const audioSandbox = {
   TUNE: {},
 };
 vm.runInNewContext(`${audioSource}\nthis.__unlockAudio = unlockGameAudioFromGesture;\n`
-  + `this.__introBgmPath = introBgmPath; this.__forcedBgmPath = forcedBgmPath;`, audioSandbox);
+  + `this.__introBgmPath = introBgmPath; this.__forcedBgmPath = forcedBgmPath;`
+  + `this.__uiSfxKeyFor = uiSfxKeyFor;`, audioSandbox);
 audioSandbox.__unlockAudio();
 audioSandbox.__unlockAudio();
 assert.strictEqual(audioResumeCalls, 2, 'a pending browser resume must not block the next click');
 assert(audioPrimeStarts >= 2, 'each suspended unlock attempt must start a silent source');
+assert.strictEqual(audioSandbox.__uiSfxKeyFor({ id: 'shop-close', className: '', dataset: {} }), 'uiClose');
+assert.strictEqual(audioSandbox.__uiSfxKeyFor({ id: '', className: 'ptab', dataset: { tab: 'bag' } }), 'uiOpen');
+assert.strictEqual(audioSandbox.__uiSfxKeyFor({ id: 'promote-btn', className: '', dataset: {} }), 'uiClick');
 
 const audioScreenVisible = { intro: false, pick: false };
 audioSandbox.document.getElementById = id => {
@@ -2512,6 +2566,7 @@ assert(/Number\.isFinite\(hold\)[\s\S]{0,120}setTimeout/.test(audioSource),
   const pendingAudioSandbox = {
     window: { AudioContext: RunningAudioContextStub, addEventListener() {} },
     document: {
+      addEventListener() {},
       getElementById(id) {
         const key = id === 'intro-overlay' ? 'intro' : id === 'pick-overlay' ? 'pick'
           : id === 'hud' ? 'hud' : null;
@@ -2912,7 +2967,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
 assert(indexSource.includes('style.css?v=20260826-fix2')
-    && indexSource.includes('js/audio.js?v=20260824-fanfarehold1')
+    && indexSource.includes('js/audio.js?v=20260826-sfx1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
   '인트로 UI·BGM 네 파일의 캐시 표식이 함께 갱신되지 않았다');

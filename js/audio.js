@@ -40,7 +40,9 @@ const GAME_AUDIO_FILES = Object.freeze({
   leopard: ['audio/sfx/beast_big_claw.mp3'],
   bee: ['audio/sfx/bee_sting.mp3'],
   siege: ['audio/sfx/siege_hit.mp3'],
-  crowdFar: ['audio/amb/crowd_bed_far.mp3'],
+  /* 2026-08-26 — 원본이 -39.2dB로 근접 베드보다 24dB 작아 들리지 않았다.
+   * 루프 이음매를 보존한 +23dB 교정본을 쓰고 원본은 그대로 둔다. */
+  crowdFar: ['audio/etc/crowd_bed_far.mp3'],
   crowdNear: ['audio/amb/crowd_bed_near.mp3'],
   crowdSurge: ['audio/amb/crowd_surge.mp3'],
   skillInf1: ['audio/sfx/skill/inf/skill1_cleave.mp3'],
@@ -55,6 +57,23 @@ const GAME_AUDIO_FILES = Object.freeze({
   skillArc2: ['audio/sfx/skill/arc/skill2_multishot.mp3'],
   skillArc3: ['audio/sfx/skill/arc/skill3_rapid.mp3'],
   skillArc4: ['audio/sfx/skill/arc/skill4_buff.mp3'],
+  /* 2026-08-26 — 전투 반경 밖의 UI·게임 진행·알림에도 사건별 소리를 붙인다. */
+  uiClick: ['audio/etc/ui_click.mp3'],
+  uiOpen: ['audio/etc/ui_open.mp3'],
+  uiClose: ['audio/etc/ui_close.mp3'],
+  uiDeny: ['audio/etc/ui_deny.mp3'],
+  buyCoin: ['audio/etc/buy_coin.mp3'],
+  researchDone: ['audio/etc/research_done.mp3'],
+  promote: ['audio/etc/promote.mp3'],
+  itemGet: ['audio/etc/item_get.mp3'],
+  castleFall: ['audio/etc/castle_fall.mp3'],
+  victory: ['audio/etc/victory.mp3'],
+  defeat: ['audio/etc/defeat.mp3'],
+  questStep: ['audio/etc/quest_step.mp3'],
+  advisor: ['audio/etc/advisor.mp3'],
+  alarmRaid: ['audio/etc/alarm_raid.mp3'],
+  npcTalk: ['audio/etc/npc_talk.mp3'],
+  dungeonEnter: ['audio/etc/dungeon_enter.mp3'],
 });
 const GAME_BGM_FILES = Object.freeze([
   'audio/bgm/bgm_spring_calm.mp3',
@@ -146,6 +165,7 @@ function initGameAudio() {
   window.addEventListener('click', unlockGameAudioFromGesture, true);
   window.addEventListener('touchend', unlockGameAudioFromGesture, true);
   window.addEventListener('keydown', unlockGameAudioFromGesture, true);
+  document.addEventListener('click', onUiSfxClick, true);
   const hud = document.getElementById('hud');
   if (hud && typeof MutationObserver === 'function') {
     gameBgmHudObserver = new MutationObserver(startGameBgmIfReady);
@@ -487,6 +507,59 @@ function playGameSound(kind) {
   return synthGameSound(kind);
 }
 
+/* 2026-08-26 — UI·진행·알림 음원을 성격별 네 게인으로 묶어 재생한다. */
+const ETC_VOLUME_KEY = Object.freeze({
+  uiClick: 'SFX_UI_VOLUME', uiOpen: 'SFX_UI_VOLUME',
+  uiClose: 'SFX_UI_VOLUME', uiDeny: 'SFX_UI_VOLUME',
+  buyCoin: 'SFX_FLOW_VOLUME', researchDone: 'SFX_FLOW_VOLUME',
+  promote: 'SFX_FLOW_VOLUME', itemGet: 'SFX_FLOW_VOLUME',
+  castleFall: 'SFX_CINE_VOLUME', victory: 'SFX_CINE_VOLUME',
+  defeat: 'SFX_CINE_VOLUME', questStep: 'SFX_CINE_VOLUME',
+  advisor: 'SFX_ALERT_VOLUME', alarmRaid: 'SFX_ALERT_VOLUME',
+  npcTalk: 'SFX_ALERT_VOLUME', dungeonEnter: 'SFX_ALERT_VOLUME',
+});
+
+function playEtcSound(key) {
+  if (gameAudioMuted || !gameAudioContext || gameAudioContext.state !== 'running') return false;
+  if (!ETC_VOLUME_KEY[key] || !allowGameSound(key)) return false;
+  const volume = Math.max(0, Number(audioTune(ETC_VOLUME_KEY[key], 0.4)));
+  preloadCombatAudio();
+  if (playGameAudioBuffer(chooseGameAudioVariant(key), volume)) return true;
+  /* 디코드가 아직 끝나지 않았으면 완료 뒤 한 번 재생해 첫 사건음이 사라지지 않게 한다. */
+  if (gameAudioPendingKeys.has(key)) return true;
+  gameAudioPendingKeys.add(key);
+  const generation = gameAudioGeneration;
+  Promise.all((GAME_AUDIO_FILES[key] || []).map(loadGameAudioFile)).then(() => {
+    if (generation !== gameAudioGeneration || gameAudioMuted) return;
+    playGameAudioBuffer(chooseGameAudioVariant(key), volume);
+  }).finally(() => gameAudioPendingKeys.delete(key));
+  return true;
+}
+
+/* 2026-08-26 — 버튼별 수동 배선 대신 캡처 단계 위임으로 UI 클릭음을 한 곳에서 관리한다.
+ * 개별 요소에서 소리를 빼야 하면 data-no-sfx를 붙인다. */
+const UI_SFX_SELECTOR = 'button, .ptab, .kc, .tc, .type-choice, .shop-buy, [data-tab], [data-k]';
+const UI_SFX_CLOSE_RE = /(close|cancel|back|skip|exit)/i;
+let uiSfxLastAt = 0;
+
+function uiSfxKeyFor(el) {
+  const id = String(el.id || '');
+  const cls = typeof el.className === 'string' ? el.className : '';
+  if (UI_SFX_CLOSE_RE.test(id) || UI_SFX_CLOSE_RE.test(cls)) return 'uiClose';
+  if (el.dataset && el.dataset.tab) return 'uiOpen';
+  return 'uiClick';
+}
+
+function onUiSfxClick(ev) {
+  const el = ev.target && ev.target.closest ? ev.target.closest(UI_SFX_SELECTOR) : null;
+  if (!el || (el.dataset && el.dataset.noSfx !== undefined)) return;
+  const now = performance.now();
+  const gap = Math.max(0, Number(audioTune('SFX_UI_MIN_GAP_MS', 60)));
+  if (now - uiSfxLastAt < gap) return;
+  uiSfxLastAt = now;
+  playEtcSound(uiSfxKeyFor(el));
+}
+
 function combatAudioRelevant(attacker, defender) {
   return !!((attacker && attacker.faction === 'player') || (defender && defender.faction === 'player'));
 }
@@ -595,7 +668,7 @@ function scheduleSiegeCrowdBed(key, generation, startAt = null) {
   const at = Math.max(now + 0.01, startAt == null ? now + 0.01 : startAt);
   const fade = Math.min(buffer.duration / 3,
     Math.max(0.05, Number(audioTune('SFX_CROWD_CROSSFADE_SEC', 1))));
-  const volume = Math.max(0, Number(audioTune('SFX_CROWD_BED_VOLUME', 0.045)));
+  const volume = Math.max(0, Number(audioTune('SFX_CROWD_BED_VOLUME', 0.14)));
   source.buffer = buffer;
   source.connect(gain);
   gain.connect(gameAudioContext.destination);
@@ -657,7 +730,7 @@ function touchSiegeCrowd(attacker, defender) {
     }
   }
   if (gameSiegeCrowd.idleTimer) clearTimeout(gameSiegeCrowd.idleTimer);
-  const idleMs = Math.max(0, Number(audioTune('SFX_SIEGE_IDLE_STOP_MS', 3500)));
+  const idleMs = Math.max(0, Number(audioTune('SFX_SIEGE_IDLE_STOP_MS', 12000)));
   gameSiegeCrowd.idleTimer = setTimeout(stopSiegeCrowd, idleMs);
 }
 
@@ -687,6 +760,7 @@ function pauseSquadSprite(squad, durationMs) {
 
 function resetGameAudioTransient() {
   gameAudioGeneration++;
+  uiSfxLastAt = 0;
   gameAudioPendingKeys.clear();
   gameSoundWindows.clear();
   for (const timer of gameAudioHitTimers) clearTimeout(timer);

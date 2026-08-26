@@ -520,7 +520,10 @@ function showDungeonConfirm({ title, body, note, okLabel, action }) {
   document.getElementById('dungeon-confirm-body').textContent = body;
   document.getElementById('dungeon-confirm-note').textContent = note;
   document.getElementById('dungeon-enter').textContent = okLabel;
-  document.getElementById('dungeon-confirm').classList.remove('hidden');
+  const panel = document.getElementById('dungeon-confirm');
+  const wasHidden = panel.classList.contains('hidden');
+  panel.classList.remove('hidden');
+  if (wasHidden && typeof playEtcSound === 'function') playEtcSound('uiOpen');
 }
 
 function requestDungeonExit(gateKey) {
@@ -616,7 +619,10 @@ function initDungeon() {
     DUNGEON_RUNTIME.pendingGateKey = null;
     document.getElementById('dungeon-confirm').classList.add('hidden');
     if (!act) return;
-    if (act.kind === 'enter') enterDungeon(act.gateKey);
+    if (act.kind === 'enter') {
+      if (typeof playEtcSound === 'function') playEtcSound('dungeonEnter');
+      enterDungeon(act.gateKey);
+    }
     else if (act.kind === 'descend') changeDungeonFloor(act.toFloor);
   });
 }

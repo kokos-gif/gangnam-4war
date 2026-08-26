@@ -71,8 +71,14 @@ const TUNE_DEFAULTS = {
   SFX_FILE_VOLUME: 0.55,
   SFX_BOSS_PITCH: 0.8,
   SFX_BOW_HIT_DELAY_MS: 320,
-  SFX_CROWD_BED_VOLUME: 0.045, SFX_CROWD_SURGE_VOLUME: 0.08,
-  SFX_CROWD_CROSSFADE_SEC: 1, SFX_CROWD_NEAR_PX: 320, SFX_SIEGE_IDLE_STOP_MS: 3500,
+  /* 2026-08-26 — 0.045는 공성 BGM 아래로 묻혀 교정한 군중 베드도 역할을 못 했다. */
+  SFX_CROWD_BED_VOLUME: 0.14, SFX_CROWD_SURGE_VOLUME: 0.08,
+  /* 2026-08-26 — 3.5초 유예는 공격 텀마다 꺼져 지속음이 깜빡이는 소리로 들렸다. */
+  SFX_CROWD_CROSSFADE_SEC: 1, SFX_CROWD_NEAR_PX: 320, SFX_SIEGE_IDLE_STOP_MS: 12000,
+  /* 2026-08-26 — 피크를 맞춘 사건 음원을 성격별 네 게인으로 묶고 귀로 확정할 출발값을 둔다. */
+  SFX_UI_VOLUME: 0.30, SFX_FLOW_VOLUME: 0.45,
+  SFX_CINE_VOLUME: 0.65, SFX_ALERT_VOLUME: 0.55,
+  SFX_UI_MIN_GAP_MS: 60,
   /* 배경음악 — 볼륨은 임시값이며 사용자가 귀로 확정. 시간은 실시간 초. */
   BGM_VOLUME: 0.18, BGM_CROSSFADE_SEC: 2.5, BGM_PRELOAD_SEC: 10,
   BGM_INTRO_FANFARE_SEC: 0,
@@ -808,6 +814,11 @@ const TUNE_GROUPS = [
     ['SFX_CROWD_CROSSFADE_SEC', '군중 루프 교차 시간', '실시간 초 · 끝과 시작을 겹치는 시간'],
     ['SFX_CROWD_NEAR_PX', '근접 군중음 화면 거리', 'px · 화면 중심에서 공성 지점까지'],
     ['SFX_SIEGE_IDLE_STOP_MS', '공성 군중음 종료 유예', '실시간 ms · 마지막 공성 타격 뒤 정지'],
+    ['SFX_UI_VOLUME', 'UI 클릭·패널음 크기', '0~1 · 버튼 89곳 공통 · 임시값, 귀로 확정'],
+    ['SFX_FLOW_VOLUME', '거래·성장음 크기', '0~1 · 구매·연구완료·전직·아이템'],
+    ['SFX_CINE_VOLUME', '연출 스팅어 크기', '0~1 · 성 함락·승리·패배·퀘스트'],
+    ['SFX_ALERT_VOLUME', '알림·NPC음 크기', '0~1 · 조언배너·습격경보·대화·던전'],
+    ['SFX_UI_MIN_GAP_MS', 'UI 클릭음 최소 간격', '실시간 ms · 연타·중첩 요소 이중재생 방지'],
     ['SFX_STREAK_VOLUME', '연속 상한가 소리 크기', '0~1 · 임시값, G-8 측정에서 확정'],
     ['SFX_STREAK_FREQ', '연속 상한가 기준음', 'Hz · 임시값, G-8 측정에서 확정'],
     ['SFX_STREAK_MS', '연속 상한가 소리 길이', '실시간 ms · 임시값, G-8 측정에서 확정'],

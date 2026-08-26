@@ -270,6 +270,7 @@ function buyUniqueItem(id) {
   player.gold -= price;
   log(`${shop.kind === 'castle' ? '🏰' : '💠'} [${d.name}] 구매! ${itemStatText(d.stats) || ''} — 가방에서 눌러 장착 (남은 돈 ${player.gold}냥)`, 't-win');
   floatText(player.pos, `${shop.kind === 'castle' ? '🏰' : '💠'} ${d.name}!`, true);
+  if (typeof playEtcSound === 'function') playEtcSound('buyCoin');
   renderShop(); updateHUD(); renderInventory();
 }
 /** 버프템을 산다 — 장비와 달리 potionBag 으로 간다(addPotion 이 상한까지 알아서 자른다). */
@@ -287,6 +288,7 @@ function buyPotionItem(id) {
   }
   player.gold -= price;
   log(`${TRADE_ICON} [${d.name}] 구매 — ${price}냥`, 't-win');
+  if (typeof playEtcSound === 'function') playEtcSound('buyCoin');
   updateHUD();
   if (typeof renderInventory === 'function') renderInventory();
   renderShop();
@@ -299,6 +301,7 @@ function sellUniqueItem(id) {
   if (!bagTake(id)) return;
   player.gold += price;
   log(`💰 [${d.name}] 판매 — +${price}냥 (보유 ${player.gold}냥)`, 't-win');
+  if (typeof playEtcSound === 'function') playEtcSound('buyCoin');
   renderShop(); updateHUD(); renderInventory();
 }
 /** 버프템 가방의 아이템을 판다 — addPotion은 실제 증감량을 돌려주므로 -1을 한 번만 적용한다. */
@@ -318,6 +321,7 @@ function sellPotionItem(id) {
   if (!removed) return;
   player.gold += price;
   log(`💰 [${d.name}] 판매 — +${price}냥 (보유 ${player.gold}냥)`, 't-win');
+  if (typeof playEtcSound === 'function') playEtcSound('buyCoin');
   renderShop(); updateHUD(); renderInventory();
 }
 function buyItem(id) {
@@ -327,12 +331,16 @@ function buyItem(id) {
   if (!it || it.type !== player.type) return;
   if (!weaponOf(it.tier).open) return;        // 미개방 등급(5~8)은 어떤 경로로도 못 산다
   if (player.weaponTier >= it.tier) return;   // 같거나 상위 등급 보유 — 되사기 방지
-  if (player.gold < it.price) return;
+  if (player.gold < it.price) {
+    if (typeof playEtcSound === 'function') playEtcSound('uiDeny');
+    return;
+  }
   player.gold -= it.price;
   player.weaponTier = it.tier;                // 등급만 갈아끼운다 (이름은 병종따라 자동)
   if (typeof questTourEvent === 'function') questTourEvent('weapon');
   log(`${it.icon} [${it.name}] 구매! ${it.tier}등급 · 공격력 ${pctUp(weaponOf(it.tier).atk)} (남은 돈 ${player.gold}냥)`, 't-win');
   floatText(player.pos, `${it.icon} ${it.name}!`, true);
+  if (typeof playEtcSound === 'function') playEtcSound('buyCoin');
   renderShop();
   updateHUD();
 }
@@ -340,7 +348,10 @@ function openShop(castleGu = null) {
   castleShopGu = castleGu && GU_OFFICE[castleGu] ? castleGu : null;
   if (!activeShop()) { log(`${TRADE_ICON} 성·중개무역상(지하철역)·월가상단(🐫)·국제무역상에 가까이 가세요`, 't-info'); return; }
   renderShop();
-  document.getElementById('shop').classList.remove('hidden');
+  const panel = document.getElementById('shop');
+  const wasHidden = panel.classList.contains('hidden');
+  panel.classList.remove('hidden');
+  if (wasHidden && typeof playEtcSound === 'function') playEtcSound('uiOpen');
 }
 function openCastleShop(gu) {
   if (!castleShopOwnedByPlayer(gu)) { denyEnemyCastleShop(gu); return false; }
@@ -843,7 +854,10 @@ function openArmory() {
   if (!player) return;
   if (!Object.values(ARMORY_POS).some(o => haversine(player.pos, o.pos) <= MARKET_RADIUS)) { log('🛠 무기창고에 가까이 가세요', 't-info'); return; }
   renderArmory();
-  document.getElementById('armory').classList.remove('hidden');
+  const panel = document.getElementById('armory');
+  const wasHidden = panel.classList.contains('hidden');
+  panel.classList.remove('hidden');
+  if (wasHidden && typeof playEtcSound === 'function') playEtcSound('uiOpen');
 }
 function renderArmory() {
   document.getElementById('armory-gold').textContent = player ? player.gold : 0;
@@ -1040,7 +1054,10 @@ function initAcademy() {
 }
 function openAcademy() {
   const box = document.getElementById('academy-items'); box.innerHTML = '';
-  document.getElementById('academy').classList.remove('hidden');
+  const panel = document.getElementById('academy');
+  const wasHidden = panel.classList.contains('hidden');
+  panel.classList.remove('hidden');
+  if (wasHidden && typeof playEtcSound === 'function') playEtcSound('uiOpen');
   document.getElementById('academy-gold').textContent = player ? player.gold : 0;
   for (const key of Object.keys(ACADEMY_RESEARCH)) {
     const r = academySpec(key);
@@ -1113,7 +1130,10 @@ function openBuilding(kind) {
   openBuildingKind = kind;
   const B = BUILDING_RESEARCH[kind];
   const box = document.getElementById('building-items'); box.innerHTML = '';
-  document.getElementById('building').classList.remove('hidden');
+  const panel = document.getElementById('building');
+  const wasHidden = panel.classList.contains('hidden');
+  panel.classList.remove('hidden');
+  if (wasHidden && typeof playEtcSound === 'function') playEtcSound('uiOpen');
   document.getElementById('building-title').textContent = `${B.icon} ${B.name} · 연구`;
   document.getElementById('building-gold').textContent = player ? player.gold : 0;
   document.getElementById('building-mode').textContent =
@@ -1165,6 +1185,7 @@ function tickBuildingResearch() {
     player.recalcMax(); player.renderGauge();
     floatText(player.pos, `${tr.icon} ${tr.name} Lv.${player[tr.key]}!`, true);
     log(`${tr.icon} [${tr.name}] 연구 완료 — Lv.${player[tr.key]}/${bMax(p.b, p.t)} · ${tr.stat} ${tr.fmt(bVal(p.b, p.t))}`, 't-win');
+    if (typeof playEtcSound === 'function') playEtcSound('researchDone');
     if (!document.getElementById('building').classList.contains('hidden') && openBuildingKind === p.b)
       openBuilding(p.b);
     updateHUD();
@@ -1183,6 +1204,7 @@ function tickAcademy() {
     floatText(player.pos, `${r.icon} ${r.name} 완성!`, true);
     log(`${r.icon} [${r.name}] 연구 완료 (Lv.${lv}/${spec.max}) — ${r.stat} 영구 +${(p.inc * 100).toFixed(2)}%`
       + ` (누적 +${(total * 100).toFixed(2)}%)${lv >= spec.max ? ' · 최대 단계 도달!' : ''}`, 't-win');
+    if (typeof playEtcSound === 'function') playEtcSound('researchDone');
     if (typeof questTourEvent === 'function') questTourEvent('academy');
     if (!document.getElementById('academy').classList.contains('hidden')) openAcademy();
   }
