@@ -278,8 +278,12 @@ function resetToheoRuntimeState() {
   }
   toheoState.raid = null;
   toheoState.elapsed = 0;
-  toheoState.smallAt = Math.max(30, toheoTune('TOHEO_SMALL_PERIOD_SEC', 300));
-  toheoState.bigAt = Math.max(60, toheoTune('TOHEO_BIG_PERIOD_SEC', 900));
+  /* 2026-08-26 — 첫 등장은 '첫 침입 대기'가 정한다. 예전엔 소규모 주기가 그 자리를 겸해
+   * 첫 등장이 max(대기, 주기) 로 밀렸다(둘 다 300이라 5분). 데모에서 토허족은 한 번은
+   * 반드시 보여야 하므로 첫 등장과 반복 주기를 분리한다. 주기는 그대로 300이다. */
+  const first = Math.max(30, toheoTune('TOHEO_FIRST_DELAY_SEC', 300));
+  toheoState.smallAt = first;
+  toheoState.bigAt = Math.max(first + 60, toheoTune('TOHEO_BIG_PERIOD_SEC', 900));
   toheoState.camHoldUntil = 0;
   toheoState.lastTarget = null;
 }

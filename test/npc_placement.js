@@ -707,7 +707,7 @@ assert(/function resetNpcCue\(/.test(npcSource)
     && /function clearAmbientNpcs\(\) \{\s*resetNpcCue\(\)/.test(npcSource),
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
 assert(html.includes('style.css?v=20260826-arcfix')
-    && html.includes('tune_defaults.js?v=20260826-aoe1')
+    && html.includes('tune_defaults.js?v=20260826-drop1')
     && html.includes('js/npcs.js?v=20260826-sfx1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
 
@@ -731,7 +731,7 @@ assert.deepStrictEqual(toheoSequence.half, [85, 85, 100, 100],
 assert.strictEqual(toheoSequence.struck, 2);
 assert.strictEqual(toheoSequence.lost, 30);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(ToheoG.resetProbe())), {
-  removed: 1, elapsed: 0, smallAt: 300, bigAt: 900, camHoldUntil: 0, raid: null,
+  removed: 1, elapsed: 0, smallAt: 150, bigAt: 900, camHoldUntil: 0, raid: null,
 }, '새 게임 초기화가 행렬 마커·게임초 타이머·카메라 보류를 남긴다');
 assert.deepStrictEqual(Array.from(ToheoG.riderKinds), ['saber', 'spear', 'mace', 'bow']);
 assert.deepStrictEqual(JSON.parse(JSON.stringify(ToheoG.formationTune)), {
@@ -748,8 +748,8 @@ for (const kind of ['bow', 'chief', 'mace', 'saber', 'spear']) {
   assert(fs.existsSync(path.join(ROOT, 'img', 'sheet', 'npc', 'toheo', `toheo_big_${kind}_walking_sheet_A.png`)),
     `토허족 ${kind} 배포 시트가 없다`);
 }
-const advisorScriptAt = html.indexOf('<script src="js/advisor.js?v=20260826-sfx1"></script>');
-const toheoScriptAt = html.indexOf('<script src="js/toheo.js?v=20260826-raid2"></script>');
+const advisorScriptAt = html.indexOf('<script src="js/advisor.js?v=20260826-word1"></script>');
+const toheoScriptAt = html.indexOf('<script src="js/toheo.js?v=20260826-fast1"></script>');
 assert(advisorScriptAt >= 0 && toheoScriptAt > advisorScriptAt,
   '토허족 스크립트가 손절부인 배너 뒤에 로드되지 않는다');
 assert(/\.toheo-marker \{[^}]*pointer-events:\s*none/.test(css)

@@ -15,7 +15,7 @@ function advisorTune(key, dflt) {
 const ADVISOR_TIPS = Object.freeze([
   Object.freeze({
     key: 'intro',
-    text: 'W·A·S·D로 움직이고, Shift로 질주하고, 좌클릭으로 앞쪽을 벱니다. 지도를 클릭해도 행군합니다. 무릇 전세란 우상향이어야 하는 법.',
+    text: 'W·A·S·D로 움직이고, Shift로 질주하고, 좌클릭으로 앞쪽을 벱니다. 지도를 클릭해도 행군합니다. 무릇 판세란 우상향이어야 하는 법.',
     ready(s) { return s.mainElapsed >= advisorTune('ADVISOR_INTRO_DELAY_SEC', 2); },
   }),
   Object.freeze({

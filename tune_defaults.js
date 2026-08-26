@@ -193,6 +193,7 @@ const TUNE_DEFAULTS = {
   MOB_ITEM_DROP: 0.32,      // 일반 몹 처치당 장비 드롭 확률 — 임시값, G-8 측정에서 확정
   MOB_RING1_ITEM_DROP: 0.55,// 쥐·개구리·뱀 T1 장비 드롭률 — 임시값, G-8 측정에서 확정
   RECRUIT_BOOK_DROP: 0.25,  // 2026-08-25 — 옛 0.15. 예선 플레이가 짧아 회복 수단이 마른다
+  RECRUIT_BOOK_FULL_CD: 30, // 모병책 가득 참 안내 재출력 대기(게임초) — 4마리에 한 번꼴이라 로그가 도배된다
   BUFF_ITEM_DROP: 0.15,     // 모병책·공력 외 소모품 별도 드롭률 — 임시값, G-8 측정에서 확정
   MP_POTION_DROP: 0.22,     // 2026-08-25 — 옛 0.12. 스킬을 쓸 공력이 모자란다는 지적 반영
   MP_POTION_SQUAD_DROP: 0.3,// 적 부대 격파당 공력 물약 굴림
@@ -548,7 +549,7 @@ const TUNE_DEFAULTS = {
   OUTSKIRT_RAID_TEAMS: 2, OUTSKIRT_RAID_POWER_MUL: 3.2, OUTSKIRT_RAID_SIZE_MUL: 1.34,
   /* 토허족 침입 2026-08-26 — 전투가 아니라 재난이라 체력·공격력이 없다.
    * 주기는 전부 게임초라 배속을 따라간다. 피해는 목표국 부대의 현재 병력 기준 %. */
-  TOHEO_FIRST_DELAY_SEC: 300,   // 첫 침입까지 최소 대기 — 출정 준비 중인 플레이어를 안 친다
+  TOHEO_FIRST_DELAY_SEC: 150,   // 2026-08-26 — 옛 300. 예선 플레이가 짧아 5분이면 못 보고 끝난다
   TOHEO_SMALL_PERIOD_SEC: 300,  // 소규모 주기
   TOHEO_BIG_PERIOD_SEC: 900,    // 대규모 주기 — 겹치면 대규모가 이긴다
   TOHEO_SMALL_RIDERS: 8,        // 소규모 기병 수(족장 포함)
@@ -1135,6 +1136,7 @@ const TUNE_GROUPS = [
     ['MOB_ITEM_DROP', '야외 몹 장비 드롭률', '0.32 = 처치당 32% — 임시값, G-8 측정에서 확정'],
     ['MOB_RING1_ITEM_DROP', '링1 T1 장비 드롭률', '0.55 = 쥐·개구리·뱀 전용 — 임시값, G-8 측정에서 확정'],
     ['RECRUIT_BOOK_DROP', '모병책 별도 드롭률', '0.25 = 장비와 별개로 처치당 25% — 임시값, G-8 측정에서 확정'],
+    ['RECRUIT_BOOK_FULL_CD', '모병책 가득 참 안내 대기', '게임초 — 같은 안내를 다시 띄우기까지'],
     ['BUFF_ITEM_DROP', '버프템 별도 드롭률', '0.15 = 모병책·공력 제외 소모품 — 임시값, G-8 측정에서 확정'],
     ['MP_POTION_DROP', '공력 물약 몹 드롭률', '0.22 = 처치당 22% — 버프템 추첨과 별개 굴림'],
     ['MP_POTION_SQUAD_DROP', '공력 물약 부대 드롭률', '0.3 = 적 부대 격파 3~4번에 1개'],

@@ -168,9 +168,9 @@ assert(!loopSource.includes('⌨ W·A·S·D로 이동하고'), '옛 입성 로�
 assert(loopSource.includes("if (typeof tickAdvisor === 'function') tickAdvisor(gdt);"));
 assert(loopSource.includes("if (typeof resetAdvisorRuntimeState === 'function') resetAdvisorRuntimeState();"));
 assert(indexSource.includes('id="advisor-banner"'));
-assert(indexSource.includes('js/advisor.js?v=20260826-sfx1'));
+assert(indexSource.includes('js/advisor.js?v=20260826-word1'));
 assert(indexSource.includes('손절부인 우상향(右上向)'));
-assert(advisorSource.includes('W·A·S·D로 움직이고, Shift로 질주하고, 좌클릭으로 앞쪽을 벱니다. 지도를 클릭해도 행군합니다. 무릇 전세란 우상향이어야 하는 법.')
+assert(advisorSource.includes('W·A·S·D로 움직이고, Shift로 질주하고, 좌클릭으로 앞쪽을 벱니다. 지도를 클릭해도 행군합니다. 무릇 판세란 우상향이어야 하는 법.')
     && advisorSource.includes('공력은 스킬 넷이 함께 쓰는 자원입니다. 적을 처치하면 차오르고, 급할 땐 T의 공력 물약을 드십시오. 바닥에서 파는 자, 고점에서 웁니다.')
     && advisorSource.includes('Shift 질주는 초록 스태미너를 씁니다. 바닥나면 걸으면서 차오르길 기다려야 합니다. 급등 뒤엔 조정이 오는 법 — 배분이 승부입니다.'),
   '손절부인 확정 원고 세 건이 바뀌었다');
@@ -1941,7 +1941,7 @@ assert(!/\.sage-art\.f-(wei|shu|wu|jin)|sage-art\[data-kingdom/.test(styleSource
   '도사·장군 대화창에 진영별 분기가 생겼다 — 한 블록으로 유지할 것');
 assert(indexSource.includes('js/util.js?v=20260826-fix2'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
-assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
+assert(indexSource.includes('js/mob.js?v=20260826-drop1'));
 assert(audioSource.includes('fetch(path)'));
 assert(audioSource.includes('decodeAudioData(data, done, fail)'));
 assert(audioSource.includes('primeGameAudioContext();'));
@@ -2011,11 +2011,13 @@ assert(tuneSource.includes('SFX_CROWD_BED_VOLUME: 0.14')
     && tuneSource.includes('SFX_UI_MIN_GAP_MS: 60'),
   '공성 군중음 또는 UI·진행·연출·알림음 게인이 지침값과 다르다');
 const etcCallCount = (source, key) => source.split(`playEtcSound('${key}')`).length - 1;
-assert(etcCallCount(combatSource, 'castleFall') === 1 && etcCallCount(combatSource, 'victory') === 1
+/* 2026-08-26 — 부대 격파는 30% 퇴각선에서 확정돼 사냥 중 계속 울린다(사용자 지시로 소거).
+ * 배선(js/audio.js)과 victory.mp3 는 남겨 둔다 — 되살릴 때 호출 한 줄이면 되게. */
+assert(etcCallCount(combatSource, 'castleFall') === 1 && etcCallCount(combatSource, 'victory') === 0
     && etcCallCount(territorySource, 'castleFall') === 1 && etcCallCount(territorySource, 'itemGet') === 1
     && etcCallCount(loopSource, 'defeat') === 1
     && etcCallCount(questSource, 'questStep') === 1 && etcCallCount(questSource, 'castleFall') === 1,
-  '함락·승리·패배·퀘스트·필드 아이템 진행음 배선이 빠졌다');
+  '함락·패배·퀘스트·필드 아이템 진행음 배선이 빠졌다(격파음은 0이 정상)');
 assert(etcCallCount(sitesSource, 'buyCoin') === 5 && etcCallCount(sitesSource, 'uiDeny') === 1
     && etcCallCount(sitesSource, 'uiOpen') === 4 && etcCallCount(sitesSource, 'researchDone') === 2
     && etcCallCount(appSource, 'promote') === 1 && etcCallCount(dataSource, 'itemGet') === 2,
@@ -2094,7 +2096,7 @@ assert(indexSource.includes('style.css?v=20260826-arcfix'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-aoe1'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-drop1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
@@ -2117,11 +2119,11 @@ assert(preheatSource.includes('const preheatKeep = []')
 assert(indexSource.includes('js/util.js?v=20260826-fix2'));
 assert(indexSource.includes('js/streak.js?v=20260814-g3-streak1'));
 assert(indexSource.includes('js/squad.js?v=20260824-fieldfix1'));
-assert(indexSource.includes('js/combat.js?v=20260826-aoe1'));
+assert(indexSource.includes('js/combat.js?v=20260826-sfx2'));
 assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
-assert(indexSource.includes('js/mob.js?v=20260824-reviewfix1'));
+assert(indexSource.includes('js/mob.js?v=20260826-drop1'));
 assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/tutorial.js?v=20260825-tutorart1'));
 assert(indexSource.includes('js/audio.js?v=20260826-sfx2'));
@@ -2243,7 +2245,7 @@ assert(npcSource.includes('majorHubSpawnPoint(k, 120, 280)'));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MIN_M ?? 520"));
 assert(loopSource.includes("TUNE.START_WU_SPAWN_MAX_M ?? 700"));
 assert(loopSource.includes('majorHubSpawnPoint(join.kingdom, spawnMinM, spawnMaxM)'));
-assert(indexSource.includes('js/combat.js?v=20260826-aoe1'));
+assert(indexSource.includes('js/combat.js?v=20260826-sfx2'));
 assert(utilSource.includes('a.layer - b.layer || a.y - b.y'));
 assert(territorySource.includes("el.dataset.depthLayer = '0'"));
 assert(hudSource.includes('count: 1 + bagCopies'));

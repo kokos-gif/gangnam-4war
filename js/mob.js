@@ -515,13 +515,25 @@ function dokkaebiRaidBossWeapon(type) {
     && (typeof itemUsable !== 'function' || itemUsable(d, type)));
   return pool.length ? rand(pool) : null;
 }
-/** 장비와 별도 굴림인 현지 모병책. 등급만 같은 몹의 장비 출처를 따른다. */
+/** 장비와 별도 굴림인 현지 모병책. 등급만 같은 몹의 장비 출처를 따른다.
+ *  ⚠ 2026-08-26 — 보유 상한(hold)에 걸리면 addPotion 이 0 을 돌려준다. 예전엔 그대로
+ *  false 로 끝나 로그 한 줄 없이 사라졌고, 25% 굴림인데 "모병책이 안 나온다" 로 보였다.
+ *  먹은 당첨은 먹었다고 말해 준다 — 4마리에 한 번꼴이라 안내에는 쿨다운을 준다. */
 function mobRecruitBookDrop(mob, tier, roll = Math.random()) {
   const rate = Math.max(0, Math.min(1, mobTune('RECRUIT_BOOK_DROP', 0.08)));
   if (!mob || roll >= rate || typeof addPotion !== 'function') return false;
   const id = { 1: 'recruit_book_c', 3: 'recruit_book_b', 6: 'recruit_book_a' }[snapItemTier(tier)];
   const d = id && typeof POTION_BY_ID === 'object' ? POTION_BY_ID[id] : null;
-  if (!d || addPotion(id, 1) < 1) return false;
+  if (!d) return false;
+  if (addPotion(id, 1) < 1) {
+    const now = typeof gameTime === 'number' ? gameTime : 0;
+    const said = mobRecruitBookDrop.saidAt;
+    if (said === undefined || now - said >= mobTune('RECRUIT_BOOK_FULL_CD', 30)) {
+      mobRecruitBookDrop.saidAt = now;
+      log(`📜 ${d.name} — 더 들 수 없습니다(가득 참). 가진 것을 쓰면 다시 나옵니다`, 't-info');
+    }
+    return false;
+  }
   floatText(mob.pos, `📜 ${d.name}!`, true);
   log(`📜 [${mob.type.name}] ${d.name} 획득`, 't-win');
   if (typeof renderInventory === 'function') renderInventory();
@@ -535,13 +547,19 @@ function mobBuffItemDrop(mob, tier, roll = Math.random()) {
   const snapped = snapItemTier(tier);
   const pool = POTION_DEFS.filter(d => itemTier(d) === snapped && !d.recruitPct && !d.mp
     && typeof POTION_BY_ID === 'object' && POTION_BY_ID[d.id]);
-  const d = pool.length ? rand(pool) : null;
-  if (!d || addPotion(d.id, 1) < 1) return false;
-  const icon = d.icon || '🧪';
-  floatText(mob.pos, `${icon} ${d.name}!`, true);
-  log(`${icon} [${mob.type.name}] ${d.name} 획득`, 't-win');
-  if (typeof renderInventory === 'function') renderInventory();
-  return true;
+  /* 2026-08-26 — 먼저 뽑힌 종류가 보유 상한이면 다른 빈 종류가 남아 있어도 당첨이
+   * 사라졌다. grantBuffItem(js/data.js)이 쓰는 재시도와 같은 방식으로 맞춘다. */
+  while (pool.length) {
+    const d = rand(pool);
+    pool.splice(pool.indexOf(d), 1);
+    if (addPotion(d.id, 1) < 1) continue;
+    const icon = d.icon || '🧪';
+    floatText(mob.pos, `${icon} ${d.name}!`, true);
+    log(`${icon} [${mob.type.name}] ${d.name} 획득`, 't-win');
+    if (typeof renderInventory === 'function') renderInventory();
+    return true;
+  }
+  return false;
 }
 /* [아이템 확장 지점] 좀도둑·우두머리 전리품 — UNIQUE_ITEMS에 등록만 하면 여기서 지급된다.
  * 군영 '소환창' 계통(tryUniqueDrop)과는 일부러 분리 — 서로의 기회를 잡아먹지 않게. */
@@ -651,6 +669,7 @@ function huntMob(mob) {
 }
 function clearMobs() {
   mobs.slice().forEach(removeMob); mobs = []; mobRespawn = []; mobTarget = null;
+  delete mobRecruitBookDrop.saidAt;
   dokkaebiAttackWarnAt = 0;
   mobFixedSpawnRetryAt = Object.create(null);
   mobSpawnOrigin = player && Array.isArray(player.pos) ? player.pos.slice() : null;
