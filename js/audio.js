@@ -57,8 +57,8 @@ const GAME_AUDIO_FILES = Object.freeze({
   skillArc2: ['audio/sfx/skill/arc/skill2_multishot.mp3'],
   skillArc3: ['audio/sfx/skill/arc/skill3_rapid.mp3'],
   skillArc4: ['audio/sfx/skill/arc/skill4_buff.mp3'],
-  /* 2026-08-26 — 전투 반경 밖의 UI·게임 진행·알림에도 사건별 소리를 붙인다. */
-  uiClick: ['audio/etc/ui_click.mp3'],
+  /* 2026-08-26 — 잦은 클릭음은 세 변형으로 돌려 반복 피로를 줄인다. */
+  uiClick: ['audio/etc/ui_click_a.mp3', 'audio/etc/ui_click_b.mp3', 'audio/etc/ui_click_c.mp3'],
   uiOpen: ['audio/etc/ui_open.mp3'],
   uiClose: ['audio/etc/ui_close.mp3'],
   uiDeny: ['audio/etc/ui_deny.mp3'],
@@ -519,19 +519,30 @@ const ETC_VOLUME_KEY = Object.freeze({
   npcTalk: 'SFX_ALERT_VOLUME', dungeonEnter: 'SFX_ALERT_VOLUME',
 });
 
+/* 2026-08-26 — 잦은 소리만 피치를 흔든다. 같은 파일도 매번 다르게 들린다.
+ * 연출과 경보는 위엄을 유지하도록 고정 피치로 둔다. */
+const ETC_PITCH_JITTER = new Set(['uiClick', 'uiOpen', 'uiClose', 'buyCoin', 'itemGet']);
+
+function etcPlaybackRate(key) {
+  if (!ETC_PITCH_JITTER.has(key)) return 1;
+  const j = Math.max(0, Number(audioTune('SFX_UI_PITCH_JITTER', 0.06)));
+  return 1 - j + Math.random() * j * 2;
+}
+
 function playEtcSound(key) {
   if (gameAudioMuted || !gameAudioContext || gameAudioContext.state !== 'running') return false;
   if (!ETC_VOLUME_KEY[key] || !allowGameSound(key)) return false;
   const volume = Math.max(0, Number(audioTune(ETC_VOLUME_KEY[key], 0.4)));
+  const rate = etcPlaybackRate(key);
   preloadCombatAudio();
-  if (playGameAudioBuffer(chooseGameAudioVariant(key), volume)) return true;
+  if (playGameAudioBuffer(chooseGameAudioVariant(key), volume, rate)) return true;
   /* 디코드가 아직 끝나지 않았으면 완료 뒤 한 번 재생해 첫 사건음이 사라지지 않게 한다. */
   if (gameAudioPendingKeys.has(key)) return true;
   gameAudioPendingKeys.add(key);
   const generation = gameAudioGeneration;
   Promise.all((GAME_AUDIO_FILES[key] || []).map(loadGameAudioFile)).then(() => {
     if (generation !== gameAudioGeneration || gameAudioMuted) return;
-    playGameAudioBuffer(chooseGameAudioVariant(key), volume);
+    playGameAudioBuffer(chooseGameAudioVariant(key), volume, rate);
   }).finally(() => gameAudioPendingKeys.delete(key));
   return true;
 }

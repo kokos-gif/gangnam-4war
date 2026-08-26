@@ -79,6 +79,9 @@ const TUNE_DEFAULTS = {
   SFX_UI_VOLUME: 0.30, SFX_FLOW_VOLUME: 0.45,
   SFX_CINE_VOLUME: 0.65, SFX_ALERT_VOLUME: 0.55,
   SFX_UI_MIN_GAP_MS: 60,
+  /* 2026-08-26 — 잦은 UI음 재생속도 흔들기 폭. 0.06은 ±6%, 0이면 고정 피치다.
+   * 클릭·개폐·동전·아이템에만 적용하고 연출·경보는 고정한다. */
+  SFX_UI_PITCH_JITTER: 0.06,
   /* 배경음악 — 볼륨은 임시값이며 사용자가 귀로 확정. 시간은 실시간 초. */
   BGM_VOLUME: 0.18, BGM_CROSSFADE_SEC: 2.5, BGM_PRELOAD_SEC: 10,
   BGM_INTRO_FANFARE_SEC: 0,
@@ -828,6 +831,7 @@ const TUNE_GROUPS = [
     ['SFX_CINE_VOLUME', '연출 스팅어 크기', '0~1 · 성 함락·승리·패배·퀘스트'],
     ['SFX_ALERT_VOLUME', '알림·NPC음 크기', '0~1 · 조언배너·습격경보·대화·던전'],
     ['SFX_UI_MIN_GAP_MS', 'UI 클릭음 최소 간격', '실시간 ms · 연타·중첩 요소 이중재생 방지'],
+    ['SFX_UI_PITCH_JITTER', 'UI음 피치 흔들기', '0~0.2 · 0.06=±6% · 0이면 고정 · 같은 파일 반복 피로를 줄인다'],
     ['SFX_STREAK_VOLUME', '연속 상한가 소리 크기', '0~1 · 임시값, G-8 측정에서 확정'],
     ['SFX_STREAK_FREQ', '연속 상한가 기준음', 'Hz · 임시값, G-8 측정에서 확정'],
     ['SFX_STREAK_MS', '연속 상한가 소리 길이', '실시간 ms · 임시값, G-8 측정에서 확정'],
