@@ -2038,7 +2038,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260826-hitfeel1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-hitfeel1'));
-assert(indexSource.includes('style.css?v=20260826-goldpill1'));
+assert(indexSource.includes('style.css?v=20260826-goldbox1'));
 assert(styleSource.includes('--arrow-len: 60px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -2220,7 +2220,7 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-goldpill1'));
+assert(indexSource.includes('style.css?v=20260826-goldbox1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
@@ -2228,7 +2228,7 @@ assert(indexSource.includes('tune_defaults.js?v=20260826-meritshop1'));
 assert(indexSource.includes('item_defs.js?v=20260826-goldpill1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
-assert(indexSource.includes('js/data.js?v=20260826-goldpill1'));
+assert(indexSource.includes('js/data.js?v=20260826-goldbox1'));
 assert(indexSource.includes('js/preheat.js?v=20260826-preheat3')
     && indexSource.includes('js/loop.js?v=20260826-sfx1')
     && indexSource.indexOf('js/preheat.js') < indexSource.indexOf('js/loop.js'));
@@ -2265,7 +2265,7 @@ assert(dataSource.includes('const TEST_CAVALRY_BUTTON = false;'),
   '정식 출시 전 임시 기병 테스트 버튼은 닫혀 있어야 한다');
 assert(appSource.includes('function activateCavalrySkillTest()'));
 assert(indexSource.includes('js/quests.js?v=20260826-sfx1'));
-assert(indexSource.includes('js/dungeon.js?v=20260826-goldpill1'));
+assert(indexSource.includes('js/dungeon.js?v=20260826-goldbox1'));
 assert(indexSource.includes('js/farming.js?v=20260823-buffdrop'));
 assert(indexSource.includes('js/sites.js?v=20260826-goldpill1'));
 assert(sitesSource.includes('<div class="international-merchant-sprite"></div><span class="caravan-label">월가상단(月街)</span>')
@@ -3273,7 +3273,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-goldpill1')
+assert(indexSource.includes('style.css?v=20260826-goldbox1')
     && indexSource.includes('js/audio.js?v=20260826-hitfeel1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),

@@ -930,7 +930,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; font-family: var(--fon
 #dungeon-blackout.active { opacity: 1; pointer-events: auto; }
 body.in-dungeon .fog-canvas { display: none; }
 /* 2026-08-20 — B1을 실제 강남권 아래로 옮겨도 같은 지상 좌표의 건물·부대가 비치지 않게 한다. */
-body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.dungeon-expedition):not(.dungeon-inside-exit):not(.dungeon-stairs) {
+body.in-dungeon .maplibregl-marker:not(.dungeon-player):not(.dungeon-mob):not(.dungeon-expedition):not(.dungeon-inside-exit):not(.dungeon-stairs):not(.dungeon-goldbox) {
   display: none !important;
 }
 .start-box {
@@ -1820,6 +1820,27 @@ body.in-dungeon .dungeon-stairs {
 .dungeon-inside-exit span { font-size: 30px; line-height: 1; }
 .dungeon-stairs span { font-size: 34px; line-height: 1; }
 .dungeon-inside-exit small, .dungeon-stairs small { font-size: var(--fs-sm); margin-top: 4px; white-space: nowrap; }
+/* 2026-08-26 — 최심부 황금상자. 계단 표지와 같은 표시 규칙을 쓴다. */
+.dungeon-goldbox { display: none; }
+body.in-dungeon .dungeon-goldbox {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  pointer-events: none;
+  color: #ffe8a4; font-weight: 900; text-align: center;
+  z-index: 700 !important;
+}
+body.in-dungeon .dungeon-goldbox img {
+  width: 84px; height: auto; display: block;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,.7));
+}
+body.in-dungeon .dungeon-goldbox small {
+  font-size: var(--fs-sm); margin-top: 4px; white-space: nowrap;
+  background: rgba(8, 20, 35, .88); border: 1px solid #c8a354;
+  border-radius: 6px; padding: 2px 8px;
+}
+body.in-dungeon .dungeon-goldbox.opened img {
+  filter: drop-shadow(0 0 14px #ffd77a) drop-shadow(0 4px 10px rgba(0,0,0,.7));
+}
+body.in-dungeon .dungeon-goldbox.opened small { border-color: #ffd77a; color: #fff3cf; }
 .dungeon-expedition .char-wrap { filter: drop-shadow(0 0 7px #f0b23d) drop-shadow(0 4px 4px #000); }
 #building { /* 학당 창과 같은 모양 — 아래 선택자들에 함께 얹는다 */ }
 #armory, #academy, #building {

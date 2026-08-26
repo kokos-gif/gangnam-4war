@@ -1335,7 +1335,7 @@ const DUNGEON_FLOORS = {
     mobScale: 1.8,
     clearNeedsMobs: true,
     expeditionPx: [[760, 480]], expeditionCount: 1,
-    topDrop: true, goldBox: 'black',   // 2026-08-26 — 지하 최심부 검은 상자
+    topDrop: true, goldBox: 'black', goldBoxPx: [836, 700],   // 2026-08-26 — 지하 최심부 검은 상자
   },
   T1: {
     no: 1, label: '탑던전 1층', image: 'img/dungeon/t_map.webp',
@@ -1402,7 +1402,7 @@ const DUNGEON_FLOORS = {
     expeditionStrengthMul: TUNE.TOWER_EXPEDITION_STRENGTH_MUL,
     expeditionCount: TUNE.TOWER_EXPEDITION_COUNT,
     expeditionPx: [[400, 700], [750, 700], [575, 860]],
-    topDrop: true, goldBox: 'white',   // 2026-08-26 — 탑 꼭대기 흰 상자
+    topDrop: true, goldBox: 'white', goldBoxPx: [560, 555],   // 2026-08-26 — 탑 꼭대기 흰 상자
   },
 };
 let dungeonProgressCache = null;

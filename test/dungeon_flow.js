@@ -197,8 +197,61 @@ const G = loadGameJoined(LAIR_FILES.concat(['js/dungeon.js']), `({
         surface: DUNGEON_RUNTIME.surfaceMarkers.length,
         inside: DUNGEON_RUNTIME.insideMarkers.length,
         stairs: !!DUNGEON_RUNTIME.stairMarker,
-        upStairs: !!DUNGEON_RUNTIME.upStairMarker };
+        upStairs: !!DUNGEON_RUNTIME.upStairMarker,
+        goldBox: !!DUNGEON_RUNTIME.goldBoxMarker };
     } finally { map = beforeMap; }
+  },
+  goldBoxMarkerProbe: () => {
+    const beforeMarker = DUNGEON_RUNTIME.goldBoxMarker;
+    const beforeFloor = DUNGEON_RUNTIME.floorKey;
+    const beforeGet = localStorage.getItem;
+    const classes = new Set();
+    const image = { src: '' };
+    const label = { textContent: '' };
+    const el = {
+      style: { display: '' },
+      classList: {
+        add: name => classes.add(name),
+        remove: name => classes.delete(name),
+        toggle: (name, force) => force ? classes.add(name) : classes.delete(name),
+        contains: name => classes.has(name),
+      },
+      querySelector: selector => selector === 'img' ? image : label,
+    };
+    const marker = {
+      position: null,
+      getElement: () => el,
+      setLngLat(pos) { this.position = pos.slice(); return this; },
+    };
+    let progress = '{}';
+    try {
+      localStorage.getItem = key => key === 'gangnamDungeon_v1' ? progress : null;
+      DUNGEON_RUNTIME.goldBoxMarker = marker;
+      DUNGEON_RUNTIME.floorKey = 'B4';
+      dungeonProgressInvalidate();
+      dungeonShowFloorMarkers(DUNGEON_FLOORS.B4);
+      const black = { display: el.style.display, src: image.src, label: label.textContent,
+        white: classes.has('white'), position: marker.position };
+      dungeonOpenGoldBox();
+      const opened = classes.has('opened') && label.textContent === '✨ 열렸습니다';
+      progress = '{"goldbox_underground":true}';
+      dungeonProgressInvalidate();
+      dungeonShowFloorMarkers(DUNGEON_FLOORS.B4);
+      const undergroundTaken = el.style.display === 'none';
+      DUNGEON_RUNTIME.floorKey = 'T3';
+      dungeonShowFloorMarkers(DUNGEON_FLOORS.T3);
+      const tower = { display: el.style.display, src: image.src, label: label.textContent,
+        white: classes.has('white'), opened: classes.has('opened'), position: marker.position };
+      progress = '{"goldbox_underground":true,"goldbox_tower":true}';
+      dungeonProgressInvalidate();
+      dungeonShowFloorMarkers(DUNGEON_FLOORS.T3);
+      return { black, opened, undergroundTaken, tower, towerTaken: el.style.display === 'none' };
+    } finally {
+      DUNGEON_RUNTIME.goldBoxMarker = beforeMarker;
+      DUNGEON_RUNTIME.floorKey = beforeFloor;
+      localStorage.getItem = beforeGet;
+      dungeonProgressInvalidate();
+    }
   },
   mobPowerProbe: floorKey => {
     const beforeSpawn = spawnMob;
@@ -280,23 +333,46 @@ const GOLD = loadGameJoined(ITEM_FILES.concat(['js/hud.js', 'js/dungeon.js']), `
     const beforePlayer = player, beforePotionBag = potionBag;
     const beforeBagAdd = bagAdd, beforeGrantBuff = grantBuffItem;
     const beforeLog = log, beforeFloat = floatText, beforeRender = renderInventory;
+    const beforeFloor = DUNGEON_RUNTIME.floorKey;
+    const beforeGet = localStorage.getItem, beforeSet = localStorage.setItem;
     try {
       registerPotions();
       player = { type: 'inf', state: 'idle', pos: [127, 37.5] };
       potionBag = {};
+      const storage = {};
       const logs = [], floats = [];
-      bagAdd = () => 1; grantBuffItem = () => false; renderInventory = () => {};
+      let equipmentGrants = 0, buffGrants = 0;
+      localStorage.getItem = key => storage[key] || null;
+      localStorage.setItem = (key, value) => { storage[key] = String(value); };
+      dungeonProgressInvalidate();
+      bagAdd = () => { equipmentGrants++; return 1; };
+      grantBuffItem = () => { buffGrants++; return true; };
+      renderInventory = () => {};
       log = msg => logs.push(String(msg)); floatText = (_pos, text) => floats.push(String(text));
+      DUNGEON_RUNTIME.floorKey = 'B4';
+      potionBag = { gold_hwanyak: 2 };
+      dungeonGrantTopItem(DUNGEON_FLOORS.B4);
+      const fullAttemptRecorded = Object.keys(JSON.parse(storage.gangnamDungeon_v1 || '{}')).length > 0;
+      potionBag = {};
       dungeonGrantTopItem(DUNGEON_FLOORS.B4);
       const afterBlack = potionBag.gold_hwanyak || 0;
+      dungeonGrantTopItem(DUNGEON_FLOORS.B4);
+      const afterBlackAgain = potionBag.gold_hwanyak || 0;
+      DUNGEON_RUNTIME.floorKey = 'T3';
       dungeonGrantTopItem(DUNGEON_FLOORS.T3);
       const afterWhite = potionBag.gold_hwanyak || 0;
-      dungeonGrantTopItem(DUNGEON_FLOORS.B4);
-      return { afterBlack, afterWhite, afterFull: potionBag.gold_hwanyak || 0, logs, floats };
+      dungeonGrantTopItem(DUNGEON_FLOORS.T3);
+      const progress = JSON.parse(storage.gangnamDungeon_v1 || '{}');
+      return { afterBlack, afterBlackAgain, afterWhite,
+        afterWhiteAgain: potionBag.gold_hwanyak || 0,
+        fullAttemptRecorded, equipmentGrants, buffGrants, progress, logs, floats };
     } finally {
       player = beforePlayer; potionBag = beforePotionBag;
       bagAdd = beforeBagAdd; grantBuffItem = beforeGrantBuff;
       log = beforeLog; floatText = beforeFloat; renderInventory = beforeRender;
+      DUNGEON_RUNTIME.floorKey = beforeFloor;
+      localStorage.getItem = beforeGet; localStorage.setItem = beforeSet;
+      dungeonProgressInvalidate();
     }
   },
 })`);
@@ -369,8 +445,16 @@ ok(raster.blackout && raster.blackoutVisibility === 'visible' && raster.blackout
   `던전 지상 차폐 레이어가 층 그림 아래에서 함께 켜져야 한다 (${JSON.stringify(raster)})`);
 const initialized = G.initProbe();
 ok(initialized.initialized && initialized.surface === 8 && initialized.inside === 8
-    && initialized.stairs && initialized.upStairs,
-  `지상 입구 8개·내부 출구 8개·아래·위 계단이 초기화돼야 한다 (${JSON.stringify(initialized)})`);
+    && initialized.stairs && initialized.upStairs && initialized.goldBox,
+  `지상 입구 8개·내부 출구 8개·아래·위 계단·황금상자가 초기화돼야 한다 (${JSON.stringify(initialized)})`);
+const goldBoxMarker = G.goldBoxMarkerProbe();
+ok(goldBoxMarker.black.display === '' && goldBoxMarker.black.src.endsWith('/black.webp')
+    && goldBoxMarker.black.label.startsWith('🔒') && !goldBoxMarker.black.white
+    && goldBoxMarker.opened && goldBoxMarker.undergroundTaken,
+  `B4 검은 상자는 잠금 상태로 보이고 전멸 뒤 열린 다음 회수 시 숨겨져야 한다 (${JSON.stringify(goldBoxMarker)})`);
+ok(goldBoxMarker.tower.display === '' && goldBoxMarker.tower.src.endsWith('/white.webp')
+    && goldBoxMarker.tower.white && !goldBoxMarker.tower.opened && goldBoxMarker.towerTaken,
+  `지하 상자 회수 뒤에도 T3 흰 상자는 별도로 보이고 탑 회수 시 숨겨져야 한다 (${JSON.stringify(goldBoxMarker)})`);
 
 const occupied = [
   ...Object.values(G.GU_OFFICE),
@@ -622,14 +706,25 @@ ok(topDropFloors.map(([key]) => key).sort().join(',') === 'B4,T3'
 ok(b4.goldBox === 'black' && t3.goldBox === 'white'
     && [floor, b2, b3, t1, t2].every(dungeonFloor => dungeonFloor.goldBox === undefined),
   '황금상자 표식은 B4 검은 상자·T3 흰 상자에만 있어야 한다');
+ok(b4.goldBoxPx.join(',') === '836,700' && t3.goldBoxPx.join(',') === '560,555'
+    && !G.pointInDungeonWall(G.dungeonFloorPoint(b4, b4.goldBoxPx), 'B4')
+    && !G.pointInDungeonWall(G.dungeonFloorPoint(t3, t3.goldBoxPx), 'T3'),
+  '황금상자 실측 좌표가 바뀌거나 벽 안이면 접근할 수 없다');
 {
   const reward = GOLD.rewardProbe();
-  ok(reward.afterBlack === 1 && reward.afterWhite === 2 && reward.afterFull === 2,
-    `최심부 둘에서 황금환약이 한 개씩 지급되고 보유 2개에서 멈춰야 한다 (${JSON.stringify(reward)})`);
+  ok(reward.afterBlack === 1 && reward.afterBlackAgain === 1
+      && reward.afterWhite === 2 && reward.afterWhiteAgain === 2,
+    `황금환약은 지하던전 한 번·탑던전 한 번만 지급돼야 한다 (${JSON.stringify(reward)})`);
+  ok(Object.keys(reward.progress).sort().join(',') === 'goldbox_tower,goldbox_underground'
+      && reward.progress.goldbox_underground === true && reward.progress.goldbox_tower === true,
+    `황금환약 회수 기록은 층별이 아니라 지하·탑 두 계열이어야 한다 (${JSON.stringify(reward.progress)})`);
+  ok(!reward.fullAttemptRecorded && reward.logs.some(line => line.includes('더 지닐 수 없습니다')),
+    `환약 가방이 가득 찼을 때는 회수로 기록하지 않아야 한다 (${JSON.stringify(reward)})`);
+  ok(reward.equipmentGrants === 5 && reward.buffGrants === 5,
+    `환약을 회수한 뒤에도 최심층 장비·버프 파밍은 반복돼야 한다 (${JSON.stringify(reward)})`);
   ok(reward.logs.some(line => line.includes('🖤 지하 4층 최심부 황금상자'))
-      && reward.logs.some(line => line.includes('🤍 탑던전 3층 최심부 황금상자'))
-      && reward.logs.some(line => line.includes('더 지닐 수 없습니다')),
-    `검은·흰 황금상자 획득과 보유 상한 안내가 빠졌다 (${JSON.stringify(reward.logs)})`);
+      && reward.logs.some(line => line.includes('🤍 탑던전 3층 최심부 황금상자')),
+    `검은·흰 황금상자 획득 안내가 빠졌다 (${JSON.stringify(reward.logs)})`);
   ok(reward.floats.includes('🖤 황금상자!') && reward.floats.includes('🤍 황금상자!'),
     `최심부 황금상자 화면 문구가 빠졌다 (${JSON.stringify(reward.floats)})`);
 }
@@ -728,14 +823,14 @@ const sitesLairsSource = readSrc(path.join(ROOT, 'js/sites_lairs.js'));
 ok(html.includes('id="dungeon-confirm"') && html.includes('id="dungeon-confirm-body"')
     && html.includes('id="dungeon-confirm-note"') && html.includes('id="dungeon-blackout"'),
   '층별 문구를 바꾸는 확인창과 암전 요소가 있어야 한다');
-ok(html.includes('style.css?v=20260826-goldpill1')
-    && html.includes('js/dungeon.js?v=20260826-goldpill1'),
+ok(html.includes('style.css?v=20260826-goldbox1')
+    && html.includes('js/dungeon.js?v=20260826-goldbox1'),
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260826-toheo1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 갱신돼야 한다');
 ok(html.includes('tune_defaults.js?v=20260826-meritshop1'),
   '밸런스 기본값 캐시버스터가 갱신돼야 한다');
-ok(html.includes('js/data.js?v=20260826-goldpill1'),
+ok(html.includes('js/data.js?v=20260826-goldbox1'),
   '장군 이름 데이터 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/audio.js?v=20260826-hitfeel1')
   && html.includes('js/mob.js?v=20260826-goldpill1')
@@ -773,6 +868,12 @@ ok(dungeonSource.includes('function changeDungeonFloor(toKey)')
     && dungeonSource.includes("action: { kind: 'descend'")
     && dungeonSource.includes('DUNGEON_RUNTIME.upStairMarker'),
   'B1·B2 아래·위 계단 전환이 확인창과 마커에 연결돼야 한다');
+ok((dungeonSource.match(/element: box, anchor: 'bottom'/g) || []).length === 1
+    && dungeonSource.includes("box.className = 'dungeon-goldbox'")
+    && dungeonSource.includes("box.innerHTML = '<img alt=\"\"><small></small>'"),
+  '황금상자 마커는 장식용 div 하나만 만들고 층마다 재사용해야 한다');
+ok(/DUNGEON_RUNTIME\.cleared = true;\s*dungeonOpenGoldBox\(\);\s*if \(floor\.topDrop\)/.test(dungeonSource),
+  '층 전멸 판정 직후 황금상자가 열리고 보상이 지급돼야 한다');
 ok(dungeonSource.includes('[dungeon] 전환 거부: 이미 다른 전환이 진행 중입니다')
     && dungeonSource.includes('[dungeon] 층 전환 거부: 던전 비활성 또는 플레이어 없음')
     && dungeonSource.includes('[dungeon] 층 전환 거부: 목적층·현재층 오류 또는 같은 층 요청')
@@ -793,6 +894,15 @@ ok(!/body\.in-dungeon \.dungeon-stairs \{[^}]*\bwidth:\s*\d+px/.test(css),
 ok(/element: stair, anchor: 'bottom'/.test(dungeonSource)
     && /element: up, anchor: 'bottom'/.test(dungeonSource),
   '계단 안내표는 계단 좌표를 덮지 않고 그 위에 서야 한다');
+{
+  const goldBoxRule = css.match(/body\.in-dungeon \.dungeon-goldbox \{([^}]*)\}/);
+  ok(css.includes(':not(.dungeon-goldbox)') && goldBoxRule
+      && /pointer-events:\s*none/.test(goldBoxRule[1])
+      && /z-index:\s*700\s*!important/.test(goldBoxRule[1]),
+    '황금상자는 던전 마커 화이트리스트에 들고 지도 클릭을 막지 않아야 한다');
+  ok(goldBoxRule && !/\btransform\s*:/.test(goldBoxRule[1]),
+    'MapLibre 위치를 깨뜨리는 transform을 황금상자 마커 루트에 걸면 안 된다');
+}
 ok(mobSource.includes("mobDmg(mob.type, mob.kind) * (mob.dungeonPowerMul || 1)"),
   'B2 몹 물기 피해가 층 배수를 적용하고 B1 기본값 1을 보존해야 한다');
 ok(mobSource.includes("mobTune('DUNGEON_MOB_SPEED_MUL', 1)")

@@ -8,7 +8,7 @@ const DUNGEON_RUNTIME = {
   initialized: false, floorKey: null, enteredGateKey: null, pendingGateKey: null,
   pendingAction: null,
   transitioning: false, cleared: false, returnCamera: null,
-  surfaceMarkers: [], insideMarkers: [], stairMarker: null, upStairMarker: null,
+  surfaceMarkers: [], insideMarkers: [], stairMarker: null, upStairMarker: null, goldBoxMarker: null,
   expeditions: [], mobs: [], checkTimer: null,
 };
 
@@ -168,6 +168,27 @@ function dungeonStoreClear(floorKey) {
   finally { dungeonProgressInvalidate(); }
 }
 
+/* 2026-08-26 — 황금환약은 지하·탑 계열마다 한 번만 회수한다. */
+function dungeonGoldBoxProgressKey(floorKey) {
+  const key = String(floorKey || '');
+  if (key.startsWith('B')) return 'goldbox_underground';
+  if (key.startsWith('T')) return 'goldbox_tower';
+  return key ? `goldbox_${key}` : '';
+}
+function dungeonGoldBoxTaken(floorKey) {
+  const key = dungeonGoldBoxProgressKey(floorKey);
+  return !!(key && dungeonProgressRead()[key]);
+}
+
+/* 2026-08-26 — 층을 비우면 최심부 상자가 열린다. 판정은 dungeonCheckClear 가 이미 했다. */
+function dungeonOpenGoldBox() {
+  const el = DUNGEON_RUNTIME.goldBoxMarker && DUNGEON_RUNTIME.goldBoxMarker.getElement();
+  if (!el || el.style.display === 'none') return;
+  el.classList.add('opened');
+  const small = el.querySelector('small');
+  if (small) small.textContent = '✨ 열렸습니다';
+}
+
 /* 최상급(6등급) 장비 1개를 가방에 넣는다. 내 병종이 쓸 수 있는 것만 고른다. */
 function dungeonGrantTopItem(floor) {
   if (typeof itemsOfTier !== 'function' || typeof bagAdd !== 'function') return;
@@ -187,11 +208,13 @@ function dungeonGrantTopItem(floor) {
     const n = Math.max(0, Math.floor(dungeonTune('DUNGEON_TOP_BUFF_ITEMS', 1)));
     for (let i = 0; i < n; i++) grantBuffItem(player.pos, 6, `${floor.label} 돌파 전리품`);
   }
-  /* 2026-08-26 — 최심부 황금상자는 B4·T3 전멸 보상에만 황금환약을 더한다. */
-  if (floor.goldBox && typeof addPotion === 'function' && typeof POTION_BY_ID === 'object') {
+  /* 2026-08-26 — 최심부 황금상자는 계열별 첫 전멸 보상에만 황금환약을 더한다. */
+  if (floor.goldBox && !dungeonGoldBoxTaken(DUNGEON_RUNTIME.floorKey)
+      && typeof addPotion === 'function' && typeof POTION_BY_ID === 'object') {
     const pill = POTION_BY_ID.gold_hwanyak;
     if (pill) {
       if (addPotion('gold_hwanyak', 1) >= 1) {
+        dungeonStoreClear(dungeonGoldBoxProgressKey(DUNGEON_RUNTIME.floorKey));
         floatText(player.pos, `${floor.goldBox === 'black' ? '🖤' : '🤍'} 황금상자!`, true);
         log(`${floor.goldBox === 'black' ? '🖤' : '🤍'} ${floor.label} 최심부 황금상자 — [${pill.name}] 획득! 가방에서 먹으면 영구 +10%`, 't-win');
       } else {
@@ -226,6 +249,7 @@ function dungeonCheckClear() {
     || DUNGEON_RUNTIME.mobs.every(m => !m || !mobs.includes(m));
   if (!expDone || !mobDone) return;
   DUNGEON_RUNTIME.cleared = true;
+  dungeonOpenGoldBox();
   if (floor.topDrop) dungeonGrantTopItem(floor);
   else {
     dungeonStoreClear(DUNGEON_RUNTIME.floorKey);
@@ -333,6 +357,18 @@ function dungeonShowFloorMarkers(floor) {
     el.style.display = floor.upStairsPx && floor.upTo ? '' : 'none';
     if (floor.upStairsPx) {
       DUNGEON_RUNTIME.upStairMarker.setLngLat(dungeonFloorPoint(floor, floor.upStairsPx));
+    }
+  }
+  if (DUNGEON_RUNTIME.goldBoxMarker) {
+    const el = DUNGEON_RUNTIME.goldBoxMarker.getElement();
+    const taken = floor.goldBoxPx && dungeonGoldBoxTaken(DUNGEON_RUNTIME.floorKey);
+    el.style.display = floor.goldBoxPx && !taken ? '' : 'none';
+    if (floor.goldBoxPx && !taken) {
+      DUNGEON_RUNTIME.goldBoxMarker.setLngLat(dungeonFloorPoint(floor, floor.goldBoxPx));
+      el.classList.toggle('white', floor.goldBox === 'white');
+      el.classList.remove('opened');
+      el.querySelector('img').src = `img/goldbox/${floor.goldBox === 'white' ? 'white' : 'black'}.webp`;
+      el.querySelector('small').textContent = '🔒 이 층의 적을 모두 물리치면 열립니다';
     }
   }
 }
@@ -616,6 +652,12 @@ function initDungeon() {
     changeDungeonFloor(floor.upTo);
   });
   DUNGEON_RUNTIME.upStairMarker = new maplibregl.Marker({ element: up, anchor: 'bottom' })
+    .setLngLat([0, 0]).addTo(map);
+
+  const box = document.createElement('div');
+  box.className = 'dungeon-goldbox';
+  box.innerHTML = '<img alt=""><small></small>';
+  DUNGEON_RUNTIME.goldBoxMarker = new maplibregl.Marker({ element: box, anchor: 'bottom' })
     .setLngLat([0, 0]).addTo(map);
 
   const close = () => {
