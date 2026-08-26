@@ -49,6 +49,15 @@ function dokkaebiRaidAnchor(key) {
   const pos = Array.isArray(center) ? center : office;
   return Array.isArray(pos) ? pos.slice() : null;
 }
+/* 편대 종류별 왕-수행 간격(m). 2026-08-26 — 외곽 편대는 던전 규격 그림이라 수도 편대의 값으로는
+ * 어느 줌에서도 수행이 왕 뒤에 통째로 숨는다(줌17 실측: 왕 실물 198px·수행 123px vs 24m=25px).
+ * ⚠ 생성(spawnMembers)과 순찰 재배치(formationTarget) **두 곳이 같은 값을 써야** 한다 —
+ *   한쪽만 고치면 벌어진 채 태어났다가 곧바로 다시 뭉친다. 그래서 여기 한 곳에서 정한다. */
+function dokkaebiRaidFormationGap(team) {
+  return Math.max(4, team && team.kind === 'outskirt'
+    ? dokkaebiRaidTune('OUTSKIRT_RAID_FORMATION_GAP_M', 150)
+    : dokkaebiRaidTune('DOKKAEBI_RAID_FORMATION_GAP_M', 70));
+}
 function dokkaebiRaidFormationTarget(team, mob) {
   if (!team || !mob || !team.route.length) return null;
   const kingdom = team.route[team.routeIndex];
@@ -57,7 +66,7 @@ function dokkaebiRaidFormationTarget(team, mob) {
   const prevIndex = (team.routeIndex - 1 + team.route.length) % team.route.length;
   const from = dokkaebiRaidAnchor(team.route[prevIndex]) || mob.pos;
   const heading = bearingBetween(from, waypoint);
-  const gap = Math.max(4, dokkaebiRaidTune('DOKKAEBI_RAID_FORMATION_GAP_M', 24));
+  const gap = dokkaebiRaidFormationGap(team);
   const rank = Math.max(1, Math.ceil(Math.abs(mob.dokkaebiRaidSide || 1) / 2));
   const side = (mob.dokkaebiRaidSide || -1) < 0 ? -90 : 90;
   return offsetPoint(waypoint, gap * rank, heading + side);
@@ -116,7 +125,7 @@ function dokkaebiRaidSpawnMembers(team) {
   const next = dokkaebiRaidAnchor(team.route[1]);
   if (!start || !next) return false;
   const heading = bearingBetween(start, next);
-  const gap = Math.max(4, dokkaebiRaidTune('DOKKAEBI_RAID_FORMATION_GAP_M', 24));
+  const gap = dokkaebiRaidFormationGap(team);
   const specs = [{ boss: true, role: 'boss', side: 0, pos: start }];
   const escorts = Math.max(0, Math.floor(dokkaebiRaidTune('DOKKAEBI_RAID_ESCORTS', 2)));
   for (let i = 0; i < escorts; i++) {

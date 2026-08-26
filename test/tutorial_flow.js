@@ -2060,7 +2060,7 @@ assert(indexSource.includes('style.css?v=20260826-fix2'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-sfx1'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-raid2'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
@@ -2092,7 +2092,7 @@ assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/tutorial.js?v=20260825-tutorart1'));
 assert(indexSource.includes('js/audio.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
-assert(indexSource.includes('js/raid.js?v=20260826-sfx1'));
+assert(indexSource.includes('js/raid.js?v=20260826-raid2'));
 assert(raidSource.includes("const who = outskirt ? '도깨비 장수 순찰대' : '돈깨비 순찰대';")
     && raidSource.includes('log(`🏆 ${who} 격퇴! 잠시 뒤 ${nextPatrol}로 돌아옵니다`'));
 assert(indexSource.includes('id="cavalry-test-row"'));

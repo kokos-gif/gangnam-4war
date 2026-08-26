@@ -693,7 +693,7 @@ ok(html.includes('style.css?v=20260826-fix2')
   '탑 입구 랜드마크 스타일·동적 배치 캐시버스터 배선이 있어야 한다');
 ok(html.includes('js/wasd_move.js?v=20260826-toheo1'),
   '던전 줌·이동 변경 스크립트의 캐시버스터가 갱신돼야 한다');
-ok(html.includes('tune_defaults.js?v=20260826-sfx1'),
+ok(html.includes('tune_defaults.js?v=20260826-raid2'),
   '밸런스 기본값 캐시버스터가 갱신돼야 한다');
 ok(html.includes('js/data.js?v=20260826-sfx1'),
   '장군 이름 데이터 캐시버스터가 갱신돼야 한다');

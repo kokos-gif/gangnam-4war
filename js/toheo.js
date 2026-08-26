@@ -19,6 +19,7 @@ const toheoState = {
   bigAt: 900,        // 다음 대규모 시각(게임초)
   raid: null,        // 진행 중 침입
   camHoldUntil: 0,   // 실시간 ms — 이 시각까지 추적 카메라를 멈춘다
+  lastTarget: null,  // 직전에 친 나라 — 연속 타격을 줄이는 가중치에만 쓴다(세이브 안 함)
 };
 
 function toheoTune(key, dflt) {
@@ -37,18 +38,32 @@ function toheoCameraHold() {
   return typeof performance === 'object' && performance.now() < toheoState.camHoldUntil;
 }
 
-/* ---------- 목표국 ---------- */
+/* ---------- 목표국 ----------
+ * 2026-08-26 — 옛 판은 '영토 1위 하나'만 골랐다. 시작 영토가 16/14/11/9 라 동률이 날 일이
+ * 없었고, 그래서 무작위 가지가 한 번도 발동하지 않은 채 잠실만 계속 맞았다.
+ * 이제 영토수^BIAS 가중 추첨을 쓴다 — 1위가 가장 자주 맞지만 모두가 맞는다. */
 function toheoTargetKingdom() {
   const keys = Object.keys(typeof KINGDOMS === 'object' ? KINGDOMS : {}).filter(k => k !== 'neutral');
   if (!keys.length) return null;
-  let best = -1;
-  let pool = [];
+  const pow = Math.max(0, toheoTune('TOHEO_TARGET_BIAS', 2));
+  const pool = [];
+  let total = 0;
   for (const k of keys) {
     const n = typeof heroOwn === 'function' ? heroOwn(k).length : 0;
-    if (n > best) { best = n; pool = [k]; }
-    else if (n === best) pool.push(k);
+    if (n <= 0) continue;                       // 이미 망한 나라는 안 친다
+    let w = Math.pow(n, pow);
+    if (k === toheoState.lastTarget) w *= Math.max(0, toheoTune('TOHEO_REPEAT_MUL', 0.35));
+    if (!(w > 0)) continue;
+    pool.push([k, w]); total += w;
   }
-  return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+  if (!pool.length) return null;
+  let r = Math.random() * total;
+  for (const [k, w] of pool) {
+    if ((r -= w) <= 0) { toheoState.lastTarget = k; return k; }
+  }
+  const last = pool[pool.length - 1][0];       // 부동소수 오차로 다 못 빼면 마지막
+  toheoState.lastTarget = last;
+  return last;
 }
 function toheoKingdomShort(k) {
   const K = typeof KINGDOMS === 'object' ? KINGDOMS[k] : null;
@@ -266,4 +281,5 @@ function resetToheoRuntimeState() {
   toheoState.smallAt = Math.max(30, toheoTune('TOHEO_SMALL_PERIOD_SEC', 300));
   toheoState.bigAt = Math.max(60, toheoTune('TOHEO_BIG_PERIOD_SEC', 900));
   toheoState.camHoldUntil = 0;
+  toheoState.lastTarget = null;
 }

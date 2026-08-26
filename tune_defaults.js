@@ -526,7 +526,10 @@ const TUNE_DEFAULTS = {
   MONSTER_DMG: 8,           // 2026-08-20 사용자 지시: 돈깨비·돈깨비왕 공격력 2배
   /* 돈깨비 편대 순찰 — 임시값, G-8 측정에서 확정. 체력·피해는 위 기존 돈깨비 값을 쓴다. */
   DOKKAEBI_RAID_ESCORTS: 2, DOKKAEBI_RAID_PATROL_SPEED_MUL: 0.35,
-  DOKKAEBI_RAID_FORMATION_GAP_M: 24, DOKKAEBI_RAID_COMBAT_GAP_M: 50, // 2026-08-20: 왕1+수행2 원래 근접 편대 복구
+  DOKKAEBI_RAID_FORMATION_GAP_M: 70, DOKKAEBI_RAID_COMBAT_GAP_M: 50, // 2026-08-26: 24m는 그림 폭보다 좁아 수행이 왕 뒤에 숨었다
+  /* 외곽 편대 전용 간격 — 던전 규격 그림(왕 실물 198px·수행 123px)이라 수도 편대(왕 78px)의 값으로는
+   * 어느 줌에서도 겹친다. 줌17에서 150m=158px 로 (198+123)/2=160px 문턱을 겨우 넘긴다. */
+  OUTSKIRT_RAID_FORMATION_GAP_M: 150,
   DOKKAEBI_RAID_ESCORT_SCALE: 0.7, DOKKAEBI_RAID_ARRIVAL_M: 10,      // 수행은 왕의 70%
   DOKKAEBI_RAID_SIZE_MUL: 1.3, DOKKAEBI_RAID_TOP_ITEM_RATE: 0.1,    // 편대 전체 표시 130% · 최상급 드롭 10%
   DOKKAEBI_RAID_PAUSE_SEC: 30, DOKKAEBI_RAID_RESPAWN_SEC: 900,
@@ -551,6 +554,10 @@ const TUNE_DEFAULTS = {
   TOHEO_COL_GAP_M: 150,         // 좌우 열 간격 — 상용 줌에서 기병 시트가 겹치지 않게 한다
   TOHEO_ROW_GAP_M: 170,         // 앞뒤 줄 간격
   TOHEO_COLS: 4,                // 횡대 열 수 — 넓고 얕아야 쓸고 가는 대형으로 읽힌다
+  /* 목표국 추첨 — 옛 판은 '영토 1위 하나'만 골라, 시작 영토 16/14/11/9 로는 동률이 날 일이 없어
+   * 잠실만 계속 맞았다(무작위 가지가 발동하지 않았다). 이제 영토수^BIAS 가중 추첨을 쓴다. */
+  TOHEO_TARGET_BIAS: 2,         // 쏠림 지수 — 0=무작위 · 1=영토 비례 · 2=1위 쏠림(권장) · 클수록 1위 고정에 가까워진다
+  TOHEO_REPEAT_MUL: 0.35,       // 직전에 친 나라의 가중치 배수 — 같은 곳이 내리 두 번 맞는 그림을 줄인다
   TOHEO_SHAKE_PX: 6,            // 등장 순간 화면 흔들림 — hit_fx 의 흔들림 계통을 그대로 쓴다
   TOHEO_CAM_SEC: 4,             // 대규모 시선 이동 시간(실시간 초) — 이 동안 추적 카메라를 멈춘다
   TOHEO_CAM_FLY_MS: 900,        // 시선이 옮겨가는 데 걸리는 시간(실시간 ms)
@@ -788,6 +795,8 @@ const TUNE_GROUPS = [
     ['TOHEO_MARCH_SEC', '행진 시간', '게임초 — 피해가 이 구간에 고르게 나뉜다'],
     ['TOHEO_MARCH_SPAN_M', '행진 직선 길이', 'm — 중심에서 앞뒤로'],
     ['TOHEO_SMALL_PASS_M', '소규모 통과 거리', 'm — 플레이어 옆을 스치는 거리'],
+    ['TOHEO_TARGET_BIAS', '목표 쏠림 지수', '영토수^이 값 · 0=무작위 1=비례 2=1위쏠림'],
+    ['TOHEO_REPEAT_MUL', '연속 타격 배수', '직전 목표의 가중치 배수 — 0.35면 65% 깎는다'],
     ['TOHEO_COL_GAP_M', '좌우 열 간격', 'm'],
     ['TOHEO_ROW_GAP_M', '앞뒤 줄 간격', 'm'],
     ['TOHEO_COLS', '횡대 열 수', '개 — 넓을수록 쓸고 가는 느낌. 4가 12기·8기 모두 줄이 고르다'],
@@ -1227,7 +1236,8 @@ const TUNE_GROUPS = [
     ['MOB_MONSTER_COUNT', '순찰 편대 수', '팀 — 기본 4팀'],
     ['DOKKAEBI_RAID_ESCORTS', '왕의 수행 수', '명/팀 — 기본 좌우 2명'],
     ['DOKKAEBI_RAID_PATROL_SPEED_MUL', '순찰 이동 배수', '기준 이동속도 배수'],
-    ['DOKKAEBI_RAID_FORMATION_GAP_M', '왕-수행 간격', 'm'],
+    ['DOKKAEBI_RAID_FORMATION_GAP_M', '왕-수행 간격', 'm — 수도 편대'],
+    ['OUTSKIRT_RAID_FORMATION_GAP_M', '외곽 편대 왕-수행 간격', 'm — 던전 규격 그림이라 더 벌려야 안 겹친다'],
     ['DOKKAEBI_RAID_COMBAT_GAP_M', '전투 중 왕-수행 간격', 'm — 수행이 반격 사거리 안에서 좌우 보좌'],
     ['DOKKAEBI_RAID_ESCORT_SCALE', '수행 표시 배율', '왕 대비 배수 — 0.7이면 70%'],
     ['DOKKAEBI_RAID_SIZE_MUL', '편대 전체 표시 배율', '기존 크기 대비 — 1.3이면 130%'],

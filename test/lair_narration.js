@@ -489,8 +489,13 @@ const dokkaebiPatrol = G.dokkaebiPatrolProbe();
 const expectedDokkaebiTeams = Math.max(0, Math.floor(G.TUNE.MOB_MONSTER_COUNT));
 const expectedDokkaebiMembers = expectedDokkaebiTeams
   * (1 + Math.max(0, Math.floor(G.TUNE.DOKKAEBI_RAID_ESCORTS)));
-ok(G.TUNE.DOKKAEBI_RAID_FORMATION_GAP_M === 24,
-  `돈깨비 편대 간격이 원래 24m가 아니다 (${G.TUNE.DOKKAEBI_RAID_FORMATION_GAP_M}m)`);
+/* 2026-08-26 — 간격은 그림 폭에 걸린 값이다. 옛 24m 는 수행이 왕 뒤에 통째로 숨었다
+ * (줌17 실측: 왕 실물 198px · 수행 123px vs 24m=25px). 외곽 편대는 던전 규격 그림이라
+ * 수도 편대보다 반드시 넓어야 한다 — 리터럴보다 이 관계가 진짜 계약이다. */
+ok(G.TUNE.DOKKAEBI_RAID_FORMATION_GAP_M === 70,
+  `돈깨비 수도 편대 간격이 70m가 아니다 (${G.TUNE.DOKKAEBI_RAID_FORMATION_GAP_M}m)`);
+ok(G.TUNE.OUTSKIRT_RAID_FORMATION_GAP_M > G.TUNE.DOKKAEBI_RAID_FORMATION_GAP_M,
+  `외곽 편대 간격이 수도 편대보다 넓지 않다 (${G.TUNE.OUTSKIRT_RAID_FORMATION_GAP_M}m)`);
 ok(dokkaebiPatrol.teamCount === expectedDokkaebiTeams
     && dokkaebiPatrol.memberCount === expectedDokkaebiMembers
     && dokkaebiPatrol.composition,
