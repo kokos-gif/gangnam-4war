@@ -275,6 +275,7 @@ async function startGame(addrName, pos, keepStats, join, options = null) {
     if (typeof resetHitFx === 'function') resetHitFx();
     if (typeof resetQuestTour === 'function') resetQuestTour();
     if (typeof resetAdvisorRuntimeState === 'function') resetAdvisorRuntimeState();
+    if (typeof resetSiegeAlert === 'function') resetSiegeAlert();
     if (typeof resetToheoRuntimeState === 'function') resetToheoRuntimeState();
   }
   const startTroops = RANKS[0].troops; // 정규대 100명으로 시작

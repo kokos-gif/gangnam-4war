@@ -611,6 +611,9 @@ const html = readSrc(path.join(ROOT, 'index.html'));
 const npcSource = readSrc(path.join(ROOT, 'js/npcs.js'));
 const tuneSource = readSrc(path.join(ROOT, 'tune_defaults.js'));
 const toheoSource = readSrc(path.join(ROOT, 'js/toheo.js'));
+const hudSource = readSrc(path.join(ROOT, 'js/hud.js'));
+const loopSource = readSrc(path.join(ROOT, 'js/loop.js'));
+const siegeAlertSource = readSrc(path.join(ROOT, 'js/siege_alert.js'));
 assert(html.includes('id="npc-talk"') && html.includes('id="npc-talk-portrait"') && html.includes('id="npc-talk-thanks"'));
 assert(css.includes('#npc-talk-portrait::before') && css.includes('#npc-talk-actions button'));
 /* 2026-08-25 — 주민·지원 NPC 초상화가 걷기 시트 첫 칸과 이모지 폴백을 함께 유지한다. */
@@ -706,10 +709,24 @@ assert(/function resetNpcCue\(/.test(npcSource)
     && /document\.removeEventListener\('keydown', npcCueKeydown\)/.test(npcSource)
     && /function clearAmbientNpcs\(\) \{\s*resetNpcCue\(\)/.test(npcSource),
   'NPC 재배치 뒤 근접 대화의 전역 키 리스너나 강조 상태가 남는다');
-assert(html.includes('style.css?v=20260826-goldbox1')
-    && html.includes('tune_defaults.js?v=20260826-meritshop1')
+assert(html.includes('style.css?v=20260826-siege1')
+    && html.includes('tune_defaults.js?v=20260826-siege1')
     && html.includes('js/npcs.js?v=20260826-sfx1'),
   'NPC·상인 스타일 캐시 표식이 함께 갱신되지 않았다');
+assert(html.includes('id="siege-alert" class="siege-alert hidden"'),
+  '성 공격 상단 알림 자리가 있어야 한다');
+assert(/if \(cls !== 't-siege'\) return;\s*if \(typeof siegeAlertPush === 'function'\) siegeAlertPush\(msg\);\s*const t/.test(hudSource),
+  '알림 띠 판단부가 기존 요소 유무와 관계없이 상단 배너를 함께 불러야 한다');
+assert(siegeAlertSource.includes('el.textContent =') && !siegeAlertSource.includes('innerHTML'),
+  '성 공격 상단 배너는 textContent 로만 써야 한다');
+assert(/\.siege-alert \{[^}]*pointer-events:\s*none/.test(css)
+    && !/\.siege-alert\b[^\{]*\{[^}]*white-space:\s*nowrap/.test(css)
+    && /@keyframes siegeAlertIn \{[\s\S]*from \{[^}]*translateX\(-50%\)[^}]*\}[\s\S]*to\s+\{[^}]*translateX\(-50%\)/.test(css),
+  '상단 배너는 문장을 자르거나 지도 클릭을 막지 않고 애니메이션 중에도 중앙을 지켜야 한다');
+assert(loopSource.includes("if (typeof resetSiegeAlert === 'function') resetSiegeAlert();")
+    && tuneSource.includes('SIEGE_ALERT_SEC: 6')
+    && tuneSource.includes("['SIEGE_ALERT_SEC', '알림 표시 시간'"),
+  '새 판 알림 초기화 또는 실시간 표시 시간 TUNE 배선이 빠졌다');
 
 /* 2026-08-26 — 토허족은 전투 대상이 아닌 순차 병력 재난이다. */
 const toheoStrike = ToheoG.strikeProbe();
@@ -748,10 +765,13 @@ for (const kind of ['bow', 'chief', 'mace', 'saber', 'spear']) {
   assert(fs.existsSync(path.join(ROOT, 'img', 'sheet', 'npc', 'toheo', `toheo_big_${kind}_walking_sheet_A.png`)),
     `토허족 ${kind} 배포 시트가 없다`);
 }
-const advisorScriptAt = html.indexOf('<script src="js/advisor.js?v=20260826-goldpill1"></script>');
+const advisorScriptAt = html.indexOf('<script src="js/advisor.js?v=20260826-siege1"></script>');
 const toheoScriptAt = html.indexOf('<script src="js/toheo.js?v=20260826-fast1"></script>');
-assert(advisorScriptAt >= 0 && toheoScriptAt > advisorScriptAt,
-  '토허족 스크립트가 손절부인 배너 뒤에 로드되지 않는다');
+const siegeScriptAt = html.indexOf('<script src="js/siege_alert.js?v=20260826-siege1"></script>');
+const vodScriptAt = html.indexOf('<script src="js/vodcheat.js?v=20260826-siege1"></script>');
+assert(advisorScriptAt >= 0 && toheoScriptAt > advisorScriptAt
+    && siegeScriptAt > toheoScriptAt && vodScriptAt > siegeScriptAt,
+  '토허족·성 공격 알림·촬영 치트 스크립트 순서가 깨졌다');
 assert(/\.toheo-marker \{[^}]*pointer-events:\s*none/.test(css)
     && /--sheet-frame:\s*117\.13px/.test(css)
     && /--sheet-h:\s*93\.02px/.test(css),

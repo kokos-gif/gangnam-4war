@@ -3451,6 +3451,25 @@ body.in-dungeon .dungeon-goldbox.opened small { border-color: #ffd77a; color: #f
 #tutorial-begin-btn, #tutorial-summary-next, #siege-ending-close { min-height: 42px; padding: 9px 18px; background: #9a7229; }
 #tutorial-begin-btn:disabled { opacity: .45; cursor: default; }
 .tutorial-skip { position: absolute; top: 12px; right: 14px; border: 0; color: #c8ced8; background: none; cursor: pointer; }
+/* 2026-08-26 — 성 공격은 대응해야 하는 정보라 화면 상단 한가운데 세운다.
+ * 기존 알림 띠는 기본 숨김이고 한 줄이라 문장이 잘렸다. */
+.siege-alert {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+  z-index: 1150;
+  max-width: min(46vw, 560px);
+  padding: 9px 18px; border: 2px solid #b23a26; border-radius: 11px;
+  color: #fff1e4; background: rgba(58, 14, 8, .92);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .5);
+  font-size: clamp(14px, 1.7vw, 22px); font-weight: 900; line-height: 1.35;
+  text-align: center; word-break: keep-all;
+  pointer-events: none;
+}
+.siege-alert.hidden { display: none; }
+.siege-alert.flash { animation: siegeAlertIn .3s ease-out; }
+@keyframes siegeAlertIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
 /* ---------- 손절부인 우상향 안내 배너 (본게임 · js/advisor.js) ----------
  * 그림의 오른쪽 화선지에 기존 안내 본문 크기로 글씨를 얹는다. 전투를 막지 않으며
  * 클릭하면 닫힌다. z-index 는 tutorial-guide(1300) 아래다. */

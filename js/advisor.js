@@ -87,12 +87,15 @@ const ADVISOR_TIPS = Object.freeze([
   }),
 ]);
 
-const advisorState = { mainElapsed: 0, lastShownAt: -Infinity, hideTimer: 0, wired: false };
+const advisorState = { mainElapsed: 0, lastShownAt: -Infinity, hideTimer: 0, wired: false, seen: {} };
 
 function advisorSeen(key) {
-  try { return sessionStorage.getItem(`advisorSeen_${key}_v1`) === '1'; } catch (e) { return true; }
+  if (advisorState.seen[key]) return true;
+  // 2026-08-26 — 저장소가 막히면 안내를 차단하지 않고 이 판의 메모리 기록만 쓴다.
+  try { return sessionStorage.getItem(`advisorSeen_${key}_v1`) === '1'; } catch (e) { return false; }
 }
 function advisorMarkSeen(key) {
+  advisorState.seen[key] = true;
   try { sessionStorage.setItem(`advisorSeen_${key}_v1`, '1'); } catch (e) {}
 }
 function advisorBannerEl() { return document.getElementById('advisor-banner'); }
@@ -154,6 +157,13 @@ function tickAdvisor(gdt) {
 /* 2026-08-26 — 새 게임이 이전 판의 배너 타이머와 화면 상태를 이어받지 않게 한다. */
 function resetAdvisorRuntimeState() {
   if (advisorState.hideTimer) clearTimeout(advisorState.hideTimer);
+  /* 2026-08-26 — 새 판에서도 세션 기록이 남아 안내가 영구 차단되던 문제를 막는다. */
+  advisorState.seen = {};
+  try {
+    Object.keys(sessionStorage)
+      .filter(k => k.startsWith('advisorSeen_'))
+      .forEach(k => sessionStorage.removeItem(k));
+  } catch (e) {}
   advisorState.mainElapsed = 0;
   advisorState.lastShownAt = -Infinity;
   advisorState.hideTimer = 0;

@@ -19,8 +19,8 @@ const ROOT_FILES = Object.freeze([
   'index_v2.html',
 ]);
 const HEADER_FILE = '_headers';
-const EXPECTED_TRACKED_DIR_FILES = 594;   // 2026-08-26 — 황금상자·황금환약 WebP 3장을 배포본에 포함
-const EXPECTED_TRACKED_DIR_MIB = 155.4;   // 2026-08-26 — 황금상자 자산 포함 실측 155.4341MiB를 반영
+const EXPECTED_TRACKED_DIR_FILES = 596;   // 2026-08-26 — 공성 알림·촬영 치트 스크립트 2개를 배포본에 포함
+const EXPECTED_TRACKED_DIR_MIB = 155.4;   // 2026-08-26 — 신규 스크립트 포함 실측 155.4413MiB를 반영
 const TRACKED_DIR_MIB_TOLERANCE = 1;
 const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;
 

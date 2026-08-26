@@ -466,6 +466,7 @@ function initUI() {
     if (row) row.classList.toggle('hidden', !enabled);
     if (b) b.addEventListener('click', activateCavalrySkillTest);
   }
+  if (typeof wireVodCheat === 'function') wireVodCheat();
 
   document.getElementById('tonic-btn').addEventListener('click', () => {
     if (player && player.drinkTonic()) updateTonicBtn();

@@ -650,6 +650,7 @@ function renderUnitInfo(force) {
  * ⚠ 여기를 다시 넓히지 말 것. 기준이 하나(성)여야 띠가 신호로 남는다. */
 function tickerPush(msg, cls) {
   if (cls !== 't-siege') return;
+  if (typeof siegeAlertPush === 'function') siegeAlertPush(msg);
   const t = document.getElementById('ticker-line');
   if (!t) return;
   t.textContent = msg;

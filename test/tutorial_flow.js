@@ -24,6 +24,8 @@ const appSource = readSrc(path.join(__dirname, '..', 'js', 'app.js'));
 const quickSource = readSrc(path.join(__dirname, '..', 'js', 'quick.js'));
 const controlsGuideSource = readSrc(path.join(__dirname, '..', 'js', 'controls_guide.js'));
 const advisorSource = readSrc(path.join(__dirname, '..', 'js', 'advisor.js'));
+const siegeAlertSource = readSrc(path.join(__dirname, '..', 'js', 'siege_alert.js'));
+const vodSource = readSrc(path.join(__dirname, '..', 'js', 'vodcheat.js'));
 const iconSource = readSrc(path.join(__dirname, '..', 'js', 'icons.js'));
 const audioSource = readSrc(path.join(__dirname, '..', 'js', 'audio.js'));
 const hitFxSource = readSrc(path.join(__dirname, '..', 'js', 'hit_fx.js'));
@@ -205,7 +207,7 @@ assert(!loopSource.includes('⌨ W·A·S·D로 이동하고'), '옛 입성 로�
 assert(loopSource.includes("if (typeof tickAdvisor === 'function') tickAdvisor(gdt);"));
 assert(loopSource.includes("if (typeof resetAdvisorRuntimeState === 'function') resetAdvisorRuntimeState();"));
 assert(indexSource.includes('id="advisor-banner"'));
-assert(indexSource.includes('js/advisor.js?v=20260826-goldpill1'));
+assert(indexSource.includes('js/advisor.js?v=20260826-siege1'));
 assert(indexSource.includes('손절부인 우상향(右上向)'));
 assert(advisorSource.includes('W·A·S·D로 움직이고, Shift로 질주하고, 좌클릭으로 앞쪽을 벱니다. 지도를 클릭해도 행군합니다. 무릇 판세란 우상향이어야 하는 법.')
     && advisorSource.includes('공력은 스킬 넷이 함께 쓰는 자원입니다. 적을 처치하면 차오르고, 급할 땐 T의 공력 물약을 드십시오. 바닥에서 파는 자, 고점에서 웁니다.')
@@ -249,6 +251,39 @@ assert(advisorSource.includes('function resetAdvisorRuntimeState()')
     && advisorSource.includes('clearTimeout(advisorState.hideTimer)')
     && !indexSource.includes('onclick='),
   '손절부인 배너 타이머 리셋이 없거나 인라인 이벤트가 추가됐다');
+assert(advisorSource.includes("k.startsWith('advisorSeen_')")
+    && advisorSource.includes('advisorState.seen'),
+  '새 판이면 안내 기록을 비워 우상향이 다시 나와야 한다');
+{
+  let storageBlocked = false;
+  const storage = {
+    advisorSeen_intro_v1: '1',
+    getItem(key) { if (storageBlocked) throw new Error('blocked'); return this[key] || null; },
+    setItem(key, value) { if (storageBlocked) throw new Error('blocked'); this[key] = String(value); },
+    removeItem(key) { if (storageBlocked) throw new Error('blocked'); delete this[key]; },
+  };
+  const advisorSandbox = {
+    TUNE: {}, sessionStorage: storage,
+    document: { getElementById: () => null },
+    setTimeout: () => 1, clearTimeout: () => {},
+  };
+  vm.runInNewContext(`${advisorSource}\nthis.__advisorProbe = {
+    seen: advisorSeen, mark: advisorMarkSeen, reset: resetAdvisorRuntimeState,
+  };`, advisorSandbox);
+  assert.strictEqual(advisorSandbox.__advisorProbe.seen('intro'), true,
+    '저장된 우상향 안내 기록을 읽지 못한다');
+  advisorSandbox.__advisorProbe.reset();
+  assert.strictEqual(storage.advisorSeen_intro_v1, undefined,
+    '새 판 초기화가 이전 우상향 안내 기록을 지우지 않는다');
+  assert.strictEqual(advisorSandbox.__advisorProbe.seen('intro'), false,
+    '새 판 초기화 뒤 첫 우상향 안내가 다시 열리지 않는다');
+  storageBlocked = true;
+  assert.strictEqual(advisorSandbox.__advisorProbe.seen('mp'), false,
+    '세션 저장소가 막히면 우상향 안내를 이미 본 것으로 잘못 처리한다');
+  advisorSandbox.__advisorProbe.mark('mp');
+  assert.strictEqual(advisorSandbox.__advisorProbe.seen('mp'), true,
+    '세션 저장소가 막혀도 한 판 안에서는 같은 우상향 안내를 반복하면 안 된다');
+}
 assert(advisorSource.includes('function advisorDungeonTip()')
     && advisorSource.includes("advisorSeen('dungeonPill')")
     && advisorSource.includes("advisorMarkSeen('dungeonPill')")
@@ -2038,7 +2073,7 @@ assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
 assert(indexSource.includes('js/audio.js?v=20260826-hitfeel1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-hitfeel1'));
-assert(indexSource.includes('style.css?v=20260826-goldbox1'));
+assert(indexSource.includes('style.css?v=20260826-siege1'));
 assert(styleSource.includes('--arrow-len: 60px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -2220,17 +2255,17 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-goldbox1'));
+assert(indexSource.includes('style.css?v=20260826-siege1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-meritshop1'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-siege1'));
 assert(indexSource.includes('item_defs.js?v=20260826-goldpill1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
 assert(indexSource.includes('js/data.js?v=20260826-goldbox1'));
 assert(indexSource.includes('js/preheat.js?v=20260826-preheat3')
-    && indexSource.includes('js/loop.js?v=20260826-sfx1')
+    && indexSource.includes('js/loop.js?v=20260826-siege1')
     && indexSource.indexOf('js/preheat.js') < indexSource.indexOf('js/loop.js'));
 assert(loopSource.includes("typeof preheatCombatSheets === 'function'")
     && loopSource.includes('preheatCombatSheets(playerKingdom, myType)'));
@@ -2252,7 +2287,7 @@ assert(indexSource.includes('js/water.js?v=20260813-straight2'));
 assert(indexSource.includes('js/territory.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260826-goldpill1'));
-assert(indexSource.includes('js/hud.js?v=20260826-goldpill1'));
+assert(indexSource.includes('js/hud.js?v=20260826-siege1'));
 assert(indexSource.includes('js/tutorial.js?v=20260826-guide2'));
 assert(indexSource.includes('js/audio.js?v=20260826-hitfeel1'));
 assert(indexSource.includes('js/hit_fx.js?v=20260826-hitfeel1'));
@@ -2264,6 +2299,122 @@ assert(indexSource.includes('id="cavalry-test-btn"'));
 assert(dataSource.includes('const TEST_CAVALRY_BUTTON = false;'),
   '정식 출시 전 임시 기병 테스트 버튼은 닫혀 있어야 한다');
 assert(appSource.includes('function activateCavalrySkillTest()'));
+assert(indexSource.includes('id="vod-cheat-row" class="menu-row hidden"')
+    && indexSource.includes('id="vod-cheat-btn"')
+    && indexSource.includes('js/vodcheat.js?v=20260826-siege1'),
+  '촬영 치트 줄은 기본 숨김이고 전용 스크립트가 배선돼야 한다');
+assert(vodSource.includes("get('vod') === '1'")
+    && vodSource.includes('if (!vodCheatEnabled()) return false;')
+    && appSource.includes("if (typeof wireVodCheat === 'function') wireVodCheat();")
+    && vodSource.includes("if (typeof document !== 'undefined') wireVodCheat();"),
+  '촬영 치트는 URL 표식 없이는 아무것도 하지 않아야 한다');
+assert(!indexSource.includes('?vod=1') && !styleSource.includes('vod-cheat-btn')
+    && !/\b(?:bagAdd|addPotion|grantBuffItem)\b/.test(vodSource),
+  '촬영 치트 표식을 화면에 노출하거나 요청 밖의 아이템을 지급하면 안 된다');
+{
+  const siegeClasses = new Set(['hidden']);
+  const siegeEl = {
+    textContent: '', offsetWidth: 0,
+    classList: {
+      add: (...names) => names.forEach(name => siegeClasses.add(name)),
+      remove: (...names) => names.forEach(name => siegeClasses.delete(name)),
+    },
+  };
+  let hideCallback = null;
+  let hideDelay = 0;
+  let clearedTimer = 0;
+  const siegeSandbox = {
+    TUNE: { SIEGE_ALERT_SEC: 6 },
+    document: { getElementById: id => id === 'siege-alert' ? siegeEl : null },
+    setTimeout(fn, ms) { hideCallback = fn; hideDelay = ms; return 7; },
+    clearTimeout(id) { clearedTimer = id; },
+  };
+  vm.runInNewContext(`${siegeAlertSource}\nthis.__siegeProbe = {
+    push: siegeAlertPush, reset: resetSiegeAlert, state: SIEGE_ALERT,
+  };`, siegeSandbox);
+  siegeSandbox.__siegeProbe.push('<b>대치군 공성</b>');
+  assert.strictEqual(siegeEl.textContent, '<b>대치군 공성</b>',
+    '성 공격 알림이 문자열을 HTML로 해석한다');
+  assert(!siegeClasses.has('hidden') && siegeClasses.has('flash') && hideDelay === 6000,
+    '성 공격 알림이 표시되거나 6초 타이머를 잡지 못한다');
+  hideCallback();
+  assert(siegeClasses.has('hidden') && siegeSandbox.__siegeProbe.state.timer === 0,
+    '성 공격 알림이 타이머 뒤 숨지 않는다');
+  siegeSandbox.__siegeProbe.push('다시 공격');
+  siegeSandbox.__siegeProbe.reset();
+  assert(clearedTimer === 7 && siegeClasses.has('hidden')
+      && !siegeClasses.has('flash') && siegeEl.textContent === '',
+    '새 판 초기화가 이전 성 공격 알림과 타이머를 남긴다');
+}
+{
+  const rowClasses = new Set(['hidden']);
+  let clickHandler = null;
+  let skillsReset = 0;
+  const academyPending = { tactics: { done: 10 }, future: { done: 20 } };
+  const buildingPending = { 'depot.supply': {}, 'clinic.tonic': {} };
+  const academy = {
+    tactics: { bonusKey: 'tacticsBonus', inc: 0.1, max: 3 },
+    future: { bonusKey: 'futureBonus', soon: true },
+  };
+  const buildings = {
+    depot: { tracks: { supply: { key: 'depotSupplyLv' } } },
+    clinic: { tracks: { tonic: { key: 'clinicTonicLv' } } },
+  };
+  const vodPlayer = {
+    type: 'inf', state: 'idle', pos: [127, 37.5], gold: 10,
+    rankIdx: 0, staminaMax: 120, stamina: 1, injured: 3, permaLost: 2, healTimer: 5,
+    recalcMax() {
+      this.supplyWhenRecalculated = this.depotSupplyLv;
+      this.maxTroops = this.baseMax + this.depotSupplyLv;
+    },
+    renderChar() {}, renderGauge() {},
+  };
+  const vodLocation = { search: '' };
+  const winsEl = { textContent: '' };
+  const vodSandbox = {
+    URLSearchParams, location: vodLocation, player: vodPlayer,
+    RANKS: [{ troops: 100, need: 0 }, { troops: 500, need: 10 }],
+    TYPES: { inf: { eliteName: '정예보병' } },
+    ACADEMY_RESEARCH: academy,
+    academySpec: key => academy[key], academyPending,
+    BUILDING_RESEARCH: buildings, buildingPending,
+    bMax: (kind, track) => kind === 'clinic' && track === 'tonic' ? 1 : 3,
+    bKey: (kind, track) => `${kind}.${track}`,
+    TUNE: { MP_MAX: 70 }, playerMp: 0, mpMax: () => 80, wins: 0,
+    resetPlayerSkills: () => { skillsReset++; },
+    meritText: () => '10', updateHUD() {}, updatePromoteBtn() {}, floatText() {}, log() {},
+    document: {
+      getElementById(id) {
+        if (id === 'vod-cheat-row') return { classList: { remove: name => rowClasses.delete(name) } };
+        if (id === 'vod-cheat-btn') return { addEventListener: (_type, fn) => { clickHandler = fn; } };
+        return id === 'hud-wins' ? winsEl : null;
+      },
+    },
+  };
+  vm.runInNewContext(`${vodSource}\nthis.__vodProbe = {
+    enabled: vodCheatEnabled, wire: wireVodCheat, max: vodMaxOut,
+  };`, vodSandbox);
+  vodSandbox.__vodProbe.wire();
+  assert(rowClasses.has('hidden') && clickHandler === null
+      && vodSandbox.__vodProbe.max() === false && vodPlayer.rankIdx === 0,
+    '표식 없는 촬영 치트가 버튼을 드러내거나 플레이어를 바꾼다');
+  vodLocation.search = '?wasd=1&vod=1';
+  vodSandbox.__vodProbe.wire();
+  assert(!rowClasses.has('hidden') && typeof clickHandler === 'function',
+    '촬영 URL 표식이 있어도 숨은 버튼이 열리지 않는다');
+  assert.strictEqual(clickHandler(), true, '촬영 치트 실행에 실패했다');
+  assert(vodPlayer.rankIdx === 1 && vodPlayer.elite && vodPlayer.mounted
+      && Math.abs(vodPlayer.tacticsBonus - 0.3) < 1e-9 && vodPlayer.futureBonus === undefined
+      && vodPlayer.depotSupplyLv === 3 && vodPlayer.clinicTonicLv === 1
+      && vodPlayer.supplyWhenRecalculated === 3 && vodPlayer.troops === vodPlayer.maxTroops
+      && vodPlayer.gold === 999 && vodPlayer.stamina === 120
+      && vodSandbox.playerMp === 80 && vodSandbox.wins === 10 && skillsReset === 1,
+    '촬영 치트가 만렙·활성 연구·연구 반영 뒤 병력 최대를 함께 만들지 못한다');
+  assert(!Object.prototype.hasOwnProperty.call(academyPending, 'tactics')
+      && Object.prototype.hasOwnProperty.call(academyPending, 'future')
+      && Object.keys(buildingPending).length === 0,
+    '촬영 치트가 완료한 연구의 진행 중 기록을 남기거나 예약 연구까지 활성화한다');
+}
 assert(indexSource.includes('js/quests.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/dungeon.js?v=20260826-goldbox1'));
 assert(indexSource.includes('js/farming.js?v=20260823-buffdrop'));
@@ -2283,7 +2434,7 @@ assert(styleSource.includes('.caravan-marker .international-merchant-sprite,\n.c
 }
 assert(indexSource.includes('js/npcs.js?v=20260826-sfx1'));
 assert(indexSource.includes('js/save.js?v=20260826-goldpill1'));
-assert(indexSource.includes('js/app.js?v=20260826-goldpill1'));
+assert(indexSource.includes('js/app.js?v=20260826-siege1'));
 assert(!indexSource.includes('id="cavalry-advance-btn"'));
 assert(hudSource.includes('function updateCavalryAdvanceBtn()'));
 assert(hudSource.includes("document.querySelectorAll('.stable-advance-btn')"));
@@ -3273,7 +3424,7 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-goldbox1')
+assert(indexSource.includes('style.css?v=20260826-siege1')
     && indexSource.includes('js/audio.js?v=20260826-hitfeel1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
