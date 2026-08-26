@@ -2,12 +2,12 @@
  * 강남 4국 대장전 — hit_fx.js : 플레이어 관련 타격 피드백 4등급
  *
  * 히트스톱·지도 흔들림·전면 섬광·피해 숫자 크기를 한 등급표에서 함께 올린다.
- * 흔들림과 섬광은 하나의 rAF만 쓰고, 현재 세기와 새 세기 중 큰 값만 채택한다.
+ * 흔들림·섬광·줌 펀치는 하나의 rAF만 쓰고, 현재 세기와 새 세기 중 큰 값만 채택한다.
  * =================================================================== */
 'use strict';
 
 const HIT_FX_GRADE = Object.freeze({ NONE: 0, NORMAL: 1, CRITICAL: 2, DEFEAT: 3, MAJOR: 4 });
-const hitFxState = { shakePx: 0, flashAlpha: 0, raf: 0, lastTs: 0 };
+const hitFxState = { shakePx: 0, flashAlpha: 0, zoomPunch: 0, raf: 0, lastTs: 0 };
 const hitFxSkillRings = new Map();
 const hitFxCasterFlashes = new Map();
 const hitFxFlashingMobs = new Set();
@@ -192,16 +192,23 @@ function hitFxFrame(ts) {
   hitFxState.raf = 0;
   const elapsed = hitFxState.lastTs ? Math.max(0, (ts - hitFxState.lastTs) / 1000) : 0;
   hitFxState.lastTs = ts;
-  const active = hitFxState.shakePx > 0 || hitFxState.flashAlpha > 0;
+  const active = hitFxState.shakePx > 0 || hitFxState.flashAlpha > 0 || hitFxState.zoomPunch > 0;
 
+  /* 2026-08-26 — fx-layer는 map의 형제다. 배율을 한쪽에만 걸면 몹은 움직이는데
+   * 그 자리의 처치 팝·스파크는 남는다. 두 겹에 같은 값을 건다. */
   const battlefield = document.getElementById('map');
-  if (battlefield) {
-    const a = hitFxState.shakePx;
-    if (a > 0) {
-      const x = (Math.random() * 2 - 1) * a;
-      const y = (Math.random() * 2 - 1) * a;
-      battlefield.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
-    } else battlefield.style.removeProperty('transform');
+  const fxLayer = document.getElementById('fx-layer');
+  const a = hitFxState.shakePx;
+  const z = hitFxState.zoomPunch;
+  if (a > 0 || z > 0) {
+    const x = (Math.random() * 2 - 1) * a;
+    const y = (Math.random() * 2 - 1) * a;
+    const t = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${(1 + z).toFixed(4)})`;
+    if (battlefield) battlefield.style.transform = t;
+    if (fxLayer) fxLayer.style.transform = t;
+  } else {
+    if (battlefield) battlefield.style.removeProperty('transform');
+    if (fxLayer) fxLayer.style.removeProperty('transform');
   }
   const flash = document.getElementById('hit-fx-flash');
   if (flash) flash.style.opacity = String(hitFxState.flashAlpha);
@@ -210,6 +217,8 @@ function hitFxFrame(ts) {
     - hitFxTune('HIT_FX_SHAKE_DECAY_PX_PER_SEC', 20) * elapsed);
   hitFxState.flashAlpha = Math.max(0, hitFxState.flashAlpha
     - hitFxTune('HIT_FX_FLASH_DECAY_PER_SEC', 2) * elapsed);
+  hitFxState.zoomPunch = Math.max(0, hitFxState.zoomPunch
+    - hitFxTune('HIT_FX_ZOOM_DECAY_PER_SEC', 0.06) * elapsed);
   // 피크가 아주 작아도 최소 한 프레임은 그린 뒤, 다음 프레임에서 0으로 정리한다.
   if (active) {
     hitFxState.raf = requestAnimationFrame(hitFxFrame);
@@ -224,6 +233,10 @@ function triggerHitFx(grade) {
   // 중첩 합산 금지: 진행 중인 값과 새 값 중 더 큰 쪽만 남긴다.
   hitFxState.shakePx = Math.max(hitFxState.shakePx, fx.shakePx);
   hitFxState.flashAlpha = Math.max(hitFxState.flashAlpha, fx.flashAlpha);
+  /* 2026-08-26 — 보스·영웅·성문 격파에만 시각 줌. 게임 배속은 건드리지 않는다. */
+  if (grade >= HIT_FX_GRADE.MAJOR) {
+    hitFxState.zoomPunch = Math.max(hitFxState.zoomPunch, hitFxTune('HIT_FX_ZOOM_PUNCH', 0.015));
+  }
   startHitFxFrame();
   return true;
 }
@@ -242,8 +255,8 @@ function playPlayerHitFeedback(attacker, defender, grade = HIT_FX_GRADE.NORMAL) 
     pauseSquadSprite(attacker, fx.stopMs);
     pauseSquadSprite(defender, fx.stopMs);
   }
-  /* 2026-08-25 — 몹 피격 플래시. 부대의 .hit-react 에 해당하는 것이 몹에는 없었다.
-   * damageMob(공유 mob.js)이 이미 이 함수를 부르므로 여기(비공유)서 몹만 가려 붙인다. */
+  /* 2026-08-26 — 몹 피격 플래시와 방향 반동. 부대의 .hit-react 에 해당하는 것이
+   * 몹에는 없었다. damageMob의 기존 훅을 받아 비공유 효과 파일에서만 붙인다. */
   if (defender && defender.el && defender.el.classList
       && defender.el.classList.contains('mob-marker')) {
     const el = defender.el;
@@ -251,6 +264,10 @@ function playPlayerHitFeedback(attacker, defender, grade = HIT_FX_GRADE.NORMAL) 
     if (inner) {
       const flashMs = Math.max(0, hitFxTune('HIT_FLASH_MS', 80));
       el.style.setProperty('--hit-ms', `${flashMs}ms`);
+      const recoil = Math.max(0, hitFxTune('MOB_HIT_RECOIL_PX', 4));
+      const east = attacker && attacker.pos && defender.pos
+        && defender.pos[0] >= attacker.pos[0];
+      el.style.setProperty('--hit-recoil', `${east ? recoil : -recoil}px`);
       el.classList.remove('mob-hit');
       void inner.offsetWidth;                 // 리플로우로 애니메이션 재시작
       el.classList.add('mob-hit');
@@ -266,12 +283,19 @@ function playPlayerHitFeedback(attacker, defender, grade = HIT_FX_GRADE.NORMAL) 
   }
   if (attacker && attacker.faction === 'player' && defender && defender.pos
       && allowHitSpark()) spawnHitSpark(defender.pos, grade);
+  const flash = typeof document === 'undefined' ? null : document.getElementById('hit-fx-flash');
+  if (flash && flash.classList) {
+    const playerHurt = !!(defender && (defender.faction === 'player'
+      || (typeof player !== 'undefined' && defender === player)));
+    flash.classList.toggle('hurt', playerHurt);
+  }
   triggerHitFx(grade);
   return true;
 }
 function resetHitFx() {
   if (hitFxState.raf) cancelAnimationFrame(hitFxState.raf);
-  hitFxState.shakePx = 0; hitFxState.flashAlpha = 0; hitFxState.raf = 0; hitFxState.lastTs = 0;
+  hitFxState.shakePx = 0; hitFxState.flashAlpha = 0; hitFxState.zoomPunch = 0;
+  hitFxState.raf = 0; hitFxState.lastTs = 0;
   for (const [ring, timer] of hitFxSkillRings) {
     clearTimeout(timer);
     ring.remove();
@@ -291,6 +315,11 @@ function resetHitFx() {
   hitFxSparkWindow.start = 0; hitFxSparkWindow.count = 0;
   const battlefield = document.getElementById('map');
   if (battlefield) battlefield.style.removeProperty('transform');
+  const fxLayer = document.getElementById('fx-layer');
+  if (fxLayer) fxLayer.style.removeProperty('transform');
   const flash = document.getElementById('hit-fx-flash');
-  if (flash) flash.style.opacity = '0';
+  if (flash) {
+    flash.style.opacity = '0';
+    if (flash.classList) flash.classList.remove('hurt');
+  }
 }

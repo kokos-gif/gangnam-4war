@@ -597,7 +597,10 @@ function playCombatAudioKey(key, boss = false) {
   preloadCombatAudio();
   const path = chooseGameAudioVariant(key);
   const volume = Math.max(0, Number(audioTune('SFX_FILE_VOLUME', 0.55)));
-  const pitch = boss ? Math.max(0.05, Number(audioTune('SFX_BOSS_PITCH', 0.8))) : 1;
+  /* 2026-08-26 — 같은 소리의 반복감을 죽이는 무작위 피치. 보스 저음은 지터 없이 유지. */
+  const jitter = Math.max(0, Number(audioTune('SFX_HIT_PITCH_JITTER', 0.08)));
+  const pitch = boss ? Math.max(0.05, Number(audioTune('SFX_BOSS_PITCH', 0.8)))
+    : 1 + (Math.random() * 2 - 1) * jitter;
   if (playGameAudioBuffer(path, volume, pitch)) return true;
   const variants = GAME_AUDIO_FILES[key] || [];
   if (!variants.length) return synthGameSound('hit');

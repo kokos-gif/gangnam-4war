@@ -55,27 +55,82 @@ const G = loadGameJoined(COMBAT_FILES, `({
   bestKillStreak, playerCreditedEnemyDefeat,
   hitFxProfile, hitFxGradeForSquad, hitFxGradeForMob, hitFxDamageScale, mobHitFlashCleanupMs,
   hitFxPeakProbe: () => {
-    hitFxState.shakePx = 0; hitFxState.flashAlpha = 0;
+    hitFxState.shakePx = 0; hitFxState.flashAlpha = 0; hitFxState.zoomPunch = 0;
     triggerHitFx(HIT_FX_GRADE.MAJOR);
-    const major = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha };
+    const major = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha, zoom: hitFxState.zoomPunch };
     triggerHitFx(HIT_FX_GRADE.NORMAL);
-    const afterNormal = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha };
+    const afterNormal = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha, zoom: hitFxState.zoomPunch };
     resetHitFx();
     return { major, afterNormal };
   },
   skillShakeProbe: () => {
-    hitFxState.shakePx = 0; hitFxState.flashAlpha = 0;
+    hitFxState.shakePx = 0; hitFxState.flashAlpha = 0; hitFxState.zoomPunch = 0;
     triggerSkillScreenShake();
-    const result = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha };
+    const result = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha, zoom: hitFxState.zoomPunch };
     resetHitFx();
     return result;
   },
   skillFeedbackProbe: skillNo => {
-    hitFxState.shakePx = 0; hitFxState.flashAlpha = 0;
+    hitFxState.shakePx = 0; hitFxState.flashAlpha = 0; hitFxState.zoomPunch = 0;
     playerSkillCastFeedback(skillNo);
-    const result = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha };
+    const result = { shake: hitFxState.shakePx, flash: hitFxState.flashAlpha, zoom: hitFxState.zoomPunch };
     resetHitFx();
     return result;
+  },
+  hitFxLayerProbe: () => {
+    const oldGet = document.getElementById;
+    const oldRaf = globalThis.requestAnimationFrame, oldCancel = globalThis.cancelAnimationFrame;
+    const makeStyle = () => ({
+      transform: '', opacity: '',
+      setProperty(key, value) { this[key] = value; },
+      removeProperty(key) { if (key === 'transform') this.transform = ''; else delete this[key]; },
+    });
+    const makeClasses = set => ({
+      add: name => set.add(name), remove: name => set.delete(name),
+      toggle(name, on) { if (on) set.add(name); else set.delete(name); },
+      contains: name => set.has(name),
+    });
+    const mapStyle = makeStyle(), fxStyle = makeStyle(), flashStyle = makeStyle(), mobStyle = makeStyle();
+    const flashClasses = new Set(), mobClasses = new Set(['mob-marker']);
+    const flash = { style: flashStyle, classList: makeClasses(flashClasses) };
+    const mobEl = {
+      style: mobStyle, classList: makeClasses(mobClasses),
+      querySelector: selector => selector === '.mob-inner' ? { offsetWidth: 40 } : null,
+    };
+    let rafCalls = 0, cancelled = 0;
+    try {
+      document.getElementById = id => id === 'map' ? { style: mapStyle }
+        : id === 'fx-layer' ? { style: fxStyle } : id === 'hit-fx-flash' ? flash : null;
+      globalThis.requestAnimationFrame = () => ++rafCalls;
+      globalThis.cancelAnimationFrame = () => { cancelled++; };
+      hitFxState.shakePx = 0; hitFxState.flashAlpha = 0; hitFxState.zoomPunch = 0;
+      hitFxState.raf = 0; hitFxState.lastTs = 0;
+      const attacker = { faction: 'enemy', pos: [127, 37] };
+      const defender = { faction: 'player', pos: [127.001, 37], el: mobEl };
+      playPlayerHitFeedback(attacker, defender, HIT_FX_GRADE.NORMAL);
+      const east = mobStyle['--hit-recoil'];
+      defender.pos = [126.999, 37];
+      playPlayerHitFeedback(attacker, defender, HIT_FX_GRADE.NORMAL);
+      const west = mobStyle['--hit-recoil'];
+      const hurt = flashClasses.has('hurt');
+      playPlayerHitFeedback({ faction: 'player' }, { faction: 'enemy' }, HIT_FX_GRADE.NORMAL);
+      const outgoing = !flashClasses.has('hurt');
+      triggerHitFx(HIT_FX_GRADE.MAJOR);
+      const zoomPeak = hitFxState.zoomPunch;
+      hitFxState.lastTs = 1000;
+      hitFxFrame(1100);
+      const during = { map: mapStyle.transform, fx: fxStyle.transform };
+      resetHitFx();
+      return {
+        east, west, hurt, outgoing, zoomPeak, during, rafCalls, cancelled,
+        after: { map: mapStyle.transform, fx: fxStyle.transform,
+          hurt: flashClasses.has('hurt'), zoom: hitFxState.zoomPunch },
+      };
+    } finally {
+      document.getElementById = oldGet;
+      globalThis.requestAnimationFrame = oldRaf;
+      globalThis.cancelAnimationFrame = oldCancel;
+    }
   },
   skill3GuardProbe: () => {
     const oldPlayer = player;
@@ -125,7 +180,10 @@ const G = loadGameJoined(COMBAT_FILES, `({
     let nextTimer = 1, removed = 0;
     const appended = [];
     const queued = new Map();
-    const layer = { appendChild: el => { appended.push(el); } };
+    const layer = {
+      appendChild: el => { appended.push(el); },
+      style: { removeProperty() {} },
+    };
     try {
       globalThis.setTimeout = fn => { const id = nextTimer++; queued.set(id, fn); return id; };
       globalThis.clearTimeout = id => { queued.delete(id); };
@@ -1409,8 +1467,10 @@ ok([TUNE.HIT_FX_STOP_1_MS, TUNE.HIT_FX_STOP_2_MS, TUNE.HIT_FX_STOP_3_MS, TUNE.HI
       === '2,3.5,6.5,12'
     && [TUNE.HIT_FX_FLASH_1_ALPHA, TUNE.HIT_FX_FLASH_2_ALPHA,
       TUNE.HIT_FX_FLASH_3_ALPHA, TUNE.HIT_FX_FLASH_4_ALPHA].join(',') === '0.06,0.14,0.26,0.46'
-    && TUNE.HIT_FLASH_MS === 140 && TUNE.HIT_KNOCKBACK_PX === 10,
-  '상향 확정된 히트스톱·흔들림·섬광·몹 플래시·넉백 수치가 조절표에서 달라졌다');
+    && TUNE.HIT_FLASH_MS === 140 && TUNE.HIT_KNOCKBACK_PX === 10
+    && TUNE.MOB_HIT_RECOIL_PX === 4 && TUNE.HIT_FX_ZOOM_PUNCH === 0.015
+    && TUNE.HIT_FX_ZOOM_DECAY_PER_SEC === 0.06 && TUNE.SFX_HIT_PITCH_JITTER === 0.08,
+  '상향 확정된 히트스톱·흔들림·섬광·몹 반동·줌·타격음 수치가 조절표에서 달라졌다');
 for (let i = 1; i < fxProfiles.length; i++) {
   const before = fxProfiles[i - 1], after = fxProfiles[i];
   ok(after.stopMs > before.stopMs && after.shakePx > before.shakePx
@@ -1435,17 +1495,26 @@ ok(G.hitFxGradeForMob({ hp: 10, dead: false }, 1, true) === 2
 ok([1, 2, 3, 4].every(g => G.hitFxDamageScale(g) === fxProfiles[g - 1].damageScale),
   '피해 숫자 크기가 등급표의 네 번째 축을 따르지 않는다');
 const fxPeak = G.hitFxPeakProbe();
-ok(fxPeak.afterNormal.shake === fxPeak.major.shake && fxPeak.afterNormal.flash === fxPeak.major.flash,
-  '진행 중인 강한 흔들림·섬광이 약한 신규 타격으로 줄었다');
+ok(fxPeak.afterNormal.shake === fxPeak.major.shake && fxPeak.afterNormal.flash === fxPeak.major.flash
+    && fxPeak.afterNormal.zoom === fxPeak.major.zoom && fxPeak.major.zoom === TUNE.HIT_FX_ZOOM_PUNCH,
+  '진행 중인 강한 흔들림·섬광·줌이 약한 신규 타격으로 줄었다');
 const skillShake = G.skillShakeProbe();
-ok(skillShake.shake === TUNE.SKILL_CAST_SHAKE_PX && skillShake.flash === 0,
-  '스킬 발동 흔들림이 기존 감쇠 상태를 쓰지 않거나 불필요한 섬광을 더했다');
+ok(skillShake.shake === TUNE.SKILL_CAST_SHAKE_PX && skillShake.flash === 0 && skillShake.zoom === 0,
+  '스킬 발동 흔들림이 기존 감쇠 상태를 쓰지 않거나 불필요한 섬광·줌을 더했다');
 const skillFeedback = [1, 2, 3, 4].map(no => G.skillFeedbackProbe(no));
-ok(skillFeedback.every(result => result.flash === 0)
+ok(skillFeedback.every(result => result.flash === 0 && result.zoom === 0)
     && skillFeedback.map(result => result.shake).join(',')
       === [TUNE.SKILL_CAST_SHAKE_PX, TUNE.SKILL_CAST_SHAKE_PX * 2,
         TUNE.SKILL_CAST_SHAKE_PX, TUNE.SKILL_CAST_SHAKE_PX].join(','),
-  '스킬 1·2·3·4 흔들림이 기준·2배·기준·기준으로 나뉘지 않았다');
+  '스킬 1·2·3·4 흔들림이 기준·2배·기준·기준으로 나뉘지 않았거나 불필요한 섬광·줌이 붙었다');
+const hitLayers = G.hitFxLayerProbe();
+ok(hitLayers.east === '4px' && hitLayers.west === '-4px' && hitLayers.hurt && hitLayers.outgoing
+    && hitLayers.zoomPeak === TUNE.HIT_FX_ZOOM_PUNCH
+    && hitLayers.during.map === hitLayers.during.fx
+    && hitLayers.during.map.includes('scale(1.0150)')
+    && hitLayers.after.map === '' && hitLayers.after.fx === ''
+    && !hitLayers.after.hurt && hitLayers.after.zoom === 0 && hitLayers.cancelled >= 1,
+  '몹 피격 반동·플레이어 붉은 섬광·지도/효과층 동기 줌 또는 resetHitFx 정리가 깨졌다');
 const skill3Guard = G.skill3GuardProbe();
 ok(skill3Guard.live && !skill3Guard.replaced && !skill3Guard.restarted && !skill3Guard.dead,
   '스킬3 지연타가 시전자 교체·게임 세대 변경·사망 뒤에도 살아 있다');

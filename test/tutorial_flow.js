@@ -1871,6 +1871,25 @@ assert(hitFxSource.includes('HIT_FX_FLASH_DECAY_PER_SEC'));
 assert(hitFxSource.includes('Math.max(hitFxState.shakePx, fx.shakePx)'));
 assert(hitFxSource.includes('Math.max(hitFxState.flashAlpha, fx.flashAlpha)'));
 assert(hitFxSource.includes('requestAnimationFrame(hitFxFrame)'));
+assert(tuneSource.includes('MOB_HIT_RECOIL_PX: 4')
+    && hitFxSource.includes("hitFxTune('MOB_HIT_RECOIL_PX', 4)")
+    && hitFxSource.includes("el.style.setProperty('--hit-recoil'")
+    && styleSource.includes('translate: var(--hit-recoil, 0px) 0;')
+    && styleSource.includes('translate: 0 0;'),
+  '몹 피격 반동의 방향 계산·translate 채널·조절값 배선이 빠졌다');
+assert(styleSource.includes('#hit-fx-flash.hurt { background: rgba(255, 74, 60, 1); }')
+    && hitFxSource.includes("flash.classList.toggle('hurt', playerHurt)")
+    && hitFxSource.includes("flash.classList.remove('hurt')"),
+  '플레이어 피격 붉은 섬광의 적용 또는 resetHitFx 정리가 빠졌다');
+assert(tuneSource.includes('HIT_FX_ZOOM_PUNCH: 0.015')
+    && tuneSource.includes('HIT_FX_ZOOM_DECAY_PER_SEC: 0.06')
+    && hitFxSource.includes("hitFxTune('HIT_FX_ZOOM_PUNCH', 0.015)")
+    && hitFxSource.includes("hitFxTune('HIT_FX_ZOOM_DECAY_PER_SEC', 0.06)")
+    && hitFxSource.includes("const fxLayer = document.getElementById('fx-layer')")
+    && hitFxSource.includes('battlefield.style.transform = t')
+    && hitFxSource.includes('fxLayer.style.transform = t')
+    && hitFxSource.includes('hitFxState.zoomPunch = 0'),
+  '4단 줌 펀치의 최대값·감쇠·지도/효과층 동기·리셋 배선이 빠졌다');
 assert(audioSource.includes("squad.el.classList.add('hit-stop')"));
 assert(styleSource.includes('.unit.hit-stop .char-png { animation-play-state: paused !important; }'));
 assert(styleSource.includes('.mob-marker.hit-stop .mob-png'));
@@ -1948,9 +1967,9 @@ assert(styleSource.includes('.unit.battle-paired .battle-pair-ring'));
 assert(styleSource.includes('brightness(var(--battle-idle-brightness, 1)) saturate(var(--battle-idle-saturation, 1))'));
 assert(!styleSource.includes('.unit.battle-muted { opacity:'));
 assert(indexSource.includes('id="sound-toggle"'));
-assert(indexSource.includes('js/audio.js?v=20260826-sfx2'));
-assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
-assert(indexSource.includes('style.css?v=20260826-skillvis1'));
+assert(indexSource.includes('js/audio.js?v=20260826-hitfeel1'));
+assert(indexSource.includes('js/hit_fx.js?v=20260826-hitfeel1'));
+assert(indexSource.includes('style.css?v=20260826-hitfeel1'));
 assert(styleSource.includes('--arrow-len: 60px;')
     && styleSource.includes('height: calc(var(--arrow-len) * 84 / 300);')
     && styleSource.includes('transform-origin: 0 50%;')
@@ -2036,6 +2055,10 @@ assert(audioSource.includes('const ETC_PITCH_JITTER = new Set(')
     && (audioSource.match(/playGameAudioBuffer\(chooseGameAudioVariant\(key\), volume, rate\)/g) || []).length === 2,
   'UI 피치 흔들기가 빠졌거나 재생 두 곳 중 한쪽만 물렸다');
 assert(tuneSource.includes('SFX_UI_PITCH_JITTER: 0.06'));
+assert(tuneSource.includes('SFX_HIT_PITCH_JITTER: 0.08')
+    && audioSource.includes("audioTune('SFX_HIT_PITCH_JITTER', 0.08)")
+    && audioSource.includes(': 1 + (Math.random() * 2 - 1) * jitter'),
+  '일반 타격음 무작위 피치 또는 보스 고정 피치 분기가 빠졌다');
 assert(tuneSource.includes('SFX_CROWD_BED_VOLUME: 0.14')
     && tuneSource.includes('SFX_SIEGE_IDLE_STOP_MS: 12000')
     && audioSource.includes("audioTune('SFX_CROWD_BED_VOLUME', 0.14)")
@@ -2128,11 +2151,11 @@ assert.strictEqual((squadSource.match(/`opacity \$\{SQUAD_GONE_FADE_REAL_MS\}ms`
 assert.strictEqual((squadSource.match(/SQUAD_GONE_REMOVE_REAL_MS\);/g) || []).length, 2);
 assert(loopSource.includes("enemies = enemies.filter(e => e.state !== 'dead')"));
 assert(!styleSource.includes('#map.skill-impact'));
-assert(indexSource.includes('style.css?v=20260826-skillvis1'));
+assert(indexSource.includes('style.css?v=20260826-hitfeel1'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse {'));
 assert(styleSource.includes('.tutorial-mode .unit.tutorial-pulse .unit-inner::after'));
 assert(indexSource.includes('js/icons.js?v=20260812-icons2'));
-assert(indexSource.includes('tune_defaults.js?v=20260826-drop1'));
+assert(indexSource.includes('tune_defaults.js?v=20260826-hitfeel1'));
 assert(indexSource.includes('item_defs.js?v=20260825-itemmeme1'));
 assert(npcSource.includes('재초환(再超還)') && defsSource.includes('再超還擊'),
   '재초환 한자 표기가 도사와 무기에서 갈렸다');
@@ -2162,8 +2185,8 @@ assert(indexSource.includes('js/sites_lairs.js?v=20260820-reviewfix1'));
 assert(indexSource.includes('js/mob.js?v=20260826-seal1'));
 assert(indexSource.includes('js/hud.js?v=20260825-goldcoin1'));
 assert(indexSource.includes('js/tutorial.js?v=20260826-guide2'));
-assert(indexSource.includes('js/audio.js?v=20260826-sfx2'));
-assert(indexSource.includes('js/hit_fx.js?v=20260826-juice1'));
+assert(indexSource.includes('js/audio.js?v=20260826-hitfeel1'));
+assert(indexSource.includes('js/hit_fx.js?v=20260826-hitfeel1'));
 assert(indexSource.includes('js/raid.js?v=20260826-raid2'));
 assert(raidSource.includes("const who = outskirt ? '도깨비 장수 순찰대' : '돈깨비 순찰대';")
     && raidSource.includes('log(`🏆 ${who} 격퇴! 잠시 뒤 ${nextPatrol}로 돌아옵니다`'));
@@ -3109,8 +3132,8 @@ assert(/function\s+introBgmPath/.test(audioSource)
   '강제 BGM 선택기가 인트로·카드 화면을 먼저 보지 않는다');
 assert(/function\s+startGameBgmIfReady\(\)[\s\S]{0,180}if \(introBgmPath\(\)\)/.test(audioSource),
   'HUD가 숨은 인트로에서 첫 사용자 입력으로 BGM을 시작하지 못한다');
-assert(indexSource.includes('style.css?v=20260826-skillvis1')
-    && indexSource.includes('js/audio.js?v=20260826-sfx2')
+assert(indexSource.includes('style.css?v=20260826-hitfeel1')
+    && indexSource.includes('js/audio.js?v=20260826-hitfeel1')
     && indexSource.includes('js/intro.js?v=20260825-mobmeme1')
     && indexSource.includes('js/pick.js?v=20260824-pickback1'),
   '인트로 UI·BGM 네 파일의 캐시 표식이 함께 갱신되지 않았다');

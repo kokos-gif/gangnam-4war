@@ -47,13 +47,14 @@ const TUNE_DEFAULTS = {
   // 세 번째 이후를 더 깎지 않아 포위가 오래 끌리면서도 공격자가 무의미해지지 않게 한다.
   GANG_FALLOFF: 0.8,
   GANG_FALLOFF_THIRD: 0.5,
-  HIT_FLASH_MS: 140, HIT_KNOCKBACK_PX: 10, HIT_FLOAT_LIMIT_PER_SEC: 4,
+  HIT_FLASH_MS: 140, HIT_KNOCKBACK_PX: 10, MOB_HIT_RECOIL_PX: 4, HIT_FLOAT_LIMIT_PER_SEC: 4,
   /* 타격 피드백 4등급 — 임시값, G-8 측정에서 확정. */
   HIT_FX_STOP_1_MS: 60, HIT_FX_STOP_2_MS: 90, HIT_FX_STOP_3_MS: 120, HIT_FX_STOP_4_MS: 160,
   HIT_FX_SHAKE_1_PX: 2, HIT_FX_SHAKE_2_PX: 3.5, HIT_FX_SHAKE_3_PX: 6.5, HIT_FX_SHAKE_4_PX: 12,
   HIT_FX_FLASH_1_ALPHA: 0.06, HIT_FX_FLASH_2_ALPHA: 0.14, HIT_FX_FLASH_3_ALPHA: 0.26, HIT_FX_FLASH_4_ALPHA: 0.46,
   HIT_FX_DAMAGE_1_SCALE: 0.9, HIT_FX_DAMAGE_2_SCALE: 1.15, HIT_FX_DAMAGE_3_SCALE: 1.55, HIT_FX_DAMAGE_4_SCALE: 2,
   HIT_FX_SHAKE_DECAY_PX_PER_SEC: 20, HIT_FX_FLASH_DECAY_PER_SEC: 2,
+  HIT_FX_ZOOM_PUNCH: 0.015, HIT_FX_ZOOM_DECAY_PER_SEC: 0.06,
   HIT_SPARK_LIMIT_PER_SEC: 12, // 2026-08-26 — 실시간 초당 상한으로 20배속 타격의 DOM 폭주 방지
   SKILL1_RING_M: 26,           // 2026-08-26 — 전용 반경 함수가 없을 때 쓰는 스킬1 발동 링(m)
   SKILL3_RING_M: 44,           // 2026-08-26 — 전용 반경 함수가 없을 때 쓰는 스킬3 발동 링(m)
@@ -70,6 +71,7 @@ const TUNE_DEFAULTS = {
   /* 파일 전투음·공성 군중음 — 임시값, G-8 측정에서 확정. */
   SFX_FILE_VOLUME: 0.55,
   SFX_BOSS_PITCH: 0.8,
+  SFX_HIT_PITCH_JITTER: 0.08,
   SFX_BOW_HIT_DELAY_MS: 320,
   /* 2026-08-26 — 0.045는 공성 BGM 아래로 묻혀 교정한 군중 베드도 역할을 못 했다. */
   SFX_CROWD_BED_VOLUME: 0.14, SFX_CROWD_SURGE_VOLUME: 0.08,
@@ -780,6 +782,9 @@ const TUNE_GROUPS = [
     ['HIT_FX_DAMAGE_4_SCALE', '4단 피해 숫자', '×'],
     ['HIT_FX_SHAKE_DECAY_PX_PER_SEC', '흔들림 선형 감쇠', 'px/실시간 초'],
     ['HIT_FX_FLASH_DECAY_PER_SEC', '섬광 선형 감쇠', '알파/실시간 초'],
+    ['MOB_HIT_RECOIL_PX', '몹 피격 반동', 'px — 맞은 방향으로 밀렸다 돌아온다 · 임시값, G-8 측정에서 확정'],
+    ['HIT_FX_ZOOM_PUNCH', '4단 줌 펀치', '배율 증가분 — 0.015 = 1.5% · 4단(우두머리/장군/성문)에만 · 임시값, G-8 측정에서 확정'],
+    ['HIT_FX_ZOOM_DECAY_PER_SEC', '줌 펀치 감쇠', '초당 배율 감소 — 0.06이면 약 0.25초에 소멸 · 임시값, G-8 측정에서 확정'],
     ['HIT_SPARK_LIMIT_PER_SEC', '타격 스파크 상한', '개/실시간 초 — 20배속 DOM 폭주 방지'],
     ['SKILL1_RING_M', '스킬1 발동 링', 'm — 전용 반경 함수가 없을 때 사용'],
     ['SKILL3_RING_M', '스킬3 발동 링', 'm — 전용 반경 함수가 없을 때 사용'],
@@ -825,6 +830,7 @@ const TUNE_GROUPS = [
     ['SFX_CAPTURE_MS', '점령음 길이', '실시간 ms'],
     ['SFX_FILE_VOLUME', '파일 전투음 크기', '0~1 · 녹음 타격음 전용 · 임시값, G-8 측정에서 확정'],
     ['SFX_BOSS_PITCH', '우두머리 재생 피치', '× — 같은 몹 음원을 낮게 재생 · 임시값, G-8 측정에서 확정'],
+    ['SFX_HIT_PITCH_JITTER', '타격음 피치 지터', '0~1 · ±비율로 매번 흔든다 — 0.08이면 ±8% · 임시값, G-8 측정에서 확정'],
     ['SFX_BOW_HIT_DELAY_MS', '궁병 명중음 지연', '실시간 ms — 화살 화면 이동 .32초와 맞춤'],
     ['SFX_CROWD_BED_VOLUME', '공성 군중 베드 크기', '0~1 · 임시값, G-8 측정에서 확정'],
     ['SFX_CROWD_SURGE_VOLUME', '공성 함성 크기', '0~1 · 공성 시작 1회 · 임시값, G-8 측정에서 확정'],
