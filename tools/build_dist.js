@@ -20,7 +20,7 @@ const ROOT_FILES = Object.freeze([
 ]);
 const HEADER_FILE = '_headers';
 const EXPECTED_TRACKED_DIR_FILES = 591;   // 2026-08-26 — 조작 안내 스크립트 1종과 실제 사용 UI 그림 2장을 배포본에 포함
-const EXPECTED_TRACKED_DIR_MIB = 137.0;   // 2026-08-26 — 조작 안내·스킬 아이콘 그림 약 0.6MiB 증가를 반영
+const EXPECTED_TRACKED_DIR_MIB = 155.3;   // 2026-08-26 — 병사 스킬·기병 시트 78장 교체(30.7→49.0MiB)를 반영
 const TRACKED_DIR_MIB_TOLERANCE = 1;
 const MAX_STATIC_FILE_BYTES = 25 * 1024 * 1024;
 
