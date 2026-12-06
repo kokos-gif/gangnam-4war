@@ -430,12 +430,7 @@ checks++;
     fail('BGM 목록을 못 찾음', 'js/audio.js에서 audio/bgm/*.mp3 경로가 하나도 안 잡힌다',
       '목록 상수를 지웠거나 따옴표를 바꿨다면 이 검사의 정규식도 같이 고칠 것');
   }
-  // 공개 저장소에서 뺀 음원은 audio/EXCLUDED.txt 에 적혀 있다. 그 목록에 있는 것만 없어도 된다.
-  const exFile = path.join(ROOT, 'audio', 'EXCLUDED.txt');
-  const excluded = new Set(fs.existsSync(exFile)
-    ? readSrc(exFile).split('\n').map(s => s.trim()).filter(s => s && !s.startsWith('#'))
-    : []);
-  const missing = paths.filter(p => !fs.existsSync(path.join(ROOT, p)) && !excluded.has(p));
+  const missing = paths.filter(p => !fs.existsSync(path.join(ROOT, p)));
   if (missing.length) {
     fail('BGM 파일 없음', missing.join(', '),
       '던전 곡은 tools/mkbgm_dungeon.py로 만든다. 파일 없이 배선만 있으면 404를 삼키고 무음이 된다');

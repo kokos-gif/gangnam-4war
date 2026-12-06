@@ -24,7 +24,7 @@
 | 시작 화면 BGM 2곡 | `audio/bgm/bgm_intro_*` | ElevenLabs Music API (`music_v1`) | `tools/mkbgm_intro.py` 에 프롬프트 |
 | 던전 BGM 2곡 | `audio/bgm/dungeon/` | ElevenLabs Music API (`music_v1`) | `tools/mkbgm_dungeon.py` 에 프롬프트 |
 | 병종 스킬 효과음 12개 | `audio/sfx/skill/` | 외부 서비스 없이 코드로 합성 | `tools/mksfx_skill_v2.py` 에 같은 이름의 합성 코드 |
-| (제외) BGM 6곡·전투 효과음 16개·군중 함성 1개 | [`audio/EXCLUDED.txt`](audio/EXCLUDED.txt) | 2026-08-15 추가. 인코더 표식은 위 ElevenLabs 출력물과 같음 | 프롬프트 기록 없음 → **공개판에서 뺌** |
+| 들판·공성 BGM 6곡·전투 효과음 16개·군중 함성 1개 | `audio/bgm/bgm_{autumn_march,battle_clash,battle_march,rts_hybrid,rts_west,spring_calm}.mp3`, `audio/sfx/` 의 전투음 16개, `audio/amb/crowd_surge.mp3` | 2026-08-15 추가. 인코더 표식이 위 ElevenLabs 출력물과 같음 | 제작자 확인(2026-12-06). 프롬프트 기록 없음 |
 
 ElevenLabs 출력물의 이용 조건은 생성 당시 계정의 ElevenLabs 약관을 따른다.
 
