@@ -2147,7 +2147,13 @@ assert.deepStrictEqual(fs.readdirSync(etcDir).filter(name => name.endsWith('.mp3
   [...Object.values(etcAudioByKey), ...etcClickFiles].sort(), 'audio/etc의 배포 음원 19종이 표와 다르다');
 const wiredAudioPaths = [...audioSource.matchAll(/'(audio\/(?:sfx|amb|etc)\/[^']+\.mp3)'/g)].map(match => match[1]);
 assert.strictEqual(new Set(wiredAudioPaths).size, 49);
-for (const audioPath of wiredAudioPaths) assert(fs.existsSync(path.join(__dirname, '..', audioPath)), audioPath);
+// 공개 저장소에서 뺀 음원(생성 기록 없음)은 audio/EXCLUDED.txt 에 적혀 있다. 그 목록에 있는 것만 없어도 된다.
+const excludedAudioFile = path.join(__dirname, '..', 'audio', 'EXCLUDED.txt');
+const excludedAudio = new Set(fs.existsSync(excludedAudioFile)
+  ? fs.readFileSync(excludedAudioFile, 'utf8').split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#'))
+  : []);
+for (const audioPath of excludedAudio) assert(!fs.existsSync(path.join(__dirname, '..', audioPath)), `EXCLUDED.txt 에 있지만 파일이 있다: ${audioPath}`);
+for (const audioPath of wiredAudioPaths) assert(fs.existsSync(path.join(__dirname, '..', audioPath)) || excludedAudio.has(audioPath), audioPath);
 assert(audioSource.includes("document.addEventListener('click', onUiSfxClick, true)")
     && audioSource.includes("const UI_SFX_SELECTOR = 'button, .ptab, .kc, .tc, .type-choice, .shop-buy, [data-tab], [data-k]'")
     && audioSource.includes('el.dataset.noSfx !== undefined')
@@ -2192,7 +2198,7 @@ assert(etcCallCount(advisorSource, 'advisor') === 1 && etcCallCount(toheoSource,
   '조언·침입·습격·NPC·던전 알림음 또는 옛 타격음 제거가 빠졌다');
 assert(territorySource.includes("if (!isCapitalGu(name) && typeof playGameSound === 'function') playGameSound('capture')"),
   '본성 함락음 위에 일반 점령음이 겹친다');
-assert(fs.existsSync(path.join(__dirname, '..', 'audio/sfx/boar_charge.mp3')));
+assert(fs.existsSync(path.join(__dirname, '..', 'audio/sfx/boar_charge.mp3')) || excludedAudio.has('audio/sfx/boar_charge.mp3'));
 assert(squadSource.includes('playPlayerHitFeedback(attacker, this, hitGrade)'));
 assert(combatSource.includes('function playerSkill1Cost() { return TUNE.MP_MAX * (TUNE.SKILL1_MP_COST ?? 0.1); }'));
 assert(combatSource.includes('return duelHitDamage(attacker, defender, TUNE.SKILL1_DMG_MUL ?? 2.5);'));

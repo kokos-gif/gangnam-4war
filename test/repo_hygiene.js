@@ -26,9 +26,12 @@ const fail = (what, detail, howto) => fails.push({ what, detail, howto });
 let checks = 0;
 
 const G = loadGameJoined(TERRITORY_FILES, '({ MOB_TYPES, KINGDOMS, GU_POINTS, isAlly, dongPoints })');
-const doc = read('STARTSESSION.md');
+// 공개 저장소에는 세션 문서(STARTSESSION.md)가 없다. 없으면 문서 대조 검사(1·3)만 건너뛴다.
+const hasDoc = fs.existsSync(path.join(ROOT, 'STARTSESSION.md'));
+const doc = hasDoc ? read('STARTSESSION.md') : '';
 
 /* ---------- 1. 문서가 말하는 몹 종 수 = 표의 실제 종 수 ---------- */
+if (hasDoc) {
 checks++;
 {
   const real = Object.keys(G.MOB_TYPES).length;
@@ -40,6 +43,7 @@ checks++;
     fail('문서와 몹 표의 종 수가 다르다', `문서 ${m[1]}종 · js/data.js MOB_TYPES ${real}종`,
       `둘 중 맞는 쪽으로 통일할 것. 실제 종: ${Object.keys(G.MOB_TYPES).join(' ')}`);
   }
+}
 }
 
 /* ---------- 2. 삭제한 몹이 표에 되살아나 있지 않은가 ----------
@@ -426,7 +430,12 @@ checks++;
     fail('BGM 목록을 못 찾음', 'js/audio.js에서 audio/bgm/*.mp3 경로가 하나도 안 잡힌다',
       '목록 상수를 지웠거나 따옴표를 바꿨다면 이 검사의 정규식도 같이 고칠 것');
   }
-  const missing = paths.filter(p => !fs.existsSync(path.join(ROOT, p)));
+  // 공개 저장소에서 뺀 음원은 audio/EXCLUDED.txt 에 적혀 있다. 그 목록에 있는 것만 없어도 된다.
+  const exFile = path.join(ROOT, 'audio', 'EXCLUDED.txt');
+  const excluded = new Set(fs.existsSync(exFile)
+    ? readSrc(exFile).split('\n').map(s => s.trim()).filter(s => s && !s.startsWith('#'))
+    : []);
+  const missing = paths.filter(p => !fs.existsSync(path.join(ROOT, p)) && !excluded.has(p));
   if (missing.length) {
     fail('BGM 파일 없음', missing.join(', '),
       '던전 곡은 tools/mkbgm_dungeon.py로 만든다. 파일 없이 배선만 있으면 404를 삼키고 무음이 된다');
